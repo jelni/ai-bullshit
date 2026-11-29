@@ -232,6 +232,16 @@ pub struct SaveState {
     pub blight_spreads: u32,
     #[serde(default)]
     pub blight_clears: u32,
+    #[serde(default)]
+    pub smog_cells: HashSet<Point>,
+    #[serde(default)]
+    pub smog_drifts: u32,
+    #[serde(default)]
+    pub smog_puffs: u32,
+    #[serde(default)]
+    pub smog_vents: u32,
+    #[serde(default)]
+    pub smog_dispersals: u32,
     #[serde(default, with = "super::map_as_pairs")]
     pub magnet_poles: std::collections::HashMap<Point, bool>,
     #[serde(default)]

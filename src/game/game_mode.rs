@@ -121,4 +121,5 @@ pub enum GameMode {
     Lodestone,
     Blight,
     OneWay,
+    Smog,
 }

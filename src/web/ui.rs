@@ -591,6 +591,24 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the smog cloud (Smog mode)
+    if game.mode == crate::game::GameMode::Smog {
+        ctx.set_fill_style_str("#2E8B57"); // Sea green smog
+        for cell in &game.smog_cells {
+            if cell.x < game.width
+                && cell.y < game.height
+                && is_visible(f64::from(cell.x), f64::from(cell.y))
+            {
+                ctx.fill_rect(
+                    f64::from(cell.x) * cell_size,
+                    f64::from(cell.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw rolling boulders (Avalanche mode)
     if game.mode == crate::game::GameMode::Avalanche {
         ctx.set_fill_style_str("#DAA520"); // Goldenrod boulders

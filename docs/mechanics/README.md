@@ -916,3 +916,18 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Signs: <count> | Shuffles: <count> | Flips: <count>` (`oneway_str`).
 - **Persistence:** `oneway_signs`, `oneway_shuffles`, and `oneway_flips` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_one_way_mode.rs](../../tests/test_one_way_mode.rs) and the save/load unit test `test_save_and_load_one_way_mode` in `src/game/tests.rs`.
+
+## Smog Mode
+`GameMode::Smog` (menu entry "Smog Mode", entry 146 in the main menu) is a survival hazard mode built around a single mobile toxic smog cloud. The weather is pinned to `Weather::Clear` so the cloud stays visible.
+
+- **Smog cloud:** `smog_cells` is a `HashSet<Point>` mirrored into `obstacles` via `smog_add`/`smog_remove`, so every cloud cell blocks movement like a wall and is lethal on entry (dark-green `▒` on the terminal / sea-green `#2E8B57` cell on the web).
+- **Seeding:** on reset `spawn_smog_cloud` places one compact blob of up to `clamp(width*height/100, 6, 12)` cells (`smog_seed_blob`) on a fair anchor at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, or the food.
+- **Scheduled step:** every `SMOG_PERIOD` (6th) tick `manage_smog` → `smog_step` first tries to **drift** the whole cloud one cell in a shared random direction (`smog_drifts += 1`, "The smog drifts!"). A drift is only allowed when every shifted cell passes `smog_drift_cell_fair` — `smog_cell_fair` for fresh cells (in bounds within the safe-zone margin; free of obstacles, food, mines, portals, every snake body, the cell any snake is about to enter this tick (`singularity_next_heads`), and every entity/hazard tile set) and a bounds-only check for cells the cloud already occupies — so the cloud can never drift onto or under a snake.
+- **Billow:** if the drift is blocked, the cloud instead billows onto up to `SMOG_PUFF_CELLS` (2) random fair frontier cells (`smog_puffs += 1`, "The smog billows! (+N)"), capped at `width*height/SMOG_MAX_DIVISOR` (1/8 of the board).
+- **Dispersal:** at tick 200 of every 250-tick cycle the whole cloud disperses — removed from both `smog_cells` and `obstacles` (`smog_dispersals += 1`, "The smog disperses!"). On the next step tick with an empty cloud, `smog_step` reseeds a fresh bank at a fair anchor ("A fresh smog bank rolls in! (+N)").
+- **Venting:** eating food calls `smog_vent_at(final_head)`, clearing every cloud cell within Manhattan radius `SMOG_VENT_RADIUS` (2) of the eaten cell (`smog_vents += N`, "Ventilated N smog!").
+- **Weather:** pinned to `Weather::Clear` every tick (and the ambient weather re-roll is skipped) so the cloud is always visible.
+- **Autopilot:** because the smog lives in `obstacles`, the A* search and the verified-safe `is_safe_final_p` checks treat it as a hard obstacle, so the bot re-plans around the drifting cloud each tick and survives natively.
+- **Status bar:** `Smog: <count> | Drifts: <count> | Puffs: <count> | Vents: <count> | Dispersals: <count>` (`smog_str`).
+- **Persistence:** `smog_cells`, `smog_drifts`, `smog_puffs`, `smog_vents`, and `smog_dispersals` are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
+- **Tests:** see [tests/test_smog_mode.rs](../../tests/test_smog_mode.rs) and the save/load unit test `test_save_and_load_smog_mode` in `src/game/tests.rs`.

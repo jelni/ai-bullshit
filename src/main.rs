@@ -931,6 +931,10 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
                 game.reset();
             },
             146 => {
+                game.mode = game::GameMode::Smog;
+                game.reset();
+            },
+            147 => {
                 game.previous_state = Some(GameState::Menu);
                 game.state = GameState::ConfirmQuit;
             },
@@ -944,7 +948,7 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
             }
         },
         KeyCode::Down | KeyCode::Char('s' | 'S') => {
-            if game.menu_selection < 146 {
+            if game.menu_selection < 147 {
                 game.menu_selection += 1;
             } else {
                 game.menu_selection = 139;

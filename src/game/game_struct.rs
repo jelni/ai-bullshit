@@ -246,6 +246,11 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub smog_cells: HashSet<Point>,
+    pub smog_drifts: u32,
+    pub smog_puffs: u32,
+    pub smog_vents: u32,
+    pub smog_dispersals: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -897,6 +902,11 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            smog_cells: HashSet::new(),
+            smog_drifts: 0,
+            smog_puffs: 0,
+            smog_vents: 0,
+            smog_dispersals: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1271,6 +1281,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            smog_cells: self.smog_cells.clone(),
+            smog_drifts: self.smog_drifts,
+            smog_puffs: self.smog_puffs,
+            smog_vents: self.smog_vents,
+            smog_dispersals: self.smog_dispersals,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -1612,6 +1627,11 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.smog_cells = state.smog_cells;
+                self.smog_drifts = state.smog_drifts;
+                self.smog_puffs = state.smog_puffs;
+                self.smog_vents = state.smog_vents;
+                self.smog_dispersals = state.smog_dispersals;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -2337,6 +2357,7 @@ impl Game {
         self.rubble_tiles.remove(&p);
         self.seismic_rubble.remove(&p);
         self.blight_tiles.remove(&p);
+        self.smog_cells.remove(&p);
     }
     fn manage_meteors(&mut self) {
         let asteroids = self.mode == GameMode::Asteroids;
@@ -9007,6 +9028,288 @@ impl Game {
             self.blight_spread();
         }
     }
+    const fn smog_cap(&self) -> usize {
+        (self.width as usize * self.height as usize) / Self::SMOG_MAX_DIVISOR
+    }
+    fn smog_seed_size(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 100).clamp(6, 12)
+    }
+    fn smog_cell_fair(&self, p: Point, next_heads: &[Point]) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.xp_gems.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || self.smog_cells.contains(&p)
+            || self.snow_tiles.contains(&p)
+            || self.sand_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.rubble_tiles.contains(&p)
+            || self.ice_tiles.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.tramp_pads.contains(&p)
+            || self.phase_gates.contains(&p)
+            || self.spike_tiles.contains_key(&p)
+            || self.thorn_tiles.contains(&p)
+        {
+            return false;
+        }
+        true
+    }
+    fn smog_drift_cell_fair(&self, p: Point, next_heads: &[Point], current: &[Point]) -> bool {
+        if current.contains(&p) {
+            let margin = self.safe_zone_margin;
+            return p.x > margin
+                && p.x < self.width - 1 - margin
+                && p.y > margin
+                && p.y < self.height - 1 - margin;
+        }
+        self.smog_cell_fair(p, next_heads)
+    }
+    fn smog_add(&mut self, p: Point) {
+        if self.smog_cells.insert(p) {
+            self.obstacles.insert(p);
+        }
+    }
+    fn smog_remove(&mut self, p: Point) -> bool {
+        if self.smog_cells.remove(&p) {
+            self.obstacles.remove(&p);
+            true
+        } else {
+            false
+        }
+    }
+    fn smog_random_fair_point(&mut self, next_heads: &[Point], min_dist: u16) -> Option<Point> {
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let margin = self.safe_zone_margin;
+        let min_x = 1 + margin;
+        let max_x = (self.width - 1).saturating_sub(margin).max(min_x + 1);
+        let min_y = 1 + margin;
+        let max_y = (self.height - 1).saturating_sub(margin).max(min_y + 1);
+        if min_x >= max_x || min_y >= max_y {
+            return None;
+        }
+        for _ in 0..100 {
+            let x = self.rng.gen_range(min_x..max_x);
+            let y = self.rng.gen_range(min_y..max_y);
+            let p = Point { x, y };
+            if self.smog_cell_fair(p, next_heads)
+                && p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) >= min_dist
+            {
+                return Some(p);
+            }
+        }
+        let mut empty = Vec::new();
+        for y_ in min_y..max_y {
+            for x_ in min_x..max_x {
+                let p_ = Point { x: x_, y: y_ };
+                if self.smog_cell_fair(p_, next_heads)
+                    && p_.x.abs_diff(spawn_x).saturating_add(p_.y.abs_diff(spawn_y)) >= min_dist
+                {
+                    empty.push(p_);
+                }
+            }
+        }
+        if !empty.is_empty() {
+            let idx = self.rng.gen_range(0..empty.len());
+            return Some(empty[idx]);
+        }
+        None
+    }
+    fn smog_seed_blob(&mut self, min_dist: u16) -> usize {
+        let cap = self.smog_cap();
+        let next_heads = self.singularity_next_heads();
+        let Some(anchor) = self.smog_random_fair_point(&next_heads, min_dist) else {
+            return 0;
+        };
+        self.smog_add(anchor);
+        let target = self.smog_seed_size().min(cap);
+        let dirs = [
+            Direction::Up,
+            Direction::Down,
+            Direction::Left,
+            Direction::Right,
+        ];
+        let mut frontier = vec![anchor];
+        let mut added = 1usize;
+        for _ in 0..target.saturating_mul(4) {
+            if added >= target || frontier.is_empty() {
+                break;
+            }
+            let base = frontier[self.rng.gen_range(0..frontier.len())];
+            let dir = dirs[self.rng.gen_range(0..dirs.len())];
+            let np = Self::calculate_next_head_dir(base, dir);
+            if self.smog_cell_fair(np, &next_heads) {
+                self.smog_add(np);
+                frontier.push(np);
+                added += 1;
+            }
+        }
+        added
+    }
+    fn spawn_smog_cloud(&mut self) {
+        self.smog_cells.clear();
+        self.smog_drifts = 0;
+        self.smog_puffs = 0;
+        self.smog_vents = 0;
+        self.smog_dispersals = 0;
+        self.smog_seed_blob(5);
+    }
+    fn smog_step(&mut self) {
+        let cap = self.smog_cap();
+        let next_heads = self.singularity_next_heads();
+        let dirs = [
+            Direction::Up,
+            Direction::Down,
+            Direction::Left,
+            Direction::Right,
+        ];
+        let cells: Vec<Point> = self.smog_cells.iter().copied().collect();
+        if cells.is_empty() {
+            let added = self.smog_seed_blob(4);
+            if added > 0 {
+                self.smog_puffs += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("A fresh smog bank rolls in! (+{added})"),
+                    crate::color::Color::DarkGreen,
+                );
+            }
+            return;
+        }
+        let dir = dirs[self.rng.gen_range(0..dirs.len())];
+        let shifted: Vec<Point> = cells
+            .iter()
+            .map(|p| Self::calculate_next_head_dir(*p, dir))
+            .collect();
+        if shifted
+            .iter()
+            .all(|p| self.smog_drift_cell_fair(*p, &next_heads, &cells))
+        {
+            for p in &cells {
+                self.smog_remove(*p);
+            }
+            for p in &shifted {
+                self.smog_add(*p);
+            }
+            self.smog_drifts += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The smog drifts!".to_string(),
+                crate::color::Color::DarkGreen,
+            );
+            return;
+        }
+        let mut added = 0u32;
+        let mut frontier: Vec<Point> = Vec::new();
+        for p in &cells {
+            for d in &dirs {
+                frontier.push(Self::calculate_next_head_dir(*p, *d));
+            }
+        }
+        for _ in 0..Self::SMOG_PUFF_CELLS {
+            if self.smog_cells.len() >= cap || frontier.is_empty() {
+                break;
+            }
+            let base = frontier[self.rng.gen_range(0..frontier.len())];
+            let dir = dirs[self.rng.gen_range(0..dirs.len())];
+            let np = Self::calculate_next_head_dir(base, dir);
+            if self.smog_cell_fair(np, &next_heads) {
+                self.smog_add(np);
+                frontier.push(np);
+                added += 1;
+            }
+        }
+        if added > 0 {
+            self.smog_puffs += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The smog billows! (+{added})"),
+                crate::color::Color::DarkGreen,
+            );
+        }
+    }
+    fn smog_vent_at(&mut self, center: Point) {
+        let mut vented = 0u32;
+        let cells: Vec<Point> = self.smog_cells.iter().copied().collect();
+        for p in cells {
+            if p.x.abs_diff(center.x).saturating_add(p.y.abs_diff(center.y)) <= Self::SMOG_VENT_RADIUS
+                && self.smog_remove(p)
+            {
+                vented += 1;
+            }
+        }
+        if vented > 0 {
+            self.smog_vents += vented;
+            self.spawn_floating_text(
+                f32::from(center.x),
+                f32::from(center.y),
+                format!("Ventilated {vented} smog!"),
+                crate::color::Color::Green,
+            );
+        }
+    }
+    fn manage_smog(&mut self) {
+        if self.mode != GameMode::Smog {
+            return;
+        }
+        self.weather = Weather::Clear;
+        self.smog_cells.retain(|p| self.obstacles.contains(p));
+        if self.tick_counter == 200 && !self.smog_cells.is_empty() {
+            let cells: Vec<Point> = self.smog_cells.drain().collect();
+            for p in cells {
+                self.obstacles.remove(&p);
+            }
+            self.smog_dispersals += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The smog disperses!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.tick_counter.is_multiple_of(Self::SMOG_PERIOD) {
+            self.smog_step();
+        }
+    }
     fn spawn_phase_gates(&mut self) {
         self.phase_gates.clear();
         self.phase_solid = true;
@@ -13757,7 +14060,8 @@ impl Game {
             | GameMode::Induction
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
-            | GameMode::OneWay => {
+            | GameMode::OneWay
+            | GameMode::Smog => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -13883,6 +14187,7 @@ impl Game {
             || self.mode == GameMode::Trampoline
             || self.mode == GameMode::Dipole
             || self.mode == GameMode::Blight
+            || self.mode == GameMode::Smog
             || self.mode == GameMode::Crumble
             || self.mode == GameMode::Polarity
             || self.mode == GameMode::Blink
@@ -13997,6 +14302,7 @@ impl Game {
         || self.mode == GameMode::Trampoline
         || self.mode == GameMode::Dipole
         || self.mode == GameMode::Blight
+        || self.mode == GameMode::Smog
         || self.mode == GameMode::Crumble
         || self.mode == GameMode::Polarity
         || self.mode == GameMode::Blink
@@ -14199,6 +14505,11 @@ impl Game {
         self.blight_tiles.clear();
         self.blight_spreads = 0;
         self.blight_clears = 0;
+        self.smog_cells.clear();
+        self.smog_drifts = 0;
+        self.smog_puffs = 0;
+        self.smog_vents = 0;
+        self.smog_dispersals = 0;
         self.fault_tiles.clear();
         self.fault_pits.clear();
         self.fault_waves = 0;
@@ -14935,6 +15246,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Smog {
+            self.spawn_smog_cloud();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -15223,6 +15537,9 @@ impl Game {
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Blight {
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Smog {
             self.weather = Weather::Clear;
         }
         self.lightning_column = None;
@@ -15682,7 +15999,8 @@ impl Game {
             | GameMode::Induction
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
-            | GameMode::OneWay => {
+            | GameMode::OneWay
+            | GameMode::Smog => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -16401,6 +16719,11 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.smog_cells = state.smog_cells;
+            self.smog_drifts = state.smog_drifts;
+            self.smog_puffs = state.smog_puffs;
+            self.smog_vents = state.smog_vents;
+            self.smog_dispersals = state.smog_dispersals;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -16715,6 +17038,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            smog_cells: self.smog_cells.clone(),
+            smog_drifts: self.smog_drifts,
+            smog_puffs: self.smog_puffs,
+            smog_vents: self.smog_vents,
+            smog_dispersals: self.smog_dispersals,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -19703,6 +20031,7 @@ impl Game {
             && self.mode != GameMode::Sinkhole
             && self.mode != GameMode::Blight
             && self.mode != GameMode::OneWay
+            && self.mode != GameMode::Smog
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -22142,6 +22471,7 @@ impl Game {
             || self.mode == GameMode::Trampoline
             || self.mode == GameMode::Dipole
             || self.mode == GameMode::Blight
+            || self.mode == GameMode::Smog
             || self.mode == GameMode::Crumble
             || self.mode == GameMode::Polarity
             || self.mode == GameMode::Blink
@@ -22560,6 +22890,7 @@ impl Game {
         self.manage_maelstrom_swirl();
         self.manage_event_horizon_surge();
         self.manage_blight();
+        self.manage_smog();
         // Keep the blaze/obstacle mirror exact even if something else cleared obstacles mid-tick
         if self.mode == GameMode::Firestorm {
             self.blaze_tiles.retain(|p, _| self.obstacles.contains(p));
@@ -23985,6 +24316,9 @@ if self.mode == GameMode::Steamroller {
         if self.mode == GameMode::Blight {
             // Eating food cleanses the blight around the eaten cell
             self.blight_cleanse_at(final_head);
+        }
+        if self.mode == GameMode::Smog {
+            self.smog_vent_at(final_head);
         }
         if self.mode == GameMode::Conveyor && !self.belt_tiles.is_empty() {
             // Eating food greases the belts: one random belt rotates 90 degrees
@@ -26952,6 +27286,14 @@ if self.mode == GameMode::Sludge {
     pub const BLIGHT_PATCH_SIZE: usize = 3;
     /// Blight may never cover more than one fifth of the board (20%)
     pub const BLIGHT_MAX_DIVISOR: usize = 5;
+    /// Ticks between scheduled smog drift/billow events in Smog mode
+    pub const SMOG_PERIOD: u32 = 6;
+    /// Smog cells added per billow when a drift is blocked in Smog mode
+    pub const SMOG_PUFF_CELLS: usize = 2;
+    /// Smog may never cover more than one eighth of the board (~12%)
+    pub const SMOG_MAX_DIVISOR: usize = 8;
+    /// Manhattan radius around the eaten food cell that venting clears in Smog mode
+    pub const SMOG_VENT_RADIUS: u16 = 2;
     pub const RIVAL_HEAD_HORIZON: u16 = 8;
 
     /// Maps each cell to a bitmask of arrival steps (`1..=RIVAL_HEAD_HORIZON`)
