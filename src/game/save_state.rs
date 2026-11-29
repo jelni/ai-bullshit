@@ -366,6 +366,18 @@ pub struct SaveState {
     #[serde(default)]
     pub pendulum_oiled: u32,
     #[serde(default)]
+    pub plate_tiles: HashSet<Point>,
+    #[serde(default, with = "super::map_as_pairs")]
+    pub armed_plates: std::collections::HashMap<Point, u32>,
+    #[serde(default)]
+    pub plate_arms: u32,
+    #[serde(default)]
+    pub plate_strikes: u32,
+    #[serde(default)]
+    pub plate_shuffles: u32,
+    #[serde(default)]
+    pub plate_disarms: u32,
+    #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]
     pub flux_shuffles: u32,

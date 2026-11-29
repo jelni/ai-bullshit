@@ -747,6 +747,7 @@ fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "Pendulum Mode",
         "Clockwork Mode",
         "Vault Mode",
+        "Pressure Plates",
         "Quit",
     ];
     for (i, item) in menu_items.iter().enumerate() {
@@ -3342,6 +3343,43 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Draw pressure plates and their telegraphed cross strikes (Pressure Plates mode)
+    if game.mode == crate::game::GameMode::PressurePlates {
+        stdout.queue(SetForegroundColor(Color::Red))?;
+        for plate in game.armed_plates.keys() {
+            for x in 0..game.width {
+                if x.abs_diff(plate.x) == 1 {
+                    continue; // the plate's own neighborhood is never struck
+                }
+                if is_visible(x, plate.y) {
+                    stdout.queue(cursor::MoveTo(x, plate.y))?;
+                    write!(stdout, "-")?;
+                }
+            }
+            for y in 0..game.height {
+                if y.abs_diff(plate.y) == 1 {
+                    continue; // the plate's own neighborhood is never struck
+                }
+                if is_visible(plate.x, y) {
+                    stdout.queue(cursor::MoveTo(plate.x, y))?;
+                    write!(stdout, "|")?;
+                }
+            }
+        }
+        for plate in &game.plate_tiles {
+            if is_visible(plate.x, plate.y) {
+                stdout.queue(cursor::MoveTo(plate.x, plate.y))?;
+                if game.armed_plates.contains_key(plate) {
+                    stdout.queue(SetForegroundColor(Color::Red))?;
+                    write!(stdout, "!")?;
+                } else {
+                    stdout.queue(SetForegroundColor(Color::DarkYellow))?;
+                    write!(stdout, "=")?;
+                }
+            }
+        }
+    }
+
     // Draw shockwave epicenter and rings (Shockwave mode)
     if game.mode == crate::game::GameMode::Shockwave {
         for (center, radius) in &game.shock_waves {
@@ -4778,6 +4816,18 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         String::new()
     };
+    let plate_str = if game.mode == crate::game::GameMode::PressurePlates {
+        format!(
+            " | Plates: {} | Armed: {} | Strikes: {} | Shuffles: {} | Disarms: {}",
+            game.plate_tiles.len(),
+            game.armed_plates.len(),
+            game.plate_strikes,
+            game.plate_shuffles,
+            game.plate_disarms
+        )
+    } else {
+        String::new()
+    };
     let geyser_str = if game.mode == crate::game::GameMode::Geyser {
         format!(
             " | Jets: {} | Eruptions: {}",
@@ -5094,7 +5144,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     write!(
         stdout,
 
-"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{clockwork_str}{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{frost_str}{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{frost_str}{beacon_str}{pendulum_str}{vault_str}"
+"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{clockwork_str}{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{frost_str}{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{frost_str}{beacon_str}{pendulum_str}{vault_str}{plate_str}"
     )?;
 
     if !game.bosses.is_empty() {

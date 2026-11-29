@@ -711,6 +711,63 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw pressure plates and their telegraphed cross strikes (Pressure Plates mode)
+    if game.mode == crate::game::GameMode::PressurePlates {
+        ctx.set_fill_style_str("#FF0000");
+        for plate in game.armed_plates.keys() {
+            for x in 0..game.width {
+                if x.abs_diff(plate.x) == 1 {
+                    continue; // the plate's own neighborhood is never struck
+                }
+                if x < game.width
+                    && plate.y < game.height
+                    && is_visible(f64::from(x), f64::from(plate.y))
+                {
+                    ctx.fill_rect(
+                        f64::from(x) * cell_size,
+                        f64::from(plate.y) * cell_size,
+                        cell_size,
+                        cell_size,
+                    );
+                }
+            }
+            for y in 0..game.height {
+                if y.abs_diff(plate.y) == 1 {
+                    continue; // the plate's own neighborhood is never struck
+                }
+                if plate.x < game.width
+                    && y < game.height
+                    && is_visible(f64::from(plate.x), f64::from(y))
+                {
+                    ctx.fill_rect(
+                        f64::from(plate.x) * cell_size,
+                        f64::from(y) * cell_size,
+                        cell_size,
+                        cell_size,
+                    );
+                }
+            }
+        }
+        for plate in &game.plate_tiles {
+            if plate.x < game.width
+                && plate.y < game.height
+                && is_visible(f64::from(plate.x), f64::from(plate.y))
+            {
+                ctx.set_fill_style_str(if game.armed_plates.contains_key(plate) {
+                    "#FF0000"
+                } else {
+                    "#B8860B"
+                });
+                ctx.fill_rect(
+                    f64::from(plate.x) * cell_size,
+                    f64::from(plate.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw flux coils (Flux mode): magenta while attracting, cyan while repelling
     if game.mode == crate::game::GameMode::Flux {
         ctx.set_fill_style_str(if game.flux_attract {

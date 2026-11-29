@@ -357,6 +357,12 @@ pub struct Game {
     pub frost_ring: u16,
     pub frost_creeps: u32,
     pub frost_thaws: u32,
+    pub plate_tiles: HashSet<Point>,
+    pub armed_plates: std::collections::HashMap<Point, u32>,
+    pub plate_arms: u32,
+    pub plate_strikes: u32,
+    pub plate_shuffles: u32,
+    pub plate_disarms: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1112,6 +1118,12 @@ impl Game {
             frost_ring: 0,
             frost_creeps: 0,
             frost_thaws: 0,
+            plate_tiles: HashSet::new(),
+            armed_plates: std::collections::HashMap::new(),
+            plate_arms: 0,
+            plate_strikes: 0,
+            plate_shuffles: 0,
+            plate_disarms: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1590,6 +1602,12 @@ impl Game {
             saw_shifts: self.saw_shifts,
             saw_oils: self.saw_oils,
             saw_pause: self.saw_pause,
+            plate_tiles: self.plate_tiles.clone(),
+            armed_plates: self.armed_plates.clone(),
+            plate_arms: self.plate_arms,
+            plate_strikes: self.plate_strikes,
+            plate_shuffles: self.plate_shuffles,
+            plate_disarms: self.plate_disarms,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2035,6 +2053,12 @@ impl Game {
                 self.saw_shifts = state.saw_shifts;
                 self.saw_oils = state.saw_oils;
                 self.saw_pause = state.saw_pause;
+                self.plate_tiles = state.plate_tiles;
+                self.armed_plates = state.armed_plates;
+                self.plate_arms = state.plate_arms;
+                self.plate_strikes = state.plate_strikes;
+                self.plate_shuffles = state.plate_shuffles;
+                self.plate_disarms = state.plate_disarms;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12117,6 +12141,277 @@ impl Game {
             }
         }
     }
+    fn plate_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 60).clamp(4, 8)
+    }
+    // The strike of an armed plate is a cross: its whole row and column,
+    // except the four orthogonally adjacent cells. The plate's own
+    // neighborhood always stays safe, so a snake standing on the plate can
+    // always step off it without entering the telegraphed strike.
+    fn plate_strike_cell(plate: Point, p: Point) -> bool {
+        if p.x != plate.x && p.y != plate.y {
+            return false;
+        }
+        p == plate || p.x.abs_diff(plate.x).saturating_add(p.y.abs_diff(plate.y)) > 1
+    }
+    fn plate_strike_cells(&self, plate: Point) -> Vec<Point> {
+        let mut cells = Vec::with_capacity(usize::from(self.width) + usize::from(self.height));
+        for x in 0..self.width {
+            let p = Point { x, y: plate.y };
+            if Self::plate_strike_cell(plate, p) {
+                cells.push(p);
+            }
+        }
+        for y in 0..self.height {
+            let p = Point { x: plate.x, y };
+            if Self::plate_strike_cell(plate, p) {
+                cells.push(p);
+            }
+        }
+        cells
+    }
+    // A cell is threatened while any armed plate's cross covers it; the
+    // autopilot must never plan onto a telegraphed strike.
+    fn plate_threatens(&self, p: Point) -> bool {
+        if self.mode != GameMode::PressurePlates {
+            return false;
+        }
+        self.armed_plates
+            .keys()
+            .any(|plate| Self::plate_strike_cell(*plate, p))
+    }
+    fn spawn_plates(&mut self) {
+        self.plate_tiles.clear();
+        self.armed_plates.clear();
+        self.plate_arms = 0;
+        self.plate_strikes = 0;
+        self.plate_shuffles = 0;
+        self.plate_disarms = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        for _ in 0..self.plate_count() {
+            // Fairness: a plate never spawns on a snake, on an entity or
+            // hazard, on another plate, or within 5 cells of the spawn point.
+            let avoid_plate = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.boulders.iter().any(|b| b.position == *p)
+                    || self.comets.iter().any(|c| c.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.belt_tiles.contains_key(p)
+                    || self.tramp_pads.contains(p)
+                    || self.pinball_bumpers.contains(p)
+                    || self.flux_coils.contains(p)
+                    || self.oneway_signs.contains_key(p)
+                    || self.plate_tiles.contains(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_plate,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.plate_tiles.insert(p);
+            }
+        }
+    }
+    fn manage_plates(&mut self) {
+        if self.mode != GameMode::PressurePlates {
+            return;
+        }
+        // The skies stay clear in Pressure Plates so the plates and their
+        // telegraphed strikes are always visible
+        self.weather = Weather::Clear;
+        // Plates under fresh obstacles are scrapped (and disarmed)
+        let scrapped: Vec<Point> = self
+            .plate_tiles
+            .iter()
+            .copied()
+            .filter(|p| self.obstacles.contains(p))
+            .collect();
+        for p in scrapped {
+            self.plate_tiles.remove(&p);
+            self.armed_plates.remove(&p);
+        }
+        // Arming: a snake whose head stands on an unarmed plate arms it.
+        // Fairness: the cross strike must never cover the cell any snake is
+        // about to enter this tick; if it does, the plate jams and stays inert.
+        let heads: Vec<Point> = std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect();
+        for head in heads {
+            if !self.plate_tiles.contains(&head) || self.armed_plates.contains_key(&head) {
+                continue;
+            }
+            let next_heads = self.singularity_next_heads();
+            let cross = self.plate_strike_cells(head);
+            if cross.iter().any(|c| next_heads.contains(c)) {
+                continue;
+            }
+            self.armed_plates.insert(head, Self::PLATE_DELAY);
+            self.plate_arms += 1;
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "Plate armed!".to_string(),
+                crate::color::Color::DarkYellow,
+            );
+        }
+        // Countdown: when it runs out the plate's cross strikes (head-only
+        // kill, invincibility protects — like the tsunami's swept line)
+        let mut firing: Vec<Point> = Vec::new();
+        for (plate, countdown) in &mut self.armed_plates {
+            *countdown = countdown.saturating_sub(1);
+            if *countdown == 0 {
+                firing.push(*plate);
+            }
+        }
+        for plate in firing {
+            self.armed_plates.remove(&plate);
+            self.plate_strikes += 1;
+            let cells = self.plate_strike_cells(plate);
+            self.spawn_floating_text(
+                f32::from(plate.x),
+                f32::from(plate.y),
+                "Plate strike!".to_string(),
+                crate::color::Color::Red,
+            );
+            if self.is_invincible_active() {
+                continue;
+            }
+            if cells.contains(&self.snake.head()) {
+                let head = self.snake.head();
+                self.spawn_particles(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    30,
+                    crate::color::Color::Red,
+                    '!',
+                );
+                self.handle_death("Struck by a plate trap!");
+                return;
+            }
+            if self
+                .player2
+                .as_ref()
+                .is_some_and(|p2| cells.contains(&p2.head()))
+            {
+                self.player2 = None;
+            }
+            let mut i = 0;
+            while i < self.bots.len() {
+                if cells.contains(&self.bots[i].head()) {
+                    let pos = self.bots[i].head();
+                    self.spawn_particles(
+                        f32::from(pos.x),
+                        f32::from(pos.y),
+                        30,
+                        crate::color::Color::Red,
+                        '!',
+                    );
+                    self.bots.remove(i);
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        // Scheduled shuffle: every PLATE_PERIOD-th tick the whole layout
+        // rearranges and every plate relocates to a fresh fair cell; the
+        // mechanism resets (all armed plates disarm). Fairness: a relocated
+        // plate never lands on a snake, on the cell any snake is about to
+        // enter, on any entity or hazard, or within 4 cells of any snake head.
+        if self.tick_counter.is_multiple_of(Self::PLATE_PERIOD) {
+            let count = self.plate_count();
+            let next_heads = self.singularity_next_heads();
+            let heads: Vec<Point> = std::iter::once(self.snake.head())
+                .chain(self.player2.as_ref().map(Snake::head))
+                .chain(self.bots.iter().map(Snake::head))
+                .collect();
+            let old_plates = std::mem::take(&mut self.plate_tiles);
+            self.armed_plates.clear();
+            let avoid_plate = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.boulders.iter().any(|b| b.position == *p)
+                    || self.comets.iter().any(|c| c.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || old_plates.contains(p)
+                    || self.fire_tiles.contains(p)
+                    || self.acid_puddles.contains(p)
+                    || self.puddle_tiles.contains(p)
+                    || self.lava_tiles.contains(p)
+                    || self.inferno_tiles.contains(p)
+                    || self.blaze_tiles.contains_key(p)
+                    || self.seismic_rubble.contains(p)
+                    || heads
+                        .iter()
+                        .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < 4)
+            };
+            let mut placed = 0usize;
+            for _ in 0..count {
+                if let Some(p) = Self::get_random_empty_point(
+                    self.width,
+                    self.height,
+                    &self.snake,
+                    avoid_plate,
+                    &mut self.rng,
+                    self.safe_zone_margin,
+                ) {
+                    self.plate_tiles.insert(p);
+                    placed += 1;
+                }
+            }
+            if placed > 0 {
+                self.plate_shuffles += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The plates rearrange! ({placed})"),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+        }
+    }
     fn decay_seed_count(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 100).clamp(2, 6)
     }
@@ -18352,7 +18647,8 @@ impl Game {
             | GameMode::Permafrost | GameMode::Clockwork
             | GameMode::Beacon
             | GameMode::Permafrost
-            | GameMode::Vault => {
+            | GameMode::Vault
+            | GameMode::PressurePlates => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -18524,7 +18820,7 @@ impl Game {
             || self.mode == GameMode::Clockwork
             || self.mode == GameMode::Hive
             || self.mode == GameMode::Sawmill
-            || self.mode == GameMode::Vault
+            || self.mode == GameMode::PressurePlates
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -18661,7 +18957,7 @@ impl Game {
         || self.mode == GameMode::Hive
         || self.mode == GameMode::Sawmill
         || self.mode == GameMode::Beacon
-        || self.mode == GameMode::Vault
+        || self.mode == GameMode::PressurePlates
         {
             &self.snake
         } else {
@@ -18901,6 +19197,12 @@ impl Game {
         self.saw_shifts = 0;
         self.saw_oils = 0;
         self.saw_pause = 0;
+        self.plate_tiles.clear();
+        self.armed_plates.clear();
+        self.plate_arms = 0;
+        self.plate_strikes = 0;
+        self.plate_shuffles = 0;
+        self.plate_disarms = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -19741,6 +20043,9 @@ impl Game {
         if self.mode == GameMode::Sawmill {
             self.spawn_saws();
         }
+        if self.mode == GameMode::PressurePlates {
+            self.spawn_plates();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -20075,6 +20380,10 @@ impl Game {
         }
         if self.mode == GameMode::Sawmill {
             // The skies stay clear in the Sawmill so the blades are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::PressurePlates {
+            // The skies stay clear in Pressure Plates so the plates are always visible
             self.weather = Weather::Clear;
         }
 
@@ -20578,7 +20887,8 @@ impl Game {
             | GameMode::Permafrost | GameMode::Clockwork
             | GameMode::Beacon
             | GameMode::Permafrost
-            | GameMode::Vault => {
+            | GameMode::Vault
+            | GameMode::PressurePlates => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -21416,6 +21726,12 @@ impl Game {
             self.saw_shifts = state.saw_shifts;
             self.saw_oils = state.saw_oils;
             self.saw_pause = state.saw_pause;
+            self.plate_tiles = state.plate_tiles;
+            self.armed_plates = state.armed_plates;
+            self.plate_arms = state.plate_arms;
+            self.plate_strikes = state.plate_strikes;
+            self.plate_shuffles = state.plate_shuffles;
+            self.plate_disarms = state.plate_disarms;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -21834,6 +22150,12 @@ impl Game {
             saw_shifts: self.saw_shifts,
             saw_oils: self.saw_oils,
             saw_pause: self.saw_pause,
+            plate_tiles: self.plate_tiles.clone(),
+            armed_plates: self.armed_plates.clone(),
+            plate_arms: self.plate_arms,
+            plate_strikes: self.plate_strikes,
+            plate_shuffles: self.plate_shuffles,
+            plate_disarms: self.plate_disarms,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -24890,7 +25212,7 @@ impl Game {
             && self.mode != GameMode::Hive
             && self.mode != GameMode::Sawmill
             && self.mode != GameMode::Beacon
-            && self.mode != GameMode::Vault
+            && self.mode != GameMode::PressurePlates
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -25905,6 +26227,7 @@ impl Game {
         self.manage_portcullis();
         self.manage_clockwork();
         self.manage_saws();
+        self.manage_plates();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -27488,7 +27811,7 @@ impl Game {
             || self.mode == GameMode::Clockwork
             || self.mode == GameMode::Hive
             || self.mode == GameMode::Sawmill
-            || self.mode == GameMode::Vault
+            || self.mode == GameMode::PressurePlates
             {
                 self.handle_death("You Died!");
             } else {
@@ -29284,6 +29607,19 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::PressurePlates && !self.armed_plates.is_empty() {
+            // Eating food disarms one random armed plate
+            let keys: Vec<Point> = self.armed_plates.keys().copied().collect();
+            let key = keys[self.rng.gen_range(0..keys.len())];
+            self.armed_plates.remove(&key);
+            self.plate_disarms += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Disarmed a plate!".to_string(),
+                crate::color::Color::Green,
+            );
+        }
         if self.mode == GameMode::Induction {
             // Eating food shields the snakes: no magnet tugs for a while
             self.induction_shield = Self::INDUCTION_SHIELD_TICKS;
@@ -29890,7 +30226,7 @@ if self.mode == GameMode::Sludge {
                 || self.saw_blades.iter().any(|s| s.position == *p)
                 || self.pendulums.iter().any(|pd| pd.pivot == *p)
                 || pendulum_blades.contains(p)
-                || self.vault_keys.contains(p)
+                || self.plate_tiles.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -31573,6 +31909,9 @@ if self.mode == GameMode::Sludge {
             if self.tsunami_threatens(final_p) {
                 return false;
             }
+            if self.plate_threatens(final_p) {
+                return false;
+            }
             if steps == 1 {
                 let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
                 if checking_player == 1 {
@@ -32541,6 +32880,8 @@ if self.mode == GameMode::Sludge {
     pub const SAW_PERIOD: u32 = 24;
     /// Ticks the saw blades stay oiled (stationary) after food is eaten in Sawmill mode
     pub const SAW_PAUSE_TICKS: u32 = 8;
+    pub const PLATE_PERIOD: u32 = 24;
+    pub const PLATE_DELAY: u32 = 8;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
