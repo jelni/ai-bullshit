@@ -205,6 +205,16 @@ pub struct SaveState {
     #[serde(default)]
     pub oneway_flips: u32,
     #[serde(default)]
+    pub hive_bees: Vec<Point>,
+    #[serde(default)]
+    pub hive_moves: u32,
+    #[serde(default)]
+    pub hive_swarms: u32,
+    #[serde(default)]
+    pub hive_smokes: u32,
+    #[serde(default)]
+    pub hive_smoke: u32,
+    #[serde(default)]
     pub searchlight: Option<Point>,
     #[serde(default = "default_gale_dir")]
     pub searchlight_dir: Direction,

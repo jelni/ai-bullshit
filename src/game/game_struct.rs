@@ -246,6 +246,11 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub hive_bees: Vec<Point>,
+    pub hive_moves: u32,
+    pub hive_swarms: u32,
+    pub hive_smokes: u32,
+    pub hive_smoke: u32,
     pub searchlight: Option<Point>,
     pub searchlight_dir: Direction,
     pub searchlight_dazzle: u32,
@@ -961,6 +966,11 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            hive_bees: Vec::new(),
+            hive_moves: 0,
+            hive_swarms: 0,
+            hive_smokes: 0,
+            hive_smoke: 0,
             searchlight: None,
             searchlight_dir: Direction::Right,
             searchlight_dazzle: 0,
@@ -1399,6 +1409,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            hive_bees: self.hive_bees.clone(),
+            hive_moves: self.hive_moves,
+            hive_swarms: self.hive_swarms,
+            hive_smokes: self.hive_smokes,
+            hive_smoke: self.hive_smoke,
             searchlight: self.searchlight,
             searchlight_dir: self.searchlight_dir,
             searchlight_dazzle: self.searchlight_dazzle,
@@ -1804,6 +1819,11 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.hive_bees = state.hive_bees;
+                self.hive_moves = state.hive_moves;
+                self.hive_swarms = state.hive_swarms;
+                self.hive_smokes = state.hive_smokes;
+                self.hive_smoke = state.hive_smoke;
                 self.searchlight = state.searchlight;
                 self.searchlight_dir = state.searchlight_dir;
                 self.searchlight_dazzle = state.searchlight_dazzle;
@@ -8849,6 +8869,264 @@ impl Game {
                 "The drawbridge creaks shut!"
             };
             self.toggle_drawbridge(head, label, crate::color::Color::White);
+        }
+    }
+    fn hive_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(3, 6)
+    }
+    fn hive_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 40).clamp(6, 12)
+    }
+    // A cell is fair for a bee to fly onto only if it is in bounds within the
+    // safe-zone margin and free of snakes (bodies and the cells they are about
+    // to enter), obstacles, and every entity or hazard — so a stalk or a spawn
+    // can never land directly on a kill.
+    fn hive_cell_free(&self, p: Point) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.black_hole == Some(p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || self.singularity_next_heads().contains(&p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.xp_gems.contains(&p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.tornado == Some(p)
+        {
+            return false;
+        }
+        true
+    }
+    fn hive_nearest_head(&self, from: Point) -> Point {
+        let mut best = self.snake.head();
+        let mut best_d = u16::MAX;
+        let mut snakes: Vec<&Snake> = vec![&self.snake];
+        if let Some(p2) = &self.player2 {
+            snakes.push(p2);
+        }
+        snakes.extend(self.bots.iter());
+        for s in snakes {
+            let h = s.head();
+            let d = from.x.abs_diff(h.x).saturating_add(from.y.abs_diff(h.y));
+            if d < best_d {
+                best_d = d;
+                best = h;
+            }
+        }
+        best
+    }
+    // One greedy stalk step from `from` toward the nearest snake head, accepted
+    // only when the destination closes the distance and is fair — never onto a
+    // snake, the cell any snake is about to enter, an entity or hazard, or
+    // another bee in `blocked_bees`; otherwise the bee holds still.
+    fn hive_stalk_step(&mut self, from: Point, blocked_bees: &[Point]) -> Option<Point> {
+        let target = self.hive_nearest_head(from);
+        let cur = (i32::from(target.x) - i32::from(from.x)).abs()
+            + (i32::from(target.y) - i32::from(from.y)).abs();
+        if cur == 0 {
+            return None;
+        }
+        let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
+        let mut options = Vec::new();
+        for &d in &dirs {
+            let np = Self::calculate_next_head_dir(from, d);
+            let nd = (i32::from(target.x) - i32::from(np.x)).abs()
+                + (i32::from(target.y) - i32::from(np.y)).abs();
+            if nd < cur && self.hive_cell_free(np) && !blocked_bees.contains(&np) {
+                options.push(np);
+            }
+        }
+        if options.is_empty() {
+            None
+        } else {
+            Some(options[self.rng.gen_range(0..options.len())])
+        }
+    }
+    // A bee is lethal on contact, and each bee can stalk at most one cell per
+    // HIVE_PERIOD ticks, so any cell within a bee's movement reach at the
+    // arrival step is a hard hazard for the autopilot.
+    fn hive_threatens(&self, p: Point, steps: u16) -> bool {
+        if self.mode != GameMode::Hive {
+            return false;
+        }
+        let reach = steps.div_ceil(u16::try_from(Self::HIVE_PERIOD).unwrap_or(u16::MAX));
+        self.hive_bees
+            .iter()
+            .any(|b| b.x.abs_diff(p.x).saturating_add(b.y.abs_diff(p.y)) <= reach)
+    }
+    fn spawn_hive_bees(&mut self) {
+        self.hive_bees.clear();
+        self.hive_moves = 0;
+        self.hive_swarms = 0;
+        self.hive_smokes = 0;
+        self.hive_smoke = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let next_heads = self.singularity_next_heads();
+        for _ in 0..self.hive_initial_count() {
+            // Fairness: a bee never spawns on a snake, on an entity or hazard,
+            // on another bee, or within 5 cells of the spawn point.
+            let avoid_bee = |p: &Point| {
+                let margin = self.safe_zone_margin;
+                (p.x <= margin
+                    || p.x >= self.width - 1 - margin
+                    || p.y <= margin
+                    || p.y >= self.height - 1 - margin)
+                    || self.obstacles.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| pu.location == *p)
+                    || self.mines.contains(p)
+                    || self.black_hole == Some(*p)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.tornado == Some(*p)
+                    || self.hive_bees.contains(p)
+                    || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_bee,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.hive_bees.push(p);
+            }
+        }
+    }
+    fn manage_hive(&mut self) {
+        if self.mode != GameMode::Hive {
+            return;
+        }
+        // The skies stay clear in the Hive so the bees are always visible
+        self.weather = Weather::Clear;
+        if self.hive_smoke > 0 {
+            self.hive_smoke -= 1;
+        }
+        // Scheduled stalk: every HIVE_PERIOD-th tick each bee creeps one cell
+        // toward the nearest snake head — unless smoke from eaten food keeps
+        // the hive docile. Fairness: a bee never lands on a snake, on the cell
+        // any snake is about to enter, on any entity or hazard, or on another
+        // bee, so a stalk can never directly kill.
+        if self.tick_counter.is_multiple_of(Self::HIVE_PERIOD) && self.hive_smoke == 0 {
+            let original: Vec<Point> = self.hive_bees.clone();
+            let mut placed: Vec<Point> = Vec::with_capacity(original.len());
+            let mut moved = 0u32;
+            for bee in &original {
+                let mut blocked_bees: Vec<Point> =
+                    original.iter().copied().filter(|b| b != bee).collect();
+                blocked_bees.extend(placed.iter().copied());
+                if let Some(dest) = self.hive_stalk_step(*bee, &blocked_bees) {
+                    moved += 1;
+                    placed.push(dest);
+                } else {
+                    placed.push(*bee);
+                }
+            }
+            self.hive_bees = placed;
+            self.hive_moves += moved;
+        }
+        // Scheduled swarm: every HIVE_SWARM_PERIOD-th tick the hive swells with
+        // up to 2 fresh bees (up to the cap), spawned on fair cells at least 4
+        // cells from any snake head — never on a snake, on the cell any snake
+        // is about to enter, on any entity or hazard, or on another bee.
+        if self.tick_counter.is_multiple_of(Self::HIVE_SWARM_PERIOD) {
+            let cap = self.hive_cap();
+            let heads: Vec<Point> = std::iter::once(self.snake.head())
+                .chain(self.player2.as_ref().map(Snake::head))
+                .chain(self.bots.iter().map(Snake::head))
+                .collect();
+            let room = cap.saturating_sub(self.hive_bees.len());
+            let next_heads = self.singularity_next_heads();
+            let mut spawned = 0usize;
+            for _ in 0..room.min(2) {
+                let avoid_bee = |p: &Point| {
+                    let margin = self.safe_zone_margin;
+                    (p.x <= margin
+                        || p.x >= self.width - 1 - margin
+                        || p.y <= margin
+                        || p.y >= self.height - 1 - margin)
+                        || self.obstacles.contains(p)
+                        || *p == self.food
+                        || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                        || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                        || self.power_up.as_ref().is_some_and(|pu| pu.location == *p)
+                        || self.mines.contains(p)
+                        || self.black_hole == Some(*p)
+                        || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                        || self.snake.body_map.contains_key(p)
+                        || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                        || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                        || next_heads.contains(p)
+                        || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                        || self.bosses.iter().any(|b| b.position == *p)
+                        || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                        || self.turrets.iter().any(|t| t.position == *p)
+                        || self.xp_gems.contains(p)
+                        || self.lasers.iter().any(|l| l.position == *p)
+                        || self.meteors.iter().any(|m| m.position == *p)
+                        || self.rocks.iter().any(|r| r.position == *p)
+                        || self.tornado == Some(*p)
+                        || self.hive_bees.contains(p)
+                        || heads
+                            .iter()
+                            .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < 4)
+                };
+                if let Some(p) = Self::get_random_empty_point(
+                    self.width,
+                    self.height,
+                    &self.snake,
+                    avoid_bee,
+                    &mut self.rng,
+                    self.safe_zone_margin,
+                ) {
+                    self.hive_bees.push(p);
+                    spawned += 1;
+                }
+            }
+            if spawned > 0 {
+                self.hive_swarms += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The hive swells! ({spawned})"),
+                    crate::color::Color::Yellow,
+                );
+            }
         }
     }
     fn revolve_next_heads(&self) -> Vec<Point> {
@@ -16474,6 +16752,7 @@ impl Game {
             | GameMode::Moat
             | GameMode::Tether
             | GameMode::Portcullis
+            | GameMode::Hive
             | GameMode::Searchlight => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -16503,6 +16782,7 @@ impl Game {
             || self.mode == GameMode::Maze
             || self.mode == GameMode::Cave
             || self.mode == GameMode::Dungeon
+            || self.mode == GameMode::Hive
         {
             0
         } else {
@@ -16564,6 +16844,7 @@ impl Game {
                 || self.mode == GameMode::Eclipse
                 || self.mode == GameMode::Sandstorm
                 || self.mode == GameMode::BombTag
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::AcidRain
                 || self.mode == GameMode::Monsoon
@@ -16571,10 +16852,13 @@ impl Game {
                 || self.mode == GameMode::Wildfire
                 || self.mode == GameMode::EventHorizon
                 || self.mode == GameMode::Infection
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Inferno
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Minefield
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::LaserGrid
                 || self.mode == GameMode::Tsunami
@@ -16594,6 +16878,7 @@ impl Game {
                 || self.mode == GameMode::Avalanche
                 || self.mode == GameMode::Pinball
             || self.mode == GameMode::Steamroller
+            || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Landslide
             || self.mode == GameMode::PhaseShift
@@ -16635,6 +16920,7 @@ impl Game {
             || self.mode == GameMode::Moat
             || self.mode == GameMode::Tether
             || self.mode == GameMode::Portcullis
+            || self.mode == GameMode::Hive
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -16692,16 +16978,20 @@ impl Game {
             || self.mode == GameMode::Seismic
             || self.mode == GameMode::Eclipse
             || self.mode == GameMode::Sandstorm
+            || self.mode == GameMode::Hive
 
             || self.mode == GameMode::AcidRain
             || self.mode == GameMode::Monsoon
             || self.mode == GameMode::Singularity
             || self.mode == GameMode::Wildfire
             || self.mode == GameMode::EventHorizon
+            || self.mode == GameMode::Hive
 
             || self.mode == GameMode::Inferno
+            || self.mode == GameMode::Hive
 
             || self.mode == GameMode::Minefield
+            || self.mode == GameMode::Hive
 
             || self.mode == GameMode::LaserGrid
             || self.mode == GameMode::Tsunami
@@ -16721,6 +17011,7 @@ impl Game {
             || self.mode == GameMode::Avalanche
             || self.mode == GameMode::Pinball
         || self.mode == GameMode::Steamroller
+        || self.mode == GameMode::Hive
 
             || self.mode == GameMode::Landslide
         || self.mode == GameMode::PhaseShift
@@ -16761,6 +17052,7 @@ impl Game {
         || self.mode == GameMode::Moat
         || self.mode == GameMode::Tether
         || self.mode == GameMode::Portcullis
+        || self.mode == GameMode::Hive
         {
             &self.snake
         } else {
@@ -16911,6 +17203,11 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.hive_bees.clear();
+        self.hive_moves = 0;
+        self.hive_swarms = 0;
+        self.hive_smokes = 0;
+        self.hive_smoke = 0;
         self.searchlight = None;
         self.searchlight_dazzle = 0;
         self.searchlight_sweeps = 0;
@@ -17746,6 +18043,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Hive {
+            self.spawn_hive_bees();
+        }
         if self.mode == GameMode::Searchlight {
             self.spawn_searchlight();
         }
@@ -18046,6 +18346,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Hive {
+            // The skies stay clear in the Hive so the bees are always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Searchlight {
@@ -18403,6 +18707,7 @@ impl Game {
             || self.mode == GameMode::TurfWar
             || self.mode == GameMode::BombTag
             || self.mode == GameMode::Infection
+            || self.mode == GameMode::Hive
         {
             let margin = self.safe_zone_margin;
             let count = if self.mode == GameMode::MassiveMultiplayer {
@@ -18580,6 +18885,7 @@ impl Game {
             | GameMode::Moat
             | GameMode::Tether
             | GameMode::Portcullis
+            | GameMode::Hive
             | GameMode::Searchlight => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -18875,10 +19181,12 @@ impl Game {
     pub fn handle_autopilot_moves(&mut self) {
         let delay_bot = self.weather == Weather::Snow
             && self.mode != GameMode::Blizzard
+            && self.mode != GameMode::Hive
             && self.rng.gen_bool(0.2);
         if !delay_bot {
             if (self.auto_pilot
                 || self.mode == GameMode::BotVsBot
+                || self.mode == GameMode::Hive
                 || self.mode == GameMode::Tournament)
                 && self.snake.direction_queue.is_empty()
             {
@@ -18892,6 +19200,7 @@ impl Game {
             if self.mode == GameMode::PlayerVsBot
                 || self.mode == GameMode::BotVsBot
                 || self.mode == GameMode::Tournament
+                || self.mode == GameMode::Hive
             {
                 let is_empty =
                     self.player2.as_ref().is_some_and(|p2| p2.direction_queue.is_empty());
@@ -18913,6 +19222,7 @@ impl Game {
                 || self.mode == GameMode::TurfWar
                 || self.mode == GameMode::BombTag
                 || self.mode == GameMode::Infection
+                || self.mode == GameMode::Hive
             {
                 for i in 0..self.bots.len() {
                     if self.bots[i].direction_queue.is_empty() {
@@ -19132,6 +19442,7 @@ impl Game {
             self.portals.unwrap().0
         } else if (self.wrap_mode || can_pass_through_walls || self.mode == GameMode::Zen)
             && self.mode != GameMode::BattleRoyale
+            && self.mode != GameMode::Hive
         {
             let wrapped = self.calculate_wrapped_head(next_head1);
             if wrapped != next_head1 {
@@ -19166,6 +19477,7 @@ impl Game {
                 self.portals.unwrap().0
             } else if (self.wrap_mode || can_pass_through_walls || self.mode == GameMode::Zen)
                 && self.mode != GameMode::BattleRoyale
+                && self.mode != GameMode::Hive
             {
                 let wrapped = self.calculate_wrapped_head(next_head2);
                 if wrapped != next_head2 {
@@ -19310,6 +19622,11 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.hive_bees = state.hive_bees;
+            self.hive_moves = state.hive_moves;
+            self.hive_swarms = state.hive_swarms;
+            self.hive_smokes = state.hive_smokes;
+            self.hive_smoke = state.hive_smoke;
             self.searchlight = state.searchlight;
             self.searchlight_dir = state.searchlight_dir;
             self.searchlight_dazzle = state.searchlight_dazzle;
@@ -19688,6 +20005,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            hive_bees: self.hive_bees.clone(),
+            hive_moves: self.hive_moves,
+            hive_swarms: self.hive_swarms,
+            hive_smokes: self.hive_smokes,
+            hive_smoke: self.hive_smoke,
             searchlight: self.searchlight,
             searchlight_dir: self.searchlight_dir,
             searchlight_dazzle: self.searchlight_dazzle,
@@ -20758,6 +21080,18 @@ impl Game {
                     }
                 }
             }
+            if self.mode == GameMode::Hive {
+                for b in &self.hive_bees {
+                    if *b == p {
+                        penalty = penalty.saturating_add(50000);
+                    } else {
+                        let d = calc_dist(p, *b);
+                        if d < 5 {
+                            penalty = penalty.saturating_add(u32::from(5 - d).saturating_mul(10000));
+                        }
+                    }
+                }
+            }
             for l in &self.lasers {
                 if l.position == p {
                     penalty = penalty.saturating_add(50000);
@@ -20864,6 +21198,7 @@ impl Game {
                 if final_p.is_none()
                     && (self.wrap_mode || self.mode == GameMode::Zen)
                     && self.mode != GameMode::BattleRoyale
+                    && self.mode != GameMode::Hive
                 {
                     final_p = Some(self.calculate_wrapped_head(next_p));
                 }
@@ -20949,6 +21284,14 @@ impl Game {
                             let d_dist = calc_dist(final_p, *m);
                             if d_dist < 4 {
                                 edge_cost = edge_cost.saturating_add((4 - d_dist) * 100);
+                            }
+                        }
+                        if self.mode == GameMode::Hive {
+                            for b in &self.hive_bees {
+                                let d_dist = calc_dist(final_p, *b);
+                                if d_dist < 4 {
+                                    edge_cost = edge_cost.saturating_add((4 - d_dist) * 100);
+                                }
                             }
                         }
                         for t in &self.turrets {
@@ -21187,6 +21530,7 @@ impl Game {
                 || self.mode == GameMode::DecadeChallenge
                 || self.mode == GameMode::CenturyChallenge
                 || self.mode == GameMode::MillenniumChallenge
+                || self.mode == GameMode::Hive
                 || self.mode == GameMode::EonChallenge)
                 && self.bosses.is_empty()
                 && self.rng.gen_bool(0.005)
@@ -22650,6 +22994,7 @@ impl Game {
         if self.weather == Weather::Earthquake
             && self.stats.equipped_class != Some(crate::game::HeroClass::Druid)
             && self.mode != GameMode::Earthquake
+            && self.mode != GameMode::Hive
             && self.rng.gen_bool(0.05)
         {
             if !self.obstacles.is_empty() && self.rng.gen_bool(0.5) {
@@ -22718,15 +23063,19 @@ impl Game {
             && self.mode != GameMode::Seismic
             && self.mode != GameMode::Eclipse
             && self.mode != GameMode::Sandstorm
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::AcidRain
             && self.mode != GameMode::Monsoon
             && self.mode != GameMode::Wildfire
             && self.mode != GameMode::EventHorizon
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::Inferno
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::Minefield
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::LaserGrid
             && self.mode != GameMode::Tsunami
@@ -22739,6 +23088,7 @@ impl Game {
             && self.mode != GameMode::Thornfield
             && self.mode != GameMode::Avalanche
             && self.mode != GameMode::SpikePit
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::Landslide
             && self.mode != GameMode::PhaseShift
@@ -22766,6 +23116,7 @@ impl Game {
             && self.mode != GameMode::Moat
             && self.mode != GameMode::Tether
             && self.mode != GameMode::Portcullis
+            && self.mode != GameMode::Hive
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -22962,6 +23313,7 @@ impl Game {
             || self.mode == GameMode::CenturyChallenge
             || self.mode == GameMode::MillenniumChallenge
             || self.mode == GameMode::EonChallenge
+            || self.mode == GameMode::Hive
         {
             Duration::from_secs(3)
         } else {
@@ -23762,6 +24114,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_hive();
         self.manage_searchlight();
         self.manage_hourglass();
         self.manage_tether();
@@ -23861,6 +24214,7 @@ impl Game {
                 self.portals.unwrap().0
             } else if (self.wrap_mode || can_pass_through_walls || self.mode == GameMode::Zen)
                 && self.mode != GameMode::BattleRoyale
+                && self.mode != GameMode::Hive
             {
                 self.calculate_wrapped_head(next_head)
             } else {
@@ -24583,6 +24937,23 @@ impl Game {
             }
             p2_dead = true;
         }
+
+        let hit_bee1 = self.mode == GameMode::Hive && self.hive_bees.contains(&final_head1);
+        let hit_bee2 = final_head2_opt
+            .is_some_and(|fh2| self.mode == GameMode::Hive && self.hive_bees.contains(&fh2));
+        if hit_bee1 && !is_invincible {
+            p1_dead = true;
+            self.spawn_particles(
+                f32::from(final_head1.x),
+                f32::from(final_head1.y),
+                20,
+                crate::color::Color::Yellow,
+                'w',
+            );
+        }
+        if hit_bee2 && !is_invincible {
+            p2_dead = true;
+        }
         let hit_thorn1 = self.mode == GameMode::Thornfield && self.thorn_lashes(final_head1);
         let hit_thorn2 = final_head2_opt
             .is_some_and(|fh2| self.mode == GameMode::Thornfield && self.thorn_lashes(fh2));
@@ -25051,6 +25422,10 @@ impl Game {
                 bots_to_remove.insert(*i);
                 continue;
             }
+            if self.mode == GameMode::Hive && self.hive_bees.contains(final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
             if self.black_hole.is_some_and(|bh| bh == *final_head) {
                 bots_to_remove.insert(*i);
                 continue;
@@ -25250,9 +25625,11 @@ impl Game {
                 || self.mode == GameMode::Gravity
                 || self.mode == GameMode::KingOfTheHill
                 || self.mode == GameMode::BombTag
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Singularity
                 || self.mode == GameMode::Infection
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Minefield
                 || self.mode == GameMode::Tsunami
@@ -25270,6 +25647,7 @@ impl Game {
                 || self.mode == GameMode::Avalanche
                 || self.mode == GameMode::Pinball
             || self.mode == GameMode::Steamroller
+            || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Landslide
             || self.mode == GameMode::PhaseShift
@@ -25311,6 +25689,7 @@ impl Game {
             || self.mode == GameMode::Moat
             || self.mode == GameMode::Tether
             || self.mode == GameMode::Portcullis
+            || self.mode == GameMode::Hive
             {
                 self.handle_death("You Died!");
             } else {
@@ -25699,6 +26078,7 @@ impl Game {
                 }
                 if (self.wrap_mode || self.mode == GameMode::Zen)
                     && self.mode != GameMode::BattleRoyale
+                    && self.mode != GameMode::Hive
                 {
                     next_ghost_head = self.calculate_wrapped_head(next_ghost_head);
                 }
@@ -26957,6 +27337,18 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::DarkYellow,
             );
         }
+
+        if self.mode == GameMode::Hive {
+            // Eating food releases smoke: the bees hold still for a while
+            self.hive_smoke = Self::HIVE_SMOKE_TICKS;
+            self.hive_smokes += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Smoked out!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Resonance && !self.resonance_pulses.is_empty() {
             // Eating food dampens the most imminent pulse: it fizzles without detonating
             let dampen_idx = self
@@ -27611,6 +28003,7 @@ if self.mode == GameMode::Sludge {
                 || self.moat_bridges.contains(p)
                 || tether_blocked(p)
                 || self.portcullis_gates.contains(p)
+                || self.hive_bees.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -27701,6 +28094,7 @@ if self.mode == GameMode::Sludge {
             || self.mode == GameMode::CenturyChallenge
             || self.mode == GameMode::MillenniumChallenge
             || self.mode == GameMode::EonChallenge
+            || self.mode == GameMode::Hive
         {
             return;
         }
@@ -28821,6 +29215,7 @@ if self.mode == GameMode::Sludge {
             || self.stats.equipped_vehicle == Some(crate::game::Vehicle::Spaceship);
         if (self.wrap_mode || can_pass_through_walls || self.mode == GameMode::Zen)
             && self.mode != GameMode::BattleRoyale
+            && self.mode != GameMode::Hive
         {
             Some(self.calculate_wrapped_head(p))
         } else if self.mode == GameMode::DungeonCrawler && self.is_door(p) {
@@ -28905,6 +29300,7 @@ if self.mode == GameMode::Sludge {
         let mut dy = p1.y.abs_diff(p2.y);
         if (self.wrap_mode || through_walls || self.mode == GameMode::Zen)
             && self.mode != GameMode::BattleRoyale
+            && self.mode != GameMode::Hive
         {
             dx = std::cmp::min(dx, self.width.saturating_sub(2).saturating_sub(dx));
             dy = std::cmp::min(dy, self.height.saturating_sub(2).saturating_sub(dy));
@@ -28918,6 +29314,7 @@ if self.mode == GameMode::Sludge {
             let mut dy_p2 = portal2.y.abs_diff(p2.y);
             if (self.wrap_mode || through_walls || self.mode == GameMode::Zen)
                 && self.mode != GameMode::BattleRoyale
+                && self.mode != GameMode::Hive
             {
                 dx_p1 = std::cmp::min(
                     dx_p1,
@@ -28948,6 +29345,7 @@ if self.mode == GameMode::Sludge {
             let mut dy_p1_2 = portal1.y.abs_diff(p2.y);
             if (self.wrap_mode || through_walls || self.mode == GameMode::Zen)
                 && self.mode != GameMode::BattleRoyale
+                && self.mode != GameMode::Hive
             {
                 dx_p2_1 = std::cmp::min(
                     dx_p2_1,
@@ -29077,6 +29475,7 @@ if self.mode == GameMode::Sludge {
                             let mut dy_p2 = portal2.y.abs_diff(boss.position.y);
                             if (self.wrap_mode || self.mode == GameMode::Zen)
                                 && self.mode != GameMode::BattleRoyale
+                                && self.mode != GameMode::Hive
                             {
                                 dx_p1 = std::cmp::min(
                                     dx_p1,
@@ -29105,6 +29504,7 @@ if self.mode == GameMode::Sludge {
                             let mut dy_p1_2 = portal1.y.abs_diff(boss.position.y);
                             if (self.wrap_mode || self.mode == GameMode::Zen)
                                 && self.mode != GameMode::BattleRoyale
+                                && self.mode != GameMode::Hive
                             {
                                 dx_p2_1 = std::cmp::min(
                                     dx_p2_1,
@@ -29189,6 +29589,13 @@ if self.mode == GameMode::Sludge {
             }
             // Merchant is considered safe.
             if self.mines.contains(&final_p) {
+                return false;
+            }
+
+            // Bees (Hive mode) are lethal on contact, and each bee can stalk at
+            // most one cell per HIVE_PERIOD ticks, so any cell within a bee's
+            // movement reach at the arrival step is rejected as well.
+            if self.hive_threatens(final_p, steps) {
                 return false;
             }
             if self.mode == GameMode::Thornfield && self.thorn_lashes(final_p) {
@@ -29382,6 +29789,7 @@ if self.mode == GameMode::Sludge {
                             let mut dy_p2 = portal2.y.abs_diff(boss.position.y);
                             if (self.wrap_mode || self.mode == GameMode::Zen)
                                 && self.mode != GameMode::BattleRoyale
+                                && self.mode != GameMode::Hive
                             {
                                 dx_p1 = std::cmp::min(
                                     dx_p1,
@@ -29410,6 +29818,7 @@ if self.mode == GameMode::Sludge {
                             let mut dy_p1_2 = portal1.y.abs_diff(boss.position.y);
                             if (self.wrap_mode || self.mode == GameMode::Zen)
                                 && self.mode != GameMode::BattleRoyale
+                                && self.mode != GameMode::Hive
                             {
                                 dx_p2_1 = std::cmp::min(
                                     dx_p2_1,
@@ -29583,6 +29992,7 @@ if self.mode == GameMode::Sludge {
                                         let mut dy_p2 = portal2.y.abs_diff(boss.position.y);
                                         if (self.wrap_mode || self.mode == GameMode::Zen)
                                             && self.mode != GameMode::BattleRoyale
+                                            && self.mode != GameMode::Hive
                                         {
                                             dx_p1 = std::cmp::min(
                                                 dx_p1,
@@ -29611,6 +30021,7 @@ if self.mode == GameMode::Sludge {
                                         let mut dy_p1_2 = portal1.y.abs_diff(boss.position.y);
                                         if (self.wrap_mode || self.mode == GameMode::Zen)
                                             && self.mode != GameMode::BattleRoyale
+                                            && self.mode != GameMode::Hive
                                         {
                                             dx_p2_1 = std::cmp::min(
                                                 dx_p2_1,
@@ -30127,6 +30538,12 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between scheduled bee stalks in Hive mode
+    pub const HIVE_PERIOD: u32 = 6;
+    /// Ticks between scheduled hive swells in Hive mode
+    pub const HIVE_SWARM_PERIOD: u32 = 24;
+    /// Ticks of smoke (the bees hold still) granted by eating food in Hive mode
+    pub const HIVE_SMOKE_TICKS: u32 = 6;
     /// Ticks between searchlight beam sweeps in Searchlight mode
     pub const SEARCHLIGHT_PERIOD: u32 = 6;
     /// How far the searchlight beam reaches in Searchlight mode
@@ -31144,6 +31561,18 @@ if self.mode == GameMode::Sludge {
                     }
                 }
             }
+            if self.mode == GameMode::Hive {
+                for b in &self.hive_bees {
+                    if *b == p {
+                        penalty = penalty.saturating_add(50000);
+                    } else {
+                        let d = calc_dist(p, *b);
+                        if d < 5 {
+                            penalty = penalty.saturating_add(u32::from(5 - d).saturating_mul(10000));
+                        }
+                    }
+                }
+            }
             for t in &self.turrets {
                 let d = calc_dist(p, t.position);
                 if d < 4 {
@@ -31278,6 +31707,14 @@ if self.mode == GameMode::Sludge {
                     let d_dist = calc_dist(final_p, *m);
                     if d_dist < 4 {
                         edge_cost = edge_cost.saturating_add((4 - d_dist) * 100);
+                    }
+                }
+                if self.mode == GameMode::Hive {
+                    for b in &self.hive_bees {
+                        let d_dist = calc_dist(final_p, *b);
+                        if d_dist < 4 {
+                            edge_cost = edge_cost.saturating_add((4 - d_dist) * 100);
+                        }
                     }
                 }
                 for t in &self.turrets {
@@ -31614,6 +32051,9 @@ if self.mode == GameMode::Sludge {
                 blocked.extend(self.resonance_ring_cells(*center));
             }
             blocked.extend(self.resonance_blast.iter().copied());
+        }
+        if self.mode == GameMode::Hive {
+            blocked.extend(self.hive_bees.iter().copied());
         }
         blocked.extend(self.mines.iter().copied());
         for t in &self.turrets {
@@ -31966,6 +32406,7 @@ if self.mode == GameMode::Sludge {
             let in_bounds = |p: Point| {
                 self.wrap_mode
                     || self.mode == GameMode::Zen
+                    || self.mode == GameMode::Hive
                     || (p.x > 0 && p.y > 0 && p.x < self.width - 1 && p.y < self.height - 1)
             };
             let mut fallback_best = None;
