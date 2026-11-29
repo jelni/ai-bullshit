@@ -137,4 +137,5 @@ pub enum GameMode {
     Vault,
     Roundabout,
     PressurePlates,
+    Cascade,
 }

@@ -1431,6 +1431,70 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw cascade squall warnings and flood water (Cascade mode)
+    if game.mode == crate::game::GameMode::Cascade {
+        ctx.set_fill_style_str("#00BFFF"); // Deep sky blue squall warnings
+        for squall in &game.cascade_warnings {
+            if squall.x < game.width
+                && squall.y < game.height
+                && is_visible(f64::from(squall.x), f64::from(squall.y))
+            {
+                ctx.fill_rect(
+                    f64::from(squall.x) * cell_size,
+                    f64::from(squall.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#1E3FDB"); // Blue flood water
+        for water in game.cascade_water.keys() {
+            if water.x < game.width
+                && water.y < game.height
+                && is_visible(f64::from(water.x), f64::from(water.y))
+            {
+                ctx.fill_rect(
+                    f64::from(water.x) * cell_size,
+                    f64::from(water.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
+    // Draw cascade squall warnings and flood water (Cascade mode)
+    if game.mode == crate::game::GameMode::Cascade {
+        ctx.set_fill_style_str("#00BFFF"); // Deep sky blue squall warnings
+        for squall in &game.cascade_warnings {
+            if squall.x < game.width
+                && squall.y < game.height
+                && is_visible(f64::from(squall.x), f64::from(squall.y))
+            {
+                ctx.fill_rect(
+                    f64::from(squall.x) * cell_size,
+                    f64::from(squall.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#1E3FDB"); // Blue flood water
+        for water in game.cascade_water.keys() {
+            if water.x < game.width
+                && water.y < game.height
+                && is_visible(f64::from(water.x), f64::from(water.y))
+            {
+                ctx.fill_rect(
+                    f64::from(water.x) * cell_size,
+                    f64::from(water.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw illusory mirage food (Mirage mode)
     if game.mode == crate::game::GameMode::Mirage {
         ctx.set_fill_style_str("#DA70D6"); // Orchid mirages
