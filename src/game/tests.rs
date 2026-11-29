@@ -1442,6 +1442,20 @@ mod tests {
         game.saw_oils = 7;
         game.saw_pause = 3;
         let file_path = "savegame_test_sawmill.json";
+    fn test_save_and_load_pressure_plates_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::PressurePlates;
+        game.reset();
+        game.plate_tiles.clear();
+        game.plate_tiles.insert(Point { x: 12, y: 9 });
+        game.plate_tiles.insert(Point { x: 20, y: 20 });
+        game.armed_plates.clear();
+        game.armed_plates.insert(Point { x: 12, y: 9 }, 5);
+        game.plate_arms = 3;
+        game.plate_strikes = 2;
+        game.plate_shuffles = 42;
+        game.plate_disarms = 7;
+        let file_path = "savegame_test_pressure_plates.json";
         game.save_game_to_file(file_path);
         let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         let success = loaded.load_game_from_file(file_path);
@@ -1455,6 +1469,15 @@ mod tests {
         assert_eq!(loaded.saw_shifts, 42);
         assert_eq!(loaded.saw_oils, 7);
         assert_eq!(loaded.saw_pause, 3);
+        assert_eq!(loaded.mode, GameMode::PressurePlates);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.plate_tiles.contains(&Point { x: 12, y: 9 }));
+        assert!(loaded.plate_tiles.contains(&Point { x: 20, y: 20 }));
+        assert_eq!(loaded.armed_plates.get(&Point { x: 12, y: 9 }), Some(&5));
+        assert_eq!(loaded.plate_arms, 3);
+        assert_eq!(loaded.plate_strikes, 2);
+        assert_eq!(loaded.plate_shuffles, 42);
+        assert_eq!(loaded.plate_disarms, 7);
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
