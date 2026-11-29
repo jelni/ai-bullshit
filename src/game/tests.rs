@@ -924,6 +924,33 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_resonance_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Resonance;
+        game.reset();
+        game.resonance_pulses.clear();
+        game.resonance_pulses.push((Point { x: 8, y: 6 }, 4));
+        game.resonance_blast.clear();
+        game.resonance_blast.insert(Point { x: 13, y: 6 });
+        game.resonance_strikes = 5;
+        game.resonance_dampens = 2;
+        let file_path = "savegame_test_resonance.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Resonance);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.resonance_pulses,
+            vec![(Point { x: 8, y: 6 }, 4)]
+        );
+        assert!(loaded.resonance_blast.contains(&Point { x: 13, y: 6 }));
+        assert_eq!(loaded.resonance_strikes, 5);
+        assert_eq!(loaded.resonance_dampens, 2);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_one_way_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::OneWay;

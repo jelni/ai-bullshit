@@ -730,6 +730,7 @@ fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "One-Way Alley",
         "Smog Mode",
         "Revolve Mode",
+        "Resonance Mode",
         "Quit",
     ];
     for (i, item) in menu_items.iter().enumerate() {
@@ -2847,6 +2848,51 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Draw Resonance pulse rings and blasts (Resonance mode)
+    if game.mode == crate::game::GameMode::Resonance {
+        for p in &game.resonance_blast {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                stdout.queue(SetForegroundColor(Color::Red))?;
+                write!(stdout, "X")?;
+            }
+        }
+        for (center, _) in &game.resonance_pulses {
+            let r = i32::from(Game::RESONANCE_RADIUS);
+            let cx = i32::from(center.x);
+            let cy = i32::from(center.y);
+            for dx in -r..=r {
+                for dy in -r..=r {
+                    if dx.abs().max(dy.abs()) != r {
+                        continue;
+                    }
+                    let x = cx + dx;
+                    let y = cy + dy;
+                    if let (Ok(px), Ok(py)) = (
+                        u16::try_from(x),
+                        u16::try_from(y),
+                    ) {
+                        let p = Point { x: px, y: py };
+                        if px < game.width
+                            && py < game.height
+                            && is_visible(px, py)
+                            && !game.resonance_blast.contains(&p)
+                        {
+                            stdout.queue(cursor::MoveTo(px, py))?;
+                            stdout.queue(SetForegroundColor(Color::Yellow))?;
+                            write!(stdout, "o")?;
+                        }
+                    }
+                }
+            }
+            if is_visible(center.x, center.y) {
+                stdout.queue(cursor::MoveTo(center.x, center.y))?;
+                stdout.queue(SetForegroundColor(Color::Magenta))?;
+                write!(stdout, "*")?;
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         for (p, dir) in &game.belt_tiles {
@@ -3989,6 +4035,16 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         String::new()
     };
+    let resonance_str = if game.mode == crate::game::GameMode::Resonance {
+        format!(
+            " | Pulses: {} | Strikes: {} | Dampens: {}",
+            game.resonance_pulses.len(),
+            game.resonance_strikes,
+            game.resonance_dampens
+        )
+    } else {
+        String::new()
+    };
     let geyser_str = if game.mode == crate::game::GameMode::Geyser {
         format!(
             " | Jets: {} | Eruptions: {}",
@@ -4282,7 +4338,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     write!(
         stdout,
 
-"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}"
+"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}"
     )?;
 
     if !game.bosses.is_empty() {

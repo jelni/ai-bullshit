@@ -123,4 +123,5 @@ pub enum GameMode {
     OneWay,
     Smog,
     Revolve,
+    Resonance,
 }

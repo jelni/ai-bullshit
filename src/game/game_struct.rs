@@ -253,6 +253,10 @@ pub struct Game {
     pub smog_dispersals: u32,
     pub revolve_spins: u32,
     pub revolve_flips: u32,
+    pub resonance_pulses: Vec<(Point, u32)>,
+    pub resonance_blast: HashSet<Point>,
+    pub resonance_strikes: u32,
+    pub resonance_dampens: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -911,6 +915,10 @@ impl Game {
             smog_dispersals: 0,
             revolve_spins: 0,
             revolve_flips: 0,
+            resonance_pulses: Vec::new(),
+            resonance_blast: HashSet::new(),
+            resonance_strikes: 0,
+            resonance_dampens: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1292,6 +1300,10 @@ impl Game {
             smog_dispersals: self.smog_dispersals,
             revolve_spins: self.revolve_spins,
             revolve_flips: self.revolve_flips,
+            resonance_pulses: self.resonance_pulses.clone(),
+            resonance_blast: self.resonance_blast.clone(),
+            resonance_strikes: self.resonance_strikes,
+            resonance_dampens: self.resonance_dampens,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -1640,6 +1652,10 @@ impl Game {
                 self.smog_dispersals = state.smog_dispersals;
                 self.revolve_spins = state.revolve_spins;
                 self.revolve_flips = state.revolve_flips;
+                self.resonance_pulses = state.resonance_pulses;
+                self.resonance_blast = state.resonance_blast;
+                self.resonance_strikes = state.resonance_strikes;
+                self.resonance_dampens = state.resonance_dampens;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -5459,6 +5475,7 @@ impl Game {
         }
         if self.lightning_column.is_some_and(|col| p.x == col)
             || self.crossfire_beam_cell(p)
+            || self.resonance_blast_cell(p)
             || self.fire_tiles.contains(&p)
             || self.acid_puddles.contains(&p)
             || self.puddle_tiles.contains(&p)
@@ -8260,6 +8277,198 @@ impl Game {
             );
         }
     }
+    // A cell on the ring (Chebyshev distance == RESONANCE_RADIUS) of any active
+    // Resonance pulse: telegraphed to detonate when the pulse's timer runs out.
+    #[must_use]
+    pub fn resonance_ring_cell(&self, p: Point) -> bool {
+        if self.mode != GameMode::Resonance {
+            return false;
+        }
+        let r = Self::RESONANCE_RADIUS;
+        self.resonance_pulses
+            .iter()
+            .any(|(c, _)| p.x.abs_diff(c.x).max(p.y.abs_diff(c.y)) == r)
+    }
+    // A cell on a ring that is blasting lethally this very tick
+    #[must_use]
+    pub fn resonance_blast_cell(&self, p: Point) -> bool {
+        self.mode == GameMode::Resonance && self.resonance_blast.contains(&p)
+    }
+    // A cell a snake must not end a tick on: blasting now or telegraphed to blast
+    #[must_use]
+    pub fn resonance_danger_cell(&self, p: Point) -> bool {
+        self.resonance_blast_cell(p) || self.resonance_ring_cell(p)
+    }
+    // All in-bounds cells of a pulse's shockwave ring
+    fn resonance_ring_cells(&self, center: Point) -> Vec<Point> {
+        let r = i32::from(Self::RESONANCE_RADIUS);
+        let cx = i32::from(center.x);
+        let cy = i32::from(center.y);
+        let mut cells = Vec::new();
+        for dx in -r..=r {
+            for dy in -r..=r {
+                if dx.abs().max(dy.abs()) != r {
+                    continue;
+                }
+                let x = cx + dx;
+                let y = cy + dy;
+                if x >= 0 && x < i32::from(self.width) && y >= 0 && y < i32::from(self.height) {
+                    cells.push(Point {
+                        x: u16::try_from(x).unwrap_or(0),
+                        y: u16::try_from(y).unwrap_or(0),
+                    });
+                }
+            }
+        }
+        cells
+    }
+    // Fairness: a pulse center never spawns on a snake (body or the cell any
+    // snake is about to enter), on any entity or hazard, on another pulse's
+    // ring, within RESONANCE_RADIUS (Chebyshev) of any snake head or next-head
+    // cell (so no head can start on the ring), or within 5 cells of the spawn.
+    fn pick_safe_resonance_center(&mut self) -> Option<Point> {
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let next_heads = self.singularity_next_heads();
+        let heads: Vec<Point> = std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect();
+        let r = Self::RESONANCE_RADIUS;
+        let avoid_center = |p: &Point| {
+            self.obstacles.contains(p)
+                || self.mines.contains(p)
+                || *p == self.food
+                || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                || self.black_hole == Some(*p)
+                || self.tornado == Some(*p)
+                || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                || self.bosses.iter().any(|b| b.position == *p)
+                || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                || self.turrets.iter().any(|t| t.position == *p)
+                || self.lasers.iter().any(|l| l.position == *p)
+                || self.meteors.iter().any(|m| m.position == *p)
+                || self.rocks.iter().any(|r| r.position == *p)
+                || self.xp_gems.contains(p)
+                || self.belt_tiles.contains_key(p)
+                || self.tramp_pads.contains(p)
+                || self.pinball_bumpers.contains(p)
+                || self.flux_coils.contains(p)
+                || self.oneway_signs.contains_key(p)
+                || self.snake.body_map.contains_key(p)
+                || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                || next_heads.contains(p)
+                || self.fire_tiles.contains(p)
+                || self.acid_puddles.contains(p)
+                || self.puddle_tiles.contains(p)
+                || self.lava_tiles.contains(p)
+                || self.inferno_tiles.contains(p)
+                || self.blaze_tiles.contains_key(p)
+                || self.seismic_rubble.contains(p)
+                || self.resonance_pulses.iter().any(|(c, _)| {
+                    p.x.abs_diff(c.x) <= r && p.y.abs_diff(c.y) <= r
+                })
+                || heads
+                    .iter()
+                    .any(|h| p.x.abs_diff(h.x) <= r && p.y.abs_diff(h.y) <= r)
+                || next_heads
+                    .iter()
+                    .any(|h| p.x.abs_diff(h.x) <= r && p.y.abs_diff(h.y) <= r)
+                || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+        };
+        Self::get_random_empty_point(
+            self.width,
+            self.height,
+            &self.snake,
+            avoid_center,
+            &mut self.rng,
+            self.safe_zone_margin,
+        )
+    }
+    fn spawn_resonance_pulse(&mut self) {
+        if let Some(c) = self.pick_safe_resonance_center() {
+            self.resonance_pulses
+                .push((c, Self::RESONANCE_TELEGRAPH_TICKS));
+        }
+    }
+    fn manage_resonance(&mut self) {
+        if self.mode != GameMode::Resonance {
+            return;
+        }
+        // The skies stay clear so the rings are always visible
+        self.weather = Weather::Clear;
+        // The blast from last tick is resolved during movement; clear it here
+        self.resonance_blast.clear();
+        // Periodic reset: at tick 200 of every 250-tick cycle all pulses discharge
+        if self.tick_counter % 250 == Self::RESONANCE_RESET_TICK {
+            if !self.resonance_pulses.is_empty() {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The resonance dies down!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            self.resonance_pulses.clear();
+            return;
+        }
+        // Count every pulse down; a pulse that reaches zero detonates this tick:
+        // its whole ring lands in resonance_blast (lethal for this tick only)
+        let width = self.width;
+        let height = self.height;
+        let r = i32::from(Self::RESONANCE_RADIUS);
+        let mut blast: Vec<Point> = Vec::new();
+        let mut detonated = false;
+        self.resonance_pulses.retain_mut(|(center, ticks)| {
+            if *ticks == 0 {
+                detonated = true;
+                let cx = i32::from(center.x);
+                let cy = i32::from(center.y);
+                for dx in -r..=r {
+                    for dy in -r..=r {
+                        if dx.abs().max(dy.abs()) != r {
+                            continue;
+                        }
+                        let x = cx + dx;
+                        let y = cy + dy;
+                        if x >= 0 && x < i32::from(width) && y >= 0 && y < i32::from(height) {
+                            blast.push(Point {
+                                x: u16::try_from(x).unwrap_or(0),
+                                y: u16::try_from(y).unwrap_or(0),
+                            });
+                        }
+                    }
+                }
+                false
+            } else {
+                *ticks -= 1;
+                true
+            }
+        });
+        if detonated {
+            self.resonance_strikes += 1;
+            crate::game::beep();
+            self.resonance_blast.extend(blast);
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "Shockwave!".to_string(),
+                crate::color::Color::Red,
+            );
+        }
+        // Schedule a fresh pulse every RESONANCE_PERIOD-th tick, on fair centers only
+        if self.tick_counter.is_multiple_of(Self::RESONANCE_PERIOD)
+            && self.resonance_pulses.len() < Self::RESONANCE_MAX_PULSES
+        {
+            self.spawn_resonance_pulse();
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -10744,6 +10953,7 @@ impl Game {
             || self.black_hole == Some(dest)
             || self.lightning_column.is_some_and(|col| dest.x == col)
             || self.crossfire_danger_cell(dest)
+            || self.resonance_danger_cell(dest)
             || self.bosses.iter().any(|b| b.position == dest)
             || self.lasers.iter().any(|l| l.position == dest)
             || self.meteors.iter().any(|m| m.position == dest)
@@ -11615,6 +11825,11 @@ impl Game {
                     && self
                         .crossfire_target
                         .is_some_and(|(col, row)| p.x == col || p.y == row))
+                || (self.mode == GameMode::Resonance
+                    && (self.resonance_blast.contains(p)
+                        || self.resonance_pulses.iter().any(|(c, _)| {
+                            p.x.abs_diff(c.x).max(p.y.abs_diff(c.y)) == Self::RESONANCE_RADIUS
+                        })))
                 || self.lava_tiles.contains(p)
                 || self.fire_tiles.contains(p)
                 || self.ash_tiles.contains(p)
@@ -12775,6 +12990,9 @@ impl Game {
             return None;
         }
         if self.crossfire_danger_cell(dest) {
+            return None;
+        }
+        if self.resonance_danger_cell(dest) {
             return None;
         }
         Some(dest)
@@ -14181,7 +14399,8 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
-            | GameMode::Smog | GameMode::Revolve => {
+            | GameMode::Smog | GameMode::Revolve
+            | GameMode::Resonance => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -14331,6 +14550,7 @@ impl Game {
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
             || self.mode == GameMode::Revolve
+            || self.mode == GameMode::Resonance
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -14447,6 +14667,7 @@ impl Game {
         || self.mode == GameMode::Sinkhole
         || self.mode == GameMode::OneWay
         || self.mode == GameMode::Revolve
+        || self.mode == GameMode::Resonance
         {
             &self.snake
         } else {
@@ -14599,6 +14820,10 @@ impl Game {
         self.oneway_flips = 0;
         self.revolve_spins = 0;
         self.revolve_flips = 0;
+        self.resonance_pulses.clear();
+        self.resonance_blast.clear();
+        self.resonance_strikes = 0;
+        self.resonance_dampens = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -15373,6 +15598,9 @@ impl Game {
         if self.mode == GameMode::Smog {
             self.spawn_smog_cloud();
         }
+        if self.mode == GameMode::Resonance {
+            self.spawn_resonance_pulse();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -15647,6 +15875,10 @@ impl Game {
         }
         if self.mode == GameMode::Revolve {
             // The skies stay clear in Revolve mode so the shifting walls are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Resonance {
+            // The skies stay clear in Resonance so the rings are always visible
             self.weather = Weather::Clear;
         }
 
@@ -16128,7 +16360,8 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
-            | GameMode::Smog | GameMode::Revolve => {
+            | GameMode::Smog | GameMode::Revolve
+            | GameMode::Resonance => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -16854,6 +17087,10 @@ impl Game {
             self.smog_dispersals = state.smog_dispersals;
             self.revolve_spins = state.revolve_spins;
             self.revolve_flips = state.revolve_flips;
+            self.resonance_pulses = state.resonance_pulses;
+            self.resonance_blast = state.resonance_blast;
+            self.resonance_strikes = state.resonance_strikes;
+            self.resonance_dampens = state.resonance_dampens;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -17175,6 +17412,10 @@ impl Game {
             smog_dispersals: self.smog_dispersals,
             revolve_spins: self.revolve_spins,
             revolve_flips: self.revolve_flips,
+            resonance_pulses: self.resonance_pulses.clone(),
+            resonance_blast: self.resonance_blast.clone(),
+            resonance_strikes: self.resonance_strikes,
+            resonance_dampens: self.resonance_dampens,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -18132,6 +18373,9 @@ impl Game {
             if self.crossfire_danger_cell(p) {
                 penalty = penalty.saturating_add(500_000);
             }
+            if self.resonance_danger_cell(p) {
+                penalty = penalty.saturating_add(500_000);
+            }
             for m in &self.meteors {
                 if m.position == p {
                     penalty = penalty.saturating_add(500_000);
@@ -18321,6 +18565,8 @@ impl Game {
                         can_move = false;
                     } else if self.crossfire_danger_cell(final_p) {
                         can_move = false;
+                    } else if self.resonance_danger_cell(final_p) {
+                        can_move = false;
                     } else if self.meteors.iter().any(|m| m.position == final_p) {
                         can_move = false;
                     } else if self.rocks.iter().any(|b| b.position == final_p) {
@@ -18388,6 +18634,9 @@ impl Game {
                             }
                         }
                         if self.crossfire_danger_cell(final_p) {
+                            edge_cost = edge_cost.saturating_add(30_000);
+                        }
+                        if self.resonance_danger_cell(final_p) {
                             edge_cost = edge_cost.saturating_add(30_000);
                         }
                         for m in &self.meteors {
@@ -20165,6 +20414,7 @@ impl Game {
             && self.mode != GameMode::OneWay
             && self.mode != GameMode::Smog
             && self.mode != GameMode::Revolve
+            && self.mode != GameMode::Resonance
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -21161,6 +21411,7 @@ impl Game {
         self.manage_flux();
         self.manage_oneway();
         self.manage_revolve();
+        self.manage_resonance();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -21811,6 +22062,9 @@ impl Game {
         if self.crossfire_beam_cell(final_head1) && !is_invincible {
             p1_dead = true;
         }
+        if self.resonance_blast_cell(final_head1) && !is_invincible {
+            p1_dead = true;
+        }
         if hit_wall2 || out_of_bounds2 {
             p2_dead = true;
         }
@@ -21863,6 +22117,9 @@ impl Game {
             p2_dead = true;
         }
         if final_head2_opt.is_some_and(|head| self.crossfire_beam_cell(head)) && !is_invincible {
+            p2_dead = true;
+        }
+        if final_head2_opt.is_some_and(|head| self.resonance_blast_cell(head)) && !is_invincible {
             p2_dead = true;
         }
         if let Some(final_head2) = final_head2_opt
@@ -22433,6 +22690,10 @@ impl Game {
                 bots_to_remove.insert(*i);
                 continue;
             }
+            if self.resonance_blast_cell(*final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
             // Check body collisions for bot
             if self.snake.body_map.contains_key(final_head) {
                 bots_to_remove.insert(*i);
@@ -22629,6 +22890,7 @@ impl Game {
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
             || self.mode == GameMode::Revolve
+            || self.mode == GameMode::Resonance
             {
                 self.handle_death("You Died!");
             } else {
@@ -24229,6 +24491,23 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::DarkYellow,
             );
         }
+        if self.mode == GameMode::Resonance && !self.resonance_pulses.is_empty() {
+            // Eating food dampens the most imminent pulse: it fizzles without detonating
+            let dampen_idx = self
+                .resonance_pulses
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, (_, ticks))| *ticks)
+                .map_or(0, |(i, _)| i);
+            self.resonance_pulses.remove(dampen_idx);
+            self.resonance_dampens += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Dampened a pulse!".to_string(),
+                crate::color::Color::Cyan,
+            );
+        }
         if self.mode == GameMode::Induction {
             // Eating food shields the snakes: no magnet tugs for a while
             self.induction_shield = Self::INDUCTION_SHIELD_TICKS;
@@ -25290,6 +25569,7 @@ if self.mode == GameMode::Sludge {
             || self.tornado == Some(dest)
             || self.lightning_column == Some(dest.x)
             || self.crossfire_danger_cell(dest)
+            || self.resonance_danger_cell(dest)
             || self.mines.contains(&dest)
             || self.lasers.iter().any(|l| l.position == dest)
             || self.meteors.iter().any(|m| m.position == dest)
@@ -26439,6 +26719,9 @@ if self.mode == GameMode::Sludge {
             if self.crossfire_danger_cell(final_p) {
                 return false;
             }
+            if self.resonance_danger_cell(final_p) {
+                return false;
+            }
             if self.tsunami_threatens(final_p) {
                 return false;
             }
@@ -26934,6 +27217,9 @@ if self.mode == GameMode::Sludge {
             if self.crossfire_danger_cell(final_p) {
                 return false;
             }
+            if self.resonance_danger_cell(final_p) {
+                return false;
+            }
             if let Some(pos) = self.snake.body.iter().position(|&p| p == final_p) {
                 let steps_to_clear =
                     u16::try_from(self.snake.body.len().saturating_sub(pos)).unwrap_or(u16::MAX);
@@ -27305,6 +27591,16 @@ if self.mode == GameMode::Sludge {
     pub const ONEWAY_PERIOD: u32 = 24;
     /// Ticks between whole-board obstacle revolves in Revolve mode
     pub const REVOLVE_PERIOD: u32 = 30;
+    /// Chebyshev radius of a Resonance shockwave ring
+    pub const RESONANCE_RADIUS: u16 = 5;
+    /// Ticks a Resonance pulse telegraphs before its ring detonates
+    pub const RESONANCE_TELEGRAPH_TICKS: u32 = 6;
+    /// Ticks between new Resonance pulses in Resonance mode
+    pub const RESONANCE_PERIOD: u32 = 24;
+    /// Max concurrently telegraphing Resonance pulses
+    pub const RESONANCE_MAX_PULSES: usize = 3;
+    /// Tick of every 250-tick cycle at which all Resonance pulses discharge
+    pub const RESONANCE_RESET_TICK: u32 = 200;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -28298,6 +28594,9 @@ if self.mode == GameMode::Sludge {
             if self.crossfire_danger_cell(p) {
                 penalty = penalty.saturating_add(500_000);
             }
+            if self.resonance_danger_cell(p) {
+                penalty = penalty.saturating_add(500_000);
+            }
             for m in &self.meteors {
                 if m.position == p {
                     penalty = penalty.saturating_add(500_000);
@@ -28405,6 +28704,9 @@ if self.mode == GameMode::Sludge {
                     }
                 }
                 if self.crossfire_danger_cell(final_p) {
+                    edge_cost = edge_cost.saturating_add(30_000);
+                }
+                if self.resonance_danger_cell(final_p) {
                     edge_cost = edge_cost.saturating_add(30_000);
                 }
                 for m in &self.meteors {
@@ -28556,6 +28858,9 @@ if self.mode == GameMode::Sludge {
                     if self.crossfire_danger_cell(final_p) {
                         edge_cost = edge_cost.saturating_add(30_000);
                     }
+                    if self.resonance_danger_cell(final_p) {
+                        edge_cost = edge_cost.saturating_add(30_000);
+                    }
                     for m in &self.meteors {
                         if m.vx != 0 {
                             continue;
@@ -28661,6 +28966,13 @@ if self.mode == GameMode::Sludge {
             // flood fill; the directional entry rule is enforced in A* and
             // path_is_safe, which know the travel direction.
             blocked.extend(self.oneway_signs.keys().copied());
+        }
+        if self.mode == GameMode::Resonance {
+            // Telegraphed and blasting ring cells are blocked in the trap flood fill
+            for (center, _) in &self.resonance_pulses {
+                blocked.extend(self.resonance_ring_cells(*center));
+            }
+            blocked.extend(self.resonance_blast.iter().copied());
         }
         blocked.extend(self.mines.iter().copied());
         for t in &self.turrets {

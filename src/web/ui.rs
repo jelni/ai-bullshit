@@ -171,6 +171,69 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw Resonance pulse rings and blasts (Resonance mode)
+    if game.mode == crate::game::GameMode::Resonance {
+        ctx.set_fill_style_str("#FF0000"); // Red: blasting this tick
+        for p in &game.resonance_blast {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#AAAA00"); // Dark yellow: telegraphed ring
+        for (center, _) in &game.resonance_pulses {
+            let r = i32::from(crate::game::Game::RESONANCE_RADIUS);
+            let cx = i32::from(center.x);
+            let cy = i32::from(center.y);
+            for dx in -r..=r {
+                for dy in -r..=r {
+                    if dx.abs().max(dy.abs()) != r {
+                        continue;
+                    }
+                    let x = cx + dx;
+                    let y = cy + dy;
+                    if x >= 0
+                        && x < i32::from(game.width)
+                        && y >= 0
+                        && y < i32::from(game.height)
+                        && !game.resonance_blast.contains(&crate::snake::Point {
+                            x: u16::try_from(x).unwrap_or(0),
+                            y: u16::try_from(y).unwrap_or(0),
+                        })
+                    {
+                        ctx.fill_rect(
+                            f64::from(u16::try_from(x).unwrap_or(0)) * cell_size,
+                            f64::from(u16::try_from(y).unwrap_or(0)) * cell_size,
+                            cell_size,
+                            cell_size,
+                        );
+                    }
+                }
+            }
+        }
+        ctx.set_fill_style_str("#FF00FF"); // Magenta: pulse centers
+        for (center, _) in &game.resonance_pulses {
+            if center.x < game.width
+                && center.y < game.height
+                && is_visible(f64::from(center.x), f64::from(center.y))
+            {
+                ctx.fill_rect(
+                    f64::from(center.x) * cell_size,
+                    f64::from(center.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw flux coils (Flux mode): magenta while attracting, cyan while repelling
     if game.mode == crate::game::GameMode::Flux {
         ctx.set_fill_style_str(if game.flux_attract {

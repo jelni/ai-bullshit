@@ -208,6 +208,13 @@ pub struct SaveState {
     pub revolve_spins: u32,
     #[serde(default)]
     pub revolve_flips: u32,
+    pub resonance_pulses: Vec<(Point, u32)>,
+    #[serde(default)]
+    pub resonance_blast: HashSet<Point>,
+    #[serde(default)]
+    pub resonance_strikes: u32,
+    #[serde(default)]
+    pub resonance_dampens: u32,
     #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]
