@@ -254,6 +254,13 @@ pub struct SaveState {
     pub shock_braces: u32,
     #[serde(default)]
     pub shock_brace: u32,
+    pub moat_cells: HashSet<Point>,
+    #[serde(default)]
+    pub moat_bridges: HashSet<Point>,
+    #[serde(default)]
+    pub moat_swings: u32,
+    #[serde(default)]
+    pub moat_oils: u32,
     #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]

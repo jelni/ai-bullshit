@@ -1154,6 +1154,32 @@ mod tests {
     }
 
     #[test]
+    fn test_save_and_load_moat_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Moat;
+        game.reset();
+        game.moat_cells.clear();
+        game.moat_cells.insert(Point { x: 5, y: 15 });
+        game.moat_cells.insert(Point { x: 25, y: 15 });
+        game.moat_bridges.clear();
+        game.moat_bridges.insert(Point { x: 15, y: 5 });
+        game.moat_swings = 42;
+        game.moat_oils = 7;
+        let file_path = "savegame_test_moat.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Moat);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.moat_cells.contains(&Point { x: 5, y: 15 }));
+        assert!(loaded.moat_cells.contains(&Point { x: 25, y: 15 }));
+        assert!(loaded.moat_bridges.contains(&Point { x: 15, y: 5 }));
+        assert_eq!(loaded.moat_swings, 42);
+        assert_eq!(loaded.moat_oils, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_avalanche_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Avalanche;
