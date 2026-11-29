@@ -975,6 +975,34 @@ mod tests {
         assert_eq!(loaded.oneway_flips, 7);
         let _ = std::fs::remove_file(file_path);
     }
+
+    #[test]
+    fn test_save_and_load_hive_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Hive;
+        game.reset();
+        game.hive_bees = vec![Point { x: 12, y: 9 }, Point { x: 8, y: 8 }];
+        game.hive_moves = 42;
+        game.hive_swarms = 3;
+        game.hive_smokes = 7;
+        game.hive_smoke = 5;
+        let file_path = "savegame_test_hive.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Hive);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.hive_bees,
+            vec![Point { x: 12, y: 9 }, Point { x: 8, y: 8 }]
+        );
+        assert_eq!(loaded.hive_moves, 42);
+        assert_eq!(loaded.hive_swarms, 3);
+        assert_eq!(loaded.hive_smokes, 7);
+        assert_eq!(loaded.hive_smoke, 5);
+        let _ = std::fs::remove_file(file_path);
+    }
     #[test]
     fn test_save_and_load_searchlight_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);

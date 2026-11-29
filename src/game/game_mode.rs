@@ -133,4 +133,5 @@ pub enum GameMode {
     Portcullis,
     Hourglass,
     Searchlight,
+    Hive,
 }

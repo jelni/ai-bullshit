@@ -740,6 +740,7 @@ fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "Portcullis Mode",
         "Hourglass Mode",
         "Searchlight Mode",
+        "Hive Mode",
         "Quit",
     ];
     for (i, item) in menu_items.iter().enumerate() {
@@ -2884,6 +2885,17 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Draw hive bees (Hive mode)
+    if game.mode == crate::game::GameMode::Hive {
+        for p in &game.hive_bees {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                stdout.queue(SetForegroundColor(Color::Yellow))?;
+                write!(stdout, "w")?;
+            }
+        }
+    }
+
     // Draw the searchlight tower and its beam (Searchlight mode)
     if game.mode == crate::game::GameMode::Searchlight {
         if let Some(l) = game.searchlight
@@ -4462,6 +4474,23 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         String::new()
     };
+    let hive_str = if game.mode == crate::game::GameMode::Hive {
+        let smoke_str = if game.hive_smoke > 0 {
+            format!(" | Smoke: {}", game.hive_smoke)
+        } else {
+            String::new()
+        };
+        format!(
+            " | Bees: {} | Moves: {} | Swarms: {} | Smokes: {}{}",
+            game.hive_bees.len(),
+            game.hive_moves,
+            game.hive_swarms,
+            game.hive_smokes,
+            smoke_str
+        )
+    } else {
+        String::new()
+    };
     let hourglass_str = if game.mode == crate::game::GameMode::Hourglass {
         format!(
             " | Ring: {} | Closes: {} | Reopens: {} | Braces: {}",
@@ -4870,7 +4899,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     write!(
         stdout,
 
-"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}"
+"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}"
     )?;
 
     if !game.bosses.is_empty() {
