@@ -1152,6 +1152,30 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_cascade_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Cascade;
+        game.reset();
+        game.cascade_water.clear();
+        game.cascade_water.insert(Point { x: 12, y: 9 }, 11);
+        game.cascade_warnings.clear();
+        game.cascade_warnings.insert(Point { x: 20, y: 20 });
+        game.cascade_fronts = 42;
+        game.cascade_douses = 7;
+        let file_path = "savegame_test_cascade.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Cascade);
+        assert_eq!(loaded.weather, Weather::Rain);
+        assert_eq!(loaded.cascade_water.get(&Point { x: 12, y: 9 }), Some(&11));
+        assert!(loaded.cascade_warnings.contains(&Point { x: 20, y: 20 }));
+        assert_eq!(loaded.cascade_fronts, 42);
+        assert_eq!(loaded.cascade_douses, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_tether_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Tether;

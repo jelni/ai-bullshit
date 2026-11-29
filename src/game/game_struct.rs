@@ -276,6 +276,10 @@ pub struct Game {
     pub beacon_sweeps: u32,
     pub beacon_shuffles: u32,
     pub beacon_shades: u32,
+    pub cascade_water: std::collections::HashMap<Point, u32>,
+    pub cascade_warnings: HashSet<Point>,
+    pub cascade_fronts: u32,
+    pub cascade_douses: u32,
     pub hive_bees: Vec<Point>,
     pub hive_moves: u32,
     pub hive_swarms: u32,
@@ -1042,6 +1046,10 @@ impl Game {
             beacon_sweeps: 0,
             beacon_shuffles: 0,
             beacon_shades: 0,
+            cascade_water: std::collections::HashMap::new(),
+            cascade_warnings: HashSet::new(),
+            cascade_fronts: 0,
+            cascade_douses: 0,
             hive_bees: Vec::new(),
             hive_moves: 0,
             hive_swarms: 0,
@@ -1531,6 +1539,10 @@ impl Game {
             beacon_sweeps: self.beacon_sweeps,
             beacon_shuffles: self.beacon_shuffles,
             beacon_shades: self.beacon_shades,
+            cascade_water: self.cascade_water.clone(),
+            cascade_warnings: self.cascade_warnings.clone(),
+            cascade_fronts: self.cascade_fronts,
+            cascade_douses: self.cascade_douses,
             hive_bees: self.hive_bees.clone(),
             hive_moves: self.hive_moves,
             hive_swarms: self.hive_swarms,
@@ -1987,6 +1999,10 @@ impl Game {
                 self.beacon_sweeps = state.beacon_sweeps;
                 self.beacon_shuffles = state.beacon_shuffles;
                 self.beacon_shades = state.beacon_shades;
+                self.cascade_water = state.cascade_water;
+                self.cascade_warnings = state.cascade_warnings;
+                self.cascade_fronts = state.cascade_fronts;
+                self.cascade_douses = state.cascade_douses;
                 self.hive_bees = state.hive_bees;
                 self.hive_moves = state.hive_moves;
                 self.hive_swarms = state.hive_swarms;
@@ -4616,6 +4632,242 @@ impl Game {
                     crate::color::Color::DarkGrey,
                     '"',
                 );
+            }
+        }
+    }
+    /// Max number of flooded cells on the board at once in `GameMode::Cascade` (1/8 of the board).
+    fn cascade_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / Self::CASCADE_MAX_DIVISOR).max(8)
+    }
+    // Whether a cell is blocked for a storm front: never on a snake's head or body,
+    // on the cell any snake is about to enter this tick, or on any entity or hazard,
+    // so a flood can never swallow anyone cheaply.
+    fn cascade_cell_blocked(
+        &self,
+        p: Point,
+        p1_next: Point,
+        p2_next: Option<Point>,
+        bot_next: &[Point],
+    ) -> bool {
+        p == p1_next
+            || p2_next == Some(p)
+            || bot_next.contains(&p)
+            || p == self.snake.head()
+            || self.player2.as_ref().is_some_and(|p2| p2.head() == p)
+            || self.bots.iter().any(|b| b.head() == p)
+            || self.obstacles.contains(&p)
+            || self.cascade_water.contains_key(&p)
+            || self.cascade_warnings.contains(&p)
+            || self.mines.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lightning_column.is_some_and(|col| p.x == col)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.xp_gems.contains(&p)
+            || self.painted_tiles.contains_key(&p)
+            || self.equipment_boxes.contains(&p)
+            || self.crops.iter().any(|c| c.position == p)
+            || self.eggs_on_board.contains_key(&p)
+            || self.koth_zone == Some(p)
+            || self.p1_flag == Some(p)
+            || self.p2_flag == Some(p)
+            || self.resources.contains_key(&p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.snow_tiles.contains(&p)
+            || self.sand_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.rubble_tiles.contains(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.ash_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.ice_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.fortress_walls.contains(&p)
+            || self.geyser_jets.contains_key(&p)
+            || self.geyser_vents.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.tramp_pads.contains(&p)
+            || self.phase_gates.contains(&p)
+            || self.mirage_foods.contains_key(&p)
+            || self.quicksand.contains(&p)
+            || self.domino_tiles.contains(&p)
+            || self.polarity_poles.contains(&p)
+            || self.blink_pads.contains(&p)
+            || self.crossfire_target == Some((p.x, p.y))
+            || self.magnet_poles.contains_key(&p)
+            || self.crumble_tiles.contains(&p)
+    }
+    // The cells of a storm front: a full row (horizontal) or column (vertical) within
+    // the safe-zone margin, skipping cells that are blocked for fairness.
+    fn cascade_line_cells(
+        &self,
+        horizontal: bool,
+        index: u16,
+        p1_next: Point,
+        p2_next: Option<Point>,
+        bot_next: &[Point],
+    ) -> Vec<Point> {
+        let margin = self.safe_zone_margin;
+        let cells = if horizontal {
+            (margin + 1..self.width.saturating_sub(margin + 1))
+                .map(|x| Point { x, y: index })
+                .collect::<Vec<Point>>()
+        } else {
+            (margin + 1..self.height.saturating_sub(margin + 1))
+                .map(|y| Point { x: index, y })
+                .collect::<Vec<Point>>()
+        };
+        cells
+            .into_iter()
+            .filter(|p| !self.cascade_cell_blocked(*p, p1_next, p2_next, bot_next))
+            .collect()
+    }
+    fn manage_cascade(&mut self) {
+        if self.mode != GameMode::Cascade {
+            return;
+        }
+        // A permanent downpour: the rain never stops in Cascade mode
+        self.weather = Weather::Rain;
+        // Self-heal: if something else cleared obstacles (e.g. a Bomb), drop stale water records
+        self.cascade_water.retain(|p, _| self.obstacles.contains(p));
+        // Periodic drain: at tick 200 of every 250-tick cycle the whole flood recedes
+        if self.tick_counter == 200 {
+            let drained: Vec<Point> = self.cascade_water.drain().map(|(p, _)| p).collect();
+            if !drained.is_empty() {
+                for p in &drained {
+                    self.obstacles.remove(p);
+                }
+                self.cascade_warnings.clear();
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The flood drains away!".to_string(),
+                    crate::color::Color::Blue,
+                );
+            }
+            return;
+        }
+        // Drying: flooded cells recede one tick at a time once their timer runs out
+        let dried: Vec<Point> = self
+            .cascade_water
+            .iter()
+            .filter(|(_, t)| **t <= 1)
+            .map(|(p, _)| *p)
+            .collect();
+        for p in &dried {
+            self.cascade_water.remove(p);
+            self.obstacles.remove(p);
+        }
+        for t in self.cascade_water.values_mut() {
+            *t = t.saturating_sub(1);
+        }
+        // The player's and player 2's direction queues are popped before the manage_* calls,
+        // so their current direction is the one they will move in this tick; the bots are
+        // popped afterwards, so for them the queued direction is the cell they are about to enter.
+        let p1_next = Self::calculate_next_head_dir(self.snake.head(), self.snake.direction);
+        let p2_next = self
+            .player2
+            .as_ref()
+            .map(|p2| Self::calculate_next_head_dir(p2.head(), p2.direction));
+        let bot_next: Vec<Point> = self
+            .bots
+            .iter()
+            .map(|b| {
+                let d = b.direction_queue.front().copied().unwrap_or(b.direction);
+                Self::calculate_next_head_dir(b.head(), d)
+            })
+            .collect();
+        // Telegraph: CASCADE_TELEGRAPH_TICKS before a flood the threatened line shows as a squall
+        if self.tick_counter % Self::CASCADE_PERIOD == Self::CASCADE_TELEGRAPH_TICKS % Self::CASCADE_PERIOD
+        {
+            self.cascade_warnings.clear();
+            let horizontal = self.rng.gen_bool(0.5);
+            let margin = self.safe_zone_margin;
+            let index = if horizontal {
+                self.rng
+                    .gen_range(margin + 1..self.height.saturating_sub(margin + 1))
+            } else {
+                self.rng
+                    .gen_range(margin + 1..self.width.saturating_sub(margin + 1))
+            };
+            for cell in self.cascade_line_cells(horizontal, index, p1_next, p2_next, &bot_next) {
+                if self.cascade_water.len() + self.cascade_warnings.len() >= self.cascade_cap() {
+                    break;
+                }
+                self.cascade_warnings.insert(cell);
+            }
+            return;
+        }
+        // Scheduled flood: every CASCADE_PERIOD-th tick the telegraphed line crashes down
+        // (re-checked for fairness at flood time, so a snake that moved onto a warning is spared)
+        if !self.tick_counter.is_multiple_of(Self::CASCADE_PERIOD) {
+            return;
+        }
+        self.cascade_fronts += 1;
+        let warnings: Vec<Point> = self.cascade_warnings.drain().collect();
+        let mut flooded = 0u32;
+        for cell in warnings {
+            if self.cascade_cell_blocked(cell, p1_next, p2_next, &bot_next) {
+                continue;
+            }
+            if self.cascade_water.len() >= self.cascade_cap() {
+                break;
+            }
+            self.cascade_water.insert(cell, Self::CASCADE_WATER_TICKS);
+            self.obstacles.insert(cell);
+            flooded += 1;
+        }
+        if flooded > 0 {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("A storm front crashes! (+{flooded})"),
+                crate::color::Color::Blue,
+            );
+        }
+    }
+    fn spawn_cascade_fronts(&mut self) {
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let p1_next = Self::calculate_next_head_dir(self.snake.head(), self.snake.direction);
+        for _ in 0..Self::CASCADE_SEED_FRONTS {
+            let horizontal = self.rng.gen_bool(0.5);
+            let margin = self.safe_zone_margin;
+            let index = if horizontal {
+                self.rng
+                    .gen_range(margin + 1..self.height.saturating_sub(margin + 1))
+            } else {
+                self.rng
+                    .gen_range(margin + 1..self.width.saturating_sub(margin + 1))
+            };
+            for cell in self.cascade_line_cells(horizontal, index, p1_next, None, &[]) {
+                if self.cascade_water.len() >= self.cascade_cap() {
+                    break;
+                }
+                if cell.x.abs_diff(spawn_x).saturating_add(cell.y.abs_diff(spawn_y)) < 5 {
+                    continue;
+                }
+                self.cascade_water.insert(cell, Self::CASCADE_WATER_TICKS);
+                self.obstacles.insert(cell);
             }
         }
     }
@@ -18894,7 +19146,8 @@ impl Game {
             | GameMode::Permafrost
             | GameMode::Vault
             | GameMode::Roundabout
-            | GameMode::PressurePlates => {
+            | GameMode::PressurePlates
+            | GameMode::Cascade => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -19068,6 +19321,8 @@ impl Game {
             || self.mode == GameMode::Sawmill
             || self.mode == GameMode::PressurePlates
             || self.mode == GameMode::Roundabout
+            || self.mode == GameMode::Vault
+            || self.mode == GameMode::Cascade
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -19206,6 +19461,8 @@ impl Game {
         || self.mode == GameMode::Beacon
         || self.mode == GameMode::PressurePlates
         || self.mode == GameMode::Roundabout
+        || self.mode == GameMode::Vault
+        || self.mode == GameMode::Cascade
         {
             &self.snake
         } else {
@@ -19548,6 +19805,10 @@ impl Game {
         self.sinkholes.clear();
         self.sinkhole_warnings.clear();
         self.sinkhole_collapses = 0;
+        self.cascade_water.clear();
+        self.cascade_warnings.clear();
+        self.cascade_fronts = 0;
+        self.cascade_douses = 0;
         self.boulders.clear();
         self.avalanche_rolls = 0;
 
@@ -20364,6 +20625,9 @@ impl Game {
         if self.mode == GameMode::Sinkhole {
             self.spawn_sinkholes();
         }
+        if self.mode == GameMode::Cascade {
+            self.spawn_cascade_fronts();
+        }
         self.bonus_food = None;
         self.poison_food = None;
         if self.skin == '🚀' {
@@ -20664,6 +20928,10 @@ impl Game {
         }
         if self.mode == GameMode::Vault {
             self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Cascade {
+            // A permanent downpour in Cascade mode; rain never hides the board
+            self.weather = Weather::Rain;
         }
         self.lightning_column = None;
         self.meteor_strike_column = None;
@@ -21144,7 +21412,8 @@ impl Game {
             | GameMode::Permafrost
             | GameMode::Vault
             | GameMode::Roundabout
-            | GameMode::PressurePlates => {
+            | GameMode::PressurePlates
+            | GameMode::Cascade => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -21901,6 +22170,10 @@ impl Game {
             self.beacon_sweeps = state.beacon_sweeps;
             self.beacon_shuffles = state.beacon_shuffles;
             self.beacon_shades = state.beacon_shades;
+            self.cascade_water = state.cascade_water;
+            self.cascade_warnings = state.cascade_warnings;
+            self.cascade_fronts = state.cascade_fronts;
+            self.cascade_douses = state.cascade_douses;
             self.hive_bees = state.hive_bees;
             self.hive_moves = state.hive_moves;
             self.hive_swarms = state.hive_swarms;
@@ -22330,6 +22603,10 @@ impl Game {
             beacon_sweeps: self.beacon_sweeps,
             beacon_shuffles: self.beacon_shuffles,
             beacon_shades: self.beacon_shades,
+            cascade_water: self.cascade_water.clone(),
+            cascade_warnings: self.cascade_warnings.clone(),
+            cascade_fronts: self.cascade_fronts,
+            cascade_douses: self.cascade_douses,
             hive_bees: self.hive_bees.clone(),
             hive_moves: self.hive_moves,
             hive_swarms: self.hive_swarms,
@@ -25480,6 +25757,8 @@ impl Game {
             && self.mode != GameMode::Beacon
             && self.mode != GameMode::PressurePlates
             && self.mode != GameMode::Roundabout
+            && self.mode != GameMode::Vault
+            && self.mode != GameMode::Cascade
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -26506,6 +26785,7 @@ impl Game {
         self.manage_tar_pit();
         self.manage_crumble();
         self.manage_sinkhole();
+        self.manage_cascade();
 
         self.manage_landslide();
         self.manage_comet();
@@ -28081,6 +28361,8 @@ impl Game {
             || self.mode == GameMode::Sawmill
             || self.mode == GameMode::PressurePlates
             || self.mode == GameMode::Roundabout
+            || self.mode == GameMode::Vault
+            || self.mode == GameMode::Cascade
             {
                 self.handle_death("You Died!");
             } else {
@@ -28511,6 +28793,10 @@ impl Game {
         // Keep the sinkhole/obstacle mirror exact even if something else cleared obstacles mid-tick
         if self.mode == GameMode::Sinkhole {
             self.sinkholes.retain(|p| self.obstacles.contains(p));
+        }
+        // Keep the cascade water/obstacle mirror exact even if something else cleared obstacles mid-tick
+        if self.mode == GameMode::Cascade {
+            self.cascade_water.retain(|p, _| self.obstacles.contains(p));
         }
     }
     fn check_body_collisions(
@@ -29340,6 +29626,33 @@ if self.mode == GameMode::Steamroller {
                     f32::from(final_head.y),
                     format!("Shored up {cleared} sinkhole(s)!"),
                     crate::color::Color::DarkGrey,
+                );
+            }
+        }
+        if self.mode == GameMode::Cascade {
+            // Eating food douses the flood around the eaten cell
+            let mut doused = 0u32;
+            for dir in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                let np = Self::calculate_next_head_dir(final_head, dir);
+                if self.cascade_water.remove(&np).is_some() {
+                    self.obstacles.remove(&np);
+                    doused += 1;
+                } else if self.cascade_warnings.remove(&np) {
+                    doused += 1;
+                }
+            }
+            if doused > 0 {
+                self.cascade_douses += doused;
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    format!("Doused {doused} flood cell(s)!"),
+                    crate::color::Color::Blue,
                 );
             }
         }
@@ -32092,6 +32405,12 @@ if self.mode == GameMode::Sludge {
             if self.mode == GameMode::Faultline && self.fault_tiles.contains_key(&final_p) {
                 return false;
             }
+            // In Cascade mode the telegraphed squall lines are treated as walls
+            // too (flooded water is already in `obstacles`), so the bot never
+            // plans onto ground that is about to flood.
+            if self.mode == GameMode::Cascade && self.cascade_warnings.contains(&final_p) {
+                return false;
+            }
             if self.poison_food.is_some_and(|(pp, _)| pp == final_p) {
                 return false;
             }
@@ -33082,6 +33401,16 @@ if self.mode == GameMode::Sludge {
     pub const BEACON_RELOC_PERIOD: u32 = 24;
     /// Ticks the lamp stays dark after eating food in Beacon mode
     pub const BEACON_SHADE_TICKS: u32 = 6;
+    /// Ticks between scheduled storm fronts in Cascade mode
+    pub const CASCADE_PERIOD: u32 = 12;
+    /// Ticks a storm front telegraphs its squall line before flooding in Cascade mode
+    pub const CASCADE_TELEGRAPH_TICKS: u32 = 6;
+    /// Ticks a flooded cell stays lethal in Cascade mode
+    pub const CASCADE_WATER_TICKS: u32 = 18;
+    /// Storm fronts seeded at reset in `GameMode::Cascade`
+    pub const CASCADE_SEED_FRONTS: usize = 1;
+    /// Divisor for the max flooded cells on the board at once in `GameMode::Cascade` (1/8 of the board)
+    pub const CASCADE_MAX_DIVISOR: usize = 8;
     /// Ticks between scheduled bee stalks in Hive mode
     pub const HIVE_PERIOD: u32 = 6;
     /// Ticks between scheduled hive swells in Hive mode
@@ -34597,6 +34926,11 @@ if self.mode == GameMode::Sludge {
             // Conservatively block every cell any blade could ever cover in
             // any arm orientation while the arm rotates around its pivot
             blocked.extend(self.pendulum_threatened_cells());
+        }
+        if self.mode == GameMode::Cascade {
+            // Telegraphed squall lines will flood within the horizon, so treat
+            // them as blocked in the trap flood fill (water is in `obstacles`).
+            blocked.extend(self.cascade_warnings.iter().copied());
         }
         if self.mode == GameMode::Searchlight {
             // The tower and the active beam ray are blocked in the trap flood fill

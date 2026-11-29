@@ -1180,3 +1180,17 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Ring: <count> | Flow: CW|CCW | Flips: <count>` (`roundabout_str`).
 - **Persistence:** `roundabout_ring`, `roundabout_center`, `roundabout_radius`, `roundabout_clockwise`, and `roundabout_flips` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_roundabout_mode.rs](../../tests/test_roundabout_mode.rs) and the save/load unit test `test_save_and_load_roundabout_mode` in `src/game/tests.rs`.
+
+
+## Cascade Mode
+`GameMode::Cascade` (menu entry "Cascade Mode", entry 159 in the main menu) is a survival mode played under a permanent downpour (`Weather::Rain`; only `Weather::Fog` hides the board, so the fronts stay visible).
+- **Seeding:** on reset `spawn_cascade_fronts` places `CASCADE_SEED_FRONTS` (1) storm front as a full row or column (`cascade_water: HashMap<Point, u32>` with `CASCADE_WATER_TICKS` (18) ticks remaining, mirrored into `obstacles`, lethal on entry) on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, or the food. Water renders as a blue `≈` (terminal) / blue cell (web).
+- **Scheduled fronts:** every `CASCADE_PERIOD` (12th) tick `manage_cascade` floods the telegraphed squall line (`cascade_fronts += 1`, "A storm front crashes! (+N)"), capped at `width*height/CASCADE_MAX_DIVISOR` (1/8 of the board, min 8).
+- **Telegraph:** `CASCADE_TELEGRAPH_TICKS` (6) ticks before a flood (tick % 12 == 6) the threatened row/column shows in `cascade_warnings` (cyan `~` terminal / deep-sky-blue cells web) where it passes the fairness check.
+- **Fairness:** `cascade_cell_blocked` never floods on a snake head or body, on the cell any snake is about to enter this tick (player/p2 use their current direction, bots their queued direction), or on any entity or hazard tile; the check is re-run at flood time, so a snake that moved onto a squall line is spared — a flood can never swallow anyone cheaply.
+- **Drying:** every tick each flooded cell's timer ticks down; at 0 the cell dries, leaving both `cascade_water` and `obstacles`. At tick 200 of every 250-tick cycle the whole flood drains ("The flood drains away!") and the warnings clear.
+- **Food:** eating food douses the four orthogonally adjacent water/warning cells ("Doused N flood cell(s)!", `cascade_douses += N`).
+- **Autopilot:** water lives in `obstacles`, so it is a hard constraint in the A* search, the verified-safe `is_safe_final_p` checks, and the trap-avoidance flood fill; `cascade_warnings` are additionally rejected in `is_safe_final_p` and extended into `trap_blocked_cells`, so the bot never plans onto a squall line. Stale water records are pruned each tick if another effect cleared obstacles mid-tick (e.g. a Bomb), keeping the mirror exact.
+- **Status bar:** `Water: <count> | Fronts: <count> | Douses: <count>` (`cascade_str`).
+- **Persistence:** `cascade_water`, `cascade_warnings`, `cascade_fronts`, and `cascade_douses` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
+- **Tests:** see [tests/test_cascade_mode.rs](../../tests/test_cascade_mode.rs) and the save/load unit test `test_save_and_load_cascade_mode` in `src/game/tests.rs`.

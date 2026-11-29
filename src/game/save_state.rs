@@ -604,6 +604,14 @@ pub struct SaveState {
     pub sinkhole_warnings: HashSet<Point>,
     #[serde(default)]
     pub sinkhole_collapses: u32,
+    #[serde(default, with = "super::map_as_pairs")]
+    pub cascade_water: std::collections::HashMap<Point, u32>,
+    #[serde(default)]
+    pub cascade_warnings: HashSet<Point>,
+    #[serde(default)]
+    pub cascade_fronts: u32,
+    #[serde(default)]
+    pub cascade_douses: u32,
     #[serde(default)]
     pub lava_tiles: HashSet<Point>,
     #[serde(default)]
