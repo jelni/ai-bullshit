@@ -258,6 +258,18 @@ pub struct SaveState {
     pub lock_toggles: u32,
     #[serde(default)]
     pub lock_unlocks: u32,
+    #[serde(default, with = "super::map_as_pairs")]
+    pub lockdown_warnings: std::collections::HashMap<Point, u32>,
+    #[serde(default, with = "super::map_as_pairs")]
+    pub lockdown_sealed: std::collections::HashMap<Point, u32>,
+    #[serde(default)]
+    pub lockdown_sectors: u32,
+    #[serde(default)]
+    pub lockdown_locks: u32,
+    #[serde(default)]
+    pub lockdown_lifts: u32,
+    #[serde(default)]
+    pub lockdown_breaches: u32,
     #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]

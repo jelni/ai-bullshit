@@ -379,6 +379,12 @@ pub struct Game {
     pub plate_strikes: u32,
     pub plate_shuffles: u32,
     pub plate_disarms: u32,
+    pub lockdown_warnings: std::collections::HashMap<Point, u32>,
+    pub lockdown_sealed: std::collections::HashMap<Point, u32>,
+    pub lockdown_sectors: u32,
+    pub lockdown_locks: u32,
+    pub lockdown_lifts: u32,
+    pub lockdown_breaches: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1156,6 +1162,12 @@ impl Game {
             plate_strikes: 0,
             plate_shuffles: 0,
             plate_disarms: 0,
+            lockdown_warnings: std::collections::HashMap::new(),
+            lockdown_sealed: std::collections::HashMap::new(),
+            lockdown_sectors: 0,
+            lockdown_locks: 0,
+            lockdown_lifts: 0,
+            lockdown_breaches: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1656,6 +1668,12 @@ impl Game {
             plate_strikes: self.plate_strikes,
             plate_shuffles: self.plate_shuffles,
             plate_disarms: self.plate_disarms,
+            lockdown_warnings: self.lockdown_warnings.clone(),
+            lockdown_sealed: self.lockdown_sealed.clone(),
+            lockdown_sectors: self.lockdown_sectors,
+            lockdown_locks: self.lockdown_locks,
+            lockdown_lifts: self.lockdown_lifts,
+            lockdown_breaches: self.lockdown_breaches,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2123,6 +2141,12 @@ impl Game {
                 self.plate_strikes = state.plate_strikes;
                 self.plate_shuffles = state.plate_shuffles;
                 self.plate_disarms = state.plate_disarms;
+                self.lockdown_warnings = state.lockdown_warnings;
+                self.lockdown_sealed = state.lockdown_sealed;
+                self.lockdown_sectors = state.lockdown_sectors;
+                self.lockdown_locks = state.lockdown_locks;
+                self.lockdown_lifts = state.lockdown_lifts;
+                self.lockdown_breaches = state.lockdown_breaches;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -9339,6 +9363,275 @@ impl Game {
     }
     fn drawbridge_plate_count(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 80).clamp(3, 6)
+    }
+    fn lockdown_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) * Self::LOCKDOWN_MAX_PCT / 100).max(8)
+    }
+    // A cell is fair for a quarantine sector only if it is in bounds within the
+    // safe-zone margin and free of every snake (body and the cell any snake is
+    // about to enter) and every entity or hazard, so a seal can never swallow
+    // anyone cheaply.
+    fn lockdown_cell_fair(&self, p: Point, next_heads: &[Point]) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || self.mines.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lightning_column.is_some_and(|col| p.x == col)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.xp_gems.contains(&p)
+            || self.painted_tiles.contains_key(&p)
+            || self.equipment_boxes.contains(&p)
+            || self.crops.iter().any(|c| c.position == p)
+            || self.eggs_on_board.contains_key(&p)
+            || self.koth_zone == Some(p)
+            || self.p1_flag == Some(p)
+            || self.p2_flag == Some(p)
+            || self.resources.contains_key(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || self.lockdown_warnings.contains_key(&p)
+            || self.lockdown_sealed.contains_key(&p)
+            || self.snow_tiles.contains(&p)
+            || self.sand_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.rubble_tiles.contains(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.ash_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.ice_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.fortress_walls.contains(&p)
+            || self.geyser_jets.contains_key(&p)
+            || self.geyser_vents.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.tramp_pads.contains(&p)
+            || self.phase_gates.contains(&p)
+            || self.mirage_foods.contains_key(&p)
+            || self.quicksand.contains(&p)
+            || self.domino_tiles.contains(&p)
+            || self.polarity_poles.contains(&p)
+            || self.blink_pads.contains(&p)
+            || self.crossfire_target == Some((p.x, p.y))
+            || self.magnet_poles.contains_key(&p)
+            || self.crumble_tiles.contains(&p)
+            || self.sinkholes.contains(&p)
+            || self.sinkhole_warnings.contains(&p)
+            || self.blight_tiles.contains(&p)
+            || self.oneway_signs.contains_key(&p)
+            || self.spike_tiles.contains_key(&p)
+        {
+            return false;
+        }
+        true
+    }
+    // Try to find one quarantine sector: a LOCKDOWN_SECTOR_W x LOCKDOWN_SECTOR_H
+    // block whose every cell is fair and at least `min_spawn_dist` (Manhattan)
+    // from the spawn anchor. Returns the sector's cells, or None if no fair
+    // block was found in a few tries.
+    fn lockdown_sector_cells(
+        &mut self,
+        next_heads: &[Point],
+        min_spawn_dist: u16,
+    ) -> Option<Vec<Point>> {
+        let w = Self::LOCKDOWN_SECTOR_W;
+        let h = Self::LOCKDOWN_SECTOR_H;
+        let margin = self.safe_zone_margin;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let max_x = self.width.saturating_sub(1 + margin + w);
+        let max_y = self.height.saturating_sub(1 + margin + h);
+        if max_x <= 1 + margin || max_y <= 1 + margin {
+            return None;
+        }
+        for _ in 0..8 {
+            let ax = self.rng.gen_range(1 + margin..=max_x);
+            let ay = self.rng.gen_range(1 + margin..=max_y);
+            if ax.abs_diff(spawn_x).saturating_add(ay.abs_diff(spawn_y)) < min_spawn_dist {
+                continue;
+            }
+            let mut cells = Vec::with_capacity(usize::from(w) * usize::from(h));
+            let mut fair = true;
+            for dy in 0..h {
+                for dx in 0..w {
+                    let p = Point { x: ax + dx, y: ay + dy };
+                    if !self.lockdown_cell_fair(p, next_heads) {
+                        fair = false;
+                        break;
+                    }
+                    cells.push(p);
+                }
+                if !fair {
+                    break;
+                }
+            }
+            if fair && !cells.is_empty() {
+                return Some(cells);
+            }
+        }
+        None
+    }
+    fn spawn_lockdown_sectors(&mut self) {
+        self.lockdown_warnings.clear();
+        self.lockdown_sealed.clear();
+        self.lockdown_sectors = 0;
+        self.lockdown_locks = 0;
+        self.lockdown_lifts = 0;
+        self.lockdown_breaches = 0;
+        // Seed one telegraphed sector at least 5 cells (Manhattan) from the spawn
+        let next_heads = self.singularity_next_heads();
+        if let Some(cells) = self.lockdown_sector_cells(&next_heads, 5) {
+            for p in cells {
+                self.lockdown_warnings.insert(p, Self::LOCKDOWN_WARN_TICKS);
+            }
+            self.lockdown_sectors = 1;
+        }
+    }
+    fn manage_lockdown(&mut self) {
+        if self.mode != GameMode::Lockdown {
+            return;
+        }
+        // The skies stay clear so the quarantine sectors are always visible
+        self.weather = Weather::Clear;
+        // Self-heal: if something else cleared obstacles (e.g. a Bomb), drop stale sealed records
+        self.lockdown_sealed
+            .retain(|p, _| self.obstacles.contains(p));
+        // Periodic lift: at tick 200 of every 250-tick cycle the lockdown lifts
+        if self.tick_counter % 250 == 200 {
+            let sealed: Vec<Point> = self.lockdown_sealed.drain().map(|(p, _)| p).collect();
+            for p in &sealed {
+                self.obstacles.remove(p);
+            }
+            let lifted = sealed.len() + self.lockdown_warnings.drain().count();
+            if lifted > 0 {
+                self.lockdown_lifts += u32::try_from(lifted).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The lockdown lifts!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // The player's and player 2's direction queues are popped before the manage_* calls,
+        // so their current direction is the one they will move in this tick; the bots are
+        // popped afterwards, so for them the queued direction is the cell they are about to enter.
+        let p1_next = Self::calculate_next_head_dir(self.snake.head(), self.snake.direction);
+        let p2_next = self
+            .player2
+            .as_ref()
+            .map(|p2| Self::calculate_next_head_dir(p2.head(), p2.direction));
+        let bot_next: Vec<Point> = self
+            .bots
+            .iter()
+            .map(|b| {
+                let d = b.direction_queue.front().copied().unwrap_or(b.direction);
+                Self::calculate_next_head_dir(b.head(), d)
+            })
+            .collect();
+        let mut next_heads = vec![p1_next];
+        if let Some(p2n) = p2_next {
+            next_heads.push(p2n);
+        }
+        next_heads.extend_from_slice(&bot_next);
+        // Count down the sealed cells; cells whose timer expires lift
+        let lifted: Vec<Point> = {
+            let mut lv = Vec::new();
+            for (p, t) in &mut self.lockdown_sealed {
+                *t = t.saturating_sub(1);
+                if *t == 0 {
+                    lv.push(*p);
+                }
+            }
+            lv
+        };
+        for cell in lifted {
+            self.lockdown_sealed.remove(&cell);
+            self.obstacles.remove(&cell);
+            self.lockdown_lifts += 1;
+        }
+        // Count down the telegraphed warnings; cells whose timer expires seal
+        // (re-checked for fairness at seal time, so a snake that moved onto a
+        // warning is spared). Fresh seals keep their full LOCKDOWN_SEAL_TICKS
+        // this tick because the sealed countdown already ran above.
+        let expired: Vec<Point> = {
+            let mut exp = Vec::new();
+            for (p, t) in &mut self.lockdown_warnings {
+                *t = t.saturating_sub(1);
+                if *t == 0 {
+                    exp.push(*p);
+                }
+            }
+            exp
+        };
+        let mut sealed_now = 0u32;
+        for cell in expired {
+            self.lockdown_warnings.remove(&cell);
+            if self.lockdown_cell_fair(cell, &next_heads) {
+                self.lockdown_sealed
+                    .insert(cell, Self::LOCKDOWN_SEAL_TICKS);
+                self.obstacles.insert(cell);
+                sealed_now += 1;
+            }
+        }
+        if sealed_now > 0 {
+            self.lockdown_locks += sealed_now;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("Sector sealed! (+{sealed_now})"),
+                crate::color::Color::Red,
+            );
+        }
+        // Scheduled quarantine: every LOCKDOWN_PERIOD-th tick a fresh sector is
+        // telegraphed, capped at LOCKDOWN_MAX_PCT of the board
+        if self.tick_counter.is_multiple_of(Self::LOCKDOWN_PERIOD) {
+            let cap = self.lockdown_cap();
+            let used = self.lockdown_warnings.len() + self.lockdown_sealed.len();
+            if used < cap
+                && let Some(cells) = self.lockdown_sector_cells(&next_heads, 0)
+                && used + cells.len() <= cap
+            {
+                for p in cells {
+                    self.lockdown_warnings.insert(p, Self::LOCKDOWN_WARN_TICKS);
+                }
+                self.lockdown_sectors += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Sector quarantined!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+        }
     }
     fn clockwork_reach(&self) -> usize {
         (usize::from(self.width.min(self.height)) / 6).clamp(3, 8)
@@ -19418,11 +19711,10 @@ impl Game {
             | GameMode::Beacon
             | GameMode::Permafrost
             | GameMode::Vault
-            | GameMode::Roundabout
+            | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
             | GameMode::PressurePlates
             | GameMode::Cascade
-            | GameMode::Windmill => {
-                self.snake = Snake::new(Point {
+            | GameMode::Windmill => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -19594,6 +19886,7 @@ impl Game {
             || self.mode == GameMode::Hive
             || self.mode == GameMode::Sawmill
             || self.mode == GameMode::PressurePlates
+            || self.mode == GameMode::Lockdown
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::Vault
             || self.mode == GameMode::Cascade
@@ -19735,6 +20028,7 @@ impl Game {
         || self.mode == GameMode::Sawmill
         || self.mode == GameMode::Beacon
         || self.mode == GameMode::PressurePlates
+        || self.mode == GameMode::Lockdown
         || self.mode == GameMode::Roundabout
         || self.mode == GameMode::Vault
         || self.mode == GameMode::Cascade
@@ -19991,6 +20285,12 @@ impl Game {
         self.plate_strikes = 0;
         self.plate_shuffles = 0;
         self.plate_disarms = 0;
+        self.lockdown_warnings.clear();
+        self.lockdown_sealed.clear();
+        self.lockdown_sectors = 0;
+        self.lockdown_locks = 0;
+        self.lockdown_lifts = 0;
+        self.lockdown_breaches = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -20844,6 +21144,8 @@ impl Game {
         if self.mode == GameMode::PressurePlates {
             self.spawn_plates();
         }
+        if self.mode == GameMode::Lockdown {
+            self.spawn_lockdown_sectors();        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -21194,6 +21496,9 @@ impl Game {
         if self.mode == GameMode::PressurePlates {
             // The skies stay clear in Pressure Plates so the plates are always visible
             self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Lockdown {
+            // The skies stay clear in Lockdown mode so the sectors are always visible            self.weather = Weather::Clear;
         }
 
             self.weather = Weather::Clear;
@@ -21701,11 +22006,10 @@ impl Game {
             | GameMode::Beacon
             | GameMode::Permafrost
             | GameMode::Vault
-            | GameMode::Roundabout
+            | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
             | GameMode::PressurePlates
             | GameMode::Cascade
-            | GameMode::Windmill => {
-                self.snake = Snake::new(Point {
+            | GameMode::Windmill => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -22564,6 +22868,12 @@ impl Game {
             self.plate_strikes = state.plate_strikes;
             self.plate_shuffles = state.plate_shuffles;
             self.plate_disarms = state.plate_disarms;
+            self.lockdown_warnings = state.lockdown_warnings;
+            self.lockdown_sealed = state.lockdown_sealed;
+            self.lockdown_sectors = state.lockdown_sectors;
+            self.lockdown_locks = state.lockdown_locks;
+            self.lockdown_lifts = state.lockdown_lifts;
+            self.lockdown_breaches = state.lockdown_breaches;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -23004,6 +23314,12 @@ impl Game {
             plate_strikes: self.plate_strikes,
             plate_shuffles: self.plate_shuffles,
             plate_disarms: self.plate_disarms,
+            lockdown_warnings: self.lockdown_warnings.clone(),
+            lockdown_sealed: self.lockdown_sealed.clone(),
+            lockdown_sectors: self.lockdown_sectors,
+            lockdown_locks: self.lockdown_locks,
+            lockdown_lifts: self.lockdown_lifts,
+            lockdown_breaches: self.lockdown_breaches,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -26061,6 +26377,7 @@ impl Game {
             && self.mode != GameMode::Sawmill
             && self.mode != GameMode::Beacon
             && self.mode != GameMode::PressurePlates
+            && self.mode != GameMode::Lockdown
             && self.mode != GameMode::Roundabout
             && self.mode != GameMode::Vault
             && self.mode != GameMode::Cascade
@@ -27082,6 +27399,7 @@ impl Game {
         self.manage_clockwork();
         self.manage_saws();
         self.manage_plates();
+        self.manage_lockdown();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -28667,6 +28985,7 @@ impl Game {
             || self.mode == GameMode::Hive
             || self.mode == GameMode::Sawmill
             || self.mode == GameMode::PressurePlates
+            || self.mode == GameMode::Lockdown
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::Vault
             || self.mode == GameMode::Cascade
@@ -30531,6 +30850,34 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Green,
             );
         }
+        if self.mode == GameMode::Lockdown {
+            // Eating food breaches the lockdown cells around the eaten cell
+            let mut breached = 0u32;
+            for d in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                let p = Self::calculate_next_head_dir(final_head, d);
+                if self.lockdown_warnings.remove(&p).is_some() {
+                    breached += 1;
+                }
+                if self.lockdown_sealed.remove(&p).is_some() {
+                    self.obstacles.remove(&p);
+                    breached += 1;
+                }
+            }
+            if breached > 0 {
+                self.lockdown_breaches += breached;
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    format!("Breached {breached} cell(s)!"),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
         if self.mode == GameMode::Induction {
             // Eating food shields the snakes: no magnet tugs for a while
             self.induction_shield = Self::INDUCTION_SHIELD_TICKS;
@@ -31138,6 +31485,8 @@ if self.mode == GameMode::Sludge {
                 || self.pendulums.iter().any(|pd| pd.pivot == *p)
                 || pendulum_blades.contains(p)
                 || self.plate_tiles.contains(p)
+                || self.lockdown_warnings.contains_key(p)
+                || self.lockdown_sealed.contains_key(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -32724,6 +33073,15 @@ if self.mode == GameMode::Sludge {
             if self.mode == GameMode::Faultline && self.fault_tiles.contains_key(&final_p) {
                 return false;
             }
+            // In Lockdown mode the sealed sector cells are obstacles, and the
+            // telegraphed warning cells are treated as walls too, so the bot
+            // never plans onto a sector that is about to seal.
+            if self.mode == GameMode::Lockdown
+                && (self.lockdown_sealed.contains_key(&final_p)
+                    || self.lockdown_warnings.contains_key(&final_p))
+            {
+                return false;
+            }
             // In Cascade mode the telegraphed squall lines are treated as walls
             // too (flooded water is already in `obstacles`), so the bot never
             // plans onto ground that is about to flood.
@@ -33810,6 +34168,18 @@ if self.mode == GameMode::Sludge {
     pub const SAW_PAUSE_TICKS: u32 = 8;
     pub const PLATE_PERIOD: u32 = 24;
     pub const PLATE_DELAY: u32 = 8;
+    /// Ticks between scheduled quarantine sectors in Lockdown mode
+    pub const LOCKDOWN_PERIOD: u32 = 12;
+    /// Ticks a quarantined sector stays telegraphed before it seals in Lockdown mode
+    pub const LOCKDOWN_WARN_TICKS: u32 = 6;
+    /// Ticks a sealed sector stays locked in Lockdown mode
+    pub const LOCKDOWN_SEAL_TICKS: u32 = 18;
+    /// Width of a quarantine sector in Lockdown mode
+    pub const LOCKDOWN_SECTOR_W: u16 = 4;
+    /// Height of a quarantine sector in Lockdown mode
+    pub const LOCKDOWN_SECTOR_H: u16 = 4;
+    /// Cap on warned+sealed cells in Lockdown mode, as a percentage of the board
+    pub const LOCKDOWN_MAX_PCT: usize = 12;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -35315,6 +35685,12 @@ if self.mode == GameMode::Sludge {
             // flood fill; the rail prediction is enforced in is_safe_final_p.
             blocked.extend(self.saw_blades.iter().map(|s| s.position));
         }
+        if self.mode == GameMode::Lockdown {
+            // Conservatively treat every telegraphed or sealed sector cell as
+            // blocked in the trap flood fill (sealed cells are already in
+            // `obstacles`, but the warnings are not).
+            blocked.extend(self.lockdown_warnings.keys().copied());
+            blocked.extend(self.lockdown_sealed.keys().copied());        }
         blocked.extend(self.mines.iter().copied());
         for t in &self.turrets {
             blocked.insert(t.position);

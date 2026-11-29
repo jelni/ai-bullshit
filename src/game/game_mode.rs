@@ -134,6 +134,7 @@ pub enum GameMode {
     Sawmill,
     Permafrost,
     Beacon,
+    Lockdown,
     Pendulum,
     Vault,
     Roundabout,

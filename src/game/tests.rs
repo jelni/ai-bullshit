@@ -3256,4 +3256,39 @@ fn test_bot_autopilot_avoids_turret() {
 
     let next_move = game.calculate_autopilot_move();
     assert_ne!(next_move, Some(Direction::Up), "Bot should avoid the turret in its path");
+    #[test]
+    fn test_save_and_load_lockdown_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Lockdown;
+        game.reset();
+        game.lockdown_warnings.clear();
+        game.lockdown_sealed.clear();
+        game.lockdown_warnings
+            .insert(Point { x: 12, y: 9 }, 6);
+        game.lockdown_sealed.insert(Point { x: 18, y: 9 }, 18);
+        game.lockdown_sectors = 3;
+        game.lockdown_locks = 16;
+        game.lockdown_lifts = 4;
+        game.lockdown_breaches = 2;
+        let file_path = "savegame_test_lockdown.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Lockdown);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.lockdown_warnings.get(&Point { x: 12, y: 9 }),
+            Some(&6)
+        );
+        assert_eq!(
+            loaded.lockdown_sealed.get(&Point { x: 18, y: 9 }),
+            Some(&18)
+        );
+        assert_eq!(loaded.lockdown_sectors, 3);
+        assert_eq!(loaded.lockdown_locks, 16);
+        assert_eq!(loaded.lockdown_lifts, 4);
+        assert_eq!(loaded.lockdown_breaches, 2);
+        let _ = std::fs::remove_file(file_path);
+    }
 }
