@@ -205,6 +205,10 @@ pub struct SaveState {
     #[serde(default)]
     pub oneway_flips: u32,
     #[serde(default)]
+    pub revolve_spins: u32,
+    #[serde(default)]
+    pub revolve_flips: u32,
+    #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]
     pub flux_shuffles: u32,

@@ -95,6 +95,8 @@ pub struct HistoryState {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub revolve_spins: u32,
+    pub revolve_flips: u32,
     pub flux_pulls: u32,
     pub flux_shuffles: u32,
     pub flux_flips: u32,

@@ -251,6 +251,8 @@ pub struct Game {
     pub smog_puffs: u32,
     pub smog_vents: u32,
     pub smog_dispersals: u32,
+    pub revolve_spins: u32,
+    pub revolve_flips: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -907,6 +909,8 @@ impl Game {
             smog_puffs: 0,
             smog_vents: 0,
             smog_dispersals: 0,
+            revolve_spins: 0,
+            revolve_flips: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1286,6 +1290,8 @@ impl Game {
             smog_puffs: self.smog_puffs,
             smog_vents: self.smog_vents,
             smog_dispersals: self.smog_dispersals,
+            revolve_spins: self.revolve_spins,
+            revolve_flips: self.revolve_flips,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -1632,6 +1638,8 @@ impl Game {
                 self.smog_puffs = state.smog_puffs;
                 self.smog_vents = state.smog_vents;
                 self.smog_dispersals = state.smog_dispersals;
+                self.revolve_spins = state.revolve_spins;
+                self.revolve_flips = state.revolve_flips;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -8140,6 +8148,118 @@ impl Game {
             }
         }
     }
+    fn revolve_next_heads(&self) -> Vec<Point> {
+        // The player's and player 2's direction queues are popped before the
+        // manage_* calls, so their current direction is the one they will move
+        // in this tick; the bots are popped afterwards, so for them the queued
+        // direction is the cell they are about to enter.
+        let mut next_heads = vec![Self::calculate_next_head_dir(
+            self.snake.head(),
+            self.snake.direction,
+        )];
+        if let Some(p2) = &self.player2 {
+            next_heads.push(Self::calculate_next_head_dir(p2.head(), p2.direction));
+        }
+        for b in &self.bots {
+            let d = b.direction_queue.front().copied().unwrap_or(b.direction);
+            next_heads.push(Self::calculate_next_head_dir(b.head(), d));
+        }
+        next_heads
+    }
+    fn revolve_cell_occupied(&self, p: Point, next_heads: &[Point]) -> bool {
+        // Fairness: a revolved obstacle is scrapped rather than landing on a
+        // snake (its body or the cell it is about to enter) or on any entity.
+        self.snake.body_map.contains_key(&p)
+            || self
+                .player2
+                .as_ref()
+                .is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.xp_gems.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.tramp_pads.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.flux_coils.contains(&p)
+            || self.oneway_signs.contains_key(&p)
+            || self.phase_gates.contains(&p)
+            || self.lightning_column == Some(p.x)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
+    }
+    // Rotate the whole obstacle field 90 degrees clockwise around the board
+    // center, using doubled integer coordinates so the center may be a
+    // half-cell on even-sized boards. Returns the number of obstacles kept.
+    // Fairness: an obstacle whose rotated cell is off the board (non-square
+    // boards), lands on a half-cell, or is occupied is scrapped instead, so a
+    // revolve can never kill anyone cheaply.
+    fn revolve_obstacles(&mut self) -> usize {
+        let cx = i32::from(self.width) - 1;
+        let cy = i32::from(self.height) - 1;
+        let next_heads = self.revolve_next_heads();
+        let old: Vec<Point> = self.obstacles.iter().copied().collect();
+        self.obstacles.clear();
+        let mut kept = 0usize;
+        for p in old {
+            let x2 = 2 * i32::from(p.x);
+            let y2 = 2 * i32::from(p.y);
+            let nx2 = cx - (y2 - cy);
+            let ny2 = cy + (x2 - cx);
+            if nx2 % 2 == 0
+                && ny2 % 2 == 0
+                && let (Ok(x), Ok(y)) = (u16::try_from(nx2 / 2), u16::try_from(ny2 / 2))
+                && x < self.width
+                && y < self.height
+            {
+                let np = Point { x, y };
+                if !self.revolve_cell_occupied(np, &next_heads) {
+                    self.obstacles.insert(np);
+                    kept += 1;
+                }
+            }
+        }
+        kept
+    }
+    fn manage_revolve(&mut self) {
+        if self.mode != GameMode::Revolve {
+            return;
+        }
+        // The skies stay clear in Revolve mode so the shifting walls are always visible
+        self.weather = Weather::Clear;
+        // Scheduled revolve: every REVOLVE_PERIOD-th tick the whole obstacle
+        // field rotates 90 degrees clockwise around the board center.
+        if self.tick_counter.is_multiple_of(Self::REVOLVE_PERIOD) {
+            let kept = self.revolve_obstacles();
+            self.revolve_spins += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The board revolves! ({kept})"),
+                crate::color::Color::DarkYellow,
+            );
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -14061,7 +14181,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
-            | GameMode::Smog => {
+            | GameMode::Smog | GameMode::Revolve => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -14210,6 +14330,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Revolve
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -14325,6 +14446,7 @@ impl Game {
         || self.mode == GameMode::Induction
         || self.mode == GameMode::Sinkhole
         || self.mode == GameMode::OneWay
+        || self.mode == GameMode::Revolve
         {
             &self.snake
         } else {
@@ -14475,6 +14597,8 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.revolve_spins = 0;
+        self.revolve_flips = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -15521,6 +15645,10 @@ impl Game {
             // The skies stay clear in One-Way Alley so the signs are always visible
             self.weather = Weather::Clear;
         }
+        if self.mode == GameMode::Revolve {
+            // The skies stay clear in Revolve mode so the shifting walls are always visible
+            self.weather = Weather::Clear;
+        }
 
             self.weather = Weather::Clear;
         }
@@ -16000,7 +16128,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
-            | GameMode::Smog => {
+            | GameMode::Smog | GameMode::Revolve => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -16724,6 +16852,8 @@ impl Game {
             self.smog_puffs = state.smog_puffs;
             self.smog_vents = state.smog_vents;
             self.smog_dispersals = state.smog_dispersals;
+            self.revolve_spins = state.revolve_spins;
+            self.revolve_flips = state.revolve_flips;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -17043,6 +17173,8 @@ impl Game {
             smog_puffs: self.smog_puffs,
             smog_vents: self.smog_vents,
             smog_dispersals: self.smog_dispersals,
+            revolve_spins: self.revolve_spins,
+            revolve_flips: self.revolve_flips,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -20032,6 +20164,7 @@ impl Game {
             && self.mode != GameMode::Blight
             && self.mode != GameMode::OneWay
             && self.mode != GameMode::Smog
+            && self.mode != GameMode::Revolve
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -21027,6 +21160,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_revolve();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -22494,6 +22628,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Revolve
             {
                 self.handle_death("You Died!");
             } else {
@@ -24082,6 +24217,17 @@ if self.mode == GameMode::Steamroller {
                     crate::color::Color::White,
                 );
             }
+        }
+        if self.mode == GameMode::Revolve {
+            // Eating food spins the whole obstacle field 90 degrees clockwise
+            let kept = self.revolve_obstacles();
+            self.revolve_flips += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                format!("The board spins! ({kept})"),
+                crate::color::Color::DarkYellow,
+            );
         }
         if self.mode == GameMode::Induction {
             // Eating food shields the snakes: no magnet tugs for a while
@@ -27157,6 +27303,8 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between whole-board obstacle revolves in Revolve mode
+    pub const REVOLVE_PERIOD: u32 = 30;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode

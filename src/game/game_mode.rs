@@ -122,4 +122,5 @@ pub enum GameMode {
     Blight,
     OneWay,
     Smog,
+    Revolve,
 }
