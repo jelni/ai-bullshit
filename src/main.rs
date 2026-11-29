@@ -960,6 +960,7 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
             },
             153 => {
                 game.mode = game::GameMode::Clockwork;
+                game.mode = game::GameMode::Moat;
                 game.reset();
             },
             154 => {
@@ -973,6 +974,7 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
                 game.menu_selection -= 1;
             } else {
                 game.menu_selection = 154;
+                game.menu_selection = 155;
             }
         },
         KeyCode::Down | KeyCode::Char('s' | 'S') => {
