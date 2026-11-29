@@ -125,4 +125,5 @@ pub enum GameMode {
     Revolve,
     Resonance,
     Drawbridge,
+    Lighthouse,
 }

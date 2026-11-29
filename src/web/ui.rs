@@ -232,6 +232,44 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 );
             }
         }
+    // Draw the Lighthouse tower and its telegraph / beam ray (Lighthouse mode)
+    if game.mode == crate::game::GameMode::Lighthouse {
+        if let Some(t) = game.lighthouse_tower
+            && t.x < game.width
+            && t.y < game.height
+            && is_visible(f64::from(t.x), f64::from(t.y))
+        {
+            ctx.set_fill_style_str("#FFFFFF");
+            ctx.fill_rect(
+                f64::from(t.x) * cell_size,
+                f64::from(t.y) * cell_size,
+                cell_size,
+                cell_size,
+            );
+        }
+        if (game.lighthouse_warn_ticks > 0 || game.lighthouse_beam_ticks > 0)
+            && !game.lighthouse_cells.is_empty()
+        {
+            let color = if game.lighthouse_beam_ticks > 0 {
+                "#FF0000" // Red: active beam
+            } else {
+                "#FFFF00" // Yellow: telegraph
+            };
+            ctx.set_fill_style_str(color);
+            for p in &game.lighthouse_cells {
+                if p.x < game.width
+                    && p.y < game.height
+                    && is_visible(f64::from(p.x), f64::from(p.y))
+                {
+                    ctx.fill_rect(
+                        f64::from(p.x) * cell_size,
+                        f64::from(p.y) * cell_size,
+                        cell_size,
+                        cell_size,
+                    );
+                }
+            }
+        }
     }
 
     // Draw drawbridge plates and gates (Drawbridge mode)

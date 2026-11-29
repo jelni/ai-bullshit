@@ -1034,6 +1034,41 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_lighthouse_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Lighthouse;
+        game.reset();
+        game.lighthouse_tower = Some(Point { x: 8, y: 6 });
+        game.lighthouse_angle = 3;
+        game.lighthouse_cells = vec![Point { x: 7, y: 7 }, Point { x: 6, y: 8 }];
+        game.lighthouse_warn_ticks = 2;
+        game.lighthouse_beam_ticks = 1;
+        game.lighthouse_rots = 5;
+        game.lighthouse_strikes = 42;
+        game.lighthouse_fizzles = 3;
+        game.lighthouse_dim = 7;
+        let file_path = "savegame_test_lighthouse.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Lighthouse);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.lighthouse_tower, Some(Point { x: 8, y: 6 }));
+        assert_eq!(loaded.lighthouse_angle, 3);
+        assert_eq!(
+            loaded.lighthouse_cells,
+            vec![Point { x: 7, y: 7 }, Point { x: 6, y: 8 }]
+        );
+        assert_eq!(loaded.lighthouse_warn_ticks, 2);
+        assert_eq!(loaded.lighthouse_beam_ticks, 1);
+        assert_eq!(loaded.lighthouse_rots, 5);
+        assert_eq!(loaded.lighthouse_strikes, 42);
+        assert_eq!(loaded.lighthouse_fizzles, 3);
+        assert_eq!(loaded.lighthouse_dim, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_revolve_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Revolve;
@@ -1051,6 +1086,7 @@ mod tests {
         assert_eq!(loaded.revolve_flips, 11);
         let _ = std::fs::remove_file(file_path);
     }
+
     #[test]
     fn test_save_and_load_avalanche_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);

@@ -732,6 +732,7 @@ fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "Revolve Mode",
         "Resonance Mode",
         "Drawbridge",
+        "Lighthouse Mode",
         "Quit",
     ];
     for (i, item) in menu_items.iter().enumerate() {
@@ -1865,6 +1866,33 @@ fn draw_entities<W: Write>(
         if is_visible(col, row) {
             stdout.queue(cursor::MoveTo(col, row))?;
             write!(stdout, "{cross_char}")?;
+        }
+    }
+
+    // Draw the Lighthouse tower and its telegraph / beam ray (Lighthouse mode)
+    if game.mode == crate::game::GameMode::Lighthouse {
+        if let Some(t) = game.lighthouse_tower
+            && is_visible(t.x, t.y)
+        {
+            stdout.queue(cursor::MoveTo(t.x, t.y))?;
+            stdout.queue(SetForegroundColor(Color::White))?;
+            write!(stdout, "L")?;
+        }
+        if (game.lighthouse_warn_ticks > 0 || game.lighthouse_beam_ticks > 0)
+            && !game.lighthouse_cells.is_empty()
+        {
+            let (color, ch) = if game.lighthouse_beam_ticks > 0 {
+                (Color::Red, '*')
+            } else {
+                (Color::Yellow, ':')
+            };
+            stdout.queue(SetForegroundColor(color))?;
+            for p in &game.lighthouse_cells {
+                if is_visible(p.x, p.y) {
+                    stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                    write!(stdout, "{ch}")?;
+                }
+            }
         }
     }
 
@@ -3922,6 +3950,36 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         String::new()
     };
+    let lighthouse_str = if game.mode == crate::game::GameMode::Lighthouse {
+        let compass = match game.lighthouse_angle % 8 {
+            0 => "E",
+            1 => "SE",
+            2 => "S",
+            3 => "SW",
+            4 => "W",
+            5 => "NW",
+            6 => "N",
+            _ => "NE",
+        };
+        let phase = if game.lighthouse_beam_ticks > 0 {
+            format!("Beam {}", game.lighthouse_beam_ticks)
+        } else if game.lighthouse_warn_ticks > 0 {
+            format!("Warn {}", game.lighthouse_warn_ticks)
+        } else {
+            "Idle".to_string()
+        };
+        let dim_str = if game.lighthouse_dim > 0 {
+            format!(" | Dim: {}", game.lighthouse_dim)
+        } else {
+            String::new()
+        };
+        format!(
+            " | Beam: {compass} ({phase}) | Strikes: {} | Rots: {} | Fizzles: {}{dim_str}",
+            game.lighthouse_strikes, game.lighthouse_rots, game.lighthouse_fizzles
+        )
+    } else {
+        String::new()
+    };
     let crumble_str = if game.mode == crate::game::GameMode::Crumble {
         format!(
             " | Cracks: {} | Collapses: {} | New: {}",
@@ -4376,7 +4434,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     write!(
         stdout,
 
-"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}"
+"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}"
     )?;
 
     if !game.bosses.is_empty() {

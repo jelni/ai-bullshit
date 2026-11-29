@@ -266,6 +266,15 @@ pub struct Game {
     pub resonance_blast: HashSet<Point>,
     pub resonance_strikes: u32,
     pub resonance_dampens: u32,
+    pub lighthouse_tower: Option<Point>,
+    pub lighthouse_angle: usize,
+    pub lighthouse_cells: Vec<Point>,
+    pub lighthouse_warn_ticks: u32,
+    pub lighthouse_beam_ticks: u32,
+    pub lighthouse_rots: u32,
+    pub lighthouse_strikes: u32,
+    pub lighthouse_fizzles: u32,
+    pub lighthouse_dim: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -937,6 +946,15 @@ impl Game {
             resonance_blast: HashSet::new(),
             resonance_strikes: 0,
             resonance_dampens: 0,
+            lighthouse_tower: None,
+            lighthouse_angle: 0,
+            lighthouse_cells: Vec::new(),
+            lighthouse_warn_ticks: 0,
+            lighthouse_beam_ticks: 0,
+            lighthouse_rots: 0,
+            lighthouse_strikes: 0,
+            lighthouse_fizzles: 0,
+            lighthouse_dim: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1331,6 +1349,15 @@ impl Game {
             resonance_blast: self.resonance_blast.clone(),
             resonance_strikes: self.resonance_strikes,
             resonance_dampens: self.resonance_dampens,
+            lighthouse_tower: self.lighthouse_tower,
+            lighthouse_angle: self.lighthouse_angle,
+            lighthouse_cells: self.lighthouse_cells.clone(),
+            lighthouse_warn_ticks: self.lighthouse_warn_ticks,
+            lighthouse_beam_ticks: self.lighthouse_beam_ticks,
+            lighthouse_rots: self.lighthouse_rots,
+            lighthouse_strikes: self.lighthouse_strikes,
+            lighthouse_fizzles: self.lighthouse_fizzles,
+            lighthouse_dim: self.lighthouse_dim,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -1692,6 +1719,15 @@ impl Game {
                 self.resonance_blast = state.resonance_blast;
                 self.resonance_strikes = state.resonance_strikes;
                 self.resonance_dampens = state.resonance_dampens;
+                self.lighthouse_tower = state.lighthouse_tower;
+                self.lighthouse_angle = state.lighthouse_angle;
+                self.lighthouse_cells = state.lighthouse_cells;
+                self.lighthouse_warn_ticks = state.lighthouse_warn_ticks;
+                self.lighthouse_beam_ticks = state.lighthouse_beam_ticks;
+                self.lighthouse_rots = state.lighthouse_rots;
+                self.lighthouse_strikes = state.lighthouse_strikes;
+                self.lighthouse_fizzles = state.lighthouse_fizzles;
+                self.lighthouse_dim = state.lighthouse_dim;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -4084,6 +4120,7 @@ impl Game {
             || self.polarity_poles.contains(&p)
             || self.blink_pads.contains(&p)
             || self.crossfire_target == Some((p.x, p.y))
+            || self.lighthouse_tower == Some(p)
             || self.magnet_poles.contains_key(&p)
             || self.crumble_tiles.contains(&p)
     }
@@ -5512,6 +5549,7 @@ impl Game {
         if self.lightning_column.is_some_and(|col| p.x == col)
             || self.crossfire_beam_cell(p)
             || self.resonance_blast_cell(p)
+            || self.lighthouse_beam_cell(p)
             || self.fire_tiles.contains(&p)
             || self.acid_puddles.contains(&p)
             || self.puddle_tiles.contains(&p)
@@ -6249,6 +6287,221 @@ impl Game {
         {
             self.crossfire_target = Some((col, row));
             self.crossfire_warn_ticks = Self::CROSSFIRE_TELEGRAPH_TICKS;
+        }
+    }
+    // The 8 compass directions the lighthouse beam can point in, clockwise from east
+    const fn lighthouse_dir(angle: usize) -> (i32, i32) {
+        match angle % 8 {
+            0 => (1, 0),
+            1 => (1, 1),
+            2 => (0, 1),
+            3 => (-1, 1),
+            4 => (-1, 0),
+            5 => (-1, -1),
+            6 => (0, -1),
+            _ => (1, -1),
+        }
+    }
+    // The ray of board cells the beam covers for the current angle: from the
+    // tower outward to the playable edge, excluding the tower cell itself
+    fn lighthouse_ray(&self) -> Vec<Point> {
+        let mut cells = Vec::new();
+        let Some(tower) = self.lighthouse_tower else {
+            return cells;
+        };
+        let (dx, dy) = Self::lighthouse_dir(self.lighthouse_angle);
+        let margin = if self.mode == GameMode::BattleRoyale {
+            self.safe_zone_margin
+        } else {
+            0
+        };
+        let min_x = i32::from(margin) + 1;
+        let max_x = i32::from(self.width) - 1 - i32::from(margin);
+        let min_y = i32::from(margin) + 1;
+        let max_y = i32::from(self.height) - 1 - i32::from(margin);
+        let mut k = 1_i32;
+        loop {
+            let nx = i32::from(tower.x) + dx * k;
+            let ny = i32::from(tower.y) + dy * k;
+            if nx < min_x || nx >= max_x || ny < min_y || ny >= max_y {
+                break;
+            }
+            cells.push(Point {
+                x: u16::try_from(nx).unwrap_or(tower.x),
+                y: u16::try_from(ny).unwrap_or(tower.y),
+            });
+            k += 1;
+        }
+        cells
+    }
+    // A cell on the active lighthouse beam (lethal right now)
+    #[must_use]
+    pub fn lighthouse_beam_cell(&self, p: Point) -> bool {
+        self.lighthouse_beam_ticks > 0 && self.lighthouse_cells.contains(&p)
+    }
+    // A cell on the lighthouse ray that is lethal now or telegraphed to fire soon
+    #[must_use]
+    pub fn lighthouse_danger_cell(&self, p: Point) -> bool {
+        (self.lighthouse_beam_ticks > 0 || self.lighthouse_warn_ticks > 0)
+            && self.lighthouse_cells.contains(&p)
+    }
+    // Fairness: every cell any snake currently occupies (head and body) or is
+    // about to enter this tick. The player's and player 2's direction queues are
+    // popped before the manage_* calls, so their current direction is the one
+    // they will move in this tick; the bots are popped afterwards, so for them
+    // the queued direction is the cell they are about to enter.
+    fn lighthouse_forbidden(&self) -> Vec<Point> {
+        let mut forbidden: Vec<Point> = Vec::new();
+        let p1_next = Self::calculate_next_head_dir(self.snake.head(), self.snake.direction);
+        forbidden.push(self.snake.head());
+        forbidden.push(p1_next);
+        forbidden.extend(self.snake.body_map.keys().copied());
+        if let Some(p2) = &self.player2 {
+            let p2_next = Self::calculate_next_head_dir(p2.head(), p2.direction);
+            forbidden.push(p2.head());
+            forbidden.push(p2_next);
+            forbidden.extend(p2.body_map.keys().copied());
+        }
+        for b in &self.bots {
+            let d = b.direction_queue.front().copied().unwrap_or(b.direction);
+            let next = Self::calculate_next_head_dir(b.head(), d);
+            forbidden.push(b.head());
+            forbidden.push(next);
+            forbidden.extend(b.body_map.keys().copied());
+        }
+        forbidden
+    }
+    fn spawn_lighthouse(&mut self) {
+        self.lighthouse_tower = None;
+        self.lighthouse_angle = 0;
+        self.lighthouse_cells.clear();
+        self.lighthouse_warn_ticks = 0;
+        self.lighthouse_beam_ticks = 0;
+        self.lighthouse_rots = 0;
+        self.lighthouse_strikes = 0;
+        self.lighthouse_fizzles = 0;
+        self.lighthouse_dim = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        // Fairness: the tower never spawns on a snake, on any entity or hazard,
+        // or within 5 cells of the spawn point.
+        let avoid_tower = |p: &Point| {
+            self.obstacles.contains(p)
+                || self.mines.contains(p)
+                || *p == self.food
+                || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                || self.black_hole == Some(*p)
+                || self.tornado == Some(*p)
+                || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                || self.bosses.iter().any(|b| b.position == *p)
+                || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                || self.turrets.iter().any(|t| t.position == *p)
+                || self.lasers.iter().any(|l| l.position == *p)
+                || self.meteors.iter().any(|m| m.position == *p)
+                || self.rocks.iter().any(|r| r.position == *p)
+                || self.xp_gems.contains(p)
+                || self.belt_tiles.contains_key(p)
+                || self.tramp_pads.contains(p)
+                || self.pinball_bumpers.contains(p)
+                || self.flux_coils.contains(p)
+                || self.oneway_signs.contains_key(p)
+                || self.snake.body_map.contains_key(p)
+                || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+        };
+        if let Some(p) = Self::get_random_empty_point(
+            self.width,
+            self.height,
+            &self.snake,
+            avoid_tower,
+            &mut self.rng,
+            self.safe_zone_margin,
+        ) {
+            self.lighthouse_tower = Some(p);
+        }
+    }
+    fn manage_lighthouse(&mut self) {
+        if self.mode != GameMode::Lighthouse {
+            return;
+        }
+        // The skies stay clear so the telegraph and the beam are always visible
+        self.weather = Weather::Clear;
+        // Eating food dimmed the light: it neither rotates nor fires while dim
+        if self.lighthouse_dim > 0 {
+            self.lighthouse_dim -= 1;
+            if self.lighthouse_warn_ticks > 0 || self.lighthouse_beam_ticks > 0 {
+                self.lighthouse_cells.clear();
+                self.lighthouse_warn_ticks = 0;
+                self.lighthouse_beam_ticks = 0;
+            }
+            return;
+        }
+        // Periodic rest: at tick 200 of every 250-tick cycle the light goes dark
+        if self.tick_counter == 200 {
+            if self.lighthouse_warn_ticks > 0 || self.lighthouse_beam_ticks > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The lighthouse rests!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            self.lighthouse_cells.clear();
+            self.lighthouse_warn_ticks = 0;
+            self.lighthouse_beam_ticks = 0;
+            return;
+        }
+        // An active beam counts down; when it expires the ray goes dark
+        if self.lighthouse_beam_ticks > 0 {
+            self.lighthouse_beam_ticks -= 1;
+            if self.lighthouse_beam_ticks == 0 {
+                self.lighthouse_cells.clear();
+            }
+            return;
+        }
+        // The telegraph counts down; at zero the beam fires — unless it would
+        // hit a snake, in which case it fizzles instead (never a cheap kill)
+        if self.lighthouse_warn_ticks > 0 {
+            self.lighthouse_warn_ticks -= 1;
+            if self.lighthouse_warn_ticks == 0 {
+                let forbidden = self.lighthouse_forbidden();
+                let head = self.snake.head();
+                if self.lighthouse_cells.iter().any(|c| forbidden.contains(c)) {
+                    self.lighthouse_fizzles += 1;
+                    self.lighthouse_cells.clear();
+                    self.spawn_floating_text(
+                        f32::from(head.x),
+                        f32::from(head.y),
+                        "The beam fizzles!".to_string(),
+                        crate::color::Color::Yellow,
+                    );
+                } else {
+                    self.lighthouse_beam_ticks = Self::LIGHTHOUSE_BEAM_TICKS;
+                    self.lighthouse_strikes += 1;
+                    crate::game::beep();
+                    self.spawn_floating_text(
+                        f32::from(head.x),
+                        f32::from(head.y),
+                        "Lighthouse beam!".to_string(),
+                        crate::color::Color::Red,
+                    );
+                }
+            }
+            return;
+        }
+        // Rotate to the next of the 8 compass directions every LIGHTHOUSE_ROT_PERIOD-th tick
+        if self.lighthouse_tower.is_some()
+            && self.tick_counter.is_multiple_of(Self::LIGHTHOUSE_ROT_PERIOD)
+        {
+            self.lighthouse_angle = (self.lighthouse_angle + 1) % 8;
+            self.lighthouse_cells = self.lighthouse_ray();
+            self.lighthouse_warn_ticks = Self::LIGHTHOUSE_TELEGRAPH_TICKS;
+            self.lighthouse_rots += 1;
         }
     }
     fn magnet_pole_count(&self) -> usize {
@@ -11229,6 +11482,7 @@ impl Game {
             || self.lightning_column.is_some_and(|col| dest.x == col)
             || self.crossfire_danger_cell(dest)
             || self.resonance_danger_cell(dest)
+            || self.lighthouse_danger_cell(dest)
             || self.bosses.iter().any(|b| b.position == dest)
             || self.lasers.iter().any(|l| l.position == dest)
             || self.meteors.iter().any(|m| m.position == dest)
@@ -12105,6 +12359,8 @@ impl Game {
                         || self.resonance_pulses.iter().any(|(c, _)| {
                             p.x.abs_diff(c.x).max(p.y.abs_diff(c.y)) == Self::RESONANCE_RADIUS
                         })))
+                || ((self.lighthouse_beam_ticks > 0 || self.lighthouse_warn_ticks > 0)
+                    && self.lighthouse_cells.contains(p))
                 || self.lava_tiles.contains(p)
                 || self.fire_tiles.contains(p)
                 || self.ash_tiles.contains(p)
@@ -13264,7 +13520,7 @@ impl Game {
         if self.lightning_column.is_some_and(|col| dest.x == col) {
             return None;
         }
-        if self.crossfire_danger_cell(dest) {
+        if self.crossfire_danger_cell(dest) || self.lighthouse_danger_cell(dest) {
             return None;
         }
         if self.resonance_danger_cell(dest) {
@@ -14676,7 +14932,7 @@ impl Game {
             | GameMode::OneWay
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
-            | GameMode::Drawbridge => {
+            | GameMode::Drawbridge | GameMode::Lighthouse => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -14828,6 +15084,7 @@ impl Game {
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
             || self.mode == GameMode::Drawbridge
+            || self.mode == GameMode::Lighthouse
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -14946,6 +15203,7 @@ impl Game {
         || self.mode == GameMode::Revolve
         || self.mode == GameMode::Resonance
         || self.mode == GameMode::Drawbridge
+        || self.mode == GameMode::Lighthouse
         {
             &self.snake
         } else {
@@ -15129,6 +15387,15 @@ impl Game {
         self.crossfire_warn_ticks = 0;
         self.crossfire_beam_ticks = 0;
         self.crossfire_strikes = 0;
+        self.lighthouse_tower = None;
+        self.lighthouse_angle = 0;
+        self.lighthouse_cells.clear();
+        self.lighthouse_warn_ticks = 0;
+        self.lighthouse_beam_ticks = 0;
+        self.lighthouse_rots = 0;
+        self.lighthouse_strikes = 0;
+        self.lighthouse_fizzles = 0;
+        self.lighthouse_dim = 0;
         self.magnet_poles.clear();
         self.magnet_pulses = 0;
         self.magnet_relocations = 0;
@@ -15890,6 +16157,9 @@ impl Game {
         if self.mode == GameMode::Resonance {
             self.spawn_resonance_pulse();
         }
+        if self.mode == GameMode::Lighthouse {
+            self.spawn_lighthouse();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -16172,6 +16442,10 @@ impl Game {
         }
         if self.mode == GameMode::Resonance {
             // The skies stay clear in Resonance so the rings are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Lighthouse {
+            // The skies stay clear in Lighthouse mode so the beam is always visible
             self.weather = Weather::Clear;
         }
 
@@ -16655,7 +16929,7 @@ impl Game {
             | GameMode::OneWay
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
-            | GameMode::Drawbridge => {
+            | GameMode::Drawbridge | GameMode::Lighthouse => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -17394,6 +17668,15 @@ impl Game {
             self.resonance_blast = state.resonance_blast;
             self.resonance_strikes = state.resonance_strikes;
             self.resonance_dampens = state.resonance_dampens;
+            self.lighthouse_tower = state.lighthouse_tower;
+            self.lighthouse_angle = state.lighthouse_angle;
+            self.lighthouse_cells = state.lighthouse_cells;
+            self.lighthouse_warn_ticks = state.lighthouse_warn_ticks;
+            self.lighthouse_beam_ticks = state.lighthouse_beam_ticks;
+            self.lighthouse_rots = state.lighthouse_rots;
+            self.lighthouse_strikes = state.lighthouse_strikes;
+            self.lighthouse_fizzles = state.lighthouse_fizzles;
+            self.lighthouse_dim = state.lighthouse_dim;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -17728,6 +18011,15 @@ impl Game {
             resonance_blast: self.resonance_blast.clone(),
             resonance_strikes: self.resonance_strikes,
             resonance_dampens: self.resonance_dampens,
+            lighthouse_tower: self.lighthouse_tower,
+            lighthouse_angle: self.lighthouse_angle,
+            lighthouse_cells: self.lighthouse_cells.clone(),
+            lighthouse_warn_ticks: self.lighthouse_warn_ticks,
+            lighthouse_beam_ticks: self.lighthouse_beam_ticks,
+            lighthouse_rots: self.lighthouse_rots,
+            lighthouse_strikes: self.lighthouse_strikes,
+            lighthouse_fizzles: self.lighthouse_fizzles,
+            lighthouse_dim: self.lighthouse_dim,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -18682,7 +18974,7 @@ impl Game {
                     }
                 }
             }
-            if self.crossfire_danger_cell(p) {
+            if self.crossfire_danger_cell(p) || self.lighthouse_danger_cell(p) {
                 penalty = penalty.saturating_add(500_000);
             }
             if self.resonance_danger_cell(p) {
@@ -18875,7 +19167,7 @@ impl Game {
                         can_move = false;
                     } else if self.lightning_column == Some(final_p.x) {
                         can_move = false;
-                    } else if self.crossfire_danger_cell(final_p) {
+                    } else if self.crossfire_danger_cell(final_p) || self.lighthouse_danger_cell(final_p) {
                         can_move = false;
                     } else if self.resonance_danger_cell(final_p) {
                         can_move = false;
@@ -18945,7 +19237,7 @@ impl Game {
                                 edge_cost = edge_cost.saturating_add((3 - dx).saturating_mul(10000));
                             }
                         }
-                        if self.crossfire_danger_cell(final_p) {
+                        if self.crossfire_danger_cell(final_p) || self.lighthouse_danger_cell(final_p) {
                             edge_cost = edge_cost.saturating_add(30_000);
                         }
                         if self.resonance_danger_cell(final_p) {
@@ -20728,6 +21020,7 @@ impl Game {
             && self.mode != GameMode::Revolve
             && self.mode != GameMode::Resonance
             && self.mode != GameMode::Drawbridge
+            && self.mode != GameMode::Lighthouse
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -21720,6 +22013,7 @@ impl Game {
         self.manage_polarity();
         self.manage_blink();
         self.manage_crossfire();
+        self.manage_lighthouse();
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
@@ -22379,6 +22673,9 @@ impl Game {
         if self.resonance_blast_cell(final_head1) && !is_invincible {
             p1_dead = true;
         }
+        if self.lighthouse_beam_cell(final_head1) && !is_invincible {
+            p1_dead = true;
+        }
         if hit_wall2 || out_of_bounds2 {
             p2_dead = true;
         }
@@ -22434,6 +22731,9 @@ impl Game {
             p2_dead = true;
         }
         if final_head2_opt.is_some_and(|head| self.resonance_blast_cell(head)) && !is_invincible {
+            p2_dead = true;
+        }
+        if final_head2_opt.is_some_and(|head| self.lighthouse_beam_cell(head)) && !is_invincible {
             p2_dead = true;
         }
         if let Some(final_head2) = final_head2_opt
@@ -23008,6 +23308,10 @@ impl Game {
                 bots_to_remove.insert(*i);
                 continue;
             }
+            if self.lighthouse_beam_cell(*final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
             // Check body collisions for bot
             if self.snake.body_map.contains_key(final_head) {
                 bots_to_remove.insert(*i);
@@ -23206,6 +23510,7 @@ impl Game {
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
             || self.mode == GameMode::Drawbridge
+            || self.mode == GameMode::Lighthouse
             {
                 self.handle_death("You Died!");
             } else {
@@ -25117,6 +25422,20 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::Lighthouse {
+            // Eating food dims the light: the telegraph and any active beam go
+            // dark, and the beam neither rotates nor fires while dimmed
+            self.lighthouse_dim = Self::LIGHTHOUSE_DIM_TICKS;
+            self.lighthouse_cells.clear();
+            self.lighthouse_warn_ticks = 0;
+            self.lighthouse_beam_ticks = 0;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Light dimmed!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Quake
             && let Some(obs) = self.obstacles.iter().next().copied()
         {
@@ -25906,6 +26225,7 @@ if self.mode == GameMode::Sludge {
             || self.lightning_column == Some(dest.x)
             || self.crossfire_danger_cell(dest)
             || self.resonance_danger_cell(dest)
+            || self.lighthouse_danger_cell(dest)
             || self.mines.contains(&dest)
             || self.lasers.iter().any(|l| l.position == dest)
             || self.meteors.iter().any(|m| m.position == dest)
@@ -27052,7 +27372,7 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
-            if self.crossfire_danger_cell(final_p) {
+            if self.crossfire_danger_cell(final_p) || self.lighthouse_danger_cell(final_p) {
                 return false;
             }
             if self.resonance_danger_cell(final_p) {
@@ -27550,7 +27870,7 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
-            if self.crossfire_danger_cell(final_p) {
+            if self.crossfire_danger_cell(final_p) || self.lighthouse_danger_cell(final_p) {
                 return false;
             }
             if self.resonance_danger_cell(final_p) {
@@ -27984,6 +28304,14 @@ if self.mode == GameMode::Sludge {
     pub const CROSSFIRE_TELEGRAPH_TICKS: u32 = 3;
     /// Crossfire mode: ticks the lethal cross beam stays active once fired
     pub const CROSSFIRE_BEAM_TICKS: u32 = 2;
+    /// Lighthouse mode: the beam rotates to the next of the 8 compass directions every this many ticks
+    pub const LIGHTHOUSE_ROT_PERIOD: u32 = 6;
+    /// Lighthouse mode: telegraph ticks before the rotated beam fires
+    pub const LIGHTHOUSE_TELEGRAPH_TICKS: u32 = 3;
+    /// Lighthouse mode: ticks the lethal beam stays active once fired
+    pub const LIGHTHOUSE_BEAM_TICKS: u32 = 2;
+    /// Ticks of dim light granted by eating food in Lighthouse mode
+    pub const LIGHTHOUSE_DIM_TICKS: u32 = 12;
     /// Ticks between scheduled quicksand spreads in Quicksand mode
     pub const QUICKSAND_PERIOD: u32 = 8;
     /// Quicksand patches seeded at reset in Quicksand mode
@@ -28931,7 +29259,7 @@ if self.mode == GameMode::Sludge {
                     }
                 }
             }
-            if self.crossfire_danger_cell(p) {
+            if self.crossfire_danger_cell(p) || self.lighthouse_danger_cell(p) {
                 penalty = penalty.saturating_add(500_000);
             }
             if self.resonance_danger_cell(p) {
@@ -29043,7 +29371,7 @@ if self.mode == GameMode::Sludge {
                         edge_cost = edge_cost.saturating_add((3 - dx).saturating_mul(10000));
                     }
                 }
-                if self.crossfire_danger_cell(final_p) {
+                if self.crossfire_danger_cell(final_p) || self.lighthouse_danger_cell(final_p) {
                     edge_cost = edge_cost.saturating_add(30_000);
                 }
                 if self.resonance_danger_cell(final_p) {
@@ -29195,7 +29523,7 @@ if self.mode == GameMode::Sludge {
                             edge_cost = edge_cost.saturating_add((3 - dx).saturating_mul(10000));
                         }
                     }
-                    if self.crossfire_danger_cell(final_p) {
+                    if self.crossfire_danger_cell(final_p) || self.lighthouse_danger_cell(final_p) {
                         edge_cost = edge_cost.saturating_add(30_000);
                     }
                     if self.resonance_danger_cell(final_p) {
@@ -29359,6 +29687,9 @@ if self.mode == GameMode::Sludge {
             for y in 1..self.height.saturating_sub(1) {
                 blocked.insert(Point { x: col, y });
             }
+        }
+        if self.lighthouse_beam_ticks > 0 || self.lighthouse_warn_ticks > 0 {
+            blocked.extend(self.lighthouse_cells.iter().copied());
         }
         if let Some((pf, _)) = self.poison_food {
             blocked.insert(pf);
