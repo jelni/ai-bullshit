@@ -277,6 +277,13 @@ pub struct SaveState {
     pub clockwork_grease: u32,
     #[serde(default)]
     pub clockwork_retract: u32,
+    pub tether_anchor: Point,
+    #[serde(default)]
+    pub tether_length: u16,
+    #[serde(default)]
+    pub tether_reels: u32,
+    #[serde(default)]
+    pub tether_extends: u32,
     #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]

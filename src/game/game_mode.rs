@@ -130,4 +130,5 @@ pub enum GameMode {
     Shockwave,
     Clockwork,
     Moat,
+    Tether,
 }

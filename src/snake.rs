@@ -23,7 +23,7 @@ impl Direction {
     }
 }
 
-#[derive(Hash, Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Hash, Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub struct Point {
     pub x: u16,
     pub y: u16,

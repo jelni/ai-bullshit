@@ -246,6 +246,10 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub tether_anchor: Point,
+    pub tether_length: u16,
+    pub tether_reels: u32,
+    pub tether_extends: u32,
     pub lockgates: std::collections::HashMap<Point, bool>,
     pub lockplates: std::collections::HashMap<Point, Point>,
     pub lock_reshuffles: u32,
@@ -950,6 +954,10 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            tether_anchor: Point { x: 0, y: 0 },
+            tether_length: 0,
+            tether_reels: 0,
+            tether_extends: 0,
             lockgates: std::collections::HashMap::new(),
             lockplates: std::collections::HashMap::new(),
             lock_reshuffles: 0,
@@ -1377,6 +1385,10 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            tether_anchor: self.tether_anchor,
+            tether_length: self.tether_length,
+            tether_reels: self.tether_reels,
+            tether_extends: self.tether_extends,
             lockgates: self.lockgates.clone(),
             lockplates: self.lockplates.clone(),
             lock_reshuffles: self.lock_reshuffles,
@@ -1771,6 +1783,10 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.tether_anchor = state.tether_anchor;
+                self.tether_length = state.tether_length;
+                self.tether_reels = state.tether_reels;
+                self.tether_extends = state.tether_extends;
                 self.lockgates = state.lockgates;
                 self.lockplates = state.lockplates;
                 self.lock_reshuffles = state.lock_reshuffles;
@@ -8422,6 +8438,13 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.tether_anchor = Point {
+            x: self.width / 2,
+            y: self.height / 2,
+        };
+        self.tether_length = self.tether_start_length();
+        self.tether_reels = 0;
+        self.tether_extends = 0;
         self.lockgates.clear();
         self.lockplates.clear();
         self.lock_reshuffles = 0;
@@ -10079,6 +10102,70 @@ impl Game {
         }
                     format!("The bridges swing! ({moved})"),
                     crate::color::Color::Blue,
+                );
+            }
+        }
+    }
+    fn tether_start_length(&self) -> u16 {
+        (self.width.min(self.height) / 3).clamp(6, 16)
+    }
+    fn tether_max_length(&self) -> u16 {
+        (self.width.min(self.height) / 2).max(self.tether_start_length())
+    }
+    const fn point_manhattan(a: Point, b: Point) -> u16 {
+        a.x.abs_diff(b.x).saturating_add(a.y.abs_diff(b.y))
+    }
+    // Manhattan distance from the tether anchor (the spawn point)
+    const fn tether_distance(&self, p: Point) -> u16 {
+        Self::point_manhattan(self.tether_anchor, p)
+    }
+    // A cell beyond the leash may never be ENTERED: entering it is a wall hit.
+    // Cells within the leash (including the anchor itself) are always free.
+    fn tether_allows(&self, to: Point) -> bool {
+        if self.mode != GameMode::Tether {
+            return true;
+        }
+        self.tether_distance(to) <= self.tether_length
+    }
+    // Combined entry rule for every movement/pathfinding site: one-way signs
+    // (One-Way Alley) plus the leash frontier (Tether).
+    fn move_entry_allows(&self, to: Point, dir: Direction) -> bool {
+        self.oneway_allows(to, dir) && self.tether_allows(to)
+    }
+    fn manage_tether(&mut self) {
+        if self.mode != GameMode::Tether {
+            return;
+        }
+        // The skies stay clear in Tether mode so the leash frontier stays visible
+        self.weather = Weather::Clear;
+        // Scheduled reel-in: every TETHER_PERIOD-th tick the leash shortens by
+        // one cell. Fairness: the leash never reels in past the farthest snake
+        // segment (and never below TETHER_MIN), so a reel-in can never strand
+        // or kill anyone.
+        if self.tick_counter.is_multiple_of(Self::TETHER_PERIOD) {
+            let needed = self
+                .snake
+                .body
+                .iter()
+                .chain(
+                    self.player2
+                        .as_ref()
+                        .into_iter()
+                        .flat_map(|p2| p2.body.iter()),
+                )
+                .chain(self.bots.iter().flat_map(|b| b.body.iter()))
+                .map(|p| self.tether_distance(*p))
+                .max()
+                .unwrap_or(0);
+            if self.tether_length > Self::TETHER_MIN && self.tether_length > needed {
+                self.tether_length -= 1;
+                self.tether_reels += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The leash reels in! ({})", self.tether_length),
+                    crate::color::Color::Yellow,
                 );
             }
         }
@@ -16023,6 +16110,8 @@ impl Game {
             | GameMode::Shockwave
             | GameMode::Clockwork => {
             | GameMode::Moat => {
+            | GameMode::Moat
+            | GameMode::Tether => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -16179,6 +16268,7 @@ impl Game {
             || self.mode == GameMode::Shockwave
             || self.mode == GameMode::Clockwork
             || self.mode == GameMode::Moat
+            || self.mode == GameMode::Tether
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -16302,6 +16392,7 @@ impl Game {
         || self.mode == GameMode::Shockwave
         || self.mode == GameMode::Clockwork
         || self.mode == GameMode::Moat
+        || self.mode == GameMode::Tether
         {
             &self.snake
         } else {
@@ -16452,6 +16543,13 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.tether_anchor = Point {
+            x: self.width / 2,
+            y: self.height / 2,
+        };
+        self.tether_length = self.tether_start_length();
+        self.tether_reels = 0;
+        self.tether_extends = 0;
         self.lockgates.clear();
         self.lockplates.clear();
         self.lock_reshuffles = 0;
@@ -17060,10 +17158,14 @@ impl Game {
             }
             self.obstacles = obstacles;
         }
+        let tether_anchor = self.tether_anchor;
+        let tether_length = self.tether_length;
+        let tether_mode = self.mode == GameMode::Tether;
         let avoid_food = |p: &Point| {
             self.obstacles.contains(p)
                 || self.snake.body_map.contains_key(p)
                 || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || (tether_mode && Self::point_manhattan(tether_anchor, *p) > tether_length)
         };
         self.food = Self::get_random_empty_point(
             self.width,
@@ -17567,6 +17669,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Tether {
+            // The skies stay clear in Tether mode so the leash frontier is visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Lockgate {
@@ -18085,6 +18191,8 @@ impl Game {
             | GameMode::Shockwave
             | GameMode::Clockwork => {
             | GameMode::Moat => {
+            | GameMode::Moat
+            | GameMode::Tether => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -18652,7 +18760,7 @@ impl Game {
                 || next_head1.x >= self.width - 1 - margin
                 || next_head1.y <= margin
                 || next_head1.y >= self.height - 1 - margin
-                || !self.oneway_allows(next_head1, self.snake.direction)
+                || !self.move_entry_allows(next_head1, self.snake.direction)
                 || !self.lockgate_allows(next_head1)
             {
                 hit_wall1 = true;
@@ -18683,7 +18791,7 @@ impl Game {
                     || next_head2.x >= self.width - 1 - margin
                     || next_head2.y <= margin
                     || next_head2.y >= self.height - 1 - margin
-                    || !self.oneway_allows(
+                    || !self.move_entry_allows(
                         next_head2,
                         self.player2.as_ref().map_or(Direction::Up, |p| p.direction),
                     )
@@ -18805,6 +18913,10 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.tether_anchor = state.tether_anchor;
+            self.tether_length = state.tether_length;
+            self.tether_reels = state.tether_reels;
+            self.tether_extends = state.tether_extends;
                 self.lockgates = state.lockgates;
                 self.lockplates = state.lockplates;
                 self.lock_reshuffles = state.lock_reshuffles;
@@ -19172,6 +19284,10 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            tether_anchor: self.tether_anchor,
+            tether_length: self.tether_length,
+            tether_reels: self.tether_reels,
+            tether_extends: self.tether_extends,
             lockgates: self.lockgates.clone(),
             lockplates: self.lockplates.clone(),
             lock_reshuffles: self.lock_reshuffles,
@@ -20315,7 +20431,7 @@ impl Game {
             let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
                     continue;
                 }
 
@@ -22230,6 +22346,7 @@ impl Game {
             && self.mode != GameMode::Shockwave
             && self.mode != GameMode::Clockwork
             && self.mode != GameMode::Moat
+            && self.mode != GameMode::Tether
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -23226,6 +23343,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_tether();
         self.manage_lockgates();
         self.manage_drawbridge();
         self.manage_revolve();
@@ -23334,7 +23452,7 @@ impl Game {
                     || next_head.x >= self.width - 1 - margin
                     || next_head.y <= margin
                     || next_head.y >= self.height - 1 - margin
-                    || !self.oneway_allows(next_head, self.bots[i].direction)
+                    || !self.move_entry_allows(next_head, self.bots[i].direction)
                     || !self.lockgate_allows(next_head)
                 {
                     hit_wall = true;
@@ -24765,6 +24883,7 @@ impl Game {
             || self.mode == GameMode::Shockwave
             || self.mode == GameMode::Clockwork
             || self.mode == GameMode::Moat
+            || self.mode == GameMode::Tether
             {
                 self.handle_death("You Died!");
             } else {
@@ -26345,6 +26464,17 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::Tether && self.tether_length < self.tether_max_length() {
+            // Eating food extends the leash by one cell
+            self.tether_length += 1;
+            self.tether_extends += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                format!("Food extends the leash! ({})", self.tether_length),
+                crate::color::Color::Green,
+            );
+        }
         if self.mode == GameMode::OneWay && !self.oneway_signs.is_empty() {
             // Eating food spins one random sign 90 degrees clockwise
             let keys: Vec<Point> = self.oneway_signs.keys().copied().collect();
@@ -27012,6 +27142,12 @@ if self.mode == GameMode::Sludge {
             let body_map = self.snake.body_map.clone();
             self.obstacles.retain(|p| !body_map.contains_key(p));
         }
+        let tether_anchor = self.tether_anchor;
+        let tether_length = self.tether_length;
+        let tether_mode = self.mode == GameMode::Tether;
+        let tether_blocked = |p: &Point| {
+            tether_mode && Self::point_manhattan(tether_anchor, *p) > tether_length
+        };
         let avoid = |p: &Point| {
             self.obstacles.contains(p)
                 || *p == final_head
@@ -27023,6 +27159,7 @@ if self.mode == GameMode::Sludge {
                 || self.drawbridge_plates.contains(p)
                 || self.drawbridge_gates.contains(p)
                 || self.moat_bridges.contains(p)
+                || tether_blocked(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -29539,6 +29676,10 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between leash reel-ins in Tether mode
+    pub const TETHER_PERIOD: u32 = 20;
+    /// Shortest the leash may ever reel in to in Tether mode
+    pub const TETHER_MIN: u16 = 4;
     /// Ticks between whole-layout gate reshuffles in Lockgate mode
     pub const LOCKGATE_PERIOD: u32 = 24;
     /// Tick of the 250-tick cycle at which every lock gate slams shut in Lockgate mode
@@ -30002,7 +30143,7 @@ if self.mode == GameMode::Sludge {
                 }
             }
             if idx >= 1
-            && (!self.oneway_allows(p, dir_between(path[idx - 1], p))
+            && (!self.move_entry_allows(p, dir_between(path[idx - 1], p))
                 || !self.lockgate_allows(p))
         {
                 return false;
@@ -30641,7 +30782,7 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+            if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
                 continue;
             }
             if let Some(final_p) = self.get_final_p(next_p)
@@ -30776,7 +30917,7 @@ if self.mode == GameMode::Sludge {
             let current_g = *g_score.get(&current).unwrap_or(&u16::MAX);
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
                     continue;
                 }
                 let dir_at_current = came_from.get(&current).map_or_else(
@@ -30955,6 +31096,19 @@ if self.mode == GameMode::Sludge {
             // flood fill; the directional entry rule is enforced in A* and
             // path_is_safe, which know the travel direction.
             blocked.extend(self.oneway_signs.keys().copied());
+        }
+        if self.mode == GameMode::Tether {
+            // Conservatively treat every cell beyond the leash as blocked in
+            // the trap flood fill; the frontier is enforced in A* and
+            // path_is_safe via move_entry_allows.
+            for x in 0..self.width {
+                for y in 0..self.height {
+                    let p = Point { x, y };
+                    if !self.tether_allows(p) {
+                        blocked.insert(p);
+                    }
+                }
+            }
         }
         if self.mode == GameMode::Lockgate {
             // Closed gates block entry like walls in the trap flood fill
@@ -31192,7 +31346,7 @@ if self.mode == GameMode::Sludge {
                 let next_p = Self::calculate_next_head_dir(curr, d);
                 if let Some(final_p) = self.get_final_p(next_p)
                     && self.within_safe_zone(final_p, horizon)
-                    && self.oneway_allows(next_p, d)
+                    && self.move_entry_allows(next_p, d)
                     && self.lockgate_allows(next_p)
                     && !blocked.contains(&final_p)
                     && !visited.contains(&final_p)
@@ -31261,7 +31415,7 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+            if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
                 continue;
             }
             if let Some(final_p) = self.get_final_p(next_p)
@@ -31287,7 +31441,7 @@ if self.mode == GameMode::Sludge {
                         let step_p = Self::calculate_next_head_dir(curr, next_d);
                         let next_steps = steps.saturating_add(1);
                         if let Some(valid_p) = self.get_final_p(step_p)
-                            && self.oneway_allows(step_p, next_d)
+                            && self.move_entry_allows(step_p, next_d)
                             && self.lockgate_allows(step_p)
                             && (step_p == valid_p
                                 || (self.is_safe_final_p(step_p, next_steps, checking_player)
@@ -31325,7 +31479,7 @@ if self.mode == GameMode::Sludge {
                     continue;
                 }
                 let next_p = Self::calculate_next_head_dir(start, d);
-                if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
                     continue;
                 }
                 let Some(final_p) = self.get_final_p(next_p) else {
