@@ -734,6 +734,7 @@ fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "Drawbridge",
         "Lighthouse Mode",
         "Lockgate Mode",
+        "Shockwave Mode",
         "Quit",
     ];
     for (i, item) in menu_items.iter().enumerate() {
@@ -2969,6 +2970,41 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Draw shockwave epicenter and rings (Shockwave mode)
+    if game.mode == crate::game::GameMode::Shockwave {
+        for (center, radius) in &game.shock_waves {
+            let r = u16::try_from(*radius).unwrap_or(u16::MAX);
+            let x_hi = center.x.saturating_add(r).min(game.width - 1);
+            let y_hi = center.y.saturating_add(r).min(game.height - 1);
+            for px in center.x.saturating_sub(r)..=x_hi {
+                for py in center.y.saturating_sub(r)..=y_hi {
+                    let dist = u32::from(px.abs_diff(center.x).max(py.abs_diff(center.y)));
+                    if dist != *radius && dist != radius.saturating_add(1) {
+                        continue;
+                    }
+                    if !is_visible(px, py) {
+                        continue;
+                    }
+                    stdout.queue(cursor::MoveTo(px, py))?;
+                    if dist == *radius {
+                        stdout.queue(SetForegroundColor(Color::DarkYellow))?;
+                        write!(stdout, "o")?;
+                    } else {
+                        stdout.queue(SetForegroundColor(Color::DarkGrey))?;
+                        write!(stdout, ".")?;
+                    }
+                }
+            }
+        }
+        if let Some(epi) = game.shock_epicenter
+            && is_visible(epi.x, epi.y)
+        {
+            stdout.queue(cursor::MoveTo(epi.x, epi.y))?;
+            stdout.queue(SetForegroundColor(Color::Yellow))?;
+            write!(stdout, "*")?;
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         for (p, dir) in &game.belt_tiles {
@@ -4178,6 +4214,17 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         String::new()
     };
+    let shock_str = if game.mode == crate::game::GameMode::Shockwave {
+        format!(
+            " | Waves: {} | Shoves: {} | Relocs: {} | Braces: {}",
+            game.shock_waves.len(),
+            game.shock_shoves,
+            game.shock_relocs,
+            game.shock_braces
+        )
+    } else {
+        String::new()
+    };
     let geyser_str = if game.mode == crate::game::GameMode::Geyser {
         format!(
             " | Jets: {} | Eruptions: {}",
@@ -4471,7 +4518,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     write!(
         stdout,
 
-"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}"
+"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}"
     )?;
 
     if !game.bosses.is_empty() {

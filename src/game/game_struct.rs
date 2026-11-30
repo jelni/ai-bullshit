@@ -280,6 +280,13 @@ pub struct Game {
     pub lighthouse_strikes: u32,
     pub lighthouse_fizzles: u32,
     pub lighthouse_dim: u32,
+    pub shock_epicenter: Option<Point>,
+    pub shock_waves: Vec<(Point, u32)>,
+    pub shock_emits: u32,
+    pub shock_shoves: u32,
+    pub shock_relocs: u32,
+    pub shock_braces: u32,
+    pub shock_brace: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -965,6 +972,13 @@ impl Game {
             lighthouse_strikes: 0,
             lighthouse_fizzles: 0,
             lighthouse_dim: 0,
+            shock_epicenter: None,
+            shock_waves: Vec::new(),
+            shock_emits: 0,
+            shock_shoves: 0,
+            shock_relocs: 0,
+            shock_braces: 0,
+            shock_brace: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1373,6 +1387,13 @@ impl Game {
             lighthouse_strikes: self.lighthouse_strikes,
             lighthouse_fizzles: self.lighthouse_fizzles,
             lighthouse_dim: self.lighthouse_dim,
+            shock_epicenter: self.shock_epicenter,
+            shock_waves: self.shock_waves.clone(),
+            shock_emits: self.shock_emits,
+            shock_shoves: self.shock_shoves,
+            shock_relocs: self.shock_relocs,
+            shock_braces: self.shock_braces,
+            shock_brace: self.shock_brace,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -1748,6 +1769,13 @@ impl Game {
                 self.lighthouse_strikes = state.lighthouse_strikes;
                 self.lighthouse_fizzles = state.lighthouse_fizzles;
                 self.lighthouse_dim = state.lighthouse_dim;
+                self.shock_epicenter = state.shock_epicenter;
+                self.shock_waves = state.shock_waves;
+                self.shock_emits = state.shock_emits;
+                self.shock_shoves = state.shock_shoves;
+                self.shock_relocs = state.shock_relocs;
+                self.shock_braces = state.shock_braces;
+                self.shock_brace = state.shock_brace;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -9335,6 +9363,232 @@ impl Game {
             }
         }
     }
+    // A cell a shockwave ring may shove a snake onto must be fair right now: in
+    // bounds within the safe-zone margin, free of snakes (bodies and the cells
+    // they are about to enter) and of every entity or lethal tile, so a
+    // shockwave can never shove a snake into a kill.
+    fn shock_cell_free(&self, p: Point) -> bool {
+        if !self.singularity_cell_free(p) {
+            return false;
+        }
+        if self.lightning_column.is_some_and(|col| p.x == col)
+            || self.crossfire_beam_cell(p)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
+        {
+            return false;
+        }
+        if self.mode == GameMode::BattleRoyale && !self.within_safe_zone(p, 0) {
+            return false;
+        }
+        true
+    }
+    fn shock_heads(&self) -> Vec<Point> {
+        std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect()
+    }
+    // When a snake's final head ends a tick on an expanding shockwave ring
+    // (Chebyshev distance to the epicenter equal to the ring radius), the ring
+    // shoves the head one cell radially outward along the dominant axis. The
+    // destination must pass shock_cell_free, otherwise the shove fizzles, so a
+    // shockwave can never shove a snake into a kill. A braced snake resists.
+    fn shock_shove(&self, head: Point) -> Option<Point> {
+        if self.mode != GameMode::Shockwave || self.shock_brace > 0 {
+            return None;
+        }
+        for (center, radius) in &self.shock_waves {
+            let dist = u32::from(head.x.abs_diff(center.x).max(head.y.abs_diff(center.y)));
+            if dist == 0 || dist != *radius {
+                continue;
+            }
+            let dx = i32::from(head.x) - i32::from(center.x);
+            let dy = i32::from(head.y) - i32::from(center.y);
+            let dir = if dx.unsigned_abs() >= dy.unsigned_abs() {
+                if dx > 0 {
+                    Direction::Right
+                } else {
+                    Direction::Left
+                }
+            } else if dy > 0 {
+                Direction::Down
+            } else {
+                Direction::Up
+            };
+            let dest = Self::calculate_next_head_dir(head, dir);
+            if self.shock_cell_free(dest) {
+                return Some(dest);
+            }
+        }
+        None
+    }
+    fn spawn_shockwave_epicenter(&mut self) {
+        self.shock_epicenter = None;
+        self.shock_waves.clear();
+        self.shock_emits = 0;
+        self.shock_shoves = 0;
+        self.shock_relocs = 0;
+        self.shock_braces = 0;
+        self.shock_brace = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        // Fairness: the epicenter never spawns on a snake, on the cell any
+        // snake is about to enter, on any entity or hazard, on an obstacle, or
+        // within 5 cells (Manhattan) of the spawn point.
+        let next_heads = self.singularity_next_heads();
+        let avoid_epicenter = |p: &Point| {
+            self.obstacles.contains(p)
+                || self.mines.contains(p)
+                || *p == self.food
+                || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                || self.black_hole == Some(*p)
+                || self.tornado == Some(*p)
+                || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                || self.bosses.iter().any(|b| b.position == *p)
+                || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                || self.turrets.iter().any(|t| t.position == *p)
+                || self.lasers.iter().any(|l| l.position == *p)
+                || self.meteors.iter().any(|m| m.position == *p)
+                || self.rocks.iter().any(|r| r.position == *p)
+                || self.xp_gems.contains(p)
+                || self.belt_tiles.contains_key(p)
+                || self.tramp_pads.contains(p)
+                || self.pinball_bumpers.contains(p)
+                || self.flux_coils.contains(p)
+                || self.oneway_signs.contains_key(p)
+                || self.snake.body_map.contains_key(p)
+                || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                || next_heads.contains(p)
+                || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+        };
+        if let Some(p) = Self::get_random_empty_point(
+            self.width,
+            self.height,
+            &self.snake,
+            avoid_epicenter,
+            &mut self.rng,
+            self.safe_zone_margin,
+        ) {
+            self.shock_epicenter = Some(p);
+        }
+    }
+    fn relocate_shock_epicenter(&mut self) {
+        let next_heads = self.singularity_next_heads();
+        let heads = self.shock_heads();
+        let old = self.shock_epicenter;
+        // Fairness: the relocated epicenter never lands on a snake, on the
+        // cell any snake is about to enter, on any entity or hazard, on an
+        // obstacle, on the old epicenter, or within 4 cells of any snake head.
+        let avoid_epicenter = |p: &Point| {
+            self.obstacles.contains(p)
+                || self.mines.contains(p)
+                || *p == self.food
+                || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                || self.black_hole == Some(*p)
+                || self.tornado == Some(*p)
+                || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                || self.bosses.iter().any(|b| b.position == *p)
+                || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                || self.turrets.iter().any(|t| t.position == *p)
+                || self.lasers.iter().any(|l| l.position == *p)
+                || self.meteors.iter().any(|m| m.position == *p)
+                || self.rocks.iter().any(|r| r.position == *p)
+                || self.xp_gems.contains(p)
+                || self.belt_tiles.contains_key(p)
+                || self.tramp_pads.contains(p)
+                || self.pinball_bumpers.contains(p)
+                || self.flux_coils.contains(p)
+                || self.oneway_signs.contains_key(p)
+                || self.snake.body_map.contains_key(p)
+                || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                || next_heads.contains(p)
+                || old == Some(*p)
+                || heads
+                    .iter()
+                    .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < 4)
+        };
+        if let Some(p) = Self::get_random_empty_point(
+            self.width,
+            self.height,
+            &self.snake,
+            avoid_epicenter,
+            &mut self.rng,
+            self.safe_zone_margin,
+        ) {
+            self.shock_epicenter = Some(p);
+            self.shock_relocs += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The epicenter shifts!".to_string(),
+                crate::color::Color::DarkYellow,
+            );
+        }
+    }
+    fn manage_shockwave(&mut self) {
+        if self.mode != GameMode::Shockwave {
+            return;
+        }
+        // The skies stay clear in Shockwave mode so the rings are always visible
+        self.weather = Weather::Clear;
+        // A brace counts down once per tick
+        if self.shock_brace > 0 {
+            self.shock_brace = self.shock_brace.saturating_sub(1);
+        }
+        // Settle: at tick 200 of every 250-tick cycle every wave dissipates
+        if self.tick_counter == 200 && !self.shock_waves.is_empty() {
+            self.shock_waves.clear();
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The shockwaves settle!".to_string(),
+                crate::color::Color::DarkYellow,
+            );
+        }
+        // Scheduled emission: every SHOCK_PERIOD-th tick a new ring erupts from
+        // the epicenter (capped at SHOCK_MAX_WAVES simultaneous rings)
+        if self.tick_counter.is_multiple_of(Self::SHOCK_PERIOD)
+            && let Some(center) = self.shock_epicenter
+            && self.shock_waves.len() < Self::SHOCK_MAX_WAVES
+        {
+            self.shock_waves.push((center, 0));
+            self.shock_emits += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "Shockwave!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        // Every ring expands one cell per tick; rings past the board edge die
+        let max_radius = u32::from(self.width.max(self.height));
+        for (_, radius) in &mut self.shock_waves {
+            *radius += 1;
+        }
+        self.shock_waves.retain(|(_, radius)| *radius <= max_radius);
+        // Scheduled relocation: every SHOCK_RELOC_PERIOD-th tick the epicenter
+        // shifts to a fresh fair cell at least 4 cells from any snake head
+        if self.tick_counter.is_multiple_of(Self::SHOCK_RELOC_PERIOD) {
+            self.relocate_shock_epicenter();
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -15271,7 +15525,8 @@ impl Game {
             | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
-            | GameMode::Drawbridge | GameMode::Lighthouse => {
+            | GameMode::Drawbridge | GameMode::Lighthouse
+            | GameMode::Shockwave => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -15425,6 +15680,7 @@ impl Game {
             || self.mode == GameMode::Resonance
             || self.mode == GameMode::Drawbridge
             || self.mode == GameMode::Lighthouse
+            || self.mode == GameMode::Shockwave
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -15545,6 +15801,7 @@ impl Game {
         || self.mode == GameMode::Resonance
         || self.mode == GameMode::Drawbridge
         || self.mode == GameMode::Lighthouse
+        || self.mode == GameMode::Shockwave
         {
             &self.snake
         } else {
@@ -15714,6 +15971,13 @@ impl Game {
         self.resonance_blast.clear();
         self.resonance_strikes = 0;
         self.resonance_dampens = 0;
+        self.shock_epicenter = None;
+        self.shock_waves.clear();
+        self.shock_emits = 0;
+        self.shock_shoves = 0;
+        self.shock_relocs = 0;
+        self.shock_braces = 0;
+        self.shock_brace = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -16509,6 +16773,9 @@ impl Game {
         if self.mode == GameMode::Lighthouse {
             self.spawn_lighthouse();
         }
+        if self.mode == GameMode::Shockwave {
+            self.spawn_shockwave_epicenter();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -16799,6 +17066,10 @@ impl Game {
         }
         if self.mode == GameMode::Lighthouse {
             // The skies stay clear in Lighthouse mode so the beam is always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Shockwave {
+            // The skies stay clear in Shockwave mode so the rings are always visible
             self.weather = Weather::Clear;
         }
 
@@ -17283,7 +17554,8 @@ impl Game {
             | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
-            | GameMode::Drawbridge | GameMode::Lighthouse => {
+            | GameMode::Drawbridge | GameMode::Lighthouse
+            | GameMode::Shockwave => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -18038,6 +18310,13 @@ impl Game {
             self.lighthouse_strikes = state.lighthouse_strikes;
             self.lighthouse_fizzles = state.lighthouse_fizzles;
             self.lighthouse_dim = state.lighthouse_dim;
+            self.shock_epicenter = state.shock_epicenter;
+            self.shock_waves = state.shock_waves;
+            self.shock_emits = state.shock_emits;
+            self.shock_shoves = state.shock_shoves;
+            self.shock_relocs = state.shock_relocs;
+            self.shock_braces = state.shock_braces;
+            self.shock_brace = state.shock_brace;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -18386,6 +18665,13 @@ impl Game {
             lighthouse_strikes: self.lighthouse_strikes,
             lighthouse_fizzles: self.lighthouse_fizzles,
             lighthouse_dim: self.lighthouse_dim,
+            shock_epicenter: self.shock_epicenter,
+            shock_waves: self.shock_waves.clone(),
+            shock_emits: self.shock_emits,
+            shock_shoves: self.shock_shoves,
+            shock_relocs: self.shock_relocs,
+            shock_braces: self.shock_braces,
+            shock_brace: self.shock_brace,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -21388,6 +21674,7 @@ impl Game {
             && self.mode != GameMode::Resonance
             && self.mode != GameMode::Drawbridge
             && self.mode != GameMode::Lighthouse
+            && self.mode != GameMode::Shockwave
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -22388,6 +22675,7 @@ impl Game {
         self.manage_drawbridge();
         self.manage_revolve();
         self.manage_resonance();
+        self.manage_shockwave();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -22587,6 +22875,17 @@ impl Game {
             } else if let Some(tugged) = self.induction_tug(final_head) {
                 self.induction_tugs += 1;
                 tugged
+            } else {
+                final_head
+            };
+            // In Shockwave mode an expanding ring under the head shoves it one
+            // cell radially outward (the shove fizzles unless the destination
+            // is fair, so a ring can never kill)
+            let final_head = if hit_wall {
+                final_head
+            } else if let Some(shoved) = self.shock_shove(final_head) {
+                self.shock_shoves += 1;
+                shoved
             } else {
                 final_head
             };
@@ -22846,6 +23145,31 @@ impl Game {
             {
                 final_head2_opt = Some(tugged);
                 self.induction_tugs += 1;
+            }
+        }
+        // In Shockwave mode an expanding ring under the head shoves it one
+        // cell radially outward; the shove only happens onto a fair cell, so
+        // it can never kill
+        if self.mode == GameMode::Shockwave {
+            if !hit_wall1
+                && let Some(shoved) = self.shock_shove(final_head1)
+            {
+                final_head1 = shoved;
+                self.shock_shoves += 1;
+                let head1 = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head1.x),
+                    f32::from(head1.y),
+                    "Shocked!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+            if !hit_wall2
+                && let Some(fh2) = final_head2_opt
+                && let Some(shoved) = self.shock_shove(fh2)
+            {
+                final_head2_opt = Some(shoved);
+                self.shock_shoves += 1;
             }
         }
         // In Ricochet mode walls bounce the snake back instead of killing it
@@ -23881,6 +24205,7 @@ impl Game {
             || self.mode == GameMode::Resonance
             || self.mode == GameMode::Drawbridge
             || self.mode == GameMode::Lighthouse
+            || self.mode == GameMode::Shockwave
             {
                 self.handle_death("You Died!");
             } else {
@@ -25519,6 +25844,17 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 "Dampened a pulse!".to_string(),
                 crate::color::Color::Cyan,
+            );
+        }
+        if self.mode == GameMode::Shockwave {
+            // Eating food braces the snakes: no shockwave shoves for a while
+            self.shock_brace = Self::SHOCK_BRACE_TICKS;
+            self.shock_braces += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Braced!".to_string(),
+                crate::color::Color::DarkYellow,
             );
         }
         if self.mode == GameMode::Induction {
@@ -28641,6 +28977,14 @@ if self.mode == GameMode::Sludge {
     pub const RESONANCE_MAX_PULSES: usize = 3;
     /// Tick of every 250-tick cycle at which all Resonance pulses discharge
     pub const RESONANCE_RESET_TICK: u32 = 200;
+    /// Ticks between shockwave ring emissions in Shockwave mode
+    pub const SHOCK_PERIOD: u32 = 6;
+    /// Ticks between epicenter relocations in Shockwave mode
+    pub const SHOCK_RELOC_PERIOD: u32 = 24;
+    /// Maximum number of simultaneous shockwave rings in Shockwave mode
+    pub const SHOCK_MAX_WAVES: usize = 5;
+    /// Ticks of shove immunity granted by eating food in Shockwave mode
+    pub const SHOCK_BRACE_TICKS: u32 = 12;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode

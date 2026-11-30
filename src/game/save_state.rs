@@ -241,6 +241,19 @@ pub struct SaveState {
     pub resonance_strikes: u32,
     #[serde(default)]
     pub resonance_dampens: u32,
+    pub shock_epicenter: Option<Point>,
+    #[serde(default)]
+    pub shock_waves: Vec<(Point, u32)>,
+    #[serde(default)]
+    pub shock_emits: u32,
+    #[serde(default)]
+    pub shock_shoves: u32,
+    #[serde(default)]
+    pub shock_relocs: u32,
+    #[serde(default)]
+    pub shock_braces: u32,
+    #[serde(default)]
+    pub shock_brace: u32,
     #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]

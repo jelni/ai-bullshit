@@ -127,4 +127,5 @@ pub enum GameMode {
     Drawbridge,
     Lighthouse,
     Lockgate,
+    Shockwave,
 }

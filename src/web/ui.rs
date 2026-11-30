@@ -340,6 +340,49 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw shockwave epicenter and rings (Shockwave mode)
+    if game.mode == crate::game::GameMode::Shockwave {
+        for (center, radius) in &game.shock_waves {
+            let r = u16::try_from(*radius).unwrap_or(u16::MAX);
+            let x_hi = center.x.saturating_add(r).min(game.width - 1);
+            let y_hi = center.y.saturating_add(r).min(game.height - 1);
+            for px in center.x.saturating_sub(r)..=x_hi {
+                for py in center.y.saturating_sub(r)..=y_hi {
+                    let dist = u32::from(px.abs_diff(center.x).max(py.abs_diff(center.y)));
+                    if dist != *radius {
+                        continue;
+                    }
+                    if px < game.width
+                        && py < game.height
+                        && is_visible(f64::from(px), f64::from(py))
+                    {
+                        ctx.set_fill_style_str("#8B7500");
+                        ctx.fill_rect(
+                            f64::from(px) * cell_size,
+                            f64::from(py) * cell_size,
+                            cell_size,
+                            cell_size,
+                        );
+                    }
+                }
+            }
+        }
+        if let Some(epi) = game.shock_epicenter {
+            if epi.x < game.width
+                && epi.y < game.height
+                && is_visible(f64::from(epi.x), f64::from(epi.y))
+            {
+                ctx.set_fill_style_str("#FFD700");
+                ctx.fill_rect(
+                    f64::from(epi.x) * cell_size,
+                    f64::from(epi.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw flux coils (Flux mode): magenta while attracting, cyan while repelling
     if game.mode == crate::game::GameMode::Flux {
         ctx.set_fill_style_str(if game.flux_attract {

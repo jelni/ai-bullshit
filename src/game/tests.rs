@@ -1068,6 +1068,7 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    #[test]
     fn test_save_and_load_lighthouse_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Lighthouse;
@@ -1100,6 +1101,37 @@ mod tests {
         assert_eq!(loaded.lighthouse_strikes, 42);
         assert_eq!(loaded.lighthouse_fizzles, 3);
         assert_eq!(loaded.lighthouse_dim, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
+    fn test_save_and_load_shockwave_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Shockwave;
+        game.reset();
+        game.shock_epicenter = Some(Point { x: 12, y: 9 });
+        game.shock_waves = vec![(Point { x: 12, y: 9 }, 3), (Point { x: 12, y: 9 }, 1)];
+        game.shock_emits = 5;
+        game.shock_shoves = 11;
+        game.shock_relocs = 2;
+        game.shock_braces = 4;
+        game.shock_brace = 7;
+        let file_path = "savegame_test_shockwave.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Shockwave);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.shock_epicenter, Some(Point { x: 12, y: 9 }));
+        assert_eq!(
+            loaded.shock_waves,
+            vec![(Point { x: 12, y: 9 }, 3), (Point { x: 12, y: 9 }, 1)]
+        );
+        assert_eq!(loaded.shock_emits, 5);
+        assert_eq!(loaded.shock_shoves, 11);
+        assert_eq!(loaded.shock_relocs, 2);
+        assert_eq!(loaded.shock_braces, 4);
+        assert_eq!(loaded.shock_brace, 7);
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
