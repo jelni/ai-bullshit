@@ -255,6 +255,22 @@ pub struct SaveState {
     #[serde(default)]
     pub shock_brace: u32,
     #[serde(default)]
+    pub clockwork_pivot: Option<Point>,
+    #[serde(default)]
+    pub clockwork_arms: Vec<Direction>,
+    #[serde(default)]
+    pub clockwork_blades: HashSet<Point>,
+    #[serde(default)]
+    pub clockwork_rotations: u32,
+    #[serde(default)]
+    pub clockwork_jams: u32,
+    #[serde(default)]
+    pub clockwork_unwinds: u32,
+    #[serde(default)]
+    pub clockwork_grease: u32,
+    #[serde(default)]
+    pub clockwork_retract: u32,
+    #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]
     pub flux_shuffles: u32,

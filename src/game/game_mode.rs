@@ -128,4 +128,5 @@ pub enum GameMode {
     Lighthouse,
     Lockgate,
     Shockwave,
+    Clockwork,
 }

@@ -287,6 +287,14 @@ pub struct Game {
     pub shock_relocs: u32,
     pub shock_braces: u32,
     pub shock_brace: u32,
+    pub clockwork_pivot: Option<Point>,
+    pub clockwork_arms: Vec<Direction>,
+    pub clockwork_blades: HashSet<Point>,
+    pub clockwork_rotations: u32,
+    pub clockwork_jams: u32,
+    pub clockwork_unwinds: u32,
+    pub clockwork_grease: u32,
+    pub clockwork_retract: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -979,6 +987,14 @@ impl Game {
             shock_relocs: 0,
             shock_braces: 0,
             shock_brace: 0,
+            clockwork_pivot: None,
+            clockwork_arms: Vec::new(),
+            clockwork_blades: HashSet::new(),
+            clockwork_rotations: 0,
+            clockwork_jams: 0,
+            clockwork_unwinds: 0,
+            clockwork_grease: 0,
+            clockwork_retract: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1394,6 +1410,14 @@ impl Game {
             shock_relocs: self.shock_relocs,
             shock_braces: self.shock_braces,
             shock_brace: self.shock_brace,
+            clockwork_pivot: self.clockwork_pivot,
+            clockwork_arms: self.clockwork_arms.clone(),
+            clockwork_blades: self.clockwork_blades.clone(),
+            clockwork_rotations: self.clockwork_rotations,
+            clockwork_jams: self.clockwork_jams,
+            clockwork_unwinds: self.clockwork_unwinds,
+            clockwork_grease: self.clockwork_grease,
+            clockwork_retract: self.clockwork_retract,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -1776,6 +1800,14 @@ impl Game {
                 self.shock_relocs = state.shock_relocs;
                 self.shock_braces = state.shock_braces;
                 self.shock_brace = state.shock_brace;
+                self.clockwork_pivot = state.clockwork_pivot;
+                self.clockwork_arms = state.clockwork_arms;
+                self.clockwork_blades = state.clockwork_blades;
+                self.clockwork_rotations = state.clockwork_rotations;
+                self.clockwork_jams = state.clockwork_jams;
+                self.clockwork_unwinds = state.clockwork_unwinds;
+                self.clockwork_grease = state.clockwork_grease;
+                self.clockwork_retract = state.clockwork_retract;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -9589,6 +9621,236 @@ impl Game {
             self.relocate_shock_epicenter();
         }
     }
+    fn clockwork_reach(&self) -> usize {
+        (usize::from(self.width.min(self.height)) / 6).clamp(3, 8)
+    }
+    const fn clockwork_rotate(dir: Direction, clockwise: bool) -> Direction {
+        match (dir, clockwise) {
+            (Direction::Up, true) => Direction::Right,
+            (Direction::Right, true) => Direction::Down,
+            (Direction::Down, true) => Direction::Left,
+            (Direction::Left, true) => Direction::Up,
+            (Direction::Up, false) => Direction::Left,
+            (Direction::Left, false) => Direction::Down,
+            (Direction::Down, false) => Direction::Right,
+            (Direction::Right, false) => Direction::Up,
+        }
+    }
+    fn clockwork_ray(&self, from: Point, dir: Direction, len: usize) -> Vec<Point> {
+        let (dx, dy): (i32, i32) = match dir {
+            Direction::Up => (0, -1),
+            Direction::Down => (0, 1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        let mut cells = Vec::new();
+        let mut x = i32::from(from.x);
+        let mut y = i32::from(from.y);
+        for _ in 0..len {
+            x += dx;
+            y += dy;
+            if x < 0 || y < 0 || x >= i32::from(self.width) || y >= i32::from(self.height) {
+                break;
+            }
+            let p = Point {
+                x: u16::try_from(x).unwrap_or(from.x),
+                y: u16::try_from(y).unwrap_or(from.y),
+            };
+            // A permanent wall truncates the arm (blades are mirrored into
+            // `obstacles`, so a current blade cell does not count as a wall)
+            if self.obstacles.contains(&p) && !self.clockwork_blades.contains(&p) {
+                break;
+            }
+            cells.push(p);
+        }
+        cells
+    }
+    fn clockwork_compute_blades(&self, arms: &[Direction]) -> HashSet<Point> {
+        let mut blades = HashSet::new();
+        if let Some(pivot) = self.clockwork_pivot {
+            let len = self.clockwork_reach();
+            for arm in arms {
+                for p in self.clockwork_ray(pivot, *arm, len) {
+                    blades.insert(p);
+                }
+            }
+        }
+        blades
+    }
+    fn clockwork_cell_fair(&self, p: Point, next_heads: &[Point]) -> bool {
+        !(self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| p == pu.location)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.mines.contains(&p)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.xp_gems.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.tramp_pads.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.flux_coils.contains(&p)
+            || self.oneway_signs.contains_key(&p)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.clockwork_pivot == Some(p))
+    }
+    fn spawn_clockwork(&mut self) {
+        for p in std::mem::take(&mut self.clockwork_blades) {
+            self.obstacles.remove(&p);
+        }
+        if let Some(pivot) = self.clockwork_pivot.take() {
+            self.obstacles.remove(&pivot);
+        }
+        self.clockwork_rotations = 0;
+        self.clockwork_jams = 0;
+        self.clockwork_unwinds = 0;
+        self.clockwork_grease = 0;
+        self.clockwork_retract = 0;
+        // The snake spawns dead center in this mode, so the hub sits in a
+        // quarter cell of the board instead
+        let candidates = [
+            Point { x: self.width / 4, y: self.height / 4 },
+            Point { x: self.width / 4 * 3, y: self.height / 4 },
+            Point { x: self.width / 4, y: self.height / 4 * 3 },
+            Point { x: self.width / 4 * 3, y: self.height / 4 * 3 },
+        ];
+        let pivot = candidates
+            .iter()
+            .copied()
+            .find(|p| {
+                !self.snake.body_map.contains_key(p) && !self.obstacles.contains(p) && *p != self.food
+            })
+            .unwrap_or(candidates[0]);
+        self.clockwork_pivot = Some(pivot);
+        self.obstacles.insert(pivot);
+        self.clockwork_arms = vec![Direction::Up, Direction::Right, Direction::Down];
+        let next_heads = self.singularity_next_heads();
+        let blades: HashSet<Point> = self
+            .clockwork_compute_blades(&self.clockwork_arms)
+            .into_iter()
+            .filter(|p| self.clockwork_cell_fair(*p, &next_heads))
+            .collect();
+        for p in &blades {
+            self.obstacles.insert(*p);
+        }
+        self.clockwork_blades = blades;
+    }
+    fn manage_clockwork(&mut self) {
+        if self.mode != GameMode::Clockwork {
+            return;
+        }
+        // The skies stay clear in Clockwork mode so the gears are always visible
+        self.weather = Weather::Clear;
+        // Keep the obstacle mirror consistent: drop blades whose obstacle was
+        // removed elsewhere (e.g. crushed by a boulder)
+        self.clockwork_blades.retain(|p| self.obstacles.contains(p));
+        // The mainspring unwinds at tick 200 of every 250-tick cycle: all blades
+        // retract and the gears stay open until the cycle turns over
+        if self.tick_counter % 250 == Self::CLOCKWORK_UNWIND_TICK {
+            if !self.clockwork_blades.is_empty() {
+                for p in std::mem::take(&mut self.clockwork_blades) {
+                    self.obstacles.remove(&p);
+                }
+                self.clockwork_unwinds += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The mainspring unwinds!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            self.clockwork_retract = Self::CLOCKWORK_UNWIND_TICKS;
+            return;
+        }
+        if self.clockwork_retract > 0 {
+            self.clockwork_retract -= 1;
+            if self.clockwork_retract == 0 {
+                // Re-engage the gears if the arms can extend fairly
+                let next_heads = self.singularity_next_heads();
+                let blades = self.clockwork_compute_blades(&self.clockwork_arms);
+                if blades.iter().all(|p| self.clockwork_cell_fair(*p, &next_heads)) {
+                    for p in &blades {
+                        self.obstacles.insert(*p);
+                    }
+                    self.clockwork_blades = blades;
+                } else {
+                    self.clockwork_retract = Self::CLOCKWORK_PERIOD;
+                }
+            }
+            return;
+        }
+        // Greased gears hold still
+        if self.clockwork_grease > 0 {
+            self.clockwork_grease -= 1;
+            return;
+        }
+        if !self.tick_counter.is_multiple_of(Self::CLOCKWORK_PERIOD) {
+            return;
+        }
+        let clockwise = self.rng.gen_bool(0.5);
+        let next_heads = self.singularity_next_heads();
+        let mut turned = false;
+        for cw in [clockwise, !clockwise] {
+            let new_arms: Vec<Direction> = self
+                .clockwork_arms
+                .iter()
+                .map(|d| Self::clockwork_rotate(*d, cw))
+                .collect();
+            let new_blades = self.clockwork_compute_blades(&new_arms);
+            // Fairness: a rotation that would sweep a blade onto a snake, onto
+            // the cell any snake is about to enter, or onto any entity is
+            // rejected — try the other way round, and jam if both are blocked
+            if new_blades.iter().all(|p| self.clockwork_cell_fair(*p, &next_heads)) {
+                for p in std::mem::take(&mut self.clockwork_blades) {
+                    self.obstacles.remove(&p);
+                }
+                for p in &new_blades {
+                    self.obstacles.insert(*p);
+                }
+                self.clockwork_blades = new_blades;
+                self.clockwork_arms = new_arms;
+                self.clockwork_rotations += 1;
+                turned = true;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The gears turn!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+                break;
+            }
+        }
+        if !turned {
+            self.clockwork_jams += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The gears jam!".to_string(),
+                crate::color::Color::Red,
+            );
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -15526,7 +15788,8 @@ impl Game {
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
             | GameMode::Drawbridge | GameMode::Lighthouse
-            | GameMode::Shockwave => {
+            | GameMode::Shockwave
+            | GameMode::Clockwork => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -15681,6 +15944,7 @@ impl Game {
             || self.mode == GameMode::Drawbridge
             || self.mode == GameMode::Lighthouse
             || self.mode == GameMode::Shockwave
+            || self.mode == GameMode::Clockwork
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -15802,6 +16066,7 @@ impl Game {
         || self.mode == GameMode::Drawbridge
         || self.mode == GameMode::Lighthouse
         || self.mode == GameMode::Shockwave
+        || self.mode == GameMode::Clockwork
         {
             &self.snake
         } else {
@@ -15978,6 +16243,18 @@ impl Game {
         self.shock_relocs = 0;
         self.shock_braces = 0;
         self.shock_brace = 0;
+        for p in std::mem::take(&mut self.clockwork_blades) {
+            self.obstacles.remove(&p);
+        }
+        if let Some(pivot) = self.clockwork_pivot.take() {
+            self.obstacles.remove(&pivot);
+        }
+        self.clockwork_arms.clear();
+        self.clockwork_rotations = 0;
+        self.clockwork_jams = 0;
+        self.clockwork_unwinds = 0;
+        self.clockwork_grease = 0;
+        self.clockwork_retract = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -16776,6 +17053,9 @@ impl Game {
         if self.mode == GameMode::Shockwave {
             self.spawn_shockwave_epicenter();
         }
+        if self.mode == GameMode::Clockwork {
+            self.spawn_clockwork();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -17070,6 +17350,10 @@ impl Game {
         }
         if self.mode == GameMode::Shockwave {
             // The skies stay clear in Shockwave mode so the rings are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Clockwork {
+            // The skies stay clear in Clockwork mode so the gears are always visible
             self.weather = Weather::Clear;
         }
 
@@ -17555,7 +17839,8 @@ impl Game {
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
             | GameMode::Drawbridge | GameMode::Lighthouse
-            | GameMode::Shockwave => {
+            | GameMode::Shockwave
+            | GameMode::Clockwork => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -18317,6 +18602,14 @@ impl Game {
             self.shock_relocs = state.shock_relocs;
             self.shock_braces = state.shock_braces;
             self.shock_brace = state.shock_brace;
+            self.clockwork_pivot = state.clockwork_pivot;
+            self.clockwork_arms = state.clockwork_arms;
+            self.clockwork_blades = state.clockwork_blades;
+            self.clockwork_rotations = state.clockwork_rotations;
+            self.clockwork_jams = state.clockwork_jams;
+            self.clockwork_unwinds = state.clockwork_unwinds;
+            self.clockwork_grease = state.clockwork_grease;
+            self.clockwork_retract = state.clockwork_retract;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -18672,6 +18965,14 @@ impl Game {
             shock_relocs: self.shock_relocs,
             shock_braces: self.shock_braces,
             shock_brace: self.shock_brace,
+            clockwork_pivot: self.clockwork_pivot,
+            clockwork_arms: self.clockwork_arms.clone(),
+            clockwork_blades: self.clockwork_blades.clone(),
+            clockwork_rotations: self.clockwork_rotations,
+            clockwork_jams: self.clockwork_jams,
+            clockwork_unwinds: self.clockwork_unwinds,
+            clockwork_grease: self.clockwork_grease,
+            clockwork_retract: self.clockwork_retract,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -21675,6 +21976,7 @@ impl Game {
             && self.mode != GameMode::Drawbridge
             && self.mode != GameMode::Lighthouse
             && self.mode != GameMode::Shockwave
+            && self.mode != GameMode::Clockwork
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -22676,6 +22978,7 @@ impl Game {
         self.manage_revolve();
         self.manage_resonance();
         self.manage_shockwave();
+        self.manage_clockwork();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -24206,6 +24509,7 @@ impl Game {
             || self.mode == GameMode::Drawbridge
             || self.mode == GameMode::Lighthouse
             || self.mode == GameMode::Shockwave
+            || self.mode == GameMode::Clockwork
             {
                 self.handle_death("You Died!");
             } else {
@@ -25855,6 +26159,16 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 "Braced!".to_string(),
                 crate::color::Color::DarkYellow,
+            );
+        }
+        if self.mode == GameMode::Clockwork {
+            // Eating food greases the gears: the arms hold still for a while
+            self.clockwork_grease = Self::CLOCKWORK_GREASE_TICKS;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Greased the gears!".to_string(),
+                crate::color::Color::Cyan,
             );
         }
         if self.mode == GameMode::Induction {
@@ -28985,6 +29299,14 @@ if self.mode == GameMode::Sludge {
     pub const SHOCK_MAX_WAVES: usize = 5;
     /// Ticks of shove immunity granted by eating food in Shockwave mode
     pub const SHOCK_BRACE_TICKS: u32 = 12;
+    /// Ticks between gear rotations in Clockwork mode
+    pub const CLOCKWORK_PERIOD: u32 = 6;
+    /// Tick of the 250-tick cycle at which the mainspring unwinds in Clockwork mode
+    pub const CLOCKWORK_UNWIND_TICK: u32 = 200;
+    /// Ticks the gears stay retracted after the mainspring unwinds
+    pub const CLOCKWORK_UNWIND_TICKS: u32 = 50;
+    /// Ticks of rotation immunity granted by eating food in Clockwork mode
+    pub const CLOCKWORK_GREASE_TICKS: u32 = 12;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
