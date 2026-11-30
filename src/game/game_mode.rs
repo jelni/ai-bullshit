@@ -129,4 +129,5 @@ pub enum GameMode {
     Lockgate,
     Shockwave,
     Moat,
+    Tether,
 }

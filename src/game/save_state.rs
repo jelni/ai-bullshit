@@ -262,6 +262,14 @@ pub struct SaveState {
     #[serde(default)]
     pub moat_oils: u32,
     #[serde(default)]
+    pub tether_anchor: Point,
+    #[serde(default)]
+    pub tether_length: u16,
+    #[serde(default)]
+    pub tether_reels: u32,
+    #[serde(default)]
+    pub tether_extends: u32,
+    #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]
     pub flux_shuffles: u32,

@@ -736,6 +736,7 @@ fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "Lockgate Mode",
         "Shockwave Mode",
         "Moat Mode",
+        "Tether Mode",
         "Quit",
     ];
     for (i, item) in menu_items.iter().enumerate() {
@@ -2880,6 +2881,26 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Draw the tether anchor and leash frontier (Tether mode)
+    if game.mode == crate::game::GameMode::Tether {
+        let a = game.tether_anchor;
+        if is_visible(a.x, a.y) {
+            stdout.queue(cursor::MoveTo(a.x, a.y))?;
+            stdout.queue(SetForegroundColor(Color::Yellow))?;
+            write!(stdout, "A")?;
+        }
+        for x in 0..game.width {
+            for y in 0..game.height {
+                let d = x.abs_diff(a.x).saturating_add(y.abs_diff(a.y));
+                if d == game.tether_length.saturating_add(1) && is_visible(x, y) {
+                    stdout.queue(cursor::MoveTo(x, y))?;
+                    stdout.queue(SetForegroundColor(Color::DarkGrey))?;
+                    write!(stdout, "\u{2591}")?;
+                }
+            }
+        }
+    }
+
     // Draw lock gates and pressure plates (Lockgate mode)
     if game.mode == crate::game::GameMode::Lockgate {
         for (p, open) in &game.lockgates {
@@ -4186,6 +4207,16 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         String::new()
     };
+    let tether_str = if game.mode == crate::game::GameMode::Tether {
+        format!(
+            " | Leash: {} | Reels: {} | Extends: {}",
+            game.tether_length,
+            game.tether_reels,
+            game.tether_extends
+        )
+    } else {
+        String::new()
+    };
     let lockgate_str = if game.mode == crate::game::GameMode::Lockgate {
         let open = game.lockgates.values().filter(|o| **o).count();
         format!(
@@ -4548,7 +4579,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     write!(
         stdout,
 
-"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}"
+"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}"
     )?;
 
     if !game.bosses.is_empty() {

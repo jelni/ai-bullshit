@@ -976,6 +976,28 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_tether_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Tether;
+        game.reset();
+        game.tether_anchor = Point { x: 15, y: 15 };
+        game.tether_length = 11;
+        game.tether_reels = 42;
+        game.tether_extends = 7;
+        let file_path = "savegame_test_tether.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Tether);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.tether_anchor, Point { x: 15, y: 15 });
+        assert_eq!(loaded.tether_length, 11);
+        assert_eq!(loaded.tether_reels, 42);
+        assert_eq!(loaded.tether_extends, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_lockgate_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Lockgate;

@@ -171,6 +171,36 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the tether anchor and leash frontier (Tether mode)
+    if game.mode == crate::game::GameMode::Tether {
+        let a = game.tether_anchor;
+        if a.x < game.width && a.y < game.height && is_visible(f64::from(a.x), f64::from(a.y)) {
+            ctx.set_fill_style_str("#FFD700");
+            ctx.fill_rect(
+                f64::from(a.x) * cell_size,
+                f64::from(a.y) * cell_size,
+                cell_size,
+                cell_size,
+            );
+        }
+        ctx.set_fill_style_str("#555555");
+        for x in 0..game.width {
+            for y in 0..game.height {
+                let d = x.abs_diff(a.x).saturating_add(y.abs_diff(a.y));
+                if d == game.tether_length.saturating_add(1)
+                    && is_visible(f64::from(x), f64::from(y))
+                {
+                    ctx.fill_rect(
+                        f64::from(x) * cell_size,
+                        f64::from(y) * cell_size,
+                        cell_size,
+                        cell_size,
+                    );
+                }
+            }
+        }
+    }
+
     // Draw lock gates and pressure plates (Lockgate mode)
     if game.mode == crate::game::GameMode::Lockgate {
         for (p, open) in &game.lockgates {
@@ -264,6 +294,8 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 );
             }
         }
+    }
+
     // Draw the Lighthouse tower and its telegraph / beam ray (Lighthouse mode)
     if game.mode == crate::game::GameMode::Lighthouse {
         if let Some(t) = game.lighthouse_tower
@@ -430,9 +462,13 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(coil.x) * cell_size,
                     f64::from(coil.y) * cell_size,
-}
-}
-}
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw cracked floor and pits (Decay mode)
     if game.mode == crate::game::GameMode::Decay {
         ctx.set_fill_style_str("#8B4513"); // Brown cracks
@@ -584,6 +620,8 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 );
             }
         }
+    }
+
     // Draw the wind compass arrow in the top-right corner (Gale mode)
     if game.mode == crate::game::GameMode::Gale {
         let arrow = match game.gale_dir {
@@ -792,6 +830,13 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(t.x) * cell_size,
                     f64::from(t.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw magnet poles (Induction mode): north pole red, south pole cyan,
     // both white while the shield is up
     if game.mode == crate::game::GameMode::Induction {
