@@ -32,6 +32,18 @@ pub enum DipolePol {
     Repel,
 }
 
+/// A swinging pendulum in Pendulum mode: a walkable `pivot` with a lethal blade.
+///
+/// The blade spans `len` cells from the pivot along `dir` and swings 90 degrees
+/// clockwise on every swing tick unless the new blade would cover a snake, so
+/// a swing can never kill anyone cheaply.
+#[derive(PartialEq, Eq, Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Pendulum {
+    pub pivot: Point,
+    pub dir: Direction,
+    pub len: u8,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "Game struct naturally has many bools")]
 pub struct Game {
     pub width: u16,
@@ -246,6 +258,11 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub pendulums: Vec<Pendulum>,
+    pub pendulum_swings: u32,
+    pub pendulum_relocs: u32,
+    pub pendulum_oils: u32,
+    pub pendulum_oiled: u32,
     pub beacon: Option<Point>,
     pub beacon_dir: u8,
     pub beacon_beam: HashSet<Point>,
@@ -983,6 +1000,11 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            pendulums: Vec::new(),
+            pendulum_swings: 0,
+            pendulum_relocs: 0,
+            pendulum_oils: 0,
+            pendulum_oiled: 0,
             beacon: None,
             beacon_dir: 0,
             beacon_beam: HashSet::new(),
@@ -1443,6 +1465,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            pendulums: self.pendulums.clone(),
+            pendulum_swings: self.pendulum_swings,
+            pendulum_relocs: self.pendulum_relocs,
+            pendulum_oils: self.pendulum_oils,
+            pendulum_oiled: self.pendulum_oiled,
             beacon: self.beacon,
             beacon_dir: self.beacon_dir,
             beacon_beam: self.beacon_beam.clone(),
@@ -1870,6 +1897,11 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.pendulums = state.pendulums;
+                self.pendulum_swings = state.pendulum_swings;
+                self.pendulum_relocs = state.pendulum_relocs;
+                self.pendulum_oils = state.pendulum_oils;
+                self.pendulum_oiled = state.pendulum_oiled;
                 self.beacon = state.beacon;
                 self.beacon_dir = state.beacon_dir;
                 self.beacon_beam = state.beacon_beam;
@@ -11504,6 +11536,301 @@ impl Game {
             }
         }
     }
+    fn pendulum_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 150).clamp(2, 4)
+    }
+    const fn pendulum_dir_delta(dir: Direction) -> (i32, i32) {
+        match dir {
+            Direction::Up => (0, -1),
+            Direction::Down => (0, 1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        }
+    }
+    // The in-bounds cells a blade with this pivot/dir/len covers; entering one
+    // kills the snake, exactly like walking into a laser
+    fn pendulum_cells_for(
+        pivot: Point,
+        dir: Direction,
+        len: u8,
+        width: u16,
+        height: u16,
+    ) -> Vec<Point> {
+        let (dx, dy) = Self::pendulum_dir_delta(dir);
+        let mut cells = Vec::with_capacity(usize::from(len));
+        for k in 1..=i32::from(len) {
+            let x = i32::from(pivot.x) + dx * k;
+            let y = i32::from(pivot.y) + dy * k;
+            if x > 0 && y > 0 && x < i32::from(width - 1) && y < i32::from(height - 1) {
+                cells.push(Point {
+                    x: u16::try_from(x).unwrap_or(0),
+                    y: u16::try_from(y).unwrap_or(0),
+                });
+            }
+        }
+        cells
+    }
+    /// The cells all blades currently cover (Pendulum mode only)
+    #[must_use]
+    pub fn pendulum_blade_cells(&self) -> HashSet<Point> {
+        let mut cells = HashSet::new();
+        if self.mode != GameMode::Pendulum {
+            return cells;
+        }
+        for pd in &self.pendulums {
+            cells.extend(Self::pendulum_cells_for(
+                pd.pivot,
+                pd.dir,
+                pd.len,
+                self.width,
+                self.height,
+            ));
+        }
+        cells
+    }
+    /// True when `p` is currently covered by a blade (lethal on entry)
+    #[must_use]
+    pub fn pendulum_blade_hit(&self, p: Point) -> bool {
+        self.mode == GameMode::Pendulum && self.pendulum_blade_cells().contains(&p)
+    }
+    // Conservative autopilot hazard: every cell the blade could ever cover
+    // while the arm rotates around its pivot (any of the four directions),
+    // except the walkable pivot cell itself
+    #[must_use]
+    pub fn pendulum_blocks(&self, p: Point) -> bool {
+        if self.mode != GameMode::Pendulum {
+            return false;
+        }
+        self.pendulums.iter().any(|pd| {
+            if p == pd.pivot {
+                return false;
+            }
+            (p.x == pd.pivot.x && p.y.abs_diff(pd.pivot.y) <= u16::from(pd.len))
+                || (p.y == pd.pivot.y && p.x.abs_diff(pd.pivot.x) <= u16::from(pd.len))
+        })
+    }
+    /// Every cell any blade could ever cover in any arm orientation (used by
+    /// the trap-avoidance flood fill)
+    fn pendulum_threatened_cells(&self) -> HashSet<Point> {
+        let mut cells = HashSet::new();
+        if self.mode != GameMode::Pendulum {
+            return cells;
+        }
+        let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
+        for pd in &self.pendulums {
+            for d in dirs {
+                cells.extend(Self::pendulum_cells_for(
+                    pd.pivot,
+                    d,
+                    pd.len,
+                    self.width,
+                    self.height,
+                ));
+            }
+        }
+        cells
+    }
+    // Fairness gate for pivots and swings: a blade may never cover a snake
+    // (body or the cell any snake is about to enter), an obstacle, a mine, or
+    // an entity, so a swing or a rehang can never kill anyone cheaply
+    #[must_use]
+    pub fn pendulum_blade_fair(&self, pivot: Point, dir: Direction, len: u8) -> bool {
+        let next_heads = self.singularity_next_heads();
+        !Self::pendulum_cells_for(pivot, dir, len, self.width, self.height)
+            .iter()
+            .any(|p| {
+                self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+            })
+    }
+    fn spawn_pendulums(&mut self) {
+        self.pendulums.clear();
+        self.pendulum_swings = 0;
+        self.pendulum_relocs = 0;
+        self.pendulum_oils = 0;
+        self.pendulum_oiled = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
+        for _ in 0..self.pendulum_count() {
+            // Fairness: a pivot never spawns on a snake, on an entity or
+            // hazard, on another pivot, or within 5 cells of the spawn point,
+            // and its blade never covers a snake, an entity, or an obstacle.
+            let avoid_pivot = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.belt_tiles.contains_key(p)
+                    || self.tramp_pads.contains(p)
+                    || self.pinball_bumpers.contains(p)
+                    || self.flux_coils.contains(p)
+                    || self.oneway_signs.contains_key(p)
+                    || self.pendulums.iter().any(|pd| pd.pivot == *p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_pivot,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) && let Some(dir) = dirs
+                .into_iter()
+                .find(|d| self.pendulum_blade_fair(p, *d, Self::PENDULUM_ARM_LEN))
+            {
+                self.pendulums.push(Pendulum {
+                    pivot: p,
+                    dir,
+                    len: Self::PENDULUM_ARM_LEN,
+                });
+            }
+        }
+    }
+    fn manage_pendulum(&mut self) {
+        if self.mode != GameMode::Pendulum {
+            return;
+        }
+        // The skies stay clear in Pendulum mode so the arms are always visible
+        self.weather = Weather::Clear;
+        if self.pendulum_oiled > 0 {
+            // Oiled pendulums do not swing while the oil lasts
+            self.pendulum_oiled -= 1;
+            return;
+        }
+        // Scheduled swing: every PENDULUM_SWING_PERIOD-th tick every arm
+        // rotates 90 degrees clockwise. Fairness: an arm whose new blade would
+        // cover a snake (body or next head), an obstacle, a mine, or an entity
+        // simply holds its angle, so a swing can never kill anyone cheaply.
+        if self.tick_counter.is_multiple_of(Self::PENDULUM_SWING_PERIOD) {
+            let mut new_dirs = Vec::with_capacity(self.pendulums.len());
+            for pd in &self.pendulums {
+                let rotated = Self::rotate_belt(pd.dir);
+                new_dirs.push(if self.pendulum_blade_fair(pd.pivot, rotated, pd.len) {
+                    Some(rotated)
+                } else {
+                    None
+                });
+            }
+            let mut swung = 0u32;
+            for (pd, new_dir) in self.pendulums.iter_mut().zip(new_dirs) {
+                if let Some(new_dir) = new_dir {
+                    pd.dir = new_dir;
+                    swung += 1;
+                }
+            }
+            if swung > 0 {
+                self.pendulum_swings += swung;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The pendulums swing! ({swung})"),
+                    crate::color::Color::Red,
+                );
+            }
+        }
+        // Scheduled rehang: every PENDULUM_RELOC_PERIOD-th tick one random arm
+        // moves to a fresh fair pivot at least 4 cells from any snake head.
+        // Fairness: the new pivot never lands on a snake, on the cell any
+        // snake is about to enter, on any entity or hazard, or on another
+        // pivot, and its new blade passes the same fairness gate as a swing.
+        if self.tick_counter.is_multiple_of(Self::PENDULUM_RELOC_PERIOD)
+            && !self.pendulums.is_empty()
+        {
+            let idx = self.rng.gen_range(0..self.pendulums.len());
+            let old_pivot = self.pendulums[idx].pivot;
+            let next_heads = self.singularity_next_heads();
+            let heads: Vec<Point> = std::iter::once(self.snake.head())
+                .chain(self.player2.as_ref().map(Snake::head))
+                .chain(self.bots.iter().map(Snake::head))
+                .collect();
+            let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
+            let avoid_pivot = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.belt_tiles.contains_key(p)
+                    || self.tramp_pads.contains(p)
+                    || self.pinball_bumpers.contains(p)
+                    || self.flux_coils.contains(p)
+                    || self.oneway_signs.contains_key(p)
+                    || self.pendulums.iter().any(|pd| pd.pivot == *p && *p != old_pivot)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || heads
+                        .iter()
+                        .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < 4)
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_pivot,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) && let Some(dir) = dirs
+                .into_iter()
+                .find(|d| self.pendulum_blade_fair(p, *d, Self::PENDULUM_ARM_LEN))
+            {
+                self.pendulums[idx] = Pendulum {
+                    pivot: p,
+                    dir,
+                    len: Self::PENDULUM_ARM_LEN,
+                };
+                self.pendulum_relocs += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "A pendulum rehangs!".to_string(),
+                    crate::color::Color::Red,
+                );
+            }
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -17437,6 +17764,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::Pendulum
             | GameMode::Hourglass
             | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
@@ -17605,6 +17933,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Pendulum
             || self.mode == GameMode::Searchlight
             || self.mode == GameMode::Beacon
         || self.mode == GameMode::Hourglass
@@ -17740,6 +18069,7 @@ impl Game {
         || self.mode == GameMode::Induction
         || self.mode == GameMode::Sinkhole
         || self.mode == GameMode::OneWay
+        || self.mode == GameMode::Pendulum
         || self.mode == GameMode::Searchlight
         || self.mode == GameMode::Hourglass
         || self.mode == GameMode::Lockgate
@@ -17904,6 +18234,11 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.pendulums.clear();
+        self.pendulum_swings = 0;
+        self.pendulum_relocs = 0;
+        self.pendulum_oils = 0;
+        self.pendulum_oiled = 0;
         self.beacon = None;
         self.beacon_beam.clear();
         self.beacon_next_beam.clear();
@@ -18760,6 +19095,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Pendulum {
+            self.spawn_pendulums();
+        }
         if self.mode == GameMode::Beacon {
             self.spawn_beacon();
         }
@@ -19072,6 +19410,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Pendulum {
+            // The skies stay clear in Pendulum mode so the arms are always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Beacon {
@@ -19610,6 +19952,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::Pendulum
             | GameMode::Hourglass
             | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
@@ -20362,6 +20705,11 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.pendulums = state.pendulums;
+            self.pendulum_swings = state.pendulum_swings;
+            self.pendulum_relocs = state.pendulum_relocs;
+            self.pendulum_oils = state.pendulum_oils;
+            self.pendulum_oiled = state.pendulum_oiled;
             self.beacon = state.beacon;
             self.beacon_dir = state.beacon_dir;
             self.beacon_beam = state.beacon_beam;
@@ -20762,6 +21110,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            pendulums: self.pendulums.clone(),
+            pendulum_swings: self.pendulum_swings,
+            pendulum_relocs: self.pendulum_relocs,
+            pendulum_oils: self.pendulum_oils,
+            pendulum_oiled: self.pendulum_oiled,
             beacon: self.beacon,
             beacon_dir: self.beacon_dir,
             beacon_beam: self.beacon_beam.clone(),
@@ -21951,6 +22304,7 @@ impl Game {
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
                 if !self.move_entry_allows(next_p, d)
+                    || self.pendulum_blocks(next_p)
                     || !self.lockgate_allows(next_p)
                     || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
                 {
@@ -23881,6 +24235,7 @@ impl Game {
             && self.mode != GameMode::Sinkhole
             && self.mode != GameMode::Blight
             && self.mode != GameMode::OneWay
+            && self.mode != GameMode::Pendulum
             && self.mode != GameMode::Searchlight
             && self.mode != GameMode::Hourglass
             && self.mode != GameMode::Lockgate
@@ -24893,6 +25248,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_pendulum();
         self.manage_beacon();
         self.manage_hive();
         self.manage_searchlight();
@@ -25602,6 +25958,9 @@ impl Game {
         if self.crossfire_beam_cell(final_head1) && !is_invincible {
             p1_dead = true;
         }
+        if self.pendulum_blade_hit(final_head1) && !is_invincible {
+            p1_dead = true;
+        }
         if self.resonance_blast_cell(final_head1) && !is_invincible {
             p1_dead = true;
         }
@@ -25660,6 +26019,9 @@ impl Game {
             p2_dead = true;
         }
         if final_head2_opt.is_some_and(|head| self.crossfire_beam_cell(head)) && !is_invincible {
+            p2_dead = true;
+        }
+        if final_head2_opt.is_some_and(|head| self.pendulum_blade_hit(head)) && !is_invincible {
             p2_dead = true;
         }
         if final_head2_opt.is_some_and(|head| self.resonance_blast_cell(head)) && !is_invincible {
@@ -26257,6 +26619,10 @@ impl Game {
                 bots_to_remove.insert(*i);
                 continue;
             }
+            if self.pendulum_blade_hit(*final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
             if self.resonance_blast_cell(*final_head) {
                 bots_to_remove.insert(*i);
                 continue;
@@ -26463,6 +26829,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Pendulum
             || self.mode == GameMode::Searchlight
             || self.mode == GameMode::Beacon
         || self.mode == GameMode::Hourglass
@@ -28108,6 +28475,17 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::Pendulum {
+            // Eating food oils the pendulums: no swings while the oil lasts
+            self.pendulum_oiled = Self::PENDULUM_OIL_TICKS;
+            self.pendulum_oils += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Oiled!".to_string(),
+                crate::color::Color::Cyan,
+            );
+        }
         if self.mode == GameMode::Beacon {
             // Eating food shades the lamp: the beam goes dark for a while
             self.beacon_dark = Self::BEACON_SHADE_TICKS;
@@ -28825,6 +29203,7 @@ if self.mode == GameMode::Sludge {
         let tether_blocked = |p: &Point| {
             tether_mode && Self::point_manhattan(tether_anchor, *p) > tether_length
         };
+        let pendulum_blades = self.pendulum_blade_cells();
         let avoid = |p: &Point| {
             self.obstacles.contains(p)
                 || *p == final_head
@@ -28844,6 +29223,8 @@ if self.mode == GameMode::Sludge {
                 || self.portcullis_gates.contains(p)
                 || self.hive_bees.contains(p)
                 || self.saw_blades.iter().any(|s| s.position == *p)
+                || self.pendulums.iter().any(|pd| pd.pivot == *p)
+                || pendulum_blades.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -30385,6 +30766,12 @@ if self.mode == GameMode::Sludge {
             if self.mode == GameMode::PhaseShift && self.phase_gates.contains(&final_p) {
                 return false;
             }
+            // In Pendulum mode every cell a blade could ever sweep (any arm
+            // angle around its pivot) is a hard wall for the autopilot, so the
+            // bot never plans onto the blade's arc.
+            if self.pendulum_blocks(final_p) {
+                return false;
+            }
             // In Erosion mode a hole is lethal, and a weakened cell whose timer
             // expires by the arrival step will have crumbled, so the bot never
             // plans onto collapsing floor.
@@ -31388,6 +31775,14 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between pendulum swings in Pendulum mode
+    pub const PENDULUM_SWING_PERIOD: u32 = 6;
+    /// Ticks between single-pendulum rehangs in Pendulum mode
+    pub const PENDULUM_RELOC_PERIOD: u32 = 30;
+    /// Arm length (in cells) of every pendulum blade in Pendulum mode
+    pub const PENDULUM_ARM_LEN: u8 = 3;
+    /// Ticks the pendulums stay oiled (no swings) after eating food in Pendulum mode
+    pub const PENDULUM_OIL_TICKS: u32 = 12;
     /// Ticks between beam sweeps (one compass step) in Beacon mode
     pub const BEACON_ROTATE_PERIOD: u32 = 6;
     /// Ticks between beacon relocations in Beacon mode
@@ -31889,7 +32284,8 @@ if self.mode == GameMode::Sludge {
             if idx >= 1
             && (!self.move_entry_allows(p, dir_between(path[idx - 1], p))
                 || !self.lockgate_allows(p)
-                || self.searchlight_blocked(p) || self.beacon_blocked(p))
+                || self.searchlight_blocked(p) || self.beacon_blocked(p)
+                || self.pendulum_blocks(p))
         {
                 return false;
             }
@@ -32546,6 +32942,7 @@ if self.mode == GameMode::Sludge {
             }
             let next_p = Self::calculate_next_head_dir(start, d);
             if !self.move_entry_allows(next_p, d)
+                || self.pendulum_blocks(next_p)
                 || !self.lockgate_allows(next_p)
                 || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
             {
@@ -32698,6 +33095,7 @@ if self.mode == GameMode::Sludge {
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
                 if !self.move_entry_allows(next_p, d)
+                    || self.pendulum_blocks(next_p)
                     || !self.lockgate_allows(next_p)
                     || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
                 {
@@ -32885,6 +33283,11 @@ if self.mode == GameMode::Sludge {
             // flood fill; the directional entry rule is enforced in A* and
             // path_is_safe, which know the travel direction.
             blocked.extend(self.oneway_signs.keys().copied());
+        }
+        if self.mode == GameMode::Pendulum {
+            // Conservatively block every cell any blade could ever cover in
+            // any arm orientation while the arm rotates around its pivot
+            blocked.extend(self.pendulum_threatened_cells());
         }
         if self.mode == GameMode::Searchlight {
             // The tower and the active beam ray are blocked in the trap flood fill
@@ -33165,6 +33568,7 @@ if self.mode == GameMode::Sludge {
                 if let Some(final_p) = self.get_final_p(next_p)
                     && self.within_safe_zone(final_p, horizon)
                     && self.move_entry_allows(next_p, d)
+                    && !self.pendulum_blocks(next_p)
                     && self.lockgate_allows(next_p)
                     && !self.searchlight_blocked(next_p) && !self.beacon_blocked(next_p)
                     && !self.portcullis_blocks(next_p)
@@ -33238,6 +33642,7 @@ if self.mode == GameMode::Sludge {
             }
             let next_p = Self::calculate_next_head_dir(start, d);
             if !self.move_entry_allows(next_p, d)
+                || self.pendulum_blocks(next_p)
                 || !self.lockgate_allows(next_p)
                 || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
             {
@@ -33273,6 +33678,7 @@ if self.mode == GameMode::Sludge {
                         let next_steps = steps.saturating_add(1);
                         if let Some(valid_p) = self.get_final_p(step_p)
                             && self.move_entry_allows(step_p, next_d)
+                            && !self.pendulum_blocks(step_p)
                             && self.lockgate_allows(step_p)
                             && !self.searchlight_blocked(step_p) && !self.beacon_blocked(step_p)
                             && !self.portcullis_blocks(step_p)
@@ -33316,6 +33722,7 @@ if self.mode == GameMode::Sludge {
                 }
                 let next_p = Self::calculate_next_head_dir(start, d);
                 if !self.move_entry_allows(next_p, d)
+                    || self.pendulum_blocks(next_p)
                     || !self.lockgate_allows(next_p)
                     || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
                 {

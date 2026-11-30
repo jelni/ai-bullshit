@@ -1038,6 +1038,41 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_pendulum_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Pendulum;
+        game.reset();
+        game.pendulums.clear();
+        game.pendulums.push(crate::game::Pendulum {
+            pivot: Point { x: 12, y: 9 },
+            dir: crate::snake::Direction::Down,
+            len: 3,
+        });
+        game.pendulum_swings = 5;
+        game.pendulum_relocs = 2;
+        game.pendulum_oils = 1;
+        game.pendulum_oiled = 7;
+        let file_path = "savegame_test_pendulum.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Pendulum);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.pendulums.len(), 1);
+        assert_eq!(loaded.pendulums[0].pivot, Point { x: 12, y: 9 });
+        assert_eq!(
+            loaded.pendulums[0].dir,
+            crate::snake::Direction::Down
+        );
+        assert_eq!(loaded.pendulums[0].len, 3);
+        assert_eq!(loaded.pendulum_swings, 5);
+        assert_eq!(loaded.pendulum_relocs, 2);
+        assert_eq!(loaded.pendulum_oils, 1);
+        assert_eq!(loaded.pendulum_oiled, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_searchlight_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Searchlight;

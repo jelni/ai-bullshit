@@ -218,6 +218,38 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw pendulums (Pendulum mode): white pivot cell, red blade cells
+    if game.mode == crate::game::GameMode::Pendulum {
+        ctx.set_fill_style_str("#FFFFFF");
+        for pd in &game.pendulums {
+            if pd.pivot.x < game.width
+                && pd.pivot.y < game.height
+                && is_visible(f64::from(pd.pivot.x), f64::from(pd.pivot.y))
+            {
+                ctx.fill_rect(
+                    f64::from(pd.pivot.x) * cell_size,
+                    f64::from(pd.pivot.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#FF0000");
+        for cell in game.pendulum_blade_cells() {
+            if cell.x < game.width
+                && cell.y < game.height
+                && is_visible(f64::from(cell.x), f64::from(cell.y))
+            {
+                ctx.fill_rect(
+                    f64::from(cell.x) * cell_size,
+                    f64::from(cell.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw hive bees (Hive mode)
     if game.mode == crate::game::GameMode::Hive {
         ctx.set_fill_style_str("#FFFF00");

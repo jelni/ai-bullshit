@@ -1,7 +1,8 @@
 #![allow(clippy::struct_excessive_bools)]
 use super::{
     Boss, Boulder, Comet, Companion, Direction, Goblin, HashSet, InGameUpgrade, Instant,
-    LandslideRock, Laser, Meteor, Point, DipolePol, PowerUp, SawBlade, Snake, Tournament, Weather,
+    LandslideRock, Laser, Meteor, Pendulum, Point, DipolePol, PowerUp, SawBlade, Snake, Tournament,
+    Weather,
 };
 #[allow(dead_code, clippy::allow_attributes)]
 #[derive(Clone)]
@@ -167,6 +168,11 @@ pub struct HistoryState {
     pub beacon_sweeps: u32,
     pub beacon_shuffles: u32,
     pub beacon_shades: u32,
+    pub pendulums: Vec<Pendulum>,
+    pub pendulum_swings: u32,
+    pub pendulum_relocs: u32,
+    pub pendulum_oils: u32,
+    pub pendulum_oiled: u32,
     pub flux_pulls: u32,
     pub flux_shuffles: u32,
     pub flux_flips: u32,
