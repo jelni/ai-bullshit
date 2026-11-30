@@ -1,9 +1,9 @@
 #![allow(clippy::struct_excessive_bools)]
 use super::{
     Boss, Boulder, Comet, Companion, Deserialize, Difficulty, Direction, GameMode, Goblin, HashSet,
-    InGameUpgrade, LandslideRock, Laser, Meteor, Point, DipolePol, PowerUp, Serialize, Snake, Theme,
-    Tournament, Weather, default_campaign_level, default_gale_dir, default_lives, default_skin,
-    default_wrap_mode,
+    InGameUpgrade, LandslideRock, Laser, Meteor, Point, DipolePol, PowerUp, SawBlade, Serialize,
+    Snake, Theme, Tournament, Weather, default_campaign_level, default_gale_dir, default_lives,
+    default_skin, default_wrap_mode,
 };
 #[derive(Serialize, Deserialize)]
 pub struct SaveState {
@@ -308,6 +308,15 @@ pub struct SaveState {
     pub hourglass_reopens: u32,
     #[serde(default)]
     pub hourglass_braces: u32,
+    pub saw_blades: Vec<SawBlade>,
+    #[serde(default)]
+    pub saw_jams: u32,
+    #[serde(default)]
+    pub saw_shifts: u32,
+    #[serde(default)]
+    pub saw_oils: u32,
+    #[serde(default)]
+    pub saw_pause: u32,
     #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]

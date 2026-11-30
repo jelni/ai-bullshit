@@ -19,7 +19,7 @@ use super::{
     Duration, File, FloatingText, GameMode, GameState, Goblin, HashSet, HistoryState,
     InGameUpgrade, Instant, LandslideRock, Laser, MatchOutcome, Meteor, Particle, Planet, Point,
     PowerUp,
-    PowerUpType, Read, Resource, Rng, SaveState, SeedableRng, Snake, Statistics, Theme, Tournament,
+    PowerUpType, Read, Resource, Rng, SaveState, SawBlade, SeedableRng, Snake, Statistics, Theme, Tournament,
     Turret, Weather, Write, beep, default_unlocked_themes, fs, io,
 };
 use serde::{Deserialize, Serialize};
@@ -315,6 +315,11 @@ pub struct Game {
     pub portcullis_shuffles: u32,
     pub portcullis_oils: u32,
     pub portcullis_oil: u32,
+    pub saw_blades: Vec<SawBlade>,
+    pub saw_jams: u32,
+    pub saw_shifts: u32,
+    pub saw_oils: u32,
+    pub saw_pause: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1035,6 +1040,11 @@ impl Game {
             portcullis_shuffles: 0,
             portcullis_oils: 0,
             portcullis_oil: 0,
+            saw_blades: Vec::new(),
+            saw_jams: 0,
+            saw_shifts: 0,
+            saw_oils: 0,
+            saw_pause: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1478,6 +1488,11 @@ impl Game {
             portcullis_shuffles: self.portcullis_shuffles,
             portcullis_oils: self.portcullis_oils,
             portcullis_oil: self.portcullis_oil,
+            saw_blades: self.saw_blades.clone(),
+            saw_jams: self.saw_jams,
+            saw_shifts: self.saw_shifts,
+            saw_oils: self.saw_oils,
+            saw_pause: self.saw_pause,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -1888,6 +1903,11 @@ impl Game {
                 self.portcullis_shuffles = state.portcullis_shuffles;
                 self.portcullis_oils = state.portcullis_oils;
                 self.portcullis_oil = state.portcullis_oil;
+                self.saw_blades = state.saw_blades;
+                self.saw_jams = state.saw_jams;
+                self.saw_shifts = state.saw_shifts;
+                self.saw_oils = state.saw_oils;
+                self.saw_pause = state.saw_pause;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -10810,6 +10830,260 @@ impl Game {
             }
         }
     }
+    fn saw_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(3, 6)
+    }
+    // A saw cell is lethal: entering it is a wall hit, exactly like a wall.
+    fn saw_allows(&self, p: Point) -> bool {
+        if self.mode != GameMode::Sawmill {
+            return true;
+        }
+        !self.saw_blades.iter().any(|s| s.position == p)
+    }
+    // Conservative patrol prediction: a blade moves one cell per tick along its
+    // rail (ping-ponging at the border ring), so within `steps` ticks it can
+    // reach any cell on its row (horizontal blade) or column (vertical blade)
+    // within `steps` cells of its current position.
+    fn saw_would_hit(&self, saw: SawBlade, p: Point, steps: u16) -> bool {
+        if self.mode != GameMode::Sawmill {
+            return false;
+        }
+        match saw.dir {
+            Direction::Left | Direction::Right => {
+                p.y == saw.position.y && p.x.abs_diff(saw.position.x) <= steps
+            },
+            Direction::Up | Direction::Down => {
+                p.x == saw.position.x && p.y.abs_diff(saw.position.y) <= steps
+            },
+        }
+    }
+    // Every cell a blade must never move onto or re-rail onto: obstacles,
+    // entities, items, other mode furniture, or another blade.
+    fn saw_occupied_cells(&self) -> HashSet<Point> {
+        let mut s: HashSet<Point> = HashSet::new();
+        s.extend(self.obstacles.iter().copied());
+        s.extend(self.mines.iter().copied());
+        s.insert(self.food);
+        if let Some((bp, _)) = self.bonus_food {
+            s.insert(bp);
+        }
+        if let Some((pp, _)) = self.poison_food {
+            s.insert(pp);
+        }
+        if let Some(pu) = &self.power_up {
+            s.insert(pu.location);
+        }
+        if let Some((p1, p2)) = self.portals {
+            s.insert(p1);
+            s.insert(p2);
+        }
+        if let Some(bh) = self.black_hole {
+            s.insert(bh);
+        }
+        if let Some(t) = self.tornado {
+            s.insert(t);
+        }
+        if let Some(g) = &self.goblin {
+            s.insert(g.position);
+        }
+        s.extend(self.bosses.iter().map(|b| b.position));
+        if let Some(c) = &self.companion {
+            s.insert(c.position);
+        }
+        s.extend(self.turrets.iter().map(|t| t.position));
+        s.extend(self.lasers.iter().map(|l| l.position));
+        s.extend(self.meteors.iter().map(|m| m.position));
+        s.extend(self.rocks.iter().map(|r| r.position));
+        s.extend(self.xp_gems.iter().copied());
+        s.extend(self.belt_tiles.keys().copied());
+        s.extend(self.tramp_pads.iter().copied());
+        s.extend(self.pinball_bumpers.iter().copied());
+        s.extend(self.flux_coils.iter().copied());
+        s.extend(self.oneway_signs.keys().copied());
+        s.extend(self.phase_gates.iter().copied());
+        s.extend(self.saw_blades.iter().map(|s| s.position));
+        s.extend(self.fire_tiles.iter().copied());
+        s.extend(self.acid_puddles.iter().copied());
+        s.extend(self.puddle_tiles.iter().copied());
+        s.extend(self.lava_tiles.iter().copied());
+        s.extend(self.inferno_tiles.iter().copied());
+        s.extend(self.blaze_tiles.keys().copied());
+        s.extend(self.seismic_rubble.iter().copied());
+        s
+    }
+    // Fairness for blade movement: a blade never moves onto the border ring,
+    // a snake (body, head, or the cell any snake is about to enter), or any
+    // occupied cell — it simply jams in place for that tick instead.
+    fn saw_cell_blocked(
+        &self,
+        p: Point,
+        next_heads: &[Point],
+        heads: &[Point],
+        occupied: &HashSet<Point>,
+    ) -> bool {
+        p.x == 0
+            || p.x >= self.width - 1
+            || p.y == 0
+            || p.y >= self.height - 1
+            || occupied.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || heads.contains(&p)
+            || next_heads.contains(&p)
+    }
+    fn saw_heads(&self) -> Vec<Point> {
+        std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect()
+    }
+    fn spawn_saws(&mut self) {
+        self.saw_blades.clear();
+        self.saw_jams = 0;
+        self.saw_shifts = 0;
+        self.saw_oils = 0;
+        self.saw_pause = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
+        let occupied = self.saw_occupied_cells();
+        for _ in 0..self.saw_count() {
+            // Fairness: a blade never spawns on a snake, on an entity or
+            // hazard, on another blade, or within 5 cells of the spawn point.
+            let avoid_saw = |p: &Point| {
+                occupied.contains(p)
+                    || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_saw,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                let dir = dirs[self.rng.gen_range(0..dirs.len())];
+                self.saw_blades.push(SawBlade { position: p, dir });
+            }
+        }
+    }
+    // Relocate every blade to a fresh fair cell with a re-rolled rail
+    // direction; returns how many blades were placed.
+    fn rerail_saws(&mut self, min_head_dist: u16) -> usize {
+        let count = self.saw_count();
+        let next_heads = self.singularity_next_heads();
+        let heads = self.saw_heads();
+        let old_blades = std::mem::take(&mut self.saw_blades);
+        let old_positions: Vec<Point> = old_blades.iter().map(|s| s.position).collect();
+        let occupied = self.saw_occupied_cells();
+        let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
+        let mut placed = 0usize;
+        for _ in 0..count {
+            // Fairness: a relocated blade never lands on a snake, on the cell
+            // any snake is about to enter, on any entity or hazard, on another
+            // blade, or within `min_head_dist` cells of any snake head.
+            let avoid_saw = |p: &Point| {
+                occupied.contains(p)
+                    || old_positions.contains(p)
+                    || next_heads.contains(p)
+                    || heads
+                        .iter()
+                        .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < min_head_dist)
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_saw,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                let dir = dirs[self.rng.gen_range(0..dirs.len())];
+                self.saw_blades.push(SawBlade { position: p, dir });
+                placed += 1;
+            }
+        }
+        placed
+    }
+    fn manage_saws(&mut self) {
+        if self.mode != GameMode::Sawmill {
+            return;
+        }
+        // The skies stay clear in the Sawmill so the blades are always visible
+        self.weather = Weather::Clear;
+        // Scheduled re-rail: every SAW_PERIOD-th tick the whole layout moves to
+        // fresh fair cells with re-rolled directions
+        if self.tick_counter.is_multiple_of(Self::SAW_PERIOD) {
+            let placed = self.rerail_saws(4);
+            if placed > 0 {
+                self.saw_shifts += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The saws re-rail! ({placed})"),
+                    crate::color::Color::Red,
+                );
+            }
+        }
+        // Periodic reset: at tick 200 of every 250-tick cycle the blades go home
+        if self.tick_counter == 200 && !self.saw_blades.is_empty() {
+            let placed = self.rerail_saws(4);
+            self.saw_pause = 0;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The saws reset! ({placed})"),
+                crate::color::Color::DarkRed,
+            );
+        }
+        // Oiled blades stay put while the oil lasts
+        if self.saw_pause > 0 {
+            self.saw_pause -= 1;
+            return;
+        }
+        // Each blade advances one cell along its rail, ping-ponging at the
+        // border ring; a blade whose next cell is blocked jams instead.
+        let next_heads = self.singularity_next_heads();
+        let heads = self.saw_heads();
+        let occupied = self.saw_occupied_cells();
+        for i in 0..self.saw_blades.len() {
+            let saw = self.saw_blades[i];
+            let mut dir = saw.dir;
+            let mut next = Self::calculate_next_head_dir(saw.position, dir);
+            if next.x == 0
+                || next.x >= self.width - 1
+                || next.y == 0
+                || next.y >= self.height - 1
+            {
+                dir = match dir {
+                    Direction::Up => Direction::Down,
+                    Direction::Down => Direction::Up,
+                    Direction::Left => Direction::Right,
+                    Direction::Right => Direction::Left,
+                };
+                next = Self::calculate_next_head_dir(saw.position, dir);
+                if next.x == 0
+                    || next.x >= self.width - 1
+                    || next.y == 0
+                    || next.y >= self.height - 1
+                {
+                    self.saw_jams += 1;
+                    continue;
+                }
+            }
+            if self.saw_cell_blocked(next, &next_heads, &heads, &occupied) {
+                self.saw_jams += 1;
+                continue;
+            }
+            self.saw_blades[i] = SawBlade {
+                position: next,
+                dir,
+            };
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -16753,8 +17027,8 @@ impl Game {
             | GameMode::Tether
             | GameMode::Portcullis
             | GameMode::Hive
-            | GameMode::Searchlight => {
-                self.snake = Snake::new(Point {
+            | GameMode::Searchlight
+| GameMode::Sawmill => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -16921,6 +17195,7 @@ impl Game {
             || self.mode == GameMode::Tether
             || self.mode == GameMode::Portcullis
             || self.mode == GameMode::Hive
+            || self.mode == GameMode::Sawmill
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -17053,6 +17328,7 @@ impl Game {
         || self.mode == GameMode::Tether
         || self.mode == GameMode::Portcullis
         || self.mode == GameMode::Hive
+        || self.mode == GameMode::Sawmill
         {
             &self.snake
         } else {
@@ -17259,6 +17535,11 @@ impl Game {
         self.portcullis_shuffles = 0;
         self.portcullis_oils = 0;
         self.portcullis_oil = 0;
+        self.saw_blades.clear();
+        self.saw_jams = 0;
+        self.saw_shifts = 0;
+        self.saw_oils = 0;
+        self.saw_pause = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -18076,6 +18357,9 @@ impl Game {
         if self.mode == GameMode::Portcullis {
             self.spawn_portcullis_gates();
         }
+        if self.mode == GameMode::Sawmill {
+            self.spawn_saws();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -18394,6 +18678,10 @@ impl Game {
         }
         if self.mode == GameMode::Portcullis {
             // The skies stay clear in Portcullis mode so the gates are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Sawmill {
+            // The skies stay clear in the Sawmill so the blades are always visible
             self.weather = Weather::Clear;
         }
 
@@ -18886,8 +19174,8 @@ impl Game {
             | GameMode::Tether
             | GameMode::Portcullis
             | GameMode::Hive
-            | GameMode::Searchlight => {
-                self.snake = Snake::new(Point {
+            | GameMode::Searchlight
+| GameMode::Sawmill => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -19464,6 +19752,8 @@ impl Game {
                 || !self.portcullis_allows(next_head1)
                 || self.searchlight_on_beam(next_head1)
                 || self.portcullis_crushes(self.snake.head())
+                || !self.oneway_allows(next_head1, self.snake.direction)
+                || !self.saw_allows(next_head1)
             {
                 hit_wall1 = true;
             }
@@ -19505,6 +19795,7 @@ impl Game {
                         .player2
                         .as_ref()
                         .is_some_and(|p2| self.portcullis_crushes(p2.head()))
+                    || !self.saw_allows(next_head2)
                 {
                     hit_wall2 = true;
                 }
@@ -19691,6 +19982,11 @@ impl Game {
             self.portcullis_shuffles = state.portcullis_shuffles;
             self.portcullis_oils = state.portcullis_oils;
             self.portcullis_oil = state.portcullis_oil;
+            self.saw_blades = state.saw_blades;
+            self.saw_jams = state.saw_jams;
+            self.saw_shifts = state.saw_shifts;
+            self.saw_oils = state.saw_oils;
+            self.saw_pause = state.saw_pause;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -20074,6 +20370,11 @@ impl Game {
             portcullis_shuffles: self.portcullis_shuffles,
             portcullis_oils: self.portcullis_oils,
             portcullis_oil: self.portcullis_oil,
+            saw_blades: self.saw_blades.clone(),
+            saw_jams: self.saw_jams,
+            saw_shifts: self.saw_shifts,
+            saw_oils: self.saw_oils,
+            saw_pause: self.saw_pause,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -21183,6 +21484,9 @@ impl Game {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
+                    continue;
+                }
+                if !self.saw_allows(next_p) {
                     continue;
                 }
 
@@ -23117,6 +23421,7 @@ impl Game {
             && self.mode != GameMode::Tether
             && self.mode != GameMode::Portcullis
             && self.mode != GameMode::Hive
+            && self.mode != GameMode::Sawmill
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -24125,6 +24430,7 @@ impl Game {
         self.manage_shockwave();
         self.manage_moat();
         self.manage_portcullis();
+        self.manage_saws();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -24232,6 +24538,8 @@ impl Game {
                     || !self.portcullis_allows(next_head)
                     || self.searchlight_on_beam(next_head)
                     || self.portcullis_crushes(self.bots[i].head())
+                    || !self.oneway_allows(next_head, self.bots[i].direction)
+                    || !self.saw_allows(next_head)
                 {
                     hit_wall = true;
                 }
@@ -25690,6 +25998,7 @@ impl Game {
             || self.mode == GameMode::Tether
             || self.mode == GameMode::Portcullis
             || self.mode == GameMode::Hive
+            || self.mode == GameMode::Sawmill
             {
                 self.handle_death("You Died!");
             } else {
@@ -27410,6 +27719,17 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::Sawmill && !self.saw_blades.is_empty() {
+            // Eating food oils the blades: they stay put for a while
+            self.saw_pause = Self::SAW_PAUSE_TICKS;
+            self.saw_oils += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Oiled the saws!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Induction {
             // Eating food shields the snakes: no magnet tugs for a while
             self.induction_shield = Self::INDUCTION_SHIELD_TICKS;
@@ -28004,6 +28324,7 @@ if self.mode == GameMode::Sludge {
                 || tether_blocked(p)
                 || self.portcullis_gates.contains(p)
                 || self.hive_bees.contains(p)
+                || self.saw_blades.iter().any(|s| s.position == *p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -29646,6 +29967,11 @@ if self.mode == GameMode::Sludge {
                     return false;
                 }
             }
+            for saw in &self.saw_blades {
+                if self.saw_would_hit(*saw, final_p, steps) {
+                    return false;
+                }
+            }
             for rock in &self.rocks {
                 if Self::rock_would_hit(*rock, final_p, steps) {
                     return false;
@@ -30598,6 +30924,10 @@ if self.mode == GameMode::Sludge {
     pub const MOAT_PERIOD: u32 = 24;
     /// How far inside the board edge the moat ring sits in Moat mode
     pub const MOAT_RING_INSET: u16 = 5;
+    /// Ticks between whole-layout saw re-rails in Sawmill mode
+    pub const SAW_PERIOD: u32 = 24;
+    /// Ticks the saw blades stay oiled (stationary) after food is eaten in Sawmill mode
+    pub const SAW_PAUSE_TICKS: u32 = 8;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -31028,6 +31358,9 @@ if self.mode == GameMode::Sludge {
                 return false;
             }
             if self.portcullis_blocks(p) {
+                return false;
+            }
+            if !self.saw_allows(p) {
                 return false;
             }
             let is_final = idx + 1 == path.len();
@@ -31685,6 +32018,9 @@ if self.mode == GameMode::Sludge {
             if self.portcullis_blocks(next_p) {
                 continue;
             }
+            if !self.saw_allows(next_p) {
+                continue;
+            }
             if let Some(final_p) = self.get_final_p(next_p)
                 && (next_p == final_p
                     || (self.is_safe_final_p(next_p, 1, checking_player)
@@ -31832,6 +32168,9 @@ if self.mode == GameMode::Sludge {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
+                    continue;
+                }
+                if !self.saw_allows(next_p) {
                     continue;
                 }
                 let dir_at_current = came_from.get(&current).map_or_else(
@@ -32054,6 +32393,11 @@ if self.mode == GameMode::Sludge {
         }
         if self.mode == GameMode::Hive {
             blocked.extend(self.hive_bees.iter().copied());
+        }
+        if self.mode == GameMode::Sawmill {
+            // Saw blades are lethal cells: treat them as blocked in the trap
+            // flood fill; the rail prediction is enforced in is_safe_final_p.
+            blocked.extend(self.saw_blades.iter().map(|s| s.position));
         }
         blocked.extend(self.mines.iter().copied());
         for t in &self.turrets {
@@ -32279,6 +32623,8 @@ if self.mode == GameMode::Sludge {
                     && self.lockgate_allows(next_p)
                     && !self.searchlight_blocked(next_p)
                     && !self.portcullis_blocks(next_p)
+                    && self.oneway_allows(next_p, d)
+                    && self.saw_allows(next_p)
                     && !blocked.contains(&final_p)
                     && !visited.contains(&final_p)
                 {
@@ -32355,6 +32701,9 @@ if self.mode == GameMode::Sludge {
             if self.portcullis_blocks(next_p) {
                 continue;
             }
+            if !self.saw_allows(next_p) {
+                continue;
+            }
             if let Some(final_p) = self.get_final_p(next_p)
                 && (next_p == final_p
                     || (self.is_safe_final_p(next_p, 1, checking_player)
@@ -32382,6 +32731,8 @@ if self.mode == GameMode::Sludge {
                             && self.lockgate_allows(step_p)
                             && !self.searchlight_blocked(step_p)
                             && !self.portcullis_blocks(step_p)
+                            && self.oneway_allows(step_p, next_d)
+                            && self.saw_allows(step_p)
                             && (step_p == valid_p
                                 || (self.is_safe_final_p(step_p, next_steps, checking_player)
                                     && !self.obstacles.contains(&step_p)))
@@ -32426,6 +32777,9 @@ if self.mode == GameMode::Sludge {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
+                    continue;
+                }
+                if !self.saw_allows(next_p) {
                     continue;
                 }
                 let Some(final_p) = self.get_final_p(next_p) else {

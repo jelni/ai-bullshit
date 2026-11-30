@@ -560,6 +560,28 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw saw blades (Sawmill mode): red while spinning, dark-yellow while oiled
+    if game.mode == crate::game::GameMode::Sawmill {
+        ctx.set_fill_style_str(if game.saw_pause > 0 {
+            "#8B8000"
+        } else {
+            "#FF0000"
+        });
+        for saw in &game.saw_blades {
+            if saw.position.x < game.width
+                && saw.position.y < game.height
+                && is_visible(f64::from(saw.position.x), f64::from(saw.position.y))
+            {
+                ctx.fill_rect(
+                    f64::from(saw.position.x) * cell_size,
+                    f64::from(saw.position.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw flux coils (Flux mode): magenta while attracting, cyan while repelling
     if game.mode == crate::game::GameMode::Flux {
         ctx.set_fill_style_str(if game.flux_attract {
