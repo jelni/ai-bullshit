@@ -204,6 +204,16 @@ pub struct SaveState {
     pub oneway_shuffles: u32,
     #[serde(default)]
     pub oneway_flips: u32,
+    #[serde(default, with = "super::map_as_pairs")]
+    pub lockgates: std::collections::HashMap<Point, bool>,
+    #[serde(default, with = "super::map_as_pairs")]
+    pub lockplates: std::collections::HashMap<Point, Point>,
+    #[serde(default)]
+    pub lock_reshuffles: u32,
+    #[serde(default)]
+    pub lock_toggles: u32,
+    #[serde(default)]
+    pub lock_unlocks: u32,
     #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]

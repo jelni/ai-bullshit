@@ -246,6 +246,11 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub lockgates: std::collections::HashMap<Point, bool>,
+    pub lockplates: std::collections::HashMap<Point, Point>,
+    pub lock_reshuffles: u32,
+    pub lock_toggles: u32,
+    pub lock_unlocks: u32,
     pub drawbridge_plates: HashSet<Point>,
     pub drawbridge_gates: HashSet<Point>,
     pub drawbridge_open: bool,
@@ -926,6 +931,11 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            lockgates: std::collections::HashMap::new(),
+            lockplates: std::collections::HashMap::new(),
+            lock_reshuffles: 0,
+            lock_toggles: 0,
+            lock_unlocks: 0,
             drawbridge_plates: HashSet::new(),
             drawbridge_gates: HashSet::new(),
             drawbridge_open: false,
@@ -1329,6 +1339,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            lockgates: self.lockgates.clone(),
+            lockplates: self.lockplates.clone(),
+            lock_reshuffles: self.lock_reshuffles,
+            lock_toggles: self.lock_toggles,
+            lock_unlocks: self.lock_unlocks,
             drawbridge_plates: self.drawbridge_plates.clone(),
             drawbridge_gates: self.drawbridge_gates.clone(),
             drawbridge_open: self.drawbridge_open,
@@ -1699,6 +1714,11 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.lockgates = state.lockgates;
+                self.lockplates = state.lockplates;
+                self.lock_reshuffles = state.lock_reshuffles;
+                self.lock_toggles = state.lock_toggles;
+                self.lock_unlocks = state.lock_unlocks;
                 self.drawbridge_plates = state.drawbridge_plates;
                 self.drawbridge_gates = state.drawbridge_gates;
                 self.drawbridge_open = state.drawbridge_open;
@@ -6408,6 +6428,8 @@ impl Game {
                 || self.pinball_bumpers.contains(p)
                 || self.flux_coils.contains(p)
                 || self.oneway_signs.contains_key(p)
+                || self.lockgates.contains_key(p)
+                || self.lockplates.contains_key(p)
                 || self.snake.body_map.contains_key(p)
                 || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
                 || self.bots.iter().any(|b| b.body_map.contains_key(p))
@@ -8324,6 +8346,11 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.lockgates.clear();
+        self.lockplates.clear();
+        self.lock_reshuffles = 0;
+        self.lock_toggles = 0;
+        self.lock_unlocks = 0;
         let spawn_x = self.width / 2;
         let spawn_y = self.height / 2;
         let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
@@ -8353,6 +8380,8 @@ impl Game {
                     || self.pinball_bumpers.contains(p)
                     || self.flux_coils.contains(p)
                     || self.oneway_signs.contains_key(p)
+                    || self.lockgates.contains_key(p)
+                    || self.lockplates.contains_key(p)
                     || self.snake.body_map.contains_key(p)
                     || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
                     || self.bots.iter().any(|b| b.body_map.contains_key(p))
@@ -8599,6 +8628,8 @@ impl Game {
                 || self.pinball_bumpers.contains(p)
                 || self.flux_coils.contains(p)
                 || self.oneway_signs.contains_key(p)
+                || self.lockgates.contains_key(p)
+                || self.lockplates.contains_key(p)
                 || self.snake.body_map.contains_key(p)
                 || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
                 || self.bots.iter().any(|b| b.body_map.contains_key(p))
@@ -8886,6 +8917,8 @@ impl Game {
                 || self.pinball_bumpers.contains(p)
                 || self.flux_coils.contains(p)
                 || self.oneway_signs.contains_key(p)
+                || self.lockgates.contains_key(p)
+                || self.lockplates.contains_key(p)
                 || self.snake.body_map.contains_key(p)
                 || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
                 || self.bots.iter().any(|b| b.body_map.contains_key(p))
@@ -8995,6 +9028,311 @@ impl Game {
             && self.resonance_pulses.len() < Self::RESONANCE_MAX_PULSES
         {
             self.spawn_resonance_pulse();
+        }
+    }
+    fn lockgate_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 60).clamp(4, 8)
+    }
+    // A closed gate may not be ENTERED; entering one is a wall hit. Leaving a
+    // gate cell in any direction is always fine.
+    fn lockgate_allows(&self, to: Point) -> bool {
+        if self.mode != GameMode::Lockgate {
+            return true;
+        }
+        self.lockgates.get(&to).is_none_or(|open| *open)
+    }
+    fn lockgate_heads(&self) -> Vec<Point> {
+        std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect()
+    }
+    fn lockgate_on_any_snake(&self, p: Point) -> bool {
+        self.snake.body_map.contains_key(&p)
+            || self
+                .player2
+                .as_ref()
+                .is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+    }
+    // Place `count` gate/plate pairs on fair cells. Fairness: a gate or plate
+    // never lands on a snake, on the cell any snake is about to enter, on any
+    // entity or hazard tile, on another gate/plate, within `min_head_dist` of
+    // any snake head, or within `min_spawn_dist` of the spawn point. Each gate
+    // is re-rolled open or closed.
+    fn place_lockgate_pairs(
+        &mut self,
+        count: usize,
+        min_head_dist: u16,
+        min_spawn_dist: u16,
+    ) -> usize {
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let next_heads = self.singularity_next_heads();
+        let heads = self.lockgate_heads();
+        let mut gates: Vec<Point> = Vec::new();
+        for _ in 0..count {
+            let avoid_gate = |p: &Point| {
+                p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < min_spawn_dist
+                    || self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.belt_tiles.contains_key(p)
+                    || self.tramp_pads.contains(p)
+                    || self.pinball_bumpers.contains(p)
+                    || self.flux_coils.contains(p)
+                    || self.oneway_signs.contains_key(p)
+                    || self.lockgates.contains_key(p)
+                    || self.lockplates.contains_key(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self
+                        .player2
+                        .as_ref()
+                        .is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || gates.contains(p)
+                    || heads.iter().any(|h| {
+                        p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < min_head_dist
+                    })
+                    || self.fire_tiles.contains(p)
+                    || self.acid_puddles.contains(p)
+                    || self.puddle_tiles.contains(p)
+                    || self.lava_tiles.contains(p)
+                    || self.inferno_tiles.contains(p)
+                    || self.blaze_tiles.contains_key(p)
+                    || self.seismic_rubble.contains(p)
+            };
+            if let Some(g) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_gate,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                gates.push(g);
+            }
+        }
+        let mut placed = 0usize;
+        for g in &gates {
+            let g = *g;
+            let avoid_plate = |p: &Point| {
+                p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < min_spawn_dist
+                    || self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g2| g2.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.belt_tiles.contains_key(p)
+                    || self.tramp_pads.contains(p)
+                    || self.pinball_bumpers.contains(p)
+                    || self.flux_coils.contains(p)
+                    || self.oneway_signs.contains_key(p)
+                    || self.lockgates.contains_key(p)
+                    || self.lockplates.contains_key(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self
+                        .player2
+                        .as_ref()
+                        .is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || gates.contains(p)
+                    || heads.iter().any(|h| {
+                        p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < min_head_dist
+                    })
+                    || self.fire_tiles.contains(p)
+                    || self.acid_puddles.contains(p)
+                    || self.puddle_tiles.contains(p)
+                    || self.lava_tiles.contains(p)
+                    || self.inferno_tiles.contains(p)
+                    || self.blaze_tiles.contains_key(p)
+                    || self.seismic_rubble.contains(p)
+            };
+            if let Some(pl) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_plate,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                let open = self.rng.gen_bool(0.5);
+                self.lockgates.insert(g, open);
+                self.lockplates.insert(pl, g);
+                placed += 1;
+            }
+        }
+        placed
+    }
+    fn spawn_lockgates(&mut self) {
+        self.lockgates.clear();
+        self.lockplates.clear();
+        self.lock_reshuffles = 0;
+        self.lock_toggles = 0;
+        self.lock_unlocks = 0;
+        self.place_lockgate_pairs(self.lockgate_count(), 0, 5);
+    }
+    // Toggle one gate. Opening is always fair; closing is refused while any
+    // snake occupies the gate cell or is about to enter it.
+    fn toggle_lockgate(&mut self, gate: Point) -> bool {
+        if !self.lockgates.contains_key(&gate) {
+            return false;
+        }
+        if !self.lockgates[&gate] {
+            self.lockgates.insert(gate, true);
+            self.lock_toggles += 1;
+            return true;
+        }
+        let next_heads = self.singularity_next_heads();
+        if self.lockgate_on_any_snake(gate) || next_heads.contains(&gate) {
+            return false;
+        }
+        self.lockgates.insert(gate, false);
+        self.lock_toggles += 1;
+        true
+    }
+    // Eating food unlocks every closed gate.
+    fn unlock_all_lockgates(&mut self, at: Point) {
+        if self.mode != GameMode::Lockgate {
+            return;
+        }
+        let mut opened = 0u32;
+        for open in self.lockgates.values_mut() {
+            if !*open {
+                *open = true;
+                opened += 1;
+            }
+        }
+        if opened > 0 {
+            self.lock_unlocks += opened;
+            self.spawn_floating_text(
+                f32::from(at.x),
+                f32::from(at.y),
+                format!("Unlocked {opened} gate(s)!"),
+                crate::color::Color::Green,
+            );
+        }
+    }
+    fn manage_lockgates(&mut self) {
+        if self.mode != GameMode::Lockgate {
+            return;
+        }
+        // The skies stay clear in Lockgate so the gates are always visible
+        self.weather = Weather::Clear;
+        // Gates and plates under fresh obstacles are scrapped
+        let scrapped: Vec<Point> = self
+            .lockgates
+            .keys()
+            .chain(self.lockplates.keys())
+            .copied()
+            .filter(|p| self.obstacles.contains(p))
+            .collect();
+        for p in scrapped {
+            self.lockgates.remove(&p);
+            self.lockplates.remove(&p);
+        }
+        let orphan_plates: Vec<Point> = self
+            .lockplates
+            .iter()
+            .filter(|(_, g)| !self.lockgates.contains_key(*g))
+            .map(|(p, _)| *p)
+            .collect();
+        for p in orphan_plates {
+            self.lockplates.remove(&p);
+        }
+        // Pressure plates: a snake head standing on a plate toggles its gate
+        let pressed: Vec<Point> = self
+            .lockgate_heads()
+            .iter()
+            .filter_map(|h| self.lockplates.get(h).copied())
+            .collect();
+        let mut toggled = 0u32;
+        for g in pressed {
+            if self.toggle_lockgate(g) {
+                toggled += 1;
+            }
+        }
+        if toggled > 0 {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("Gate toggled! ({toggled})"),
+                crate::color::Color::Yellow,
+            );
+        }
+        // Lockdown: at tick 200 of every 250-tick cycle every gate slams shut,
+        // except gates a snake occupies or is about to enter
+        if self.tick_counter == Self::LOCKGATE_LOCKDOWN_TICK {
+            let next_heads = self.singularity_next_heads();
+            let to_seal: Vec<Point> = self
+                .lockgates
+                .iter()
+                .filter(|(g, open)| {
+                    **open && !self.lockgate_on_any_snake(**g) && !next_heads.contains(*g)
+                })
+                .map(|(g, _)| *g)
+                .collect();
+            let sealed = u32::try_from(to_seal.len()).unwrap_or(u32::MAX);
+            for g in &to_seal {
+                self.lockgates.insert(*g, false);
+            }
+            if sealed > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("Lockdown! ({sealed} gates sealed)"),
+                    crate::color::Color::Red,
+                );
+            }
+        }
+        // Scheduled reshuffle: every LOCKGATE_PERIOD-th tick the whole layout
+        // rearranges and every gate/plate pair relocates to fresh fair cells
+        // with a re-rolled open/closed state.
+        if self.tick_counter.is_multiple_of(Self::LOCKGATE_PERIOD) {
+            let count = self.lockgate_count();
+            self.lockgates.clear();
+            self.lockplates.clear();
+            let placed = self.place_lockgate_pairs(count, 4, 0);
+            if placed > 0 {
+                self.lock_reshuffles += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The gates reshuffle! ({placed})"),
+                    crate::color::Color::White,
+                );
+            }
         }
     }
     fn decay_cap(&self) -> usize {
@@ -14930,6 +15268,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
             | GameMode::Drawbridge | GameMode::Lighthouse => {
@@ -15081,6 +15420,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Lockgate
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
             || self.mode == GameMode::Drawbridge
@@ -15200,6 +15540,7 @@ impl Game {
         || self.mode == GameMode::Induction
         || self.mode == GameMode::Sinkhole
         || self.mode == GameMode::OneWay
+        || self.mode == GameMode::Lockgate
         || self.mode == GameMode::Revolve
         || self.mode == GameMode::Resonance
         || self.mode == GameMode::Drawbridge
@@ -15354,6 +15695,11 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.lockgates.clear();
+        self.lockplates.clear();
+        self.lock_reshuffles = 0;
+        self.lock_toggles = 0;
+        self.lock_unlocks = 0;
         self.drawbridge_plates.clear();
         self.drawbridge_gates.clear();
         self.drawbridge_open = false;
@@ -16148,6 +16494,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Lockgate {
+            self.spawn_lockgates();
+        }
         if self.mode == GameMode::Drawbridge {
             self.spawn_drawbridge();
         }
@@ -16430,6 +16779,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Lockgate {
+            // The skies stay clear in Lockgate so the gates are always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Drawbridge {
@@ -16927,6 +17280,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
             | GameMode::Drawbridge | GameMode::Lighthouse => {
@@ -17498,6 +17852,7 @@ impl Game {
                 || next_head1.y <= margin
                 || next_head1.y >= self.height - 1 - margin
                 || !self.oneway_allows(next_head1, self.snake.direction)
+                || !self.lockgate_allows(next_head1)
             {
                 hit_wall1 = true;
             }
@@ -17531,6 +17886,7 @@ impl Game {
                         next_head2,
                         self.player2.as_ref().map_or(Direction::Up, |p| p.direction),
                     )
+                    || !self.lockgate_allows(next_head2)
                 {
                     hit_wall2 = true;
                 }
@@ -17648,6 +18004,11 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+                self.lockgates = state.lockgates;
+                self.lockplates = state.lockplates;
+                self.lock_reshuffles = state.lock_reshuffles;
+                self.lock_toggles = state.lock_toggles;
+                self.lock_unlocks = state.lock_unlocks;
             self.drawbridge_plates = state.drawbridge_plates;
             self.drawbridge_gates = state.drawbridge_gates;
             self.drawbridge_open = state.drawbridge_open;
@@ -17991,6 +18352,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            lockgates: self.lockgates.clone(),
+            lockplates: self.lockplates.clone(),
+            lock_reshuffles: self.lock_reshuffles,
+            lock_toggles: self.lock_toggles,
+            lock_unlocks: self.lock_unlocks,
             drawbridge_plates: self.drawbridge_plates.clone(),
             drawbridge_gates: self.drawbridge_gates.clone(),
             drawbridge_open: self.drawbridge_open,
@@ -19110,7 +19476,7 @@ impl Game {
             let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.oneway_allows(next_p, d) {
+                if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
                     continue;
                 }
 
@@ -21016,6 +21382,7 @@ impl Game {
             && self.mode != GameMode::Sinkhole
             && self.mode != GameMode::Blight
             && self.mode != GameMode::OneWay
+            && self.mode != GameMode::Lockgate
             && self.mode != GameMode::Smog
             && self.mode != GameMode::Revolve
             && self.mode != GameMode::Resonance
@@ -22017,6 +22384,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_lockgates();
         self.manage_drawbridge();
         self.manage_revolve();
         self.manage_resonance();
@@ -22122,6 +22490,7 @@ impl Game {
                     || next_head.y <= margin
                     || next_head.y >= self.height - 1 - margin
                     || !self.oneway_allows(next_head, self.bots[i].direction)
+                    || !self.lockgate_allows(next_head)
                 {
                     hit_wall = true;
                 }
@@ -23507,6 +23876,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Lockgate
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
             || self.mode == GameMode::Drawbridge
@@ -25106,6 +25476,10 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::Lockgate {
+            // Eating food unlocks every gate
+            self.unlock_all_lockgates(final_head);
+        }
         if self.mode == GameMode::Drawbridge {
             // Eating food lifts the drawbridge open for a while
             self.drawbridge_lift = Self::DRAWBRIDGE_LIFT_TICKS;
@@ -25727,6 +26101,8 @@ if self.mode == GameMode::Sludge {
                 || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
                 || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
                 || self.oneway_signs.contains_key(p)
+                || self.lockgates.contains_key(p)
+                || self.lockplates.contains_key(p)
                 || self.drawbridge_plates.contains(p)
                 || self.drawbridge_gates.contains(p)
         };
@@ -28245,6 +28621,10 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between whole-layout gate reshuffles in Lockgate mode
+    pub const LOCKGATE_PERIOD: u32 = 24;
+    /// Tick of the 250-tick cycle at which every lock gate slams shut in Lockgate mode
+    pub const LOCKGATE_LOCKDOWN_TICK: u32 = 200;
     /// Ticks between scheduled drawbridge toggles in Drawbridge mode
     pub const DRAWBRIDGE_PERIOD: u32 = 24;
     /// Ticks the drawbridge stays lifted open after food is eaten in Drawbridge mode
@@ -28683,7 +29063,10 @@ if self.mode == GameMode::Sludge {
                     return false;
                 }
             }
-            if idx >= 1 && !self.oneway_allows(p, dir_between(path[idx - 1], p)) {
+            if idx >= 1
+            && (!self.oneway_allows(p, dir_between(path[idx - 1], p))
+                || !self.lockgate_allows(p))
+        {
                 return false;
             }
             let is_final = idx + 1 == path.len();
@@ -29320,7 +29703,7 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.oneway_allows(next_p, d) {
+            if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
                 continue;
             }
             if let Some(final_p) = self.get_final_p(next_p)
@@ -29455,7 +29838,7 @@ if self.mode == GameMode::Sludge {
             let current_g = *g_score.get(&current).unwrap_or(&u16::MAX);
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.oneway_allows(next_p, d) {
+                if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
                     continue;
                 }
                 let dir_at_current = came_from.get(&current).map_or_else(
@@ -29634,6 +30017,15 @@ if self.mode == GameMode::Sludge {
             // flood fill; the directional entry rule is enforced in A* and
             // path_is_safe, which know the travel direction.
             blocked.extend(self.oneway_signs.keys().copied());
+        }
+        if self.mode == GameMode::Lockgate {
+            // Closed gates block entry like walls in the trap flood fill
+            blocked.extend(
+                self.lockgates
+                    .iter()
+                    .filter(|(_, open)| !**open)
+                    .map(|(p, _)| *p),
+            );
         }
         if self.mode == GameMode::Resonance {
             // Telegraphed and blasting ring cells are blocked in the trap flood fill
@@ -29863,6 +30255,7 @@ if self.mode == GameMode::Sludge {
                 if let Some(final_p) = self.get_final_p(next_p)
                     && self.within_safe_zone(final_p, horizon)
                     && self.oneway_allows(next_p, d)
+                    && self.lockgate_allows(next_p)
                     && !blocked.contains(&final_p)
                     && !visited.contains(&final_p)
                 {
@@ -29930,7 +30323,7 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.oneway_allows(next_p, d) {
+            if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
                 continue;
             }
             if let Some(final_p) = self.get_final_p(next_p)
@@ -29957,6 +30350,7 @@ if self.mode == GameMode::Sludge {
                         let next_steps = steps.saturating_add(1);
                         if let Some(valid_p) = self.get_final_p(step_p)
                             && self.oneway_allows(step_p, next_d)
+                            && self.lockgate_allows(step_p)
                             && (step_p == valid_p
                                 || (self.is_safe_final_p(step_p, next_steps, checking_player)
                                     && !self.obstacles.contains(&step_p)))
@@ -29993,7 +30387,7 @@ if self.mode == GameMode::Sludge {
                     continue;
                 }
                 let next_p = Self::calculate_next_head_dir(start, d);
-                if !self.oneway_allows(next_p, d) {
+                if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
                     continue;
                 }
                 let Some(final_p) = self.get_final_p(next_p) else {

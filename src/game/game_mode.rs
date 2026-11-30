@@ -126,4 +126,5 @@ pub enum GameMode {
     Resonance,
     Drawbridge,
     Lighthouse,
+    Lockgate,
 }

@@ -171,6 +171,38 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw lock gates and pressure plates (Lockgate mode)
+    if game.mode == crate::game::GameMode::Lockgate {
+        for (p, open) in &game.lockgates {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.set_fill_style_str(if *open { "#00FF00" } else { "#FF0000" });
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#FFFF00");
+        for p in game.lockplates.keys() {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw Resonance pulse rings and blasts (Resonance mode)
     if game.mode == crate::game::GameMode::Resonance {
         ctx.set_fill_style_str("#FF0000"); // Red: blasting this tick

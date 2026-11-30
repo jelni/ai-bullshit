@@ -976,6 +976,40 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_lockgate_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Lockgate;
+        game.reset();
+        game.lockgates.clear();
+        game.lockplates.clear();
+        game.lockgates.insert(Point { x: 12, y: 9 }, false);
+        game.lockgates.insert(Point { x: 14, y: 9 }, true);
+        game.lockplates.insert(Point { x: 3, y: 3 }, Point { x: 12, y: 9 });
+        game.lock_reshuffles = 42;
+        game.lock_toggles = 7;
+        game.lock_unlocks = 5;
+        let file_path = "savegame_test_lockgate.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Lockgate);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.lockgates.get(&Point { x: 12, y: 9 }),
+            Some(&false)
+        );
+        assert_eq!(loaded.lockgates.get(&Point { x: 14, y: 9 }), Some(&true));
+        assert_eq!(
+            loaded.lockplates.get(&Point { x: 3, y: 3 }),
+            Some(&Point { x: 12, y: 9 })
+        );
+        assert_eq!(loaded.lock_reshuffles, 42);
+        assert_eq!(loaded.lock_toggles, 7);
+        assert_eq!(loaded.lock_unlocks, 5);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_drawbridge_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Drawbridge;

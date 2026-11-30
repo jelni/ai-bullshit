@@ -976,3 +976,19 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Beam: <compass> (Warn <ticks>/Beam <ticks>/Idle) | Strikes: <count> | Rots: <count> | Fizzles: <count>` plus `Dim: <ticks>` while dimmed (`lighthouse_str`).
 - **Persistence:** all nine fields (`lighthouse_tower`, `lighthouse_angle`, `lighthouse_cells`, `lighthouse_warn_ticks`, `lighthouse_beam_ticks`, `lighthouse_rots`, `lighthouse_strikes`, `lighthouse_fizzles`, `lighthouse_dim`) are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_lighthouse_mode.rs](../../tests/test_lighthouse_mode.rs) and the save/load unit test `test_save_and_load_lighthouse_mode` in `src/game/tests.rs`.
+
+## Lockgate Mode
+
+`GameMode::Lockgate` (menu entry "Lockgate Mode", entry 151 in the main menu) is a survival mode played among paired lock gates and pressure plates. The weather is pinned to `Weather::Clear` so the gates stay visible.
+
+- **Gates and plates:** on reset `spawn_lockgates` places `lockgate_count()` = `clamp(width*height/60, 4, 8)` pairs (`lockgates: HashMap<Point, bool>` gate -> open/closed, `lockplates: HashMap<Point, Point>` plate -> gate) on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, the food, another gate/plate, or the cell any snake is about to enter. Each gate is re-rolled open (50%) or closed. Gates render as a green `=` (open) / red `#` (closed) on the terminal and green/red cells on the web; plates render as a yellow `o` / yellow cell.
+- **Closed-gate rule:** a closed gate may not be *entered*; `lockgate_allows(to)` returns false for it, and `calculate_final_heads` (player 1/2) plus the arena-bot head loop treat that exactly like a wall hit, so driving into a closed gate kills like a wall. Leaving a gate cell in any direction is always fine.
+- **Pressure plates:** every tick `manage_lockgates` checks every snake head against `lockplates`; a head standing on a plate toggles its gate (`lock_toggles += 1`, "Gate toggled! (N)"). Opening is always fair; closing is refused while any snake occupies the gate cell or is about to enter it (`singularity_next_heads`), so a toggle is never cheap.
+- **Lockdown:** at tick 200 of every 250-tick cycle (`LOCKGATE_LOCKDOWN_TICK`) every open gate slams shut ("Lockdown! (N gates sealed)") except gates occupied by a snake or about to be entered.
+- **Scheduled reshuffle:** every `LOCKGATE_PERIOD` (24) ticks `manage_lockgates` clears the layout and `place_lockgate_pairs` re-seeds all pairs on fresh fair cells at least 4 cells from any snake head with re-rolled open/closed state (`lock_reshuffles += 1`, "The gates reshuffle! (N)").
+- **Scrapping:** gates and plates that end up under a fresh obstacle are scrapped each tick, and plates whose gate was scrapped are removed as orphans.
+- **Food unlock:** eating food calls `unlock_all_lockgates(final_head)`, opening every closed gate (`lock_unlocks += N`, "Unlocked N gate(s)!"), and the respawned food never lands on a gate or plate.
+- **Autopilot:** `lockgate_allows` blocks the A* first-step and main expansion loops, `path_is_safe`, `flood_fill_fallback` (both loops), the flow-field search, and `flood_fill_reachable` from entering a closed gate; `trap_blocked_cells` additionally blocks closed gates in the trap flood fill. The bot therefore never plans into a closed gate.
+- **Status bar:** `Gates: <open>/<total> | Plates: <count> | Shuffles: <count> | Toggles: <count> | Unlocks: <count>` (`lockgate_str`).
+- **Persistence:** `lockgates`, `lockplates`, `lock_reshuffles`, `lock_toggles`, and `lock_unlocks` are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
+- **Tests:** see [tests/test_lockgate_mode.rs](../../tests/test_lockgate_mode.rs) and the save/load unit test `test_save_and_load_lockgate_mode` in `src/game/tests.rs`.
