@@ -234,6 +234,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw drawbridge plates and gates (Drawbridge mode)
+    if game.mode == crate::game::GameMode::Drawbridge {
+        ctx.set_fill_style_str("#FFFF00");
+        for p in &game.drawbridge_plates {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        for p in &game.drawbridge_gates {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.set_fill_style_str(if game.drawbridge_open {
+                    "#00FF00"
+                } else {
+                    "#FF0000"
+                });
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw flux coils (Flux mode): magenta while attracting, cyan while repelling
     if game.mode == crate::game::GameMode::Flux {
         ctx.set_fill_style_str(if game.flux_attract {

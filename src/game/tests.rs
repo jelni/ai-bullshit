@@ -976,6 +976,38 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_drawbridge_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Drawbridge;
+        game.reset();
+        game.drawbridge_plates.clear();
+        game.drawbridge_plates.insert(Point { x: 12, y: 9 });
+        game.drawbridge_gates.clear();
+        game.drawbridge_gates.insert(Point { x: 20, y: 9 });
+        game.drawbridge_open = true;
+        game.drawbridge_lift = 5;
+        game.drawbridge_presses = 42;
+        game.drawbridge_toggles = 3;
+        game.drawbridge_lifts = 2;
+        game.drawbridge_saves = 6;
+        let file_path = "savegame_test_drawbridge.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Drawbridge);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.drawbridge_plates.contains(&Point { x: 12, y: 9 }));
+        assert!(loaded.drawbridge_gates.contains(&Point { x: 20, y: 9 }));
+        assert!(loaded.drawbridge_open);
+        assert_eq!(loaded.drawbridge_lift, 5);
+        assert_eq!(loaded.drawbridge_presses, 42);
+        assert_eq!(loaded.drawbridge_toggles, 3);
+        assert_eq!(loaded.drawbridge_lifts, 2);
+        assert_eq!(loaded.drawbridge_saves, 6);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_smog_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Smog;

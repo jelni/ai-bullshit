@@ -205,6 +205,22 @@ pub struct SaveState {
     #[serde(default)]
     pub oneway_flips: u32,
     #[serde(default)]
+    pub drawbridge_plates: HashSet<Point>,
+    #[serde(default)]
+    pub drawbridge_gates: HashSet<Point>,
+    #[serde(default)]
+    pub drawbridge_open: bool,
+    #[serde(default)]
+    pub drawbridge_lift: u32,
+    #[serde(default)]
+    pub drawbridge_presses: u32,
+    #[serde(default)]
+    pub drawbridge_toggles: u32,
+    #[serde(default)]
+    pub drawbridge_lifts: u32,
+    #[serde(default)]
+    pub drawbridge_saves: u32,
+    #[serde(default)]
     pub revolve_spins: u32,
     #[serde(default)]
     pub revolve_flips: u32,

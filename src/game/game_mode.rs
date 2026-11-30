@@ -124,4 +124,5 @@ pub enum GameMode {
     Smog,
     Revolve,
     Resonance,
+    Drawbridge,
 }

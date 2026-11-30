@@ -246,6 +246,15 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub drawbridge_plates: HashSet<Point>,
+    pub drawbridge_gates: HashSet<Point>,
+    pub drawbridge_open: bool,
+    pub drawbridge_lift: u32,
+    pub drawbridge_presses: u32,
+    pub drawbridge_toggles: u32,
+    pub drawbridge_lifts: u32,
+    pub drawbridge_saves: u32,
+
     pub smog_cells: HashSet<Point>,
     pub smog_drifts: u32,
     pub smog_puffs: u32,
@@ -908,6 +917,15 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            drawbridge_plates: HashSet::new(),
+            drawbridge_gates: HashSet::new(),
+            drawbridge_open: false,
+            drawbridge_lift: 0,
+            drawbridge_presses: 0,
+            drawbridge_toggles: 0,
+            drawbridge_lifts: 0,
+            drawbridge_saves: 0,
+
             smog_cells: HashSet::new(),
             smog_drifts: 0,
             smog_puffs: 0,
@@ -1293,6 +1311,15 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            drawbridge_plates: self.drawbridge_plates.clone(),
+            drawbridge_gates: self.drawbridge_gates.clone(),
+            drawbridge_open: self.drawbridge_open,
+            drawbridge_lift: self.drawbridge_lift,
+            drawbridge_presses: self.drawbridge_presses,
+            drawbridge_toggles: self.drawbridge_toggles,
+            drawbridge_lifts: self.drawbridge_lifts,
+            drawbridge_saves: self.drawbridge_saves,
+
             smog_cells: self.smog_cells.clone(),
             smog_drifts: self.smog_drifts,
             smog_puffs: self.smog_puffs,
@@ -1645,6 +1672,15 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.drawbridge_plates = state.drawbridge_plates;
+                self.drawbridge_gates = state.drawbridge_gates;
+                self.drawbridge_open = state.drawbridge_open;
+                self.drawbridge_lift = state.drawbridge_lift;
+                self.drawbridge_presses = state.drawbridge_presses;
+                self.drawbridge_toggles = state.drawbridge_toggles;
+                self.drawbridge_lifts = state.drawbridge_lifts;
+                self.drawbridge_saves = state.drawbridge_saves;
+
                 self.smog_cells = state.smog_cells;
                 self.smog_drifts = state.smog_drifts;
                 self.smog_puffs = state.smog_puffs;
@@ -8165,6 +8201,245 @@ impl Game {
             }
         }
     }
+    fn drawbridge_plate_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(3, 6)
+    }
+    fn drawbridge_gate_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 50).clamp(6, 12)
+    }
+    // Fairness: a gate may only slam shut on plain fair floor — never on a
+    // snake (body, or any cell adjacent to a head, which covers every cell a
+    // snake could turn into this tick), never on the cell any snake is about
+    // to enter, and never on an entity, item, mine, or hazard tile.
+    fn gate_can_close(&self, p: &Point, next_heads: &[Point]) -> bool {
+        if self.snake.body_map.contains_key(p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(p))
+            || next_heads.contains(p)
+            || *p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+            || self.mines.contains(p)
+            || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+            || self.black_hole == Some(*p)
+            || self.tornado == Some(*p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+            || self.bosses.iter().any(|b| b.position == *p)
+            || self.companion.as_ref().is_some_and(|c| c.position == *p)
+            || self.turrets.iter().any(|t| t.position == *p)
+            || self.lasers.iter().any(|l| l.position == *p)
+            || self.meteors.iter().any(|m| m.position == *p)
+            || self.rocks.iter().any(|r| r.position == *p)
+            || self.xp_gems.contains(p)
+            || self.drawbridge_plates.contains(p)
+            || self.fire_tiles.contains(p)
+            || self.acid_puddles.contains(p)
+            || self.puddle_tiles.contains(p)
+            || self.lava_tiles.contains(p)
+            || self.inferno_tiles.contains(p)
+            || self.blaze_tiles.contains_key(p)
+            || self.seismic_rubble.contains(p)
+        {
+            return false;
+        }
+        let heads: Vec<Point> = std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect();
+        !heads
+            .iter()
+            .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) <= 1)
+    }
+    // Apply the bridge state: open gates leave `obstacles`, closed gates are
+    // mirrored into `obstacles` so entering one kills exactly like a wall.
+    fn set_drawbridge(&mut self, open: bool) {
+        self.drawbridge_open = open;
+        let gates: Vec<Point> = self.drawbridge_gates.iter().copied().collect();
+        if open {
+            for p in &gates {
+                self.obstacles.remove(p);
+            }
+        } else {
+            let next_heads = self.singularity_next_heads();
+            for p in &gates {
+                if self.gate_can_close(p, &next_heads) {
+                    self.obstacles.insert(*p);
+                } else {
+                    self.drawbridge_saves += 1;
+                }
+            }
+        }
+    }
+    fn toggle_drawbridge(&mut self, at: Point, label: &str, color: crate::color::Color) {
+        if self.mode != GameMode::Drawbridge {
+            return;
+        }
+        // While the bridge is lifted by food it stays open regardless
+        let desired = if self.drawbridge_lift > 0 {
+            true
+        } else {
+            !self.drawbridge_open
+        };
+        self.set_drawbridge(desired);
+        self.spawn_floating_text(
+            f32::from(at.x),
+            f32::from(at.y),
+            label.to_string(),
+            color,
+        );
+    }
+    fn press_drawbridge_plate(&mut self, at: Point) {
+        if self.mode != GameMode::Drawbridge || !self.drawbridge_plates.contains(&at) {
+            return;
+        }
+        self.drawbridge_presses += 1;
+        let label = if self.drawbridge_lift > 0 || !self.drawbridge_open {
+            "Drawbridge opens!"
+        } else {
+            "Drawbridge slams shut!"
+        };
+        self.toggle_drawbridge(at, label, crate::color::Color::Yellow);
+    }
+    // A snake that actually moved onto a plate this tick presses it
+    fn check_plate_press(&mut self, old_head: Point, new_head: Point) {
+        if self.mode == GameMode::Drawbridge
+            && new_head != old_head
+            && self.drawbridge_plates.contains(&new_head)
+        {
+            self.press_drawbridge_plate(new_head);
+        }
+    }
+    fn spawn_drawbridge(&mut self) {
+        self.drawbridge_plates.clear();
+        self.drawbridge_gates.clear();
+        self.drawbridge_presses = 0;
+        self.drawbridge_toggles = 0;
+        self.drawbridge_lifts = 0;
+        self.drawbridge_saves = 0;
+        self.drawbridge_lift = 0;
+        self.drawbridge_open = false;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        // Fairness: a plate or gate never spawns on a snake, on an entity or
+        // hazard, on another plate/gate, or within 5 cells of the spawn point.
+        let avoid_bridge = |p: &Point| {
+            self.obstacles.contains(p)
+                || self.mines.contains(p)
+                || *p == self.food
+                || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                || self.black_hole == Some(*p)
+                || self.tornado == Some(*p)
+                || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                || self.bosses.iter().any(|b| b.position == *p)
+                || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                || self.turrets.iter().any(|t| t.position == *p)
+                || self.lasers.iter().any(|l| l.position == *p)
+                || self.meteors.iter().any(|m| m.position == *p)
+                || self.rocks.iter().any(|r| r.position == *p)
+                || self.xp_gems.contains(p)
+                || self.belt_tiles.contains_key(p)
+                || self.tramp_pads.contains(p)
+                || self.pinball_bumpers.contains(p)
+                || self.flux_coils.contains(p)
+                || self.oneway_signs.contains_key(p)
+                || self.snake.body_map.contains_key(p)
+                || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+        };
+        let mut attempts = 0;
+        while self.drawbridge_plates.len() < self.drawbridge_plate_count() && attempts < 100 {
+            attempts += 1;
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_bridge,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.drawbridge_plates.insert(p);
+            }
+        }
+        let mut attempts = 0;
+        while self.drawbridge_gates.len() < self.drawbridge_gate_count() && attempts < 100 {
+            attempts += 1;
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_bridge,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) && !self.drawbridge_plates.contains(&p)
+            {
+                self.drawbridge_gates.insert(p);
+            }
+        }
+        // The bridge starts slammed shut
+        self.set_drawbridge(false);
+    }
+    fn manage_drawbridge(&mut self) {
+        if self.mode != GameMode::Drawbridge {
+            return;
+        }
+        // The skies stay clear in Drawbridge mode so plates and gates stay visible
+        self.weather = Weather::Clear;
+        // Gates and plates under fresh obstacles are scrapped
+        let closed: HashSet<Point> = if self.drawbridge_open {
+            HashSet::new()
+        } else {
+            self.drawbridge_gates.clone()
+        };
+        let scrapped_gates: Vec<Point> = self
+            .drawbridge_gates
+            .iter()
+            .copied()
+            .filter(|p| !closed.contains(p) && self.obstacles.contains(p))
+            .collect();
+        for p in scrapped_gates {
+            self.drawbridge_gates.remove(&p);
+            self.obstacles.remove(&p);
+        }
+        let scrapped_plates: Vec<Point> = self
+            .drawbridge_plates
+            .iter()
+            .copied()
+            .filter(|p| self.obstacles.contains(p))
+            .collect();
+        for p in scrapped_plates {
+            self.drawbridge_plates.remove(&p);
+        }
+        // A food lift holds the bridge open for a while, then it drops shut
+        if self.drawbridge_lift > 0 {
+            self.drawbridge_lift -= 1;
+            if self.drawbridge_lift == 0 && self.drawbridge_open {
+                self.set_drawbridge(false);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The drawbridge drops!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // Scheduled toggle: every DRAWBRIDGE_PERIOD-th tick the bridge flips
+        if self.tick_counter.is_multiple_of(Self::DRAWBRIDGE_PERIOD) {
+            self.drawbridge_toggles += 1;
+            let head = self.snake.head();
+            let label = if self.drawbridge_lift > 0 || !self.drawbridge_open {
+                "The drawbridge creaks open!"
+            } else {
+                "The drawbridge creaks shut!"
+            };
+            self.toggle_drawbridge(head, label, crate::color::Color::White);
+        }
+    }
     fn revolve_next_heads(&self) -> Vec<Point> {
         // The player's and player 2's direction queues are popped before the
         // manage_* calls, so their current direction is the one they will move
@@ -14400,7 +14675,8 @@ impl Game {
             | GameMode::Lodestone
             | GameMode::OneWay
             | GameMode::Smog | GameMode::Revolve
-            | GameMode::Resonance => {
+            | GameMode::Resonance
+            | GameMode::Drawbridge => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -14551,6 +14827,7 @@ impl Game {
             || self.mode == GameMode::OneWay
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
+            || self.mode == GameMode::Drawbridge
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -14668,6 +14945,7 @@ impl Game {
         || self.mode == GameMode::OneWay
         || self.mode == GameMode::Revolve
         || self.mode == GameMode::Resonance
+        || self.mode == GameMode::Drawbridge
         {
             &self.snake
         } else {
@@ -14818,6 +15096,14 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.drawbridge_plates.clear();
+        self.drawbridge_gates.clear();
+        self.drawbridge_open = false;
+        self.drawbridge_lift = 0;
+        self.drawbridge_presses = 0;
+        self.drawbridge_toggles = 0;
+        self.drawbridge_lifts = 0;
+        self.drawbridge_saves = 0;
         self.revolve_spins = 0;
         self.revolve_flips = 0;
         self.resonance_pulses.clear();
@@ -15595,6 +15881,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Drawbridge {
+            self.spawn_drawbridge();
+        }
         if self.mode == GameMode::Smog {
             self.spawn_smog_cloud();
         }
@@ -15871,6 +16160,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Drawbridge {
+            // The skies stay clear in Drawbridge mode so plates and gates are always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Revolve {
@@ -16361,7 +16654,8 @@ impl Game {
             | GameMode::Lodestone
             | GameMode::OneWay
             | GameMode::Smog | GameMode::Revolve
-            | GameMode::Resonance => {
+            | GameMode::Resonance
+            | GameMode::Drawbridge => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -17080,6 +17374,15 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.drawbridge_plates = state.drawbridge_plates;
+            self.drawbridge_gates = state.drawbridge_gates;
+            self.drawbridge_open = state.drawbridge_open;
+            self.drawbridge_lift = state.drawbridge_lift;
+            self.drawbridge_presses = state.drawbridge_presses;
+            self.drawbridge_toggles = state.drawbridge_toggles;
+            self.drawbridge_lifts = state.drawbridge_lifts;
+            self.drawbridge_saves = state.drawbridge_saves;
+
             self.smog_cells = state.smog_cells;
             self.smog_drifts = state.smog_drifts;
             self.smog_puffs = state.smog_puffs;
@@ -17405,6 +17708,15 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            drawbridge_plates: self.drawbridge_plates.clone(),
+            drawbridge_gates: self.drawbridge_gates.clone(),
+            drawbridge_open: self.drawbridge_open,
+            drawbridge_lift: self.drawbridge_lift,
+            drawbridge_presses: self.drawbridge_presses,
+            drawbridge_toggles: self.drawbridge_toggles,
+            drawbridge_lifts: self.drawbridge_lifts,
+            drawbridge_saves: self.drawbridge_saves,
+
             smog_cells: self.smog_cells.clone(),
             smog_drifts: self.smog_drifts,
             smog_puffs: self.smog_puffs,
@@ -20415,6 +20727,7 @@ impl Game {
             && self.mode != GameMode::Smog
             && self.mode != GameMode::Revolve
             && self.mode != GameMode::Resonance
+            && self.mode != GameMode::Drawbridge
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -21410,6 +21723,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_drawbridge();
         self.manage_revolve();
         self.manage_resonance();
         self.manage_gale();
@@ -22891,6 +23205,7 @@ impl Game {
             || self.mode == GameMode::OneWay
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
+            || self.mode == GameMode::Drawbridge
             {
                 self.handle_death("You Died!");
             } else {
@@ -23150,11 +23465,15 @@ impl Game {
             self.obstacles.insert(*tail);
         }
 
+        let old_head1 = self.snake.head();
+        self.check_plate_press(old_head1, final_head1);
         self.snake.move_to(final_head1, p1_grow);
-        if let Some(final_head2) = final_head2_opt
-            && let Some(p2) = &mut self.player2
-        {
-            p2.move_to(final_head2, p2_grow);
+        if let Some(final_head2) = final_head2_opt {
+            let old_head2 = self.player2.as_ref().map_or(final_head2, Snake::head);
+            self.check_plate_press(old_head2, final_head2);
+            if let Some(p2) = &mut self.player2 {
+                p2.move_to(final_head2, p2_grow);
+            }
         }
 
         let old_bots = std::mem::take(&mut self.bots);
@@ -23174,6 +23493,8 @@ impl Game {
                     if let Some(wrapped) = self.get_final_p(final_head) {
                         final_head = wrapped;
                     }
+                    let old_head = b.head();
+                    self.check_plate_press(old_head, final_head);
                     b.move_to(final_head, *bots_grow.get(i).unwrap_or(&false));
                 }
                 alive_bots.push(b);
@@ -24480,6 +24801,19 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::Drawbridge {
+            // Eating food lifts the drawbridge open for a while
+            self.drawbridge_lift = Self::DRAWBRIDGE_LIFT_TICKS;
+            self.drawbridge_lifts += 1;
+            self.set_drawbridge(true);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Drawbridge lifted!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+
         if self.mode == GameMode::Revolve {
             // Eating food spins the whole obstacle field 90 degrees clockwise
             let kept = self.revolve_obstacles();
@@ -25074,6 +25408,8 @@ if self.mode == GameMode::Sludge {
                 || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
                 || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
                 || self.oneway_signs.contains_key(p)
+                || self.drawbridge_plates.contains(p)
+                || self.drawbridge_gates.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -27589,6 +27925,10 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between scheduled drawbridge toggles in Drawbridge mode
+    pub const DRAWBRIDGE_PERIOD: u32 = 24;
+    /// Ticks the drawbridge stays lifted open after food is eaten in Drawbridge mode
+    pub const DRAWBRIDGE_LIFT_TICKS: u32 = 12;
     /// Ticks between whole-board obstacle revolves in Revolve mode
     pub const REVOLVE_PERIOD: u32 = 30;
     /// Chebyshev radius of a Resonance shockwave ring
