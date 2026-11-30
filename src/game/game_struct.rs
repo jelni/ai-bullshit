@@ -246,6 +246,14 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub beacon: Option<Point>,
+    pub beacon_dir: u8,
+    pub beacon_beam: HashSet<Point>,
+    pub beacon_next_beam: HashSet<Point>,
+    pub beacon_dark: u32,
+    pub beacon_sweeps: u32,
+    pub beacon_shuffles: u32,
+    pub beacon_shades: u32,
     pub hive_bees: Vec<Point>,
     pub hive_moves: u32,
     pub hive_swarms: u32,
@@ -975,6 +983,14 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            beacon: None,
+            beacon_dir: 0,
+            beacon_beam: HashSet::new(),
+            beacon_next_beam: HashSet::new(),
+            beacon_dark: 0,
+            beacon_sweeps: 0,
+            beacon_shuffles: 0,
+            beacon_shades: 0,
             hive_bees: Vec::new(),
             hive_moves: 0,
             hive_swarms: 0,
@@ -1427,6 +1443,14 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            beacon: self.beacon,
+            beacon_dir: self.beacon_dir,
+            beacon_beam: self.beacon_beam.clone(),
+            beacon_next_beam: self.beacon_next_beam.clone(),
+            beacon_dark: self.beacon_dark,
+            beacon_sweeps: self.beacon_sweeps,
+            beacon_shuffles: self.beacon_shuffles,
+            beacon_shades: self.beacon_shades,
             hive_bees: self.hive_bees.clone(),
             hive_moves: self.hive_moves,
             hive_swarms: self.hive_swarms,
@@ -1846,6 +1870,14 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.beacon = state.beacon;
+                self.beacon_dir = state.beacon_dir;
+                self.beacon_beam = state.beacon_beam;
+                self.beacon_next_beam = state.beacon_next_beam;
+                self.beacon_dark = state.beacon_dark;
+                self.beacon_sweeps = state.beacon_sweeps;
+                self.beacon_shuffles = state.beacon_shuffles;
+                self.beacon_shades = state.beacon_shades;
                 self.hive_bees = state.hive_bees;
                 self.hive_moves = state.hive_moves;
                 self.hive_swarms = state.hive_swarms;
@@ -8522,6 +8554,13 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.beacon = None;
+        self.beacon_beam.clear();
+        self.beacon_next_beam.clear();
+        self.beacon_dark = 0;
+        self.beacon_sweeps = 0;
+        self.beacon_shuffles = 0;
+        self.beacon_shades = 0;
         self.tether_anchor = Point {
             x: self.width / 2,
             y: self.height / 2,
@@ -11198,6 +11237,271 @@ impl Game {
         // advances one ring inward from every board edge
         if self.tick_counter.is_multiple_of(Self::PERMAFROST_PERIOD) {
             self.creep_permafrost();
+        }
+    }
+    /// The 8 compass beam directions of the beacon, clockwise from north.
+    const fn beacon_dirs() -> [(i32, i32); 8] {
+        [
+            (0, -1),  // N
+            (1, -1),  // NE
+            (1, 0),   // E
+            (1, 1),   // SE
+            (0, 1),   // S
+            (-1, 1),  // SW
+            (-1, 0),  // W
+            (-1, -1), // NW
+        ]
+    }
+    #[must_use]
+    pub fn beacon_dir_name(idx: u8) -> &'static str {
+        ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][usize::from(idx % 8)]
+    }
+    /// Terminal glyph for a beam pointing in compass direction `idx`.
+    #[must_use]
+    pub const fn beacon_beam_char(idx: u8) -> char {
+        match idx % 8 {
+            0 | 4 => '|',
+            2 | 6 => '-',
+            1 | 5 => '/',
+            _ => '\\',
+        }
+    }
+    /// Cells lit by a beam from `origin` in direction `dir_idx`; walls block the light.
+    #[must_use]
+    pub fn beacon_beam_cells(&self, origin: Point, dir_idx: u8) -> HashSet<Point> {
+        let mut cells = HashSet::new();
+        if self.mode != GameMode::Beacon {
+            return cells;
+        }
+        let (dx, dy) = Self::beacon_dirs()[usize::from(dir_idx % 8)];
+        let mut x = i32::from(origin.x);
+        let mut y = i32::from(origin.y);
+        loop {
+            x += dx;
+            y += dy;
+            if x < 0 || y < 0 || x >= i32::from(self.width) || y >= i32::from(self.height) {
+                break;
+            }
+            let p = Point {
+                x: u16::try_from(x).unwrap_or(0),
+                y: u16::try_from(y).unwrap_or(0),
+            };
+            if self.obstacles.contains(&p) {
+                break;
+            }
+            cells.insert(p);
+        }
+        cells
+    }
+    /// Lethal in Beacon mode: the beacon itself or a lit beam cell.
+    fn beacon_hit(&self, p: Point) -> bool {
+        self.mode == GameMode::Beacon
+            && (self.beacon == Some(p) || self.beacon_beam.contains(&p))
+    }
+    /// Blocked for the autopilot: the beacon, the lit beam, and the telegraphed next beam.
+    fn beacon_blocked(&self, p: Point) -> bool {
+        self.mode == GameMode::Beacon
+            && (self.beacon == Some(p)
+                || self.beacon_beam.contains(&p)
+                || self.beacon_next_beam.contains(&p))
+    }
+    fn beacon_heads(&self) -> Vec<Point> {
+        std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect()
+    }
+    /// A beam direction whose ray covers no snake head and no cell any snake is about to enter.
+    fn beacon_fair_dir(&mut self, origin: Point) -> u8 {
+        let next_heads = self.singularity_next_heads();
+        let heads = self.beacon_heads();
+        let mut order: Vec<u8> = (0..8).collect();
+        for i in (1..order.len()).rev() {
+            let j = self.rng.gen_range(0..=i);
+            order.swap(i, j);
+        }
+        for idx in order {
+            let beam = self.beacon_beam_cells(origin, idx);
+            if !beam
+                .iter()
+                .any(|p| heads.contains(p) || next_heads.contains(p))
+            {
+                return idx;
+            }
+        }
+        0
+    }
+    /// A random fair cell for the beacon: never on a snake (body or the
+    /// cell any snake is about to enter), on any entity or hazard, within
+    /// `min_head_dist` (Manhattan) of a snake head, or within
+    /// `min_spawn_dist` of the spawn point.
+    fn beacon_random_fair_cell(
+        &mut self,
+        next_heads: &[Point],
+        heads: &[Point],
+        min_head_dist: u16,
+        min_spawn_dist: u16,
+    ) -> Option<Point> {
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let avoid = |p: &Point| {
+            self.obstacles.contains(p)
+                || self.mines.contains(p)
+                || *p == self.food
+                || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                || self.black_hole == Some(*p)
+                || self.tornado == Some(*p)
+                || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                || self.bosses.iter().any(|b| b.position == *p)
+                || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                || self.turrets.iter().any(|t| t.position == *p)
+                || self.lasers.iter().any(|l| l.position == *p)
+                || self.meteors.iter().any(|m| m.position == *p)
+                || self.rocks.iter().any(|r| r.position == *p)
+                || self.xp_gems.contains(p)
+                || self.belt_tiles.contains_key(p)
+                || self.tramp_pads.contains(p)
+                || self.pinball_bumpers.contains(p)
+                || self.flux_coils.contains(p)
+                || self.oneway_signs.contains_key(p)
+                || self.dipole_poles.contains_key(p)
+                || self.snake.body_map.contains_key(p)
+                || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                || next_heads.contains(p)
+                || heads
+                    .iter()
+                    .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < min_head_dist)
+                || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < min_spawn_dist
+        };
+        Self::get_random_empty_point(
+            self.width,
+            self.height,
+            &self.snake,
+            avoid,
+            &mut self.rng,
+            self.safe_zone_margin,
+        )
+    }
+    fn spawn_beacon(&mut self) {
+        self.beacon = None;
+        self.beacon_beam.clear();
+        self.beacon_next_beam.clear();
+        self.beacon_dark = 0;
+        self.beacon_sweeps = 0;
+        self.beacon_shuffles = 0;
+        self.beacon_shades = 0;
+        let heads = self.beacon_heads();
+        let empty: Vec<Point> = Vec::new();
+        let Some(origin) = self.beacon_random_fair_cell(&empty, &heads, 0, 5) else {
+            return;
+        };
+        self.beacon = Some(origin);
+        self.beacon_dir = self.beacon_fair_dir(origin);
+        self.beacon_beam = self.beacon_beam_cells(origin, self.beacon_dir);
+        self.beacon_next_beam =
+            self.beacon_beam_cells(origin, (self.beacon_dir + 1) % 8);
+    }
+    fn manage_beacon(&mut self) {
+        if self.mode != GameMode::Beacon {
+            return;
+        }
+        // The skies stay clear in Beacon mode so the beam is always visible
+        self.weather = Weather::Clear;
+        if self.beacon.is_none() {
+            self.spawn_beacon();
+            return;
+        }
+        let origin = self.beacon.unwrap_or(Point { x: 0, y: 0 });
+        // A shaded lamp is dark: no beam and no rotation while it lasts
+        if self.beacon_dark > 0 {
+            self.beacon_dark -= 1;
+            self.beacon_beam.clear();
+            self.beacon_next_beam.clear();
+            return;
+        }
+        // Recompute the current beam (walls may have changed since last tick)
+        self.beacon_beam = self.beacon_beam_cells(origin, self.beacon_dir);
+        // Scheduled sweep: every BEACON_ROTATE_PERIOD-th tick the beam
+        // advances one compass step. Fairness: if the new ray would cover any
+        // snake's head or the cell any snake is about to enter, the beam holds
+        // its direction instead, so it can never sweep onto a snake.
+        if self.tick_counter.is_multiple_of(Self::BEACON_ROTATE_PERIOD) {
+            let next_dir = (self.beacon_dir + 1) % 8;
+            let next_beam = self.beacon_beam_cells(origin, next_dir);
+            let next_heads = self.singularity_next_heads();
+            let heads = self.beacon_heads();
+            let would_hit_snake = next_beam
+                .iter()
+                .any(|p| heads.contains(p) || next_heads.contains(p));
+            if !would_hit_snake {
+                self.beacon_dir = next_dir;
+                self.beacon_sweeps += 1;
+                self.beacon_beam = next_beam;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The beam sweeps {}!", Self::beacon_dir_name(next_dir)),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // Telegraph where the beam will sweep next
+        self.beacon_next_beam =
+            self.beacon_beam_cells(origin, (self.beacon_dir + 1) % 8);
+        // The beam sears the food it covers: the food respawns on a fair cell
+        if self.beacon_beam.contains(&self.food) {
+            let avoid = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.beacon == Some(*p)
+                    || self.beacon_beam.contains(p)
+                    || self.beacon_next_beam.contains(p)
+            };
+            if let Some(new_food) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.food = new_food;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The beam sears the food!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // Scheduled relocation: every BEACON_RELOC_PERIOD-th tick the
+        // beacon moves to a fresh fair cell and re-rolls its beam direction.
+        // Fairness: the new cell is never on a snake, on the cell any snake is
+        // about to enter, on any entity or hazard, or within 4 cells of a head.
+        if self.tick_counter.is_multiple_of(Self::BEACON_RELOC_PERIOD) {
+            let next_heads = self.singularity_next_heads();
+            let heads = self.beacon_heads();
+            if let Some(new_origin) = self.beacon_random_fair_cell(&next_heads, &heads, 4, 0) {
+                self.beacon = Some(new_origin);
+                self.beacon_dir = self.beacon_fair_dir(new_origin);
+                self.beacon_beam =
+                    self.beacon_beam_cells(new_origin, self.beacon_dir);
+                self.beacon_next_beam =
+                    self.beacon_beam_cells(new_origin, (self.beacon_dir + 1) % 8);
+                self.beacon_shuffles += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The beacon relocates!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
         }
     }
     fn decay_cap(&self) -> usize {
@@ -17145,6 +17449,7 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
 | GameMode::Sawmill
+            | GameMode::Beacon
             | GameMode::Permafrost => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -17301,6 +17606,7 @@ impl Game {
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
             || self.mode == GameMode::Searchlight
+            || self.mode == GameMode::Beacon
         || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Lockgate
@@ -17447,6 +17753,7 @@ impl Game {
         || self.mode == GameMode::Portcullis
         || self.mode == GameMode::Hive
         || self.mode == GameMode::Sawmill
+        || self.mode == GameMode::Beacon
         {
             &self.snake
         } else {
@@ -17597,6 +17904,13 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.beacon = None;
+        self.beacon_beam.clear();
+        self.beacon_next_beam.clear();
+        self.beacon_dark = 0;
+        self.beacon_sweeps = 0;
+        self.beacon_shuffles = 0;
+        self.beacon_shades = 0;
         self.hive_bees.clear();
         self.hive_moves = 0;
         self.hive_swarms = 0;
@@ -18446,6 +18760,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Beacon {
+            self.spawn_beacon();
+        }
         if self.mode == GameMode::Hive {
             self.spawn_hive_bees();
         }
@@ -18755,6 +19072,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Beacon {
+            // The skies stay clear in Beacon mode so the beam is always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Hive {
@@ -19301,6 +19622,7 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
 | GameMode::Sawmill
+            | GameMode::Beacon
             | GameMode::Permafrost => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -20040,6 +20362,14 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.beacon = state.beacon;
+            self.beacon_dir = state.beacon_dir;
+            self.beacon_beam = state.beacon_beam;
+            self.beacon_next_beam = state.beacon_next_beam;
+            self.beacon_dark = state.beacon_dark;
+            self.beacon_sweeps = state.beacon_sweeps;
+            self.beacon_shuffles = state.beacon_shuffles;
+            self.beacon_shades = state.beacon_shades;
             self.hive_bees = state.hive_bees;
             self.hive_moves = state.hive_moves;
             self.hive_swarms = state.hive_swarms;
@@ -20432,6 +20762,14 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            beacon: self.beacon,
+            beacon_dir: self.beacon_dir,
+            beacon_beam: self.beacon_beam.clone(),
+            beacon_next_beam: self.beacon_next_beam.clone(),
+            beacon_dark: self.beacon_dark,
+            beacon_sweeps: self.beacon_sweeps,
+            beacon_shuffles: self.beacon_shuffles,
+            beacon_shades: self.beacon_shades,
             hive_bees: self.hive_bees.clone(),
             hive_moves: self.hive_moves,
             hive_swarms: self.hive_swarms,
@@ -21614,7 +21952,7 @@ impl Game {
                 let next_p = Self::calculate_next_head_dir(current, d);
                 if !self.move_entry_allows(next_p, d)
                     || !self.lockgate_allows(next_p)
-                    || self.searchlight_blocked(next_p)
+                    || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
                 {
                     continue;
                 }
@@ -23557,6 +23895,7 @@ impl Game {
             && self.mode != GameMode::Portcullis
             && self.mode != GameMode::Hive
             && self.mode != GameMode::Sawmill
+            && self.mode != GameMode::Beacon
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -24554,6 +24893,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_beacon();
         self.manage_hive();
         self.manage_searchlight();
         self.manage_hourglass();
@@ -25106,8 +25446,10 @@ impl Game {
                 crate::game::beep();
             }
         }
-        let hit_obstacle1 = self.obstacles.contains(&final_head1);
-        let hit_obstacle2 = final_head2_opt.is_some_and(|fh2| self.obstacles.contains(&fh2));
+        let hit_obstacle1 =
+            self.obstacles.contains(&final_head1) || self.beacon_hit(final_head1);
+        let hit_obstacle2 = final_head2_opt
+            .is_some_and(|fh2| self.obstacles.contains(&fh2) || self.beacon_hit(fh2));
         let out_of_bounds1 = if self.mode == GameMode::BattleRoyale {
             final_head1.x <= self.safe_zone_margin
                 || final_head1.x >= self.width - 1 - self.safe_zone_margin
@@ -25854,7 +26196,7 @@ impl Game {
                 bots_to_remove.insert(*i);
                 continue;
             }
-            if self.obstacles.contains(final_head) {
+            if self.obstacles.contains(final_head) || self.beacon_hit(*final_head) {
                 bots_to_remove.insert(*i);
                 continue;
             }
@@ -26122,6 +26464,7 @@ impl Game {
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
             || self.mode == GameMode::Searchlight
+            || self.mode == GameMode::Beacon
         || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Lockgate
@@ -27765,6 +28108,19 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::Beacon {
+            // Eating food shades the lamp: the beam goes dark for a while
+            self.beacon_dark = Self::BEACON_SHADE_TICKS;
+            self.beacon_shades += 1;
+            self.beacon_beam.clear();
+            self.beacon_next_beam.clear();
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Shaded!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Lockgate {
             // Eating food unlocks every gate
             self.unlock_all_lockgates(final_head);
@@ -28475,6 +28831,10 @@ if self.mode == GameMode::Sludge {
                 || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
                 || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
                 || self.oneway_signs.contains_key(p)
+                || (self.mode == GameMode::Beacon
+                    && (self.beacon == Some(*p)
+                        || self.beacon_beam.contains(p)
+                        || self.beacon_next_beam.contains(p)))
                 || self.lockgates.contains_key(p)
                 || self.lockplates.contains_key(p)
                 || self.drawbridge_plates.contains(p)
@@ -30071,6 +30431,11 @@ if self.mode == GameMode::Sludge {
             if self.mines.contains(&final_p) {
                 return false;
             }
+            // In Beacon mode the beacon, the lit beam, and the telegraphed next
+            // beam are hard hazards for the autopilot.
+            if self.beacon_blocked(final_p) {
+                return false;
+            }
 
             // Bees (Hive mode) are lethal on contact, and each bee can stalk at
             // most one cell per HIVE_PERIOD ticks, so any cell within a bee's
@@ -31023,6 +31388,12 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between beam sweeps (one compass step) in Beacon mode
+    pub const BEACON_ROTATE_PERIOD: u32 = 6;
+    /// Ticks between beacon relocations in Beacon mode
+    pub const BEACON_RELOC_PERIOD: u32 = 24;
+    /// Ticks the lamp stays dark after eating food in Beacon mode
+    pub const BEACON_SHADE_TICKS: u32 = 6;
     /// Ticks between scheduled bee stalks in Hive mode
     pub const HIVE_PERIOD: u32 = 6;
     /// Ticks between scheduled hive swells in Hive mode
@@ -31518,7 +31889,7 @@ if self.mode == GameMode::Sludge {
             if idx >= 1
             && (!self.move_entry_allows(p, dir_between(path[idx - 1], p))
                 || !self.lockgate_allows(p)
-                || self.searchlight_blocked(p))
+                || self.searchlight_blocked(p) || self.beacon_blocked(p))
         {
                 return false;
             }
@@ -32176,7 +32547,7 @@ if self.mode == GameMode::Sludge {
             let next_p = Self::calculate_next_head_dir(start, d);
             if !self.move_entry_allows(next_p, d)
                 || !self.lockgate_allows(next_p)
-                || self.searchlight_blocked(next_p)
+                || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
             {
                 continue;
             }
@@ -32328,7 +32699,7 @@ if self.mode == GameMode::Sludge {
                 let next_p = Self::calculate_next_head_dir(current, d);
                 if !self.move_entry_allows(next_p, d)
                     || !self.lockgate_allows(next_p)
-                    || self.searchlight_blocked(next_p)
+                    || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
                 {
                     continue;
                 }
@@ -32521,6 +32892,15 @@ if self.mode == GameMode::Sludge {
                 blocked.insert(l);
             }
             blocked.extend(self.searchlight_beam_cells());
+        }
+        if self.mode == GameMode::Beacon {
+            // The beacon, the lit beam, and the telegraphed next beam are
+            // all hard-blocked in the trap flood fill.
+            if let Some(b) = self.beacon {
+                blocked.insert(b);
+            }
+            blocked.extend(self.beacon_beam.iter().copied());
+            blocked.extend(self.beacon_next_beam.iter().copied());
         }
         if self.mode == GameMode::Tether {
             // Conservatively treat every cell beyond the leash as blocked in
@@ -32786,7 +33166,7 @@ if self.mode == GameMode::Sludge {
                     && self.within_safe_zone(final_p, horizon)
                     && self.move_entry_allows(next_p, d)
                     && self.lockgate_allows(next_p)
-                    && !self.searchlight_blocked(next_p)
+                    && !self.searchlight_blocked(next_p) && !self.beacon_blocked(next_p)
                     && !self.portcullis_blocks(next_p)
                     && self.oneway_allows(next_p, d)
                     && self.saw_allows(next_p)
@@ -32859,7 +33239,7 @@ if self.mode == GameMode::Sludge {
             let next_p = Self::calculate_next_head_dir(start, d);
             if !self.move_entry_allows(next_p, d)
                 || !self.lockgate_allows(next_p)
-                || self.searchlight_blocked(next_p)
+                || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
             {
                 continue;
             }
@@ -32894,7 +33274,7 @@ if self.mode == GameMode::Sludge {
                         if let Some(valid_p) = self.get_final_p(step_p)
                             && self.move_entry_allows(step_p, next_d)
                             && self.lockgate_allows(step_p)
-                            && !self.searchlight_blocked(step_p)
+                            && !self.searchlight_blocked(step_p) && !self.beacon_blocked(step_p)
                             && !self.portcullis_blocks(step_p)
                             && self.oneway_allows(step_p, next_d)
                             && self.saw_allows(step_p)
@@ -32937,7 +33317,7 @@ if self.mode == GameMode::Sludge {
                 let next_p = Self::calculate_next_head_dir(start, d);
                 if !self.move_entry_allows(next_p, d)
                     || !self.lockgate_allows(next_p)
-                    || self.searchlight_blocked(next_p)
+                    || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
                 {
                     continue;
                 }
