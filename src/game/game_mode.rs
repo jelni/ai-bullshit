@@ -136,4 +136,5 @@ pub enum GameMode {
     Hive,
     Sawmill,
     Permafrost,
+    Beacon,
 }

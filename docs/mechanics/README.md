@@ -1081,7 +1081,6 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Bees: <count> | Moves: <count> | Swarms: <count> | Smokes: <count>` plus `Smoke: <ticks>` while smoke is active (`hive_str`).
 - **Persistence:** `hive_bees`, `hive_moves`, `hive_swarms`, `hive_smokes`, and `hive_smoke` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_hive_mode.rs](../../tests/test_hive_mode.rs) and the save/load unit test `test_save_and_load_hive_mode` in `src/game/tests.rs`.
-<<<<<<< HEAD
 ## Sawmill Mode
 `GameMode::Sawmill` (menu entry "Sawmill Mode", entry 159 in the main menu) is a survival mode patrolled by lethal circular saw blades. The weather is pinned to `Weather::Clear` so the blades stay visible.
 - **Saw blades:** on reset `saw_count()` = `clamp(width*height/80, 3, 6)` blades (`saw_blades: Vec<SawBlade>`, each a `position` plus a rail `dir`) are seeded on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, another blade, or the food. Blades render as a red `*` (dark-yellow while `saw_pause > 0`) on the terminal / red or dark-yellow cells on the web.
@@ -1094,7 +1093,6 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Saws: <count> | Jams: <count> | Shifts: <count> | Oils: <count>` (`saw_str`).
 - **Persistence:** `saw_blades`, `saw_jams`, `saw_shifts`, `saw_oils`, and `saw_pause` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_sawmill_mode.rs](../../tests/test_sawmill_mode.rs) and the save/load unit test `test_save_and_load_sawmill_mode` in `src/game/tests.rs`.
-=======
 ## Permafrost
 
 `GameMode::Permafrost` (menu entry "Permafrost Mode", entry 159 in the main menu) is a survival mode built around a creeping frost front that slowly constricts the arena inward from all four edges. The weather is pinned to `Weather::Clear` so the frost stays visible.
@@ -1109,4 +1107,16 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Frost: <count> | Creeps: <count> | Thaws: <count>` (`frost_str`).
 - **Persistence:** `frost_tiles`, `frost_ring`, `frost_creeps`, and `frost_thaws` are stored in `SaveState` and `HistoryState` (save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_permafrost_mode.rs](../../tests/test_permafrost_mode.rs) and the save/load unit test `test_save_and_load_permafrost_mode` in `src/game/tests.rs`.
->>>>>>> 7aad2f6 (feat: add Permafrost mode with fair inward-creeping frost front, 6-tick ring creeps, capped rings, tick-200 thaw, and food thaws)
+
+## Beacon
+`GameMode::Beacon` (menu entry "Beacon Mode") is a survival mode played around a rotating beacon beam. The weather is pinned to `Weather::Clear` so the beam stays visible.
+- **Beacon:** on reset `spawn_beacon` seeds one beacon (`beacon: Option<Point>`, rendered as a yellow `B` terminal / yellow cell web) on a fair cell at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, the black hole, the tornado, another mode's tile, or the food.
+- **Beam:** `beacon_beam_cells(origin, dir_idx)` lights the ray from the beacon in one of 8 compass directions (`beacon_dirs`, clockwise from N); walls (`obstacles`) block the light. The lit cells (`beacon_beam`, yellow `|/-\` terminal / gold cells web) are lethal on entry: `beacon_hit` is folded into the `hit_obstacle` checks for player 1/2 and into the arena-bot removal loop, so walking into the beam kills like a wall.
+- **Scheduled sweep:** every `BEACON_ROTATE_PERIOD` (6) ticks `manage_beacon` advances the beam one compass step (`beacon_sweeps += 1`, "The beam sweeps <dir>!"). Fairness: if the new ray would cover any snake head or the cell any snake is about to enter (`singularity_next_heads`), the beam holds its direction instead — it can never sweep onto a snake.
+- **Telegraph:** the ray the beam will sweep next is stored in `beacon_next_beam` (dark-yellow `.` terminal / dark-yellow cells web) and recomputed every tick.
+- **Scheduled relocation:** every `BEACON_RELOC_PERIOD` (24) ticks the beacon moves to a fresh fair cell at least 4 cells (Manhattan) from every snake head (`beacon_shuffles`, "The beacon relocates!") via `beacon_random_fair_cell`, and re-rolls its direction with `beacon_fair_dir` so the new beam covers no head/next-head.
+- **Food:** the beam sears the food it covers (the food respawns on a fair cell off the beam, "The beam sears the food!"), the food respawn avoids beam cells, and eating food shades the lamp for `BEACON_SHADE_TICKS` (6) ticks (`beacon_dark`, `beacon_shades += 1`, "Shaded!") — a shaded lamp has no beam and does not rotate.
+- **Autopilot:** `beacon_blocked(p)` (beacon cell + lit beam + telegraphed next beam) is rejected in `is_safe_final_p` and mirrored at every A*/flood-fill `searchlight_blocked` site plus `trap_blocked_cells`. The bot therefore never plans into the light.
+- **Status bar:** `Beam: <dir> | Sweeps: <count> | Relocs: <count> | Shades: <count>` plus `Dark: <ticks>` while shaded (`beacon_str`).
+- **Persistence:** `beacon`, `beacon_dir`, `beacon_beam`, `beacon_next_beam`, `beacon_dark`, `beacon_sweeps`, `beacon_shuffles`, and `beacon_shades` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
+- **Tests:** see [tests/test_beacon_mode.rs](../../tests/test_beacon_mode.rs) and the save/load unit test `test_save_and_load_beacon_mode` in `src/game/tests.rs`.
