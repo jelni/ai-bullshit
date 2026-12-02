@@ -1,7 +1,7 @@
 #![allow(clippy::struct_excessive_bools)]
 use super::{
     Boss, Boulder, Comet, Companion, Direction, Goblin, HashSet, InGameUpgrade, Instant,
-    LandslideRock, Laser, Meteor, Point, DipolePol, PowerUp, Snake, Tournament, Weather,
+    LandslideRock, Laser, Meteor, Point, DipolePol, PowerUp, SawBlade, Snake, Tournament, Weather,
 };
 #[allow(dead_code, clippy::allow_attributes)]
 #[derive(Clone)]
@@ -158,6 +158,11 @@ pub struct HistoryState {
     pub portcullis_shuffles: u32,
     pub portcullis_oils: u32,
     pub portcullis_oil: u32,
+    pub saw_blades: Vec<SawBlade>,
+    pub saw_jams: u32,
+    pub saw_shifts: u32,
+    pub saw_oils: u32,
+    pub saw_pause: u32,
     pub flux_pulls: u32,
     pub flux_shuffles: u32,
     pub flux_flips: u32,

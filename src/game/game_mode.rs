@@ -135,4 +135,5 @@ pub enum GameMode {
     Hourglass,
     Searchlight,
     Hive,
+    Sawmill,
 }
