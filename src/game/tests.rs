@@ -1481,6 +1481,66 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_clockwork_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Clockwork;
+        game.reset();
+        game.clockwork_blades.clear();
+        game.clockwork_blades.insert(Point { x: 8, y: 7 });
+        game.clockwork_pivot = Some(Point { x: 7, y: 7 });
+        game.clockwork_arms = vec![crate::snake::Direction::Up, crate::snake::Direction::Right];
+        game.clockwork_rotations = 42;
+        game.clockwork_jams = 3;
+        game.clockwork_unwinds = 1;
+        game.clockwork_grease = 5;
+        game.clockwork_retract = 0;
+        let file_path = "savegame_test_clockwork.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Clockwork);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.clockwork_pivot, Some(Point { x: 7, y: 7 }));
+        assert_eq!(
+            loaded.clockwork_arms,
+            vec![crate::snake::Direction::Up, crate::snake::Direction::Right]
+        );
+        assert!(loaded.clockwork_blades.contains(&Point { x: 8, y: 7 }));
+        assert_eq!(loaded.clockwork_rotations, 42);
+        assert_eq!(loaded.clockwork_jams, 3);
+        assert_eq!(loaded.clockwork_unwinds, 1);
+        assert_eq!(loaded.clockwork_grease, 5);
+        assert_eq!(loaded.clockwork_retract, 0);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
+    fn test_save_and_load_roundabout_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Roundabout;
+        game.reset();
+        assert!(!game.roundabout_ring.is_empty());
+        let center = game.roundabout_center;
+        let radius = game.roundabout_radius;
+        let clockwise = game.roundabout_clockwise;
+        let ring_cell = *game.roundabout_ring.iter().next().unwrap();
+        game.roundabout_flips = 13;
+        let file_path = "savegame_test_roundabout.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Roundabout);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.roundabout_ring, game.roundabout_ring);
+        assert_eq!(loaded.roundabout_center, center);
+        assert_eq!(loaded.roundabout_radius, radius);
+        assert_eq!(loaded.roundabout_clockwise, clockwise);
+        assert_eq!(loaded.roundabout_flips, 13);
+        assert!(loaded.roundabout_ring.contains(&ring_cell));
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_avalanche_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Avalanche;

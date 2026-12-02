@@ -218,6 +218,56 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the roundabout ring (Roundabout mode)
+    if game.mode == crate::game::GameMode::Roundabout {
+        ctx.set_fill_style_str("#00FFFF");
+        for p in &game.roundabout_ring {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
+    // Draw the clockwork gears (Clockwork mode): goldenrod blades around a yellow hub
+    if game.mode == crate::game::GameMode::Clockwork {
+        ctx.set_fill_style_str("#DAA520");
+        for p in &game.clockwork_blades {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        if let Some(pivot) = game.clockwork_pivot
+            && pivot.x < game.width
+            && pivot.y < game.height
+            && is_visible(f64::from(pivot.x), f64::from(pivot.y))
+        {
+            ctx.set_fill_style_str("#FFFF00");
+            ctx.fill_rect(
+                f64::from(pivot.x) * cell_size,
+                f64::from(pivot.y) * cell_size,
+                cell_size,
+                cell_size,
+            );
+        }
+    }
+
+
     // Draw pendulums (Pendulum mode): white pivot cell, red blade cells
     if game.mode == crate::game::GameMode::Pendulum {
         ctx.set_fill_style_str("#FFFFFF");
