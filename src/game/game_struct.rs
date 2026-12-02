@@ -258,6 +258,13 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub windmill_hub: Option<Point>,
+    pub windmill_angle: u8,
+    pub windmill_frozen: u32,
+    pub windmill_blades: HashSet<Point>,
+    pub windmill_rotations: u32,
+    pub windmill_moves: u32,
+    pub windmill_oils: u32,
     pub roundabout_ring: HashSet<Point>,
     pub roundabout_center: Point,
     pub roundabout_radius: u16,
@@ -1028,6 +1035,13 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            windmill_hub: None,
+            windmill_angle: 0,
+            windmill_frozen: 0,
+            windmill_blades: HashSet::new(),
+            windmill_rotations: 0,
+            windmill_moves: 0,
+            windmill_oils: 0,
             roundabout_ring: HashSet::new(),
             roundabout_center: Point { x: 0, y: 0 },
             roundabout_radius: 0,
@@ -1521,6 +1535,13 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            windmill_hub: self.windmill_hub,
+            windmill_angle: self.windmill_angle,
+            windmill_frozen: self.windmill_frozen,
+            windmill_blades: self.windmill_blades.clone(),
+            windmill_rotations: self.windmill_rotations,
+            windmill_moves: self.windmill_moves,
+            windmill_oils: self.windmill_oils,
             roundabout_ring: self.roundabout_ring.clone(),
             roundabout_center: self.roundabout_center,
             roundabout_radius: self.roundabout_radius,
@@ -1981,6 +2002,13 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.windmill_hub = state.windmill_hub;
+                self.windmill_angle = state.windmill_angle;
+                self.windmill_frozen = state.windmill_frozen;
+                self.windmill_blades = state.windmill_blades;
+                self.windmill_rotations = state.windmill_rotations;
+                self.windmill_moves = state.windmill_moves;
+                self.windmill_oils = state.windmill_oils;
                 self.roundabout_ring = state.roundabout_ring;
                 self.roundabout_center = state.roundabout_center;
                 self.roundabout_radius = state.roundabout_radius;
@@ -8935,6 +8963,13 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.windmill_hub = None;
+        self.windmill_angle = 0;
+        self.windmill_frozen = 0;
+        self.windmill_blades.clear();
+        self.windmill_rotations = 0;
+        self.windmill_moves = 0;
+        self.windmill_oils = 0;
         self.roundabout_ring.clear();
         self.roundabout_flips = 0;
         self.beacon = None;
@@ -9533,6 +9568,244 @@ impl Game {
                 "The gears jam!".to_string(),
                 crate::color::Color::Red,
             );
+        }
+    }
+    // Windmill mode: a hub with four rotating arms. At angle `a` the arm in
+    // direction `offsets[i]` is WINDMILL_ARM cells long when `(i + a)` is even
+    // and one cell long when it is odd, so a quarter-turn visibly changes the
+    // blade cells. The hub cell itself counts as a blade.
+    fn windmill_blade_cells_for(hub: Point, angle: u8, width: u16, height: u16) -> Vec<Point> {
+        let mut cells = Vec::new();
+        if hub.x >= width || hub.y >= height {
+            return cells;
+        }
+        cells.push(hub);
+        // Up, Right, Down, Left
+        let offsets: [(i16, i16); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+        for (i, (dx, dy)) in offsets.iter().enumerate() {
+            let len = if (i as u8).wrapping_add(angle).is_multiple_of(2) {
+                Self::WINDMILL_ARM
+            } else {
+                1
+            };
+            for step in 1..=len {
+                let nx = i32::from(hub.x) + i32::from(*dx) * i32::from(step);
+                let ny = i32::from(hub.y) + i32::from(*dy) * i32::from(step);
+                if nx >= 0 && ny >= 0 && nx < i32::from(width) && ny < i32::from(height) {
+                    cells.push(Point {
+                        x: nx as u16,
+                        y: ny as u16,
+                    });
+                }
+            }
+        }
+        cells
+    }
+    fn windmill_blade_cells(&self) -> Vec<Point> {
+        self.windmill_hub.map_or_else(Vec::new, |hub| {
+            Self::windmill_blade_cells_for(hub, self.windmill_angle, self.width, self.height)
+        })
+    }
+    // Every cell the blades can ever occupy (the union over all four angles):
+    // the hub plus the full plus-shaped radius WINDMILL_ARM around it.
+    fn windmill_reach_for(hub: Point, width: u16, height: u16) -> Vec<Point> {
+        let mut cells = Self::windmill_blade_cells_for(hub, 0, width, height);
+        for p in Self::windmill_blade_cells_for(hub, 1, width, height) {
+            if !cells.contains(&p) {
+                cells.push(p);
+            }
+        }
+        cells
+    }
+    // Keep the blade/obstacle mirror exact: stale blade cells leave the
+    // obstacle set and every current blade cell is (re-)inserted, so the
+    // blades are hard obstacles for movement, A*, and the safety checks even
+    // if another system touched the obstacle set mid-tick.
+    fn windmill_sync_obstacles(&mut self) {
+        let new_blades: HashSet<Point> = self.windmill_blade_cells().into_iter().collect();
+        for p in self.windmill_blades.difference(&new_blades) {
+            self.obstacles.remove(p);
+        }
+        for p in &new_blades {
+            self.obstacles.insert(*p);
+        }
+        self.windmill_blades = new_blades;
+    }
+    fn spawn_windmill(&mut self) {
+        self.windmill_hub = None;
+        self.windmill_angle = 0;
+        self.windmill_frozen = 0;
+        self.windmill_blades.clear();
+        self.windmill_rotations = 0;
+        self.windmill_moves = 0;
+        self.windmill_oils = 0;
+        let next_heads = self.singularity_next_heads();
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let width = self.width;
+        let height = self.height;
+        // A hub is fair only if its whole reach avoids snakes (bodies and the
+        // cells they are about to enter), entities, hazards, obstacles, the
+        // board edge, and stays at least 5 cells (Manhattan) from the spawn.
+        let avoid_hub = |p: &Point| {
+                            Self::windmill_reach_for(*p, width, height).iter().any(|c| {
+                    c.x.abs_diff(spawn_x).saturating_add(c.y.abs_diff(spawn_y)) < 5
+                        || c.x == 0
+                        || c.y == 0
+                        || c.x >= width - 1
+                        || c.y >= height - 1
+                        || self.obstacles.contains(c)
+                        || self.mines.contains(c)
+                        || *c == self.food
+                        || self.bonus_food.is_some_and(|(bp, _)| *c == bp)
+                        || self.poison_food.is_some_and(|(pp, _)| *c == pp)
+                        || self.power_up.as_ref().is_some_and(|pu| *c == pu.location)
+                        || self.portals.is_some_and(|(p1, p2)| *c == p1 || *c == p2)
+                        || self.black_hole == Some(*c)
+                        || self.tornado == Some(*c)
+                        || self.goblin.as_ref().is_some_and(|g| g.position == *c)
+                        || self.bosses.iter().any(|b| b.position == *c)
+                        || self.companion.as_ref().is_some_and(|c2| c2.position == *c)
+                        || self.turrets.iter().any(|t| t.position == *c)
+                        || self.lasers.iter().any(|l| l.position == *c)
+                        || self.meteors.iter().any(|m| m.position == *c)
+                        || self.rocks.iter().any(|r| r.position == *c)
+                        || self.xp_gems.contains(c)
+                        || self.belt_tiles.contains_key(c)
+                        || self.tramp_pads.contains(c)
+                        || self.pinball_bumpers.contains(c)
+                        || self.flux_coils.contains(c)
+                        || self.oneway_signs.contains_key(c)
+                        || self.fire_tiles.contains(c)
+                        || self.acid_puddles.contains(c)
+                        || self.puddle_tiles.contains(c)
+                        || self.lava_tiles.contains(c)
+                        || self.inferno_tiles.contains(c)
+                        || self.blaze_tiles.contains_key(c)
+                        || self.seismic_rubble.contains(c)
+                        || self.snake.body_map.contains_key(c)
+                        || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(c))
+                        || self.bots.iter().any(|b| b.body_map.contains_key(c))
+                        || next_heads.contains(c)
+                })
+        };
+        if let Some(hub) = Self::get_random_empty_point(
+            self.width,
+            self.height,
+            &self.snake,
+            avoid_hub,
+            &mut self.rng,
+            self.safe_zone_margin,
+        ) {
+            self.windmill_hub = Some(hub);
+            self.windmill_angle = self.rng.gen_range(0..4);
+            self.windmill_sync_obstacles();
+        }
+    }
+    fn manage_windmill(&mut self) {
+        if self.mode != GameMode::Windmill {
+            return;
+        }
+        // The skies stay clear in Windmill mode so the blades are always visible
+        self.weather = Weather::Clear;
+        if self.windmill_hub.is_none() {
+            self.spawn_windmill();
+            return;
+        }
+        self.windmill_sync_obstacles();
+        // Scheduled relocation: every WINDMILL_PERIOD-th tick the whole
+        // windmill shifts to a fresh fair hub (never onto a snake, the cell any
+        // snake is about to enter, an entity, a hazard, an obstacle, or the
+        // board edge).
+        if self.tick_counter.is_multiple_of(Self::WINDMILL_PERIOD) {
+            let next_heads = self.singularity_next_heads();
+            let spawn_x = self.width / 2;
+            let spawn_y = self.height / 2;
+            let width = self.width;
+            let height = self.height;
+            let avoid_hub = |p: &Point| {
+                                Self::windmill_reach_for(*p, width, height).iter().any(|c| {
+                    c.x.abs_diff(spawn_x).saturating_add(c.y.abs_diff(spawn_y)) < 5
+                        || c.x == 0
+                        || c.y == 0
+                        || c.x >= width - 1
+                        || c.y >= height - 1
+                        || self.obstacles.contains(c)
+                        || self.mines.contains(c)
+                        || *c == self.food
+                        || self.bonus_food.is_some_and(|(bp, _)| *c == bp)
+                        || self.poison_food.is_some_and(|(pp, _)| *c == pp)
+                        || self.power_up.as_ref().is_some_and(|pu| *c == pu.location)
+                        || self.portals.is_some_and(|(p1, p2)| *c == p1 || *c == p2)
+                        || self.black_hole == Some(*c)
+                        || self.tornado == Some(*c)
+                        || self.goblin.as_ref().is_some_and(|g| g.position == *c)
+                        || self.bosses.iter().any(|b| b.position == *c)
+                        || self.companion.as_ref().is_some_and(|c2| c2.position == *c)
+                        || self.turrets.iter().any(|t| t.position == *c)
+                        || self.lasers.iter().any(|l| l.position == *c)
+                        || self.meteors.iter().any(|m| m.position == *c)
+                        || self.rocks.iter().any(|r| r.position == *c)
+                        || self.xp_gems.contains(c)
+                        || self.belt_tiles.contains_key(c)
+                        || self.tramp_pads.contains(c)
+                        || self.pinball_bumpers.contains(c)
+                        || self.flux_coils.contains(c)
+                        || self.oneway_signs.contains_key(c)
+                        || self.fire_tiles.contains(c)
+                        || self.acid_puddles.contains(c)
+                        || self.puddle_tiles.contains(c)
+                        || self.lava_tiles.contains(c)
+                        || self.inferno_tiles.contains(c)
+                        || self.blaze_tiles.contains_key(c)
+                        || self.seismic_rubble.contains(c)
+                        || self.snake.body_map.contains_key(c)
+                        || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(c))
+                        || self.bots.iter().any(|b| b.body_map.contains_key(c))
+                        || next_heads.contains(c)
+                })
+            };
+            if let Some(hub) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_hub,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.windmill_hub = Some(hub);
+                self.windmill_moves += 1;
+                self.windmill_sync_obstacles();
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The windmill shifts!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // Rotation: the blades turn 90 degrees every tick unless the gears are
+        // oiled. A turn that would sweep a blade onto a snake (a body cell or
+        // the cell any snake is about to enter) is skipped, so the windmill is
+        // dangerous but never cheap.
+        if self.windmill_frozen > 0 {
+            self.windmill_frozen -= 1;
+        } else if let Some(hub) = self.windmill_hub {
+            let new_angle = self.windmill_angle.wrapping_add(1) % 4;
+            let new_cells = Self::windmill_blade_cells_for(hub, new_angle, self.width, self.height);
+            let next_heads = self.singularity_next_heads();
+            let hits_snake = new_cells.iter().any(|c| {
+                self.snake.body_map.contains_key(c)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(c))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(c))
+                    || next_heads.contains(c)
+            });
+            if !hits_snake {
+                self.windmill_angle = new_angle;
+                self.windmill_rotations += 1;
+                self.windmill_sync_obstacles();
+            }
         }
     }
     fn decay_cap(&self) -> usize {
@@ -19161,7 +19434,8 @@ impl Game {
             | GameMode::BotVsBot
             | GameMode::BattleRoyale
             | GameMode::Tron
-            | GameMode::CaptureTheFlag => {
+            | GameMode::CaptureTheFlag
+            | GameMode::Windmill => {
                 self.snake = Snake::new(Point {
                     x: start_x - 5,
                     y: start_y,
@@ -19613,6 +19887,13 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.windmill_hub = None;
+        self.windmill_angle = 0;
+        self.windmill_frozen = 0;
+        self.windmill_blades.clear();
+        self.windmill_rotations = 0;
+        self.windmill_moves = 0;
+        self.windmill_oils = 0;
         self.pendulums.clear();
         self.pendulum_swings = 0;
         self.pendulum_relocs = 0;
@@ -20501,6 +20782,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Windmill {
+            self.spawn_windmill();
+        }
         if self.mode == GameMode::Roundabout {
             self.spawn_roundabout();
         }
@@ -20831,6 +21115,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Windmill {
+            // The skies stay clear in Windmill mode so the blades are always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Roundabout {
@@ -21430,7 +21718,8 @@ impl Game {
             | GameMode::BotVsBot
             | GameMode::BattleRoyale
             | GameMode::Tron
-            | GameMode::CaptureTheFlag => {
+            | GameMode::CaptureTheFlag
+            | GameMode::Windmill => {
                 self.snake = Snake::new(Point {
                     x: start_x - 5,
                     y: start_y,
@@ -22152,6 +22441,13 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.windmill_hub = state.windmill_hub;
+            self.windmill_angle = state.windmill_angle;
+            self.windmill_frozen = state.windmill_frozen;
+            self.windmill_blades = state.windmill_blades;
+            self.windmill_rotations = state.windmill_rotations;
+            self.windmill_moves = state.windmill_moves;
+            self.windmill_oils = state.windmill_oils;
             self.roundabout_ring = state.roundabout_ring;
             self.roundabout_center = state.roundabout_center;
             self.roundabout_radius = state.roundabout_radius;
@@ -22585,6 +22881,13 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            windmill_hub: self.windmill_hub,
+            windmill_angle: self.windmill_angle,
+            windmill_frozen: self.windmill_frozen,
+            windmill_blades: self.windmill_blades.clone(),
+            windmill_rotations: self.windmill_rotations,
+            windmill_moves: self.windmill_moves,
+            windmill_oils: self.windmill_oils,
             roundabout_ring: self.roundabout_ring.clone(),
             roundabout_center: self.roundabout_center,
             roundabout_radius: self.roundabout_radius,
@@ -26756,6 +27059,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_windmill();
         self.manage_roundabout();
         self.manage_vault();
         self.manage_pendulum();
@@ -30030,6 +30334,17 @@ if self.mode == GameMode::Steamroller {
                     crate::color::Color::White,
                 );
             }
+        }
+        if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
+            // Eating food oils the gears: the blades freeze for a while
+            self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
+            self.windmill_oils += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Oiled the windmill!".to_string(),
+                crate::color::Color::Yellow,
+            );
         }
         if self.mode == GameMode::Roundabout && !self.roundabout_ring.is_empty() {
             // Eating food reverses the roundabout flow
@@ -33628,6 +33943,12 @@ if self.mode == GameMode::Sludge {
     pub const BLIGHT_PATCH_SIZE: usize = 3;
     /// Blight may never cover more than one fifth of the board (20%)
     pub const BLIGHT_MAX_DIVISOR: usize = 5;
+    /// Ticks between scheduled windmill relocations in Windmill mode
+    pub const WINDMILL_PERIOD: u32 = 24;
+    /// Length (cells) of the windmill's long arms in `GameMode::Windmill`.
+    pub const WINDMILL_ARM: u16 = 3;
+    /// Ticks the windmill stays frozen after eating food in Windmill mode
+    pub const WINDMILL_OIL_TICKS: u32 = 6;
     /// Ticks between scheduled smog drift/billow events in Smog mode
     pub const SMOG_PERIOD: u32 = 6;
     /// Smog cells added per billow when a drift is blocked in Smog mode

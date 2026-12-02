@@ -205,6 +205,20 @@ pub struct SaveState {
     #[serde(default)]
     pub oneway_flips: u32,
     #[serde(default)]
+    pub windmill_hub: Option<Point>,
+    #[serde(default)]
+    pub windmill_angle: u8,
+    #[serde(default)]
+    pub windmill_frozen: u32,
+    #[serde(default)]
+    pub windmill_blades: HashSet<Point>,
+    #[serde(default)]
+    pub windmill_rotations: u32,
+    #[serde(default)]
+    pub windmill_moves: u32,
+    #[serde(default)]
+    pub windmill_oils: u32,
+    #[serde(default)]
     pub roundabout_ring: HashSet<Point>,
     #[serde(default = "default_roundabout_center")]
     pub roundabout_center: Point,

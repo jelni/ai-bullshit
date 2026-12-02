@@ -139,4 +139,5 @@ pub enum GameMode {
     Roundabout,
     PressurePlates,
     Cascade,
+    Windmill,
 }

@@ -218,6 +218,25 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the windmill (Windmill mode): red blades, yellow hub
+    if game.mode == crate::game::GameMode::Windmill {
+        ctx.set_fill_style_str("#FF0000");
+        for cell in &game.windmill_blades {
+            if cell.x < game.width
+                && cell.y < game.height
+                && is_visible(f64::from(cell.x), f64::from(cell.y))
+            {
+                ctx.fill_rect(
+                    f64::from(cell.x) * cell_size,
+                    f64::from(cell.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
+
     // Draw the roundabout ring (Roundabout mode)
     if game.mode == crate::game::GameMode::Roundabout {
         ctx.set_fill_style_str("#00FFFF");
