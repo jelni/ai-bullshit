@@ -1064,6 +1064,31 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_portcullis_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Portcullis;
+        game.reset();
+        game.portcullis_gates.clear();
+        game.portcullis_gates.insert(Point { x: 12, y: 9 });
+        game.portcullis_slams = 5;
+        game.portcullis_shuffles = 42;
+        game.portcullis_oils = 3;
+        game.portcullis_oil = 7;
+        let file_path = "savegame_test_portcullis.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Portcullis);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.portcullis_gates.contains(&Point { x: 12, y: 9 }));
+        assert_eq!(loaded.portcullis_slams, 5);
+        assert_eq!(loaded.portcullis_shuffles, 42);
+        assert_eq!(loaded.portcullis_oils, 3);
+        assert_eq!(loaded.portcullis_oil, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_smog_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Smog;
