@@ -258,6 +258,11 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub booby_tiles: HashSet<Point>,
+    pub booby_armed: std::collections::HashMap<Point, u32>,
+    pub booby_shuffles: u32,
+    pub booby_blasts: u32,
+    pub booby_disarms: u32,
     pub windmill_hub: Option<Point>,
     pub windmill_angle: u8,
     pub windmill_frozen: u32,
@@ -1033,6 +1038,11 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            booby_tiles: HashSet::new(),
+            booby_armed: std::collections::HashMap::new(),
+            booby_shuffles: 0,
+            booby_blasts: 0,
+            booby_disarms: 0,
             windmill_hub: None,
             windmill_angle: 0,
             windmill_frozen: 0,
@@ -1531,6 +1541,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            booby_tiles: self.booby_tiles.clone(),
+            booby_armed: self.booby_armed.clone(),
+            booby_shuffles: self.booby_shuffles,
+            booby_blasts: self.booby_blasts,
+            booby_disarms: self.booby_disarms,
             windmill_hub: self.windmill_hub,
             windmill_angle: self.windmill_angle,
             windmill_frozen: self.windmill_frozen,
@@ -1996,6 +2011,11 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.booby_tiles = state.booby_tiles;
+                self.booby_armed = state.booby_armed;
+                self.booby_shuffles = state.booby_shuffles;
+                self.booby_blasts = state.booby_blasts;
+                self.booby_disarms = state.booby_disarms;
                 self.windmill_hub = state.windmill_hub;
                 self.windmill_angle = state.windmill_angle;
                 self.windmill_frozen = state.windmill_frozen;
@@ -10069,6 +10089,190 @@ impl Game {
             }
         }
     }
+    fn booby_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 60).clamp(4, 8)
+    }
+    // An armed trap whose countdown has reached 1 detonates this tick: any
+    // snake head entering that cell dies, exactly like a wall hit.
+    fn booby_lethal(&self, p: Point) -> bool {
+        self.mode == GameMode::BoobyTrap
+            && self.booby_armed.get(&p).is_some_and(|&v| v <= 1)
+    }
+    // Conservative planner rule: the autopilot never routes through an armed
+    // trap at all (the countdown-horizon rule lives in is_safe_final_p).
+    fn booby_blocks(&self, p: Point) -> bool {
+        self.mode == GameMode::BoobyTrap && self.booby_armed.contains_key(&p)
+    }
+    fn spawn_booby_traps(&mut self) {
+        self.booby_tiles.clear();
+        self.booby_armed.clear();
+        self.booby_shuffles = 0;
+        self.booby_blasts = 0;
+        self.booby_disarms = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        for _ in 0..self.booby_count() {
+            // Fairness: a trap never spawns on a snake, on an entity or hazard,
+            // on another trap, or within 5 cells of the spawn point.
+            let avoid_trap = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.belt_tiles.contains_key(p)
+                    || self.tramp_pads.contains(p)
+                    || self.pinball_bumpers.contains(p)
+                    || self.flux_coils.contains(p)
+                    || self.oneway_signs.contains_key(p)
+                    || self.booby_tiles.contains(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_trap,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.booby_tiles.insert(p);
+            }
+        }
+    }
+    fn manage_booby(&mut self) {
+        if self.mode != GameMode::BoobyTrap {
+            return;
+        }
+        // The skies stay clear in Booby Traps so the traps are always visible
+        self.weather = Weather::Clear;
+        // Traps under fresh obstacles are scrapped (and disarmed)
+        self.booby_tiles.retain(|p| !self.obstacles.contains(p));
+        self.booby_armed.retain(|p, _| self.booby_tiles.contains(p));
+        // Countdown: an armed trap with value v detonates on the tick the value
+        // reaches 1 (heads entering that cell die); at 0 it is spent.
+        let mut spent: Vec<Point> = Vec::new();
+        for (p, v) in &mut self.booby_armed {
+            *v = v.saturating_sub(1);
+            if *v == 0 {
+                spent.push(*p);
+            }
+        }
+        for p in spent {
+            self.booby_armed.remove(&p);
+            self.booby_blasts += 1;
+            self.spawn_floating_text(
+                f32::from(p.x),
+                f32::from(p.y),
+                "Boom!".to_string(),
+                crate::color::Color::Red,
+            );
+        }
+        // Stepping on an unarmed trap arms it with a fresh countdown
+        let heads: Vec<Point> = std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect();
+        for h in heads {
+            if self.booby_tiles.contains(&h) && !self.booby_armed.contains_key(&h) {
+                self.booby_armed.insert(h, Self::BOOBY_DELAY);
+                self.spawn_floating_text(
+                    f32::from(h.x),
+                    f32::from(h.y),
+                    "Trap armed!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // Scheduled shuffle: every BOOBY_PERIOD-th tick the whole layout
+        // rearranges and every trap relocates to a fresh fair cell (armed
+        // state is cleared). Fairness: a relocated trap never lands on a
+        // snake, on the cell any snake is about to enter, on any entity or
+        // hazard, or within 4 cells of any snake head.
+        if self.tick_counter.is_multiple_of(Self::BOOBY_PERIOD) {
+            let count = self.booby_count();
+            let next_heads = self.singularity_next_heads();
+            let head_list: Vec<Point> = std::iter::once(self.snake.head())
+                .chain(self.player2.as_ref().map(Snake::head))
+                .chain(self.bots.iter().map(Snake::head))
+                .collect();
+            let old_tiles = std::mem::take(&mut self.booby_tiles);
+            self.booby_armed.clear();
+            let avoid_trap = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || old_tiles.contains(p)
+                    || self.fire_tiles.contains(p)
+                    || self.acid_puddles.contains(p)
+                    || self.puddle_tiles.contains(p)
+                    || self.lava_tiles.contains(p)
+                    || self.inferno_tiles.contains(p)
+                    || self.blaze_tiles.contains_key(p)
+                    || self.seismic_rubble.contains(p)
+                    || head_list
+                        .iter()
+                        .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < 4)
+            };
+            let mut placed = 0usize;
+            for _ in 0..count {
+                if let Some(p) = Self::get_random_empty_point(
+                    self.width,
+                    self.height,
+                    &self.snake,
+                    avoid_trap,
+                    &mut self.rng,
+                    self.safe_zone_margin,
+                ) {
+                    self.booby_tiles.insert(p);
+                    placed += 1;
+                }
+            }
+            if placed > 0 {
+                self.booby_shuffles += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The traps rearrange! ({placed})"),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -12328,6 +12532,12 @@ impl Game {
         s.extend(self.pinball_bumpers.iter().copied());
         s.extend(self.flux_coils.iter().copied());
         s.extend(self.oneway_signs.keys().copied());
+        if self.mode == GameMode::BoobyTrap {
+            // Conservatively treat every trap tile as blocked in the trap
+            // flood fill; the armed-trap countdown horizon is enforced in
+            // is_safe_final_p, which the flood fills also call.
+            s.extend(self.booby_tiles.iter().copied());
+        }
         s.extend(self.phase_gates.iter().copied());
         s.extend(self.saw_blades.iter().map(|s| s.position));
         s.extend(self.fire_tiles.iter().copied());
@@ -19662,6 +19872,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::BoobyTrap
             | GameMode::Pendulum
             | GameMode::Hourglass
             | GameMode::Lockgate
@@ -19835,6 +20046,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::BoobyTrap
             || self.mode == GameMode::Pendulum
             || self.mode == GameMode::Searchlight
             || self.mode == GameMode::Beacon
@@ -19977,6 +20189,7 @@ impl Game {
         || self.mode == GameMode::Induction
         || self.mode == GameMode::Sinkhole
         || self.mode == GameMode::OneWay
+        || self.mode == GameMode::BoobyTrap
         || self.mode == GameMode::Pendulum
         || self.mode == GameMode::Searchlight
         || self.mode == GameMode::Hourglass
@@ -20148,6 +20361,11 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.booby_tiles.clear();
+        self.booby_armed.clear();
+        self.booby_shuffles = 0;
+        self.booby_blasts = 0;
+        self.booby_disarms = 0;
         self.windmill_hub = None;
         self.windmill_angle = 0;
         self.windmill_frozen = 0;
@@ -21037,6 +21255,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::BoobyTrap {
+            self.spawn_booby_traps();
+        }
         if self.mode == GameMode::Windmill {
             self.spawn_windmill();
         }
@@ -21369,6 +21590,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::BoobyTrap {
+            // The skies stay clear in Booby Traps so the traps are always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Windmill {
@@ -21933,6 +22158,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::BoobyTrap
             | GameMode::Pendulum
             | GameMode::Hourglass
             | GameMode::Lockgate
@@ -22531,6 +22757,7 @@ impl Game {
                 || self.portcullis_crushes(self.snake.head())
                 || !self.oneway_allows(next_head1, self.snake.direction)
                 || !self.saw_allows(next_head1)
+                || self.booby_lethal(next_head1)
             {
                 hit_wall1 = true;
             }
@@ -22573,6 +22800,7 @@ impl Game {
                         .as_ref()
                         .is_some_and(|p2| self.portcullis_crushes(p2.head()))
                     || !self.saw_allows(next_head2)
+                    || self.booby_lethal(next_head2)
                 {
                     hit_wall2 = true;
                 }
@@ -22690,6 +22918,11 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.booby_tiles = state.booby_tiles;
+            self.booby_armed = state.booby_armed;
+            self.booby_shuffles = state.booby_shuffles;
+            self.booby_blasts = state.booby_blasts;
+            self.booby_disarms = state.booby_disarms;
             self.windmill_hub = state.windmill_hub;
             self.windmill_angle = state.windmill_angle;
             self.windmill_frozen = state.windmill_frozen;
@@ -23128,6 +23361,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            booby_tiles: self.booby_tiles.clone(),
+            booby_armed: self.booby_armed.clone(),
+            booby_shuffles: self.booby_shuffles,
+            booby_blasts: self.booby_blasts,
+            booby_disarms: self.booby_disarms,
             windmill_hub: self.windmill_hub,
             windmill_angle: self.windmill_angle,
             windmill_frozen: self.windmill_frozen,
@@ -24362,6 +24600,9 @@ impl Game {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
+                    continue;
+                }
+                if self.booby_blocks(next_p) {
                     continue;
                 }
                 if !self.saw_allows(next_p) {
@@ -26286,6 +26527,7 @@ impl Game {
             && self.mode != GameMode::Sinkhole
             && self.mode != GameMode::Blight
             && self.mode != GameMode::OneWay
+            && self.mode != GameMode::BoobyTrap
             && self.mode != GameMode::Pendulum
             && self.mode != GameMode::Searchlight
             && self.mode != GameMode::Hourglass
@@ -27305,6 +27547,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_booby();
         self.manage_windmill();
         self.manage_roundabout();
         self.manage_vault();
@@ -27435,6 +27678,7 @@ impl Game {
                     || self.portcullis_crushes(self.bots[i].head())
                     || !self.oneway_allows(next_head, self.bots[i].direction)
                     || !self.saw_allows(next_head)
+                    || self.booby_lethal(next_head)
                 {
                     hit_wall = true;
                 }
@@ -28892,6 +29136,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::BoobyTrap
             || self.mode == GameMode::Pendulum
             || self.mode == GameMode::Searchlight
             || self.mode == GameMode::Beacon
@@ -30792,6 +31037,27 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::BoobyTrap && !self.booby_armed.is_empty() {
+            // Eating food disarms the armed trap nearest the eaten cell
+            let key = self
+                .booby_armed
+                .keys()
+                .min_by_key(|p| {
+                    u32::from(p.x.abs_diff(final_head.x))
+                        + u32::from(p.y.abs_diff(final_head.y))
+                })
+                .copied();
+            if let Some(k) = key {
+                self.booby_armed.remove(&k);
+                self.booby_disarms += 1;
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    "Disarmed a trap!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+        }
         if self.mode == GameMode::Induction {
             // Eating food shields the snakes: no magnet tugs for a while
             self.induction_shield = Self::INDUCTION_SHIELD_TICKS;
@@ -31383,6 +31649,7 @@ if self.mode == GameMode::Sludge {
                 || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
                 || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
                 || self.oneway_signs.contains_key(p)
+                || self.booby_tiles.contains(p)
                 || (self.mode == GameMode::Beacon
                     && (self.beacon == Some(*p)
                         || self.beacon_beam.contains(p)
@@ -32973,6 +33240,17 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // In Booby Traps mode an armed trap detonates on the tick its
+            // countdown reaches 1, so the bot rejects any trap cell whose
+            // blast is due within the arrival horizon.
+            if self.mode == GameMode::BoobyTrap
+                && self
+                    .booby_armed
+                    .get(&final_p)
+                    .is_some_and(|&v| v <= u32::from(steps) + 1)
+            {
+                return false;
+            }
             // Mire pools are obstacles, and the telegraphed cracks are treated
             // as walls too, so the bot never plans onto ground that is about to
             // give way.
@@ -33969,6 +34247,10 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks an armed booby trap counts down before it detonates in Booby Traps mode
+    pub const BOOBY_DELAY: u32 = 8;
+    /// Ticks between whole-layout trap shuffles in Booby Traps mode
+    pub const BOOBY_PERIOD: u32 = 24;
     pub const ROUNDABOUT_PERIOD: u32 = 24;
     /// Ticks between scheduled vault reseals in Vault mode
     pub const VAULT_RESEAL_PERIOD: u32 = 12;
@@ -34500,6 +34782,7 @@ if self.mode == GameMode::Sludge {
                 .get(usize::from(id.saturating_sub(3)))
                 .map_or(Direction::Up, |b| b.direction),
         };
+        let mut seen_traps: std::collections::HashSet<Point> = std::collections::HashSet::new();
         for (idx, &p) in path.iter().enumerate() {
             let steps = u16::try_from(idx + 1).unwrap_or(u16::MAX);
             if self.mode == GameMode::IceRink && idx >= 1 {
@@ -34522,7 +34805,18 @@ if self.mode == GameMode::Sludge {
         {
                 return false;
             }
+            if self.mode == GameMode::BoobyTrap
+                && self.booby_tiles.contains(&p)
+                && !seen_traps.insert(p)
+            {
+                // A path that re-enters a trap it armed earlier in the same
+                // path could be caught by its own blast
+                return false;
+            }
             if self.portcullis_blocks(p) {
+                return false;
+            }
+            if self.booby_blocks(p) {
                 return false;
             }
             if !self.saw_allows(p) {
@@ -35184,6 +35478,9 @@ if self.mode == GameMode::Sludge {
             if self.portcullis_blocks(next_p) {
                 continue;
             }
+            if self.booby_blocks(next_p) {
+                continue;
+            }
             if !self.saw_allows(next_p) {
                 continue;
             }
@@ -35335,6 +35632,9 @@ if self.mode == GameMode::Sludge {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
+                    continue;
+                }
+                if self.booby_blocks(next_p) {
                     continue;
                 }
                 if !self.saw_allows(next_p) {
@@ -35822,6 +36122,7 @@ if self.mode == GameMode::Sludge {
                     && self.lockgate_allows(next_p)
                     && !self.searchlight_blocked(next_p) && !self.beacon_blocked(next_p)
                     && !self.portcullis_blocks(next_p)
+                    && !self.booby_blocks(next_p)
                     && self.oneway_allows(next_p, d)
                     && self.saw_allows(next_p)
                     && !blocked.contains(&final_p)
@@ -35901,6 +36202,9 @@ if self.mode == GameMode::Sludge {
             if self.portcullis_blocks(next_p) {
                 continue;
             }
+            if self.booby_blocks(next_p) {
+                continue;
+            }
             if !self.saw_allows(next_p) {
                 continue;
             }
@@ -35932,6 +36236,7 @@ if self.mode == GameMode::Sludge {
                             && self.lockgate_allows(step_p)
                             && !self.searchlight_blocked(step_p) && !self.beacon_blocked(step_p)
                             && !self.portcullis_blocks(step_p)
+                            && !self.booby_blocks(step_p)
                             && self.oneway_allows(step_p, next_d)
                             && self.saw_allows(step_p)
                             && (step_p == valid_p
@@ -35979,6 +36284,9 @@ if self.mode == GameMode::Sludge {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
+                    continue;
+                }
+                if self.booby_blocks(next_p) {
                     continue;
                 }
                 if !self.saw_allows(next_p) {

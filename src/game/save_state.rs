@@ -205,6 +205,16 @@ pub struct SaveState {
     #[serde(default)]
     pub oneway_flips: u32,
     #[serde(default)]
+    pub booby_tiles: HashSet<Point>,
+    #[serde(default, with = "super::map_as_pairs")]
+    pub booby_armed: std::collections::HashMap<Point, u32>,
+    #[serde(default)]
+    pub booby_shuffles: u32,
+    #[serde(default)]
+    pub booby_blasts: u32,
+    #[serde(default)]
+    pub booby_disarms: u32,
+    #[serde(default)]
     pub windmill_hub: Option<Point>,
     #[serde(default)]
     pub windmill_angle: u8,

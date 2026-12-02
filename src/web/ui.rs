@@ -805,6 +805,28 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw booby traps (Booby Traps mode): yellow unarmed, red while armed
+    if game.mode == crate::game::GameMode::BoobyTrap {
+        for p in &game.booby_tiles {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.set_fill_style_str(if game.booby_armed.contains_key(p) {
+                    "#FF0000"
+                } else {
+                    "#FFFF00"
+                });
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw flux coils (Flux mode): magenta while attracting, cyan while repelling
     if game.mode == crate::game::GameMode::Flux {
         ctx.set_fill_style_str(if game.flux_attract {
