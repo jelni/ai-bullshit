@@ -1603,6 +1603,32 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_booby_trap_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::BoobyTrap;
+        game.reset();
+        game.booby_tiles.clear();
+        game.booby_tiles.insert(Point { x: 12, y: 9 });
+        game.booby_armed.clear();
+        game.booby_armed.insert(Point { x: 12, y: 9 }, 5);
+        game.booby_shuffles = 42;
+        game.booby_blasts = 3;
+        game.booby_disarms = 7;
+        let file_path = "savegame_test_booby.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::BoobyTrap);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.booby_tiles.contains(&Point { x: 12, y: 9 }));
+        assert_eq!(loaded.booby_armed.get(&Point { x: 12, y: 9 }), Some(&5));
+        assert_eq!(loaded.booby_shuffles, 42);
+        assert_eq!(loaded.booby_blasts, 3);
+        assert_eq!(loaded.booby_disarms, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_avalanche_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Avalanche;

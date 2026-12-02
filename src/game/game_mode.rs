@@ -141,4 +141,5 @@ pub enum GameMode {
     PressurePlates,
     Cascade,
     Windmill,
+    BoobyTrap,
 }
