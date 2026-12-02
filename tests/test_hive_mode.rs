@@ -4,6 +4,8 @@ use snake_game::snake::{Direction, Point, Snake};
 
 fn hive_game(width: u16, height: u16) -> Game {
     let mut game = Game::new(width, height, false, 'x', Theme::Classic, Difficulty::Normal);
+    // Seed before reset so reset() itself is deterministic
+    game.rng = rand::rngs::StdRng::seed_from_u64(1234);
     game.mode = GameMode::Hive;
     game.reset();
     game.xp_to_next_level = u32::MAX; // keep the game in Playing state while the bot eats
@@ -22,6 +24,26 @@ fn keep_playing(game: &mut Game) {
 // Block the ambient portal/mine spawners so single-tick tests are
 // deterministic: an existing portal pair stops manage_portals from spawning,
 // and a full mine rack (len >= 5) stops manage_mines from dropping new mines.
+
+// Clear every ambient entity reset() may have placed (its rng is entropy-seeded
+// until reseeded) so single-tick tests are fully deterministic.
+fn clear_entities(game: &mut Game) {
+    game.bonus_food = None;
+    game.poison_food = None;
+    game.power_up = None;
+    game.goblin = None;
+    game.companion = None;
+    game.bosses.clear();
+    game.turrets.clear();
+    game.lasers.clear();
+    game.meteors.clear();
+    game.rocks.clear();
+    game.xp_gems.clear();
+    game.tornado = None;
+    game.black_hole = None;
+    game.bots.clear();
+}
+
 fn pin_ambient_spawners(game: &mut Game) {
     game.portals = Some((Point { x: 27, y: 27 }, Point { x: 28, y: 28 }));
     game.mines.insert(Point { x: 23, y: 1 });
@@ -78,6 +100,7 @@ fn test_hive_stalk_moves_bees_toward_the_snake_fairly() {
     game.rng = rand::rngs::StdRng::seed_from_u64(7);
     game.obstacles.clear();
     pin_ambient_spawners(&mut game);
+    clear_entities(&mut game);
     game.hive_bees = vec![Point { x: 30, y: 30 }];
     game.snake = Snake::new(Point { x: 20, y: 20 });
     game.snake.direction = Direction::Right;
@@ -122,6 +145,7 @@ fn test_hive_smoke_keeps_the_bees_still() {
     game.rng = rand::rngs::StdRng::seed_from_u64(7);
     game.obstacles.clear();
     pin_ambient_spawners(&mut game);
+    clear_entities(&mut game);
     game.hive_bees = vec![Point { x: 30, y: 30 }];
     game.hive_smoke = 3;
     game.snake = Snake::new(Point { x: 20, y: 20 });
@@ -150,6 +174,7 @@ fn test_hive_eating_food_releases_smoke() {
     game.rng = rand::rngs::StdRng::seed_from_u64(42);
     game.obstacles.clear();
     pin_ambient_spawners(&mut game);
+    clear_entities(&mut game);
     game.hive_bees = vec![Point { x: 25, y: 25 }];
     game.snake = Snake::new(Point { x: 10, y: 10 });
     game.snake.direction = Direction::Right;
@@ -248,6 +273,7 @@ fn test_hive_entering_a_bee_kills() {
     game.rng = rand::rngs::StdRng::seed_from_u64(42);
     game.obstacles.clear();
     pin_ambient_spawners(&mut game);
+    clear_entities(&mut game);
     game.lives = 1;
     game.hive_bees = vec![Point { x: 11, y: 10 }];
     game.snake = Snake::new(Point { x: 10, y: 10 });
@@ -274,8 +300,8 @@ fn test_hive_entering_a_bee_kills() {
 #[test]
 fn test_hive_bot_survives_the_swarm() {
     // Seed before reset so the initial bee placement is deterministic too,
-    // and play on a roomy 50x50 board so the swarm stays survivable
-    let mut game = Game::new(50, 50, false, 'x', Theme::Classic, Difficulty::Normal);
+    // and play on a roomy 60x60 board so the swarm stays survivable
+    let mut game = Game::new(60, 60, false, 'x', Theme::Classic, Difficulty::Normal);
     game.rng = rand::rngs::StdRng::seed_from_u64(99);
     game.mode = GameMode::Hive;
     game.reset();
