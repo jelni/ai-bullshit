@@ -39,3 +39,32 @@ allow_attributes = "warn"
 
 [dev-dependencies]
 fastrand = "2.4.1"
+criterion = "0.7"
+
+[[bench]]
+name = "game_update"
+harness = false
+
+[[bench]]
+name = "pathfinding"
+harness = false
+
+[[bench]]
+name = "flow_field"
+harness = false
+
+[[bench]]
+name = "map_generation"
+harness = false
+
+[[bench]]
+name = "snake_ops"
+harness = false
+
+[[bench]]
+name = "serialization"
+harness = false
+
+[[bench]]
+name = "simulation_logic"
+harness = false
