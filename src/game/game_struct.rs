@@ -246,6 +246,11 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub searchlight: Option<Point>,
+    pub searchlight_dir: Direction,
+    pub searchlight_dazzle: u32,
+    pub searchlight_sweeps: u32,
+    pub searchlight_dazzles: u32,
     pub hourglass_walls: HashSet<Point>,
     pub hourglass_ring: u16,
     pub hourglass_closes: u32,
@@ -956,6 +961,11 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            searchlight: None,
+            searchlight_dir: Direction::Right,
+            searchlight_dazzle: 0,
+            searchlight_sweeps: 0,
+            searchlight_dazzles: 0,
             hourglass_walls: HashSet::new(),
             hourglass_ring: 0,
             hourglass_closes: 0,
@@ -1389,6 +1399,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            searchlight: self.searchlight,
+            searchlight_dir: self.searchlight_dir,
+            searchlight_dazzle: self.searchlight_dazzle,
+            searchlight_sweeps: self.searchlight_sweeps,
+            searchlight_dazzles: self.searchlight_dazzles,
             hourglass_walls: self.hourglass_walls.clone(),
             hourglass_ring: self.hourglass_ring,
             hourglass_closes: self.hourglass_closes,
@@ -1789,6 +1804,11 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.searchlight = state.searchlight;
+                self.searchlight_dir = state.searchlight_dir;
+                self.searchlight_dazzle = state.searchlight_dazzle;
+                self.searchlight_sweeps = state.searchlight_sweeps;
+                self.searchlight_dazzles = state.searchlight_dazzles;
                 self.hourglass_walls = state.hourglass_walls;
                 self.hourglass_ring = state.hourglass_ring;
                 self.hourglass_closes = state.hourglass_closes;
@@ -10324,6 +10344,194 @@ impl Game {
             self.hourglass_close();
         }
     }
+    fn searchlight_ray_cells(
+        lighthouse: Point,
+        dir: Direction,
+        width: u16,
+        height: u16,
+        obstacles: &HashSet<Point>,
+    ) -> Vec<Point> {
+        let mut cells = Vec::new();
+        let mut p = lighthouse;
+        for _ in 0..Self::SEARCHLIGHT_RANGE {
+            p = Self::calculate_next_head_dir(p, dir);
+            if p.x == 0 || p.y == 0 || p.x >= width - 1 || p.y >= height - 1 {
+                break;
+            }
+            if obstacles.contains(&p) {
+                break;
+            }
+            cells.push(p);
+        }
+        cells
+    }
+    #[must_use]
+    pub fn searchlight_beam_cells(&self) -> Vec<Point> {
+        if self.mode != GameMode::Searchlight {
+            return Vec::new();
+        }
+        self.searchlight.map_or_else(Vec::new, |l| {
+            Self::searchlight_ray_cells(l, self.searchlight_dir, self.width, self.height, &self.obstacles)
+        })
+    }
+    // Is `p` on the ray from the lighthouse in direction `dir` (within range
+    // and not blocked by an obstacle)?
+    fn searchlight_on_ray(&self, p: Point, dir: Direction) -> bool {
+        let Some(l) = self.searchlight else {
+            return false;
+        };
+        let dist = match dir {
+            Direction::Right if p.y == l.y && p.x > l.x => p.x - l.x,
+            Direction::Left if p.y == l.y && p.x < l.x => l.x - p.x,
+            Direction::Down if p.x == l.x && p.y > l.y => p.y - l.y,
+            Direction::Up if p.x == l.x && p.y < l.y => l.y - p.y,
+            _ => return false,
+        };
+        if dist > Self::SEARCHLIGHT_RANGE {
+            return false;
+        }
+        let mut q = l;
+        for _ in 1..dist {
+            q = Self::calculate_next_head_dir(q, dir);
+            if self.obstacles.contains(&q) {
+                return false;
+            }
+        }
+        true
+    }
+    // The active beam is lethal: a snake head entering a beam cell while the
+    // light is not dazzled is a wall hit.
+    #[must_use]
+    pub fn searchlight_on_beam(&self, p: Point) -> bool {
+        self.mode == GameMode::Searchlight
+            && self.searchlight_dazzle == 0
+            && self.searchlight_on_ray(p, self.searchlight_dir)
+    }
+    // Cells the autopilot must never plan onto: the tower itself plus the
+    // active beam ray. The beam only ever rotates onto rays that no snake
+    // occupies, so blocking the current ray keeps the bot safe.
+    #[must_use]
+    pub fn searchlight_blocked(&self, p: Point) -> bool {
+        if self.mode != GameMode::Searchlight {
+            return false;
+        }
+        self.searchlight == Some(p) || self.searchlight_on_ray(p, self.searchlight_dir)
+    }
+    fn spawn_searchlight(&mut self) {
+        self.searchlight = None;
+        self.searchlight_dazzle = 0;
+        self.searchlight_sweeps = 0;
+        self.searchlight_dazzles = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        // Fairness: the tower never spawns on a snake, on an entity or hazard,
+        // or within 5 cells of the spawn point.
+        let avoid_tower = |p: &Point| {
+            self.obstacles.contains(p)
+                || self.mines.contains(p)
+                || *p == self.food
+                || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                || self.black_hole == Some(*p)
+                || self.tornado == Some(*p)
+                || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                || self.bosses.iter().any(|b| b.position == *p)
+                || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                || self.turrets.iter().any(|t| t.position == *p)
+                || self.lasers.iter().any(|l| l.position == *p)
+                || self.meteors.iter().any(|m| m.position == *p)
+                || self.rocks.iter().any(|r| r.position == *p)
+                || self.xp_gems.contains(p)
+                || self.belt_tiles.contains_key(p)
+                || self.tramp_pads.contains(p)
+                || self.pinball_bumpers.contains(p)
+                || self.flux_coils.contains(p)
+                || self.oneway_signs.contains_key(p)
+                || self.snake.body_map.contains_key(p)
+                || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+        };
+        if let Some(p) = Self::get_random_empty_point(
+            self.width,
+            self.height,
+            &self.snake,
+            avoid_tower,
+            &mut self.rng,
+            self.safe_zone_margin,
+        ) {
+            self.obstacles.insert(p);
+            self.searchlight = Some(p);
+            // The initial beam never covers the snake either
+            let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
+            let mut chosen = dirs[self.rng.gen_range(0..dirs.len())];
+            for &d in &dirs {
+                let cells =
+                    Self::searchlight_ray_cells(p, d, self.width, self.height, &self.obstacles);
+                if !cells.iter().any(|c| self.snake.body_map.contains_key(c)) {
+                    chosen = d;
+                    break;
+                }
+            }
+            self.searchlight_dir = chosen;
+        }
+    }
+    fn manage_searchlight(&mut self) {
+        if self.mode != GameMode::Searchlight {
+            return;
+        }
+        // The skies stay clear in Searchlight mode so the beam is always visible
+        self.weather = Weather::Clear;
+        let Some(lighthouse) = self.searchlight else {
+            return;
+        };
+        // The tower stays a hard obstacle even if something cleared the cell
+        self.obstacles.insert(lighthouse);
+        if self.searchlight_dazzle > 0 {
+            self.searchlight_dazzle -= 1;
+            return;
+        }
+        // Scheduled sweep: every SEARCHLIGHT_PERIOD-th tick the beam rotates
+        // 90 degrees clockwise. Fairness: the beam never sweeps onto a snake
+        // (body) or onto the cell any snake is about to enter.
+        if self.tick_counter.is_multiple_of(Self::SEARCHLIGHT_PERIOD) {
+            let next_dir = Self::rotate_belt(self.searchlight_dir);
+            let next_heads = self.singularity_next_heads();
+            let new_beam = Self::searchlight_ray_cells(
+                lighthouse,
+                next_dir,
+                self.width,
+                self.height,
+                &self.obstacles,
+            );
+            let threatens_snake = new_beam.iter().any(|p| {
+                self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+            });
+            let head = self.snake.head();
+            if threatens_snake {
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The beam holds!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            } else {
+                self.searchlight_dir = next_dir;
+                self.searchlight_sweeps += 1;
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The searchlight sweeps!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -16265,7 +16473,8 @@ impl Game {
             | GameMode::Shockwave
             | GameMode::Moat
             | GameMode::Tether
-            | GameMode::Portcullis => {
+            | GameMode::Portcullis
+            | GameMode::Searchlight => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -16414,6 +16623,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Searchlight
         || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Lockgate
@@ -16540,6 +16750,7 @@ impl Game {
         || self.mode == GameMode::Induction
         || self.mode == GameMode::Sinkhole
         || self.mode == GameMode::OneWay
+        || self.mode == GameMode::Searchlight
         || self.mode == GameMode::Hourglass
         || self.mode == GameMode::Lockgate
         || self.mode == GameMode::Revolve
@@ -16700,6 +16911,10 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.searchlight = None;
+        self.searchlight_dazzle = 0;
+        self.searchlight_sweeps = 0;
+        self.searchlight_dazzles = 0;
         self.hourglass_walls.clear();
         self.hourglass_ring = 0;
         self.hourglass_closes = 0;
@@ -17531,6 +17746,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Searchlight {
+            self.spawn_searchlight();
+        }
         if self.mode == GameMode::Hourglass {
             self.spawn_hourglass();
         }
@@ -17828,6 +18046,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Searchlight {
+            // The skies stay clear in Searchlight mode so the beam is always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Hourglass {
@@ -18357,7 +18579,8 @@ impl Game {
             | GameMode::Shockwave
             | GameMode::Moat
             | GameMode::Tether
-            | GameMode::Portcullis => {
+            | GameMode::Portcullis
+            | GameMode::Searchlight => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -18928,6 +19151,7 @@ impl Game {
                 || !self.move_entry_allows(next_head1, self.snake.direction)
                 || !self.lockgate_allows(next_head1)
                 || !self.portcullis_allows(next_head1)
+                || self.searchlight_on_beam(next_head1)
                 || self.portcullis_crushes(self.snake.head())
             {
                 hit_wall1 = true;
@@ -18964,6 +19188,7 @@ impl Game {
                     )
                     || !self.lockgate_allows(next_head2)
                     || !self.portcullis_allows(next_head2)
+                    || self.searchlight_on_beam(next_head2)
                     || self
                         .player2
                         .as_ref()
@@ -19085,6 +19310,11 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.searchlight = state.searchlight;
+            self.searchlight_dir = state.searchlight_dir;
+            self.searchlight_dazzle = state.searchlight_dazzle;
+            self.searchlight_sweeps = state.searchlight_sweeps;
+            self.searchlight_dazzles = state.searchlight_dazzles;
             self.hourglass_walls = state.hourglass_walls;
             self.hourglass_ring = state.hourglass_ring;
             self.hourglass_closes = state.hourglass_closes;
@@ -19458,6 +19688,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            searchlight: self.searchlight,
+            searchlight_dir: self.searchlight_dir,
+            searchlight_dazzle: self.searchlight_dazzle,
+            searchlight_sweeps: self.searchlight_sweeps,
+            searchlight_dazzles: self.searchlight_dazzles,
             hourglass_walls: self.hourglass_walls.clone(),
             hourglass_ring: self.hourglass_ring,
             hourglass_closes: self.hourglass_closes,
@@ -20607,7 +20842,10 @@ impl Game {
             let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d)
+                    || !self.lockgate_allows(next_p)
+                    || self.searchlight_blocked(next_p)
+                {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
@@ -22516,6 +22754,7 @@ impl Game {
             && self.mode != GameMode::Sinkhole
             && self.mode != GameMode::Blight
             && self.mode != GameMode::OneWay
+            && self.mode != GameMode::Searchlight
             && self.mode != GameMode::Hourglass
             && self.mode != GameMode::Lockgate
             && self.mode != GameMode::Smog
@@ -23523,6 +23762,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_searchlight();
         self.manage_hourglass();
         self.manage_tether();
         self.manage_lockgates();
@@ -23636,6 +23876,7 @@ impl Game {
                     || !self.move_entry_allows(next_head, self.bots[i].direction)
                     || !self.lockgate_allows(next_head)
                     || !self.portcullis_allows(next_head)
+                    || self.searchlight_on_beam(next_head)
                     || self.portcullis_crushes(self.bots[i].head())
                 {
                     hit_wall = true;
@@ -25058,6 +25299,7 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Searchlight
         || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Lockgate
@@ -26763,6 +27005,17 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 format!("Braced the walls! (ring {})", self.hourglass_ring),
                 crate::color::Color::DarkYellow,
+            );
+        }
+        if self.mode == GameMode::Searchlight {
+            // Eating food dazzles the light: the beam is off for a while
+            self.searchlight_dazzle = Self::SEARCHLIGHT_DAZZLE_TICKS;
+            self.searchlight_dazzles += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Dazzled the light!".to_string(),
+                crate::color::Color::Yellow,
             );
         }
         if self.mode == GameMode::Induction {
@@ -29874,6 +30127,12 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between searchlight beam sweeps in Searchlight mode
+    pub const SEARCHLIGHT_PERIOD: u32 = 6;
+    /// How far the searchlight beam reaches in Searchlight mode
+    pub const SEARCHLIGHT_RANGE: u16 = 10;
+    /// Ticks the searchlight stays dazzled after eating food in Searchlight mode
+    pub const SEARCHLIGHT_DAZZLE_TICKS: u32 = 6;
     /// Ticks between scheduled wall closures in Hourglass mode
     pub const HOURGLASS_PERIOD: u32 = 12;
     /// Tick within each 250-tick cycle when the Hourglass walls fully re-expand
@@ -30346,7 +30605,8 @@ if self.mode == GameMode::Sludge {
             }
             if idx >= 1
             && (!self.move_entry_allows(p, dir_between(path[idx - 1], p))
-                || !self.lockgate_allows(p))
+                || !self.lockgate_allows(p)
+                || self.searchlight_blocked(p))
         {
                 return false;
             }
@@ -30987,7 +31247,10 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+            if !self.move_entry_allows(next_p, d)
+                || !self.lockgate_allows(next_p)
+                || self.searchlight_blocked(next_p)
+            {
                 continue;
             }
             if self.portcullis_blocks(next_p) {
@@ -31125,7 +31388,10 @@ if self.mode == GameMode::Sludge {
             let current_g = *g_score.get(&current).unwrap_or(&u16::MAX);
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d)
+                    || !self.lockgate_allows(next_p)
+                    || self.searchlight_blocked(next_p)
+                {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
@@ -31307,6 +31573,13 @@ if self.mode == GameMode::Sludge {
             // flood fill; the directional entry rule is enforced in A* and
             // path_is_safe, which know the travel direction.
             blocked.extend(self.oneway_signs.keys().copied());
+        }
+        if self.mode == GameMode::Searchlight {
+            // The tower and the active beam ray are blocked in the trap flood fill
+            if let Some(l) = self.searchlight {
+                blocked.insert(l);
+            }
+            blocked.extend(self.searchlight_beam_cells());
         }
         if self.mode == GameMode::Tether {
             // Conservatively treat every cell beyond the leash as blocked in
@@ -31564,6 +31837,7 @@ if self.mode == GameMode::Sludge {
                     && self.within_safe_zone(final_p, horizon)
                     && self.move_entry_allows(next_p, d)
                     && self.lockgate_allows(next_p)
+                    && !self.searchlight_blocked(next_p)
                     && !self.portcullis_blocks(next_p)
                     && !blocked.contains(&final_p)
                     && !visited.contains(&final_p)
@@ -31632,7 +31906,10 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+            if !self.move_entry_allows(next_p, d)
+                || !self.lockgate_allows(next_p)
+                || self.searchlight_blocked(next_p)
+            {
                 continue;
             }
             if self.portcullis_blocks(next_p) {
@@ -31663,6 +31940,7 @@ if self.mode == GameMode::Sludge {
                         if let Some(valid_p) = self.get_final_p(step_p)
                             && self.move_entry_allows(step_p, next_d)
                             && self.lockgate_allows(step_p)
+                            && !self.searchlight_blocked(step_p)
                             && !self.portcullis_blocks(step_p)
                             && (step_p == valid_p
                                 || (self.is_safe_final_p(step_p, next_steps, checking_player)
@@ -31700,7 +31978,10 @@ if self.mode == GameMode::Sludge {
                     continue;
                 }
                 let next_p = Self::calculate_next_head_dir(start, d);
-                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d)
+                    || !self.lockgate_allows(next_p)
+                    || self.searchlight_blocked(next_p)
+                {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {

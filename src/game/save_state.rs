@@ -204,6 +204,16 @@ pub struct SaveState {
     pub oneway_shuffles: u32,
     #[serde(default)]
     pub oneway_flips: u32,
+    #[serde(default)]
+    pub searchlight: Option<Point>,
+    #[serde(default = "default_gale_dir")]
+    pub searchlight_dir: Direction,
+    #[serde(default)]
+    pub searchlight_dazzle: u32,
+    #[serde(default)]
+    pub searchlight_sweeps: u32,
+    #[serde(default)]
+    pub searchlight_dazzles: u32,
     #[serde(default, with = "super::map_as_pairs")]
     pub lockgates: std::collections::HashMap<Point, bool>,
     #[serde(default, with = "super::map_as_pairs")]
