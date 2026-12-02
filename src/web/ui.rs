@@ -203,6 +203,64 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     }
 
 
+    // Draw portcullis gates (Portcullis mode): dark-goldenrod while open,
+    // yellow while telegraphing the closing, red once slammed shut
+    if game.mode == crate::game::GameMode::Portcullis {
+        let closed = game.portcullis_closed();
+        let warning = game.portcullis_warning();
+        ctx.set_fill_style_str(if closed {
+            "#FF0000"
+        } else if warning {
+            "#FFFF00"
+        } else {
+            "#B8860B"
+        });
+        for p in &game.portcullis_gates {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
+
+    // Draw the tether anchor and leash frontier (Tether mode)
+    if game.mode == crate::game::GameMode::Tether {
+        let a = game.tether_anchor;
+        if a.x < game.width && a.y < game.height && is_visible(f64::from(a.x), f64::from(a.y)) {
+            ctx.set_fill_style_str("#FFD700");
+            ctx.fill_rect(
+                f64::from(a.x) * cell_size,
+                f64::from(a.y) * cell_size,
+                cell_size,
+                cell_size,
+            );
+        }
+        ctx.set_fill_style_str("#555555");
+        for x in 0..game.width {
+            for y in 0..game.height {
+                let d = x.abs_diff(a.x).saturating_add(y.abs_diff(a.y));
+                if d == game.tether_length.saturating_add(1)
+                    && is_visible(f64::from(x), f64::from(y))
+                {
+                    ctx.fill_rect(
+                        f64::from(x) * cell_size,
+                        f64::from(y) * cell_size,
+                        cell_size,
+                        cell_size,
+                    );
+                }
+            }
+        }
+    }
+
     // Draw lock gates and pressure plates (Lockgate mode)
     if game.mode == crate::game::GameMode::Lockgate {
         for (p, open) in &game.lockgates {
@@ -296,6 +354,8 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 );
             }
         }
+    }
+
     // Draw the Lighthouse tower and its telegraph / beam ray (Lighthouse mode)
     if game.mode == crate::game::GameMode::Lighthouse {
         if let Some(t) = game.lighthouse_tower
@@ -415,6 +475,38 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the moat and bridges (Moat mode)
+    if game.mode == crate::game::GameMode::Moat {
+        ctx.set_fill_style_str("#0000FF");
+        for cell in &game.moat_cells {
+            if cell.x < game.width
+                && cell.y < game.height
+                && is_visible(f64::from(cell.x), f64::from(cell.y))
+            {
+                ctx.fill_rect(
+                    f64::from(cell.x) * cell_size,
+                    f64::from(cell.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#DAA520");
+        for cell in &game.moat_bridges {
+            if cell.x < game.width
+                && cell.y < game.height
+                && is_visible(f64::from(cell.x), f64::from(cell.y))
+            {
+                ctx.fill_rect(
+                    f64::from(cell.x) * cell_size,
+                    f64::from(cell.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw flux coils (Flux mode): magenta while attracting, cyan while repelling
     if game.mode == crate::game::GameMode::Flux {
         ctx.set_fill_style_str(if game.flux_attract {
@@ -430,9 +522,13 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(coil.x) * cell_size,
                     f64::from(coil.y) * cell_size,
-}
-}
-}
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw cracked floor and pits (Decay mode)
     if game.mode == crate::game::GameMode::Decay {
         ctx.set_fill_style_str("#8B4513"); // Brown cracks
@@ -584,6 +680,8 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 );
             }
         }
+    }
+
     // Draw the wind compass arrow in the top-right corner (Gale mode)
     if game.mode == crate::game::GameMode::Gale {
         let arrow = match game.gale_dir {
@@ -792,6 +890,13 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(t.x) * cell_size,
                     f64::from(t.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw magnet poles (Induction mode): north pole red, south pole cyan,
     // both white while the shield is up
     if game.mode == crate::game::GameMode::Induction {

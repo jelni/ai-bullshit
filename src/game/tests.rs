@@ -976,6 +976,28 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_tether_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Tether;
+        game.reset();
+        game.tether_anchor = Point { x: 15, y: 15 };
+        game.tether_length = 11;
+        game.tether_reels = 42;
+        game.tether_extends = 7;
+        let file_path = "savegame_test_tether.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Tether);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.tether_anchor, Point { x: 15, y: 15 });
+        assert_eq!(loaded.tether_length, 11);
+        assert_eq!(loaded.tether_reels, 42);
+        assert_eq!(loaded.tether_extends, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_lockgate_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Lockgate;
@@ -1039,6 +1061,31 @@ mod tests {
         assert_eq!(loaded.drawbridge_toggles, 3);
         assert_eq!(loaded.drawbridge_lifts, 2);
         assert_eq!(loaded.drawbridge_saves, 6);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
+    fn test_save_and_load_portcullis_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Portcullis;
+        game.reset();
+        game.portcullis_gates.clear();
+        game.portcullis_gates.insert(Point { x: 12, y: 9 });
+        game.portcullis_slams = 5;
+        game.portcullis_shuffles = 42;
+        game.portcullis_oils = 3;
+        game.portcullis_oil = 7;
+        let file_path = "savegame_test_portcullis.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Portcullis);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.portcullis_gates.contains(&Point { x: 12, y: 9 }));
+        assert_eq!(loaded.portcullis_slams, 5);
+        assert_eq!(loaded.portcullis_shuffles, 42);
+        assert_eq!(loaded.portcullis_oils, 3);
+        assert_eq!(loaded.portcullis_oil, 7);
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
@@ -1153,6 +1200,32 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
 
+    #[test]
+    fn test_save_and_load_moat_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Moat;
+        game.reset();
+        game.moat_cells.clear();
+        game.moat_cells.insert(Point { x: 5, y: 15 });
+        game.moat_cells.insert(Point { x: 25, y: 15 });
+        game.moat_bridges.clear();
+        game.moat_bridges.insert(Point { x: 15, y: 5 });
+        game.moat_swings = 42;
+        game.moat_oils = 7;
+        let file_path = "savegame_test_moat.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Moat);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.moat_cells.contains(&Point { x: 5, y: 15 }));
+        assert!(loaded.moat_cells.contains(&Point { x: 25, y: 15 }));
+        assert!(loaded.moat_bridges.contains(&Point { x: 15, y: 5 }));
+        assert_eq!(loaded.moat_swings, 42);
+        assert_eq!(loaded.moat_oils, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
     #[test]
     fn test_save_and_load_clockwork_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);

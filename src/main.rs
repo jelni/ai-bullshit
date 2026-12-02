@@ -959,10 +959,22 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
                 game.reset();
             },
             153 => {
-                game.mode = game::GameMode::Clockwork;
+                game.mode = game::GameMode::Moat;
                 game.reset();
             },
             154 => {
+                game.mode = game::GameMode::Tether;
+                game.reset();
+            },
+            155 => {
+                game.mode = game::GameMode::Portcullis;
+                game.reset();
+            },
+            156 => {
+                game.mode = game::GameMode::Clockwork;
+                game.reset();
+            },
+            157 => {
                 game.previous_state = Some(GameState::Menu);
                 game.state = GameState::ConfirmQuit;
             },
@@ -972,11 +984,11 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
             if game.menu_selection > 0 {
                 game.menu_selection -= 1;
             } else {
-                game.menu_selection = 154;
+                game.menu_selection = 157;
             }
         },
         KeyCode::Down | KeyCode::Char('s' | 'S') => {
-            if game.menu_selection < 154 {
+            if game.menu_selection < 157 {
                 game.menu_selection += 1;
             } else {
                 game.menu_selection = 139;

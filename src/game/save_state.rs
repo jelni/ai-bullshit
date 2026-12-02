@@ -254,6 +254,30 @@ pub struct SaveState {
     pub shock_braces: u32,
     #[serde(default)]
     pub shock_brace: u32,
+    pub moat_cells: HashSet<Point>,
+    #[serde(default)]
+    pub moat_bridges: HashSet<Point>,
+    #[serde(default)]
+    pub moat_swings: u32,
+    #[serde(default)]
+    pub moat_oils: u32,
+    pub portcullis_gates: HashSet<Point>,
+    #[serde(default)]
+    pub portcullis_slams: u32,
+    #[serde(default)]
+    pub portcullis_shuffles: u32,
+    #[serde(default)]
+    pub portcullis_oils: u32,
+    #[serde(default)]
+    pub portcullis_oil: u32,
+    #[serde(default)]
+    pub tether_anchor: Point,
+    #[serde(default)]
+    pub tether_length: u16,
+    #[serde(default)]
+    pub tether_reels: u32,
+    #[serde(default)]
+    pub tether_extends: u32,
     #[serde(default)]
     pub clockwork_pivot: Option<Point>,
     #[serde(default)]

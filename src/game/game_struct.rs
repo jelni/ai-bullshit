@@ -246,6 +246,10 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub tether_anchor: Point,
+    pub tether_length: u16,
+    pub tether_reels: u32,
+    pub tether_extends: u32,
     pub lockgates: std::collections::HashMap<Point, bool>,
     pub lockplates: std::collections::HashMap<Point, Point>,
     pub lock_reshuffles: u32,
@@ -287,6 +291,15 @@ pub struct Game {
     pub shock_relocs: u32,
     pub shock_braces: u32,
     pub shock_brace: u32,
+    pub moat_cells: HashSet<Point>,
+    pub moat_bridges: HashSet<Point>,
+    pub moat_swings: u32,
+    pub moat_oils: u32,
+    pub portcullis_gates: HashSet<Point>,
+    pub portcullis_slams: u32,
+    pub portcullis_shuffles: u32,
+    pub portcullis_oils: u32,
+    pub portcullis_oil: u32,
     pub clockwork_pivot: Option<Point>,
     pub clockwork_arms: Vec<Direction>,
     pub clockwork_blades: HashSet<Point>,
@@ -946,6 +959,10 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            tether_anchor: Point { x: 0, y: 0 },
+            tether_length: 0,
+            tether_reels: 0,
+            tether_extends: 0,
             lockgates: std::collections::HashMap::new(),
             lockplates: std::collections::HashMap::new(),
             lock_reshuffles: 0,
@@ -987,6 +1004,15 @@ impl Game {
             shock_relocs: 0,
             shock_braces: 0,
             shock_brace: 0,
+            moat_cells: HashSet::new(),
+            moat_bridges: HashSet::new(),
+            moat_swings: 0,
+            moat_oils: 0,
+            portcullis_gates: HashSet::new(),
+            portcullis_slams: 0,
+            portcullis_shuffles: 0,
+            portcullis_oils: 0,
+            portcullis_oil: 0,
             clockwork_pivot: None,
             clockwork_arms: Vec::new(),
             clockwork_blades: HashSet::new(),
@@ -1369,6 +1395,10 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            tether_anchor: self.tether_anchor,
+            tether_length: self.tether_length,
+            tether_reels: self.tether_reels,
+            tether_extends: self.tether_extends,
             lockgates: self.lockgates.clone(),
             lockplates: self.lockplates.clone(),
             lock_reshuffles: self.lock_reshuffles,
@@ -1410,6 +1440,15 @@ impl Game {
             shock_relocs: self.shock_relocs,
             shock_braces: self.shock_braces,
             shock_brace: self.shock_brace,
+            moat_cells: self.moat_cells.clone(),
+            moat_bridges: self.moat_bridges.clone(),
+            moat_swings: self.moat_swings,
+            moat_oils: self.moat_oils,
+            portcullis_gates: self.portcullis_gates.clone(),
+            portcullis_slams: self.portcullis_slams,
+            portcullis_shuffles: self.portcullis_shuffles,
+            portcullis_oils: self.portcullis_oils,
+            portcullis_oil: self.portcullis_oil,
             clockwork_pivot: self.clockwork_pivot,
             clockwork_arms: self.clockwork_arms.clone(),
             clockwork_blades: self.clockwork_blades.clone(),
@@ -1759,6 +1798,10 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.tether_anchor = state.tether_anchor;
+                self.tether_length = state.tether_length;
+                self.tether_reels = state.tether_reels;
+                self.tether_extends = state.tether_extends;
                 self.lockgates = state.lockgates;
                 self.lockplates = state.lockplates;
                 self.lock_reshuffles = state.lock_reshuffles;
@@ -1800,6 +1843,15 @@ impl Game {
                 self.shock_relocs = state.shock_relocs;
                 self.shock_braces = state.shock_braces;
                 self.shock_brace = state.shock_brace;
+                self.moat_cells = state.moat_cells;
+                self.moat_bridges = state.moat_bridges;
+                self.moat_swings = state.moat_swings;
+                self.moat_oils = state.moat_oils;
+                self.portcullis_gates = state.portcullis_gates;
+                self.portcullis_slams = state.portcullis_slams;
+                self.portcullis_shuffles = state.portcullis_shuffles;
+                self.portcullis_oils = state.portcullis_oils;
+                self.portcullis_oil = state.portcullis_oil;
                 self.clockwork_pivot = state.clockwork_pivot;
                 self.clockwork_arms = state.clockwork_arms;
                 self.clockwork_blades = state.clockwork_blades;
@@ -8406,6 +8458,13 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.tether_anchor = Point {
+            x: self.width / 2,
+            y: self.height / 2,
+        };
+        self.tether_length = self.tether_start_length();
+        self.tether_reels = 0;
+        self.tether_extends = 0;
         self.lockgates.clear();
         self.lockplates.clear();
         self.lock_reshuffles = 0;
@@ -8545,6 +8604,239 @@ impl Game {
     }
     fn drawbridge_plate_count(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 80).clamp(3, 6)
+    }
+    fn clockwork_reach(&self) -> usize {
+        (usize::from(self.width.min(self.height)) / 6).clamp(3, 8)
+    }
+    const fn clockwork_rotate(dir: Direction, clockwise: bool) -> Direction {
+        match (dir, clockwise) {
+            (Direction::Up, true) => Direction::Right,
+            (Direction::Right, true) => Direction::Down,
+            (Direction::Down, true) => Direction::Left,
+            (Direction::Left, true) => Direction::Up,
+            (Direction::Up, false) => Direction::Left,
+            (Direction::Left, false) => Direction::Down,
+            (Direction::Down, false) => Direction::Right,
+            (Direction::Right, false) => Direction::Up,
+        }
+    }
+    fn clockwork_ray(&self, from: Point, dir: Direction, len: usize) -> Vec<Point> {
+        let (dx, dy): (i32, i32) = match dir {
+            Direction::Up => (0, -1),
+            Direction::Down => (0, 1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        let mut cells = Vec::new();
+        let mut x = i32::from(from.x);
+        let mut y = i32::from(from.y);
+        for _ in 0..len {
+            x += dx;
+            y += dy;
+            if x < 0 || y < 0 || x >= i32::from(self.width) || y >= i32::from(self.height) {
+                break;
+            }
+            let p = Point {
+                x: u16::try_from(x).unwrap_or(from.x),
+                y: u16::try_from(y).unwrap_or(from.y),
+            };
+            // A permanent wall truncates the arm (blades are mirrored into
+            // `obstacles`, so a current blade cell does not count as a wall)
+            if self.obstacles.contains(&p) && !self.clockwork_blades.contains(&p) {
+                break;
+            }
+            cells.push(p);
+        }
+        cells
+    }
+    fn clockwork_compute_blades(&self, arms: &[Direction]) -> HashSet<Point> {
+        let mut blades = HashSet::new();
+        if let Some(pivot) = self.clockwork_pivot {
+            let len = self.clockwork_reach();
+            for arm in arms {
+                for p in self.clockwork_ray(pivot, *arm, len) {
+                    blades.insert(p);
+                }
+            }
+        }
+        blades
+    }
+    fn clockwork_cell_fair(&self, p: Point, next_heads: &[Point]) -> bool {
+        !(self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| p == pu.location)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.mines.contains(&p)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.xp_gems.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.tramp_pads.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.flux_coils.contains(&p)
+            || self.oneway_signs.contains_key(&p)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.clockwork_pivot == Some(p))
+    }
+    fn spawn_clockwork(&mut self) {
+        for p in std::mem::take(&mut self.clockwork_blades) {
+            self.obstacles.remove(&p);
+        }
+        if let Some(pivot) = self.clockwork_pivot.take() {
+            self.obstacles.remove(&pivot);
+        }
+        self.clockwork_rotations = 0;
+        self.clockwork_jams = 0;
+        self.clockwork_unwinds = 0;
+        self.clockwork_grease = 0;
+        self.clockwork_retract = 0;
+        // The snake spawns dead center in this mode, so the hub sits in a
+        // quarter cell of the board instead
+        let candidates = [
+            Point { x: self.width / 4, y: self.height / 4 },
+            Point { x: self.width / 4 * 3, y: self.height / 4 },
+            Point { x: self.width / 4, y: self.height / 4 * 3 },
+            Point { x: self.width / 4 * 3, y: self.height / 4 * 3 },
+        ];
+        let pivot = candidates
+            .iter()
+            .copied()
+            .find(|p| {
+                !self.snake.body_map.contains_key(p) && !self.obstacles.contains(p) && *p != self.food
+            })
+            .unwrap_or(candidates[0]);
+        self.clockwork_pivot = Some(pivot);
+        self.obstacles.insert(pivot);
+        self.clockwork_arms = vec![Direction::Up, Direction::Right, Direction::Down];
+        let next_heads = self.singularity_next_heads();
+        let blades: HashSet<Point> = self
+            .clockwork_compute_blades(&self.clockwork_arms)
+            .into_iter()
+            .filter(|p| self.clockwork_cell_fair(*p, &next_heads))
+            .collect();
+        for p in &blades {
+            self.obstacles.insert(*p);
+        }
+        self.clockwork_blades = blades;
+    }
+    fn manage_clockwork(&mut self) {
+        if self.mode != GameMode::Clockwork {
+            return;
+        }
+        // The skies stay clear in Clockwork mode so the gears are always visible
+        self.weather = Weather::Clear;
+        // Keep the obstacle mirror consistent: drop blades whose obstacle was
+        // removed elsewhere (e.g. crushed by a boulder)
+        self.clockwork_blades.retain(|p| self.obstacles.contains(p));
+        // The mainspring unwinds at tick 200 of every 250-tick cycle: all blades
+        // retract and the gears stay open until the cycle turns over
+        if self.tick_counter % 250 == Self::CLOCKWORK_UNWIND_TICK {
+            if !self.clockwork_blades.is_empty() {
+                for p in std::mem::take(&mut self.clockwork_blades) {
+                    self.obstacles.remove(&p);
+                }
+                self.clockwork_unwinds += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The mainspring unwinds!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            self.clockwork_retract = Self::CLOCKWORK_UNWIND_TICKS;
+            return;
+        }
+        if self.clockwork_retract > 0 {
+            self.clockwork_retract -= 1;
+            if self.clockwork_retract == 0 {
+                // Re-engage the gears if the arms can extend fairly
+                let next_heads = self.singularity_next_heads();
+                let blades = self.clockwork_compute_blades(&self.clockwork_arms);
+                if blades.iter().all(|p| self.clockwork_cell_fair(*p, &next_heads)) {
+                    for p in &blades {
+                        self.obstacles.insert(*p);
+                    }
+                    self.clockwork_blades = blades;
+                } else {
+                    self.clockwork_retract = Self::CLOCKWORK_PERIOD;
+                }
+            }
+            return;
+        }
+        // Greased gears hold still
+        if self.clockwork_grease > 0 {
+            self.clockwork_grease -= 1;
+            return;
+        }
+        if !self.tick_counter.is_multiple_of(Self::CLOCKWORK_PERIOD) {
+            return;
+        }
+        let clockwise = self.rng.gen_bool(0.5);
+        let next_heads = self.singularity_next_heads();
+        let mut turned = false;
+        for cw in [clockwise, !clockwise] {
+            let new_arms: Vec<Direction> = self
+                .clockwork_arms
+                .iter()
+                .map(|d| Self::clockwork_rotate(*d, cw))
+                .collect();
+            let new_blades = self.clockwork_compute_blades(&new_arms);
+            // Fairness: a rotation that would sweep a blade onto a snake, onto
+            // the cell any snake is about to enter, or onto any entity is
+            // rejected — try the other way round, and jam if both are blocked
+            if new_blades.iter().all(|p| self.clockwork_cell_fair(*p, &next_heads)) {
+                for p in std::mem::take(&mut self.clockwork_blades) {
+                    self.obstacles.remove(&p);
+                }
+                for p in &new_blades {
+                    self.obstacles.insert(*p);
+                }
+                self.clockwork_blades = new_blades;
+                self.clockwork_arms = new_arms;
+                self.clockwork_rotations += 1;
+                turned = true;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The gears turn!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+                break;
+            }
+        }
+        if !turned {
+            self.clockwork_jams += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The gears jam!".to_string(),
+                crate::color::Color::Red,
+            );
+        }
+    }
+    fn decay_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
     fn drawbridge_gate_count(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 50).clamp(6, 12)
@@ -9621,73 +9913,90 @@ impl Game {
             self.relocate_shock_epicenter();
         }
     }
-    fn clockwork_reach(&self) -> usize {
-        (usize::from(self.width.min(self.height)) / 6).clamp(3, 8)
+    fn moat_ring_radius(&self) -> u16 {
+        let cx = self.width / 2;
+        let cy = self.height / 2;
+        let r = (self.width.min(self.height) / 2)
+            .saturating_sub(Self::MOAT_RING_INSET)
+            .max(3);
+        r.min(cx.saturating_sub(1))
+            .min((self.width - 2).saturating_sub(cx))
+            .min(cy.saturating_sub(1))
+            .min((self.height - 2).saturating_sub(cy))
     }
-    const fn clockwork_rotate(dir: Direction, clockwise: bool) -> Direction {
-        match (dir, clockwise) {
-            (Direction::Up, true) => Direction::Right,
-            (Direction::Right, true) => Direction::Down,
-            (Direction::Down, true) => Direction::Left,
-            (Direction::Left, true) => Direction::Up,
-            (Direction::Up, false) => Direction::Left,
-            (Direction::Left, false) => Direction::Down,
-            (Direction::Down, false) => Direction::Right,
-            (Direction::Right, false) => Direction::Up,
+    fn moat_bridge_count(&self) -> usize {
+        (usize::from(8 * self.moat_ring_radius()) / 16).clamp(2, 6)
+    }
+    fn moat_on_ring(&self, p: Point) -> bool {
+        let cx = self.width / 2;
+        let cy = self.height / 2;
+        let r = self.moat_ring_radius();
+        p.x.abs_diff(cx).max(p.y.abs_diff(cy)) == r
+    }
+    // Next cell clockwise along the ring (screen coords: top edge runs right,
+    // right edge runs down, bottom edge runs left, left edge runs up)
+    fn moat_ring_next(&self, p: Point) -> Point {
+        let cx = self.width / 2;
+        let cy = self.height / 2;
+        let r = self.moat_ring_radius();
+        let on_top = p.y == cy.saturating_sub(r);
+        let on_bottom = p.y == cy.saturating_add(r);
+        let on_left = p.x == cx.saturating_sub(r);
+        let on_right = p.x == cx.saturating_add(r);
+        if on_top && !on_right {
+            Point {
+                x: p.x.saturating_add(1),
+                y: p.y,
+            }
+        } else if on_right && !on_bottom {
+            Point {
+                x: p.x,
+                y: p.y.saturating_add(1),
+            }
+        } else if on_bottom && !on_left {
+            Point {
+                x: p.x.saturating_sub(1),
+                y: p.y,
+            }
+        } else {
+            Point {
+                x: p.x,
+                y: p.y.saturating_sub(1),
+            }
         }
     }
-    fn clockwork_ray(&self, from: Point, dir: Direction, len: usize) -> Vec<Point> {
-        let (dx, dy): (i32, i32) = match dir {
-            Direction::Up => (0, -1),
-            Direction::Down => (0, 1),
-            Direction::Left => (-1, 0),
-            Direction::Right => (1, 0),
+    fn moat_ring_cells(&self) -> Vec<Point> {
+        let cx = self.width / 2;
+        let cy = self.height / 2;
+        let r = self.moat_ring_radius();
+        let mut cells = Vec::with_capacity(usize::from(8 * r));
+        let mut p = Point {
+            x: cx.saturating_sub(r),
+            y: cy.saturating_sub(r),
         };
-        let mut cells = Vec::new();
-        let mut x = i32::from(from.x);
-        let mut y = i32::from(from.y);
-        for _ in 0..len {
-            x += dx;
-            y += dy;
-            if x < 0 || y < 0 || x >= i32::from(self.width) || y >= i32::from(self.height) {
-                break;
-            }
-            let p = Point {
-                x: u16::try_from(x).unwrap_or(from.x),
-                y: u16::try_from(y).unwrap_or(from.y),
-            };
-            // A permanent wall truncates the arm (blades are mirrored into
-            // `obstacles`, so a current blade cell does not count as a wall)
-            if self.obstacles.contains(&p) && !self.clockwork_blades.contains(&p) {
-                break;
-            }
+        for _ in 0..(8 * r) {
             cells.push(p);
+            p = self.moat_ring_next(p);
         }
         cells
     }
-    fn clockwork_compute_blades(&self, arms: &[Direction]) -> HashSet<Point> {
-        let mut blades = HashSet::new();
-        if let Some(pivot) = self.clockwork_pivot {
-            let len = self.clockwork_reach();
-            for arm in arms {
-                for p in self.clockwork_ray(pivot, *arm, len) {
-                    blades.insert(p);
-                }
-            }
+    // Fairness for a moat cell: it must be a ring cell that is not already
+    // a bridge, may only override a moat-mirrored obstacle (never a real wall),
+    // and must never sit on a snake (body or the cell about to be entered), on
+    // any entity or hazard, on the food, or within `min_head_dist` of a head.
+    fn moat_cell_fair(&self, p: Point, next_heads: &[Point], min_head_dist: u16) -> bool {
+        if !self.moat_on_ring(p) || self.moat_bridges.contains(&p) {
+            return false;
         }
-        blades
-    }
-    fn clockwork_cell_fair(&self, p: Point, next_heads: &[Point]) -> bool {
-        !(self.snake.body_map.contains_key(&p)
-            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
-            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
-            || next_heads.contains(&p)
-            || p == self.food
+        if self.obstacles.contains(&p) && !self.moat_cells.contains(&p) {
+            return false;
+        }
+        if p == self.food
             || self.bonus_food.is_some_and(|(bp, _)| p == bp)
             || self.poison_food.is_some_and(|(pp, _)| p == pp)
             || self.power_up.as_ref().is_some_and(|pu| p == pu.location)
-            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
             || self.mines.contains(&p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
             || self.black_hole == Some(p)
             || self.tornado == Some(p)
             || self.goblin.as_ref().is_some_and(|g| g.position == p)
@@ -9698,11 +10007,12 @@ impl Game {
             || self.meteors.iter().any(|m| m.position == p)
             || self.rocks.iter().any(|r| r.position == p)
             || self.xp_gems.contains(&p)
-            || self.belt_tiles.contains_key(&p)
-            || self.tramp_pads.contains(&p)
-            || self.pinball_bumpers.contains(&p)
-            || self.flux_coils.contains(&p)
-            || self.oneway_signs.contains_key(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2
+                .as_ref()
+                .is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
             || self.fire_tiles.contains(&p)
             || self.acid_puddles.contains(&p)
             || self.puddle_tiles.contains(&p)
@@ -9710,149 +10020,401 @@ impl Game {
             || self.inferno_tiles.contains(&p)
             || self.blaze_tiles.contains_key(&p)
             || self.seismic_rubble.contains(&p)
-            || self.clockwork_pivot == Some(p))
-    }
-    fn spawn_clockwork(&mut self) {
-        for p in std::mem::take(&mut self.clockwork_blades) {
-            self.obstacles.remove(&p);
+            || self.belt_tiles.contains_key(&p)
+            || self.tramp_pads.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.flux_coils.contains(&p)
+            || self.oneway_signs.contains_key(&p)
+            || self.blight_tiles.contains(&p)
+        {
+            return false;
         }
-        if let Some(pivot) = self.clockwork_pivot.take() {
-            self.obstacles.remove(&pivot);
-        }
-        self.clockwork_rotations = 0;
-        self.clockwork_jams = 0;
-        self.clockwork_unwinds = 0;
-        self.clockwork_grease = 0;
-        self.clockwork_retract = 0;
-        // The snake spawns dead center in this mode, so the hub sits in a
-        // quarter cell of the board instead
-        let candidates = [
-            Point { x: self.width / 4, y: self.height / 4 },
-            Point { x: self.width / 4 * 3, y: self.height / 4 },
-            Point { x: self.width / 4, y: self.height / 4 * 3 },
-            Point { x: self.width / 4 * 3, y: self.height / 4 * 3 },
-        ];
-        let pivot = candidates
-            .iter()
-            .copied()
-            .find(|p| {
-                !self.snake.body_map.contains_key(p) && !self.obstacles.contains(p) && *p != self.food
-            })
-            .unwrap_or(candidates[0]);
-        self.clockwork_pivot = Some(pivot);
-        self.obstacles.insert(pivot);
-        self.clockwork_arms = vec![Direction::Up, Direction::Right, Direction::Down];
-        let next_heads = self.singularity_next_heads();
-        let blades: HashSet<Point> = self
-            .clockwork_compute_blades(&self.clockwork_arms)
-            .into_iter()
-            .filter(|p| self.clockwork_cell_fair(*p, &next_heads))
+        let heads: Vec<Point> = std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
             .collect();
-        for p in &blades {
-            self.obstacles.insert(*p);
-        }
-        self.clockwork_blades = blades;
+        heads.iter().all(|h| {
+            p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) >= min_head_dist
+        })
     }
-    fn manage_clockwork(&mut self) {
-        if self.mode != GameMode::Clockwork {
+    fn spawn_moat(&mut self) {
+        self.moat_cells.clear();
+        self.moat_bridges.clear();
+        self.moat_swings = 0;
+        self.moat_oils = 0;
+        let ring = self.moat_ring_cells();
+        let perimeter = ring.len();
+        if perimeter == 0 {
             return;
         }
-        // The skies stay clear in Clockwork mode so the gears are always visible
-        self.weather = Weather::Clear;
-        // Keep the obstacle mirror consistent: drop blades whose obstacle was
-        // removed elsewhere (e.g. crushed by a boulder)
-        self.clockwork_blades.retain(|p| self.obstacles.contains(p));
-        // The mainspring unwinds at tick 200 of every 250-tick cycle: all blades
-        // retract and the gears stay open until the cycle turns over
-        if self.tick_counter % 250 == Self::CLOCKWORK_UNWIND_TICK {
-            if !self.clockwork_blades.is_empty() {
-                for p in std::mem::take(&mut self.clockwork_blades) {
-                    self.obstacles.remove(&p);
+        let count = self.moat_bridge_count();
+        let next_heads = self.singularity_next_heads();
+        let spawn = Point {
+            x: self.width / 2,
+            y: self.height / 2,
+        };
+        for i in 0..count {
+            let start_idx = i * perimeter / count;
+            for k in 0..perimeter {
+                let p = ring[(start_idx + k) % perimeter];
+                // Fairness: a bridge never spawns within 5 cells of the spawn point
+                if p.x.abs_diff(spawn.x).saturating_add(p.y.abs_diff(spawn.y)) < 5 {
+                    continue;
                 }
-                self.clockwork_unwinds += 1;
+                if self.moat_cell_fair(p, &next_heads, 5) {
+                    self.moat_bridges.insert(p);
+                    break;
+                }
+            }
+        }
+        // If no fair bridge could be placed at all, the moat would seal the
+        // board forever; in that case skip the moat entirely
+        if self.moat_bridges.is_empty() {
+            return;
+        }
+        // Every remaining ring cell becomes lethal moat, mirrored into obstacles
+        for p in &ring {
+            if !self.moat_bridges.contains(p) {
+                self.moat_cells.insert(*p);
+                self.obstacles.insert(*p);
+            }
+        }
+        // The moat must never cover the food: relocate it if it spawned on the ring
+        if self.moat_on_ring(self.food) {
+            let ring_set: HashSet<Point> = ring.iter().copied().collect();
+            let avoid = |p: &Point| self.obstacles.contains(p) || ring_set.contains(p);
+            if let Some(nf) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.food = nf;
+            }
+        }
+    }
+    // Swings every bridge one cell clockwise along the ring; returns how many
+    // bridges actually moved. A bridge only moves onto a fair cell, so a swing
+    // can never crush a snake or land on an entity, hazard, or the food.
+    fn moat_advance(&mut self) -> u32 {
+        let next_heads = self.singularity_next_heads();
+        let bridges: Vec<Point> = self.moat_bridges.iter().copied().collect();
+        let mut moved = 0u32;
+        for b in bridges {
+            if !self.moat_bridges.contains(&b) {
+                continue;
+            }
+            let t = self.moat_ring_next(b);
+            if !self.moat_cell_fair(t, &next_heads, 4) {
+                continue;
+            }
+            self.moat_bridges.remove(&b);
+            self.moat_cells.insert(b);
+            self.obstacles.insert(b);
+            self.moat_bridges.insert(t);
+            if self.moat_cells.remove(&t) {
+                self.obstacles.remove(&t);
+            }
+            moved += 1;
+        }
+        moved
+    }
+    fn manage_moat(&mut self) {
+        if self.mode != GameMode::Moat {
+            return;
+        }
+        // The skies stay clear in Moat mode so the moat is always visible
+        self.weather = Weather::Clear;
+        // Re-mirror the moat: the ring is permanent even if something else
+        // cleared obstacle cells (e.g. a bomb blast)
+        let moat: Vec<Point> = self.moat_cells.iter().copied().collect();
+        for p in moat {
+            self.obstacles.insert(p);
+        }
+        // Scheduled swing: every MOAT_PERIOD-th tick each bridge advances
+        // one cell clockwise along the ring
+        if self.tick_counter.is_multiple_of(Self::MOAT_PERIOD)
+            && !self.moat_bridges.is_empty()
+        {
+            let moved = self.moat_advance();
+            if moved > 0 {
+                self.moat_swings += 1;
                 let head = self.snake.head();
                 self.spawn_floating_text(
                     f32::from(head.x),
                     f32::from(head.y),
-                    "The mainspring unwinds!".to_string(),
+                    format!("The bridges swing! ({moved})"),
+                    crate::color::Color::Blue,
+                );
+            }
+        }
+    }
+    fn tether_start_length(&self) -> u16 {
+        (self.width.min(self.height) / 3).clamp(6, 16)
+    }
+    fn tether_max_length(&self) -> u16 {
+        (self.width.min(self.height) / 2).max(self.tether_start_length())
+    }
+    const fn point_manhattan(a: Point, b: Point) -> u16 {
+        a.x.abs_diff(b.x).saturating_add(a.y.abs_diff(b.y))
+    }
+    // Manhattan distance from the tether anchor (the spawn point)
+    const fn tether_distance(&self, p: Point) -> u16 {
+        Self::point_manhattan(self.tether_anchor, p)
+    }
+    // A cell beyond the leash may never be ENTERED: entering it is a wall hit.
+    // Cells within the leash (including the anchor itself) are always free.
+    fn tether_allows(&self, to: Point) -> bool {
+        if self.mode != GameMode::Tether {
+            return true;
+        }
+        self.tether_distance(to) <= self.tether_length
+    }
+    // Combined entry rule for every movement/pathfinding site: one-way signs
+    // (One-Way Alley) plus the leash frontier (Tether).
+    fn move_entry_allows(&self, to: Point, dir: Direction) -> bool {
+        self.oneway_allows(to, dir) && self.tether_allows(to)
+    }
+    fn manage_tether(&mut self) {
+        if self.mode != GameMode::Tether {
+            return;
+        }
+        // The skies stay clear in Tether mode so the leash frontier stays visible
+        self.weather = Weather::Clear;
+        // Scheduled reel-in: every TETHER_PERIOD-th tick the leash shortens by
+        // one cell. Fairness: the leash never reels in past the farthest snake
+        // segment (and never below TETHER_MIN), so a reel-in can never strand
+        // or kill anyone.
+        if self.tick_counter.is_multiple_of(Self::TETHER_PERIOD) {
+            let needed = self
+                .snake
+                .body
+                .iter()
+                .chain(
+                    self.player2
+                        .as_ref()
+                        .into_iter()
+                        .flat_map(|p2| p2.body.iter()),
+                )
+                .chain(self.bots.iter().flat_map(|b| b.body.iter()))
+                .map(|p| self.tether_distance(*p))
+                .max()
+                .unwrap_or(0);
+            if self.tether_length > Self::TETHER_MIN && self.tether_length > needed {
+                self.tether_length -= 1;
+                self.tether_reels += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The leash reels in! ({})", self.tether_length),
                     crate::color::Color::Yellow,
                 );
             }
-            self.clockwork_retract = Self::CLOCKWORK_UNWIND_TICKS;
-            return;
         }
-        if self.clockwork_retract > 0 {
-            self.clockwork_retract -= 1;
-            if self.clockwork_retract == 0 {
-                // Re-engage the gears if the arms can extend fairly
-                let next_heads = self.singularity_next_heads();
-                let blades = self.clockwork_compute_blades(&self.clockwork_arms);
-                if blades.iter().all(|p| self.clockwork_cell_fair(*p, &next_heads)) {
-                    for p in &blades {
-                        self.obstacles.insert(*p);
-                    }
-                    self.clockwork_blades = blades;
-                } else {
-                    self.clockwork_retract = Self::CLOCKWORK_PERIOD;
-                }
+    }
+    fn portcullis_gate_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 60).clamp(4, 8)
+    }
+    // The portcullises slam shut on a fixed cycle: open for the first
+    // PORTCULLIS_CLOSE_TICK ticks of every PORTCULLIS_PERIOD, telegraphed during
+    // the warning window, then closed for the rest of the cycle. Freshly oiled
+    // gates (after eating food) never slam while the oil lasts.
+    pub(crate) fn portcullis_closed(&self) -> bool {
+        if self.mode != GameMode::Portcullis {
+            return false;
+        }
+        self.portcullis_oil == 0
+            && self.tick_counter % Self::PORTCULLIS_PERIOD >= Self::PORTCULLIS_CLOSE_TICK
+    }
+    pub(crate) fn portcullis_warning(&self) -> bool {
+        if self.mode != GameMode::Portcullis {
+            return false;
+        }
+        self.portcullis_oil == 0
+            && self.tick_counter % Self::PORTCULLIS_PERIOD >= Self::PORTCULLIS_WARN_TICK
+            && self.tick_counter % Self::PORTCULLIS_PERIOD < Self::PORTCULLIS_CLOSE_TICK
+    }
+    // A closed portcullis may not be ENTERED (that is a wall hit); an open
+    // portcullis is an ordinary walkable cell in any direction.
+    fn portcullis_allows(&self, to: Point) -> bool {
+        if self.mode != GameMode::Portcullis {
+            return true;
+        }
+        !self.portcullis_gates.contains(&to) || !self.portcullis_closed()
+    }
+    // A slammed portcullis crushes any snake still standing on its cell.
+    fn portcullis_crushes(&self, at: Point) -> bool {
+        if self.mode != GameMode::Portcullis {
+            return false;
+        }
+        self.portcullis_gates.contains(&at) && self.portcullis_closed()
+    }
+    // Conservative autopilot check: the bot never plans onto a gate cell at
+    // all, so a slamming portcullis can never catch the bot on or behind one.
+    fn portcullis_blocks(&self, to: Point) -> bool {
+        self.mode == GameMode::Portcullis && self.portcullis_gates.contains(&to)
+    }
+    fn spawn_portcullis_gates(&mut self) {
+        self.portcullis_gates.clear();
+        self.portcullis_slams = 0;
+        self.portcullis_shuffles = 0;
+        self.portcullis_oils = 0;
+        self.portcullis_oil = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        for _ in 0..self.portcullis_gate_count() {
+            // Fairness: a gate never spawns on a snake, on an entity or hazard,
+            // on another gate, or within 5 cells of the spawn point.
+            let avoid_gate = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.belt_tiles.contains_key(p)
+                    || self.tramp_pads.contains(p)
+                    || self.pinball_bumpers.contains(p)
+                    || self.flux_coils.contains(p)
+                    || self.oneway_signs.contains_key(p)
+                    || self.portcullis_gates.contains(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_gate,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.portcullis_gates.insert(p);
             }
+        }
+    }
+    fn manage_portcullis(&mut self) {
+        if self.mode != GameMode::Portcullis {
             return;
         }
-        // Greased gears hold still
-        if self.clockwork_grease > 0 {
-            self.clockwork_grease -= 1;
-            return;
+        // The skies stay clear in Portcullis mode so the gates are always visible
+        self.weather = Weather::Clear;
+        if self.portcullis_oil > 0 {
+            self.portcullis_oil -= 1;
         }
-        if !self.tick_counter.is_multiple_of(Self::CLOCKWORK_PERIOD) {
-            return;
-        }
-        let clockwise = self.rng.gen_bool(0.5);
-        let next_heads = self.singularity_next_heads();
-        let mut turned = false;
-        for cw in [clockwise, !clockwise] {
-            let new_arms: Vec<Direction> = self
-                .clockwork_arms
-                .iter()
-                .map(|d| Self::clockwork_rotate(*d, cw))
-                .collect();
-            let new_blades = self.clockwork_compute_blades(&new_arms);
-            // Fairness: a rotation that would sweep a blade onto a snake, onto
-            // the cell any snake is about to enter, or onto any entity is
-            // rejected — try the other way round, and jam if both are blocked
-            if new_blades.iter().all(|p| self.clockwork_cell_fair(*p, &next_heads)) {
-                for p in std::mem::take(&mut self.clockwork_blades) {
-                    self.obstacles.remove(&p);
-                }
-                for p in &new_blades {
-                    self.obstacles.insert(*p);
-                }
-                self.clockwork_blades = new_blades;
-                self.clockwork_arms = new_arms;
-                self.clockwork_rotations += 1;
-                turned = true;
-                let head = self.snake.head();
-                self.spawn_floating_text(
-                    f32::from(head.x),
-                    f32::from(head.y),
-                    "The gears turn!".to_string(),
-                    crate::color::Color::DarkYellow,
-                );
-                break;
-            }
-        }
-        if !turned {
-            self.clockwork_jams += 1;
+        // Gates under fresh obstacles are scrapped
+        self.portcullis_gates.retain(|p| !self.obstacles.contains(p));
+        let phase = self.tick_counter % Self::PORTCULLIS_PERIOD;
+        // Telegraph the slam for the whole warning window of every cycle
+        if phase == Self::PORTCULLIS_WARN_TICK && self.portcullis_oil == 0 {
             let head = self.snake.head();
             self.spawn_floating_text(
                 f32::from(head.x),
                 f32::from(head.y),
-                "The gears jam!".to_string(),
+                "The portcullises are closing!".to_string(),
+                crate::color::Color::DarkYellow,
+            );
+        }
+        // The slam itself: from here on a gate cell is lethal to enter and
+        // crushes any snake still standing on it
+        if phase == Self::PORTCULLIS_CLOSE_TICK && self.portcullis_oil == 0 {
+            self.portcullis_slams += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The portcullises slam shut!".to_string(),
                 crate::color::Color::Red,
             );
         }
-    }
-    fn decay_cap(&self) -> usize {
-        (usize::from(self.width) * usize::from(self.height) / 20).max(6)
+        // Scheduled shuffle: at the start of every cycle (while the gates are
+        // open) the whole layout rearranges and every gate relocates to a fresh
+        // fair cell. Fairness: a relocated gate never lands on a snake, on the
+        // cell any snake is about to enter, on any entity or hazard, or within
+        // 4 cells of any snake head.
+        if self.tick_counter.is_multiple_of(Self::PORTCULLIS_PERIOD) {
+            let count = self.portcullis_gate_count();
+            let next_heads = self.singularity_next_heads();
+            let heads: Vec<Point> = std::iter::once(self.snake.head())
+                .chain(self.player2.as_ref().map(Snake::head))
+                .chain(self.bots.iter().map(Snake::head))
+                .collect();
+            let old_gates = std::mem::take(&mut self.portcullis_gates);
+            let avoid_gate = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || old_gates.contains(p)
+                    || self.fire_tiles.contains(p)
+                    || self.acid_puddles.contains(p)
+                    || self.puddle_tiles.contains(p)
+                    || self.lava_tiles.contains(p)
+                    || self.inferno_tiles.contains(p)
+                    || self.blaze_tiles.contains_key(p)
+                    || self.seismic_rubble.contains(p)
+                    || heads
+                        .iter()
+                        .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < 4)
+            };
+            let mut placed = 0usize;
+            for _ in 0..count {
+                if let Some(p) = Self::get_random_empty_point(
+                    self.width,
+                    self.height,
+                    &self.snake,
+                    avoid_gate,
+                    &mut self.rng,
+                    self.safe_zone_margin,
+                ) {
+                    self.portcullis_gates.insert(p);
+                    placed += 1;
+                }
+            }
+            if placed > 0 {
+                self.portcullis_shuffles += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The portcullises shift! ({placed})"),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+        }
     }
     fn decay_seed_count(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 100).clamp(2, 6)
@@ -15789,6 +16351,9 @@ impl Game {
             | GameMode::Resonance
             | GameMode::Drawbridge | GameMode::Lighthouse
             | GameMode::Shockwave
+            | GameMode::Moat
+            | GameMode::Tether
+            | GameMode::Portcullis
             | GameMode::Clockwork => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -15944,6 +16509,9 @@ impl Game {
             || self.mode == GameMode::Drawbridge
             || self.mode == GameMode::Lighthouse
             || self.mode == GameMode::Shockwave
+            || self.mode == GameMode::Moat
+            || self.mode == GameMode::Tether
+            || self.mode == GameMode::Portcullis
             || self.mode == GameMode::Clockwork
             {
                 p.x == start_x && p.y == start_y - 1
@@ -16066,6 +16634,9 @@ impl Game {
         || self.mode == GameMode::Drawbridge
         || self.mode == GameMode::Lighthouse
         || self.mode == GameMode::Shockwave
+        || self.mode == GameMode::Moat
+        || self.mode == GameMode::Tether
+        || self.mode == GameMode::Portcullis
         || self.mode == GameMode::Clockwork
         {
             &self.snake
@@ -16217,6 +16788,13 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.tether_anchor = Point {
+            x: self.width / 2,
+            y: self.height / 2,
+        };
+        self.tether_length = self.tether_start_length();
+        self.tether_reels = 0;
+        self.tether_extends = 0;
         self.lockgates.clear();
         self.lockplates.clear();
         self.lock_reshuffles = 0;
@@ -16243,6 +16821,15 @@ impl Game {
         self.shock_relocs = 0;
         self.shock_braces = 0;
         self.shock_brace = 0;
+        self.moat_cells.clear();
+        self.moat_bridges.clear();
+        self.moat_swings = 0;
+        self.moat_oils = 0;
+        self.portcullis_gates.clear();
+        self.portcullis_slams = 0;
+        self.portcullis_shuffles = 0;
+        self.portcullis_oils = 0;
+        self.portcullis_oil = 0;
         for p in std::mem::take(&mut self.clockwork_blades) {
             self.obstacles.remove(&p);
         }
@@ -16821,10 +17408,14 @@ impl Game {
             }
             self.obstacles = obstacles;
         }
+        let tether_anchor = self.tether_anchor;
+        let tether_length = self.tether_length;
+        let tether_mode = self.mode == GameMode::Tether;
         let avoid_food = |p: &Point| {
             self.obstacles.contains(p)
                 || self.snake.body_map.contains_key(p)
                 || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || (tether_mode && Self::point_manhattan(tether_anchor, *p) > tether_length)
         };
         self.food = Self::get_random_empty_point(
             self.width,
@@ -17052,6 +17643,12 @@ impl Game {
         }
         if self.mode == GameMode::Shockwave {
             self.spawn_shockwave_epicenter();
+        }
+        if self.mode == GameMode::Moat {
+            self.spawn_moat();
+        }
+        if self.mode == GameMode::Portcullis {
+            self.spawn_portcullis_gates();
         }
         if self.mode == GameMode::Clockwork {
             self.spawn_clockwork();
@@ -17328,6 +17925,10 @@ impl Game {
             // The skies stay clear in One-Way Alley so the signs are always visible
             self.weather = Weather::Clear;
         }
+        if self.mode == GameMode::Tether {
+            // The skies stay clear in Tether mode so the leash frontier is visible
+            self.weather = Weather::Clear;
+        }
         if self.mode == GameMode::Lockgate {
             // The skies stay clear in Lockgate so the gates are always visible
             self.weather = Weather::Clear;
@@ -17350,6 +17951,14 @@ impl Game {
         }
         if self.mode == GameMode::Shockwave {
             // The skies stay clear in Shockwave mode so the rings are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Moat {
+            // The skies stay clear in Moat mode so the moat is always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Portcullis {
+            // The skies stay clear in Portcullis mode so the gates are always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Clockwork {
@@ -17840,6 +18449,9 @@ impl Game {
             | GameMode::Resonance
             | GameMode::Drawbridge | GameMode::Lighthouse
             | GameMode::Shockwave
+            | GameMode::Moat
+            | GameMode::Tether
+            | GameMode::Portcullis
             | GameMode::Clockwork => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -18408,8 +19020,10 @@ impl Game {
                 || next_head1.x >= self.width - 1 - margin
                 || next_head1.y <= margin
                 || next_head1.y >= self.height - 1 - margin
-                || !self.oneway_allows(next_head1, self.snake.direction)
+                || !self.move_entry_allows(next_head1, self.snake.direction)
                 || !self.lockgate_allows(next_head1)
+                || !self.portcullis_allows(next_head1)
+                || self.portcullis_crushes(self.snake.head())
             {
                 hit_wall1 = true;
             }
@@ -18439,11 +19053,16 @@ impl Game {
                     || next_head2.x >= self.width - 1 - margin
                     || next_head2.y <= margin
                     || next_head2.y >= self.height - 1 - margin
-                    || !self.oneway_allows(
+                    || !self.move_entry_allows(
                         next_head2,
                         self.player2.as_ref().map_or(Direction::Up, |p| p.direction),
                     )
                     || !self.lockgate_allows(next_head2)
+                    || !self.portcullis_allows(next_head2)
+                    || self
+                        .player2
+                        .as_ref()
+                        .is_some_and(|p2| self.portcullis_crushes(p2.head()))
                 {
                     hit_wall2 = true;
                 }
@@ -18561,6 +19180,10 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.tether_anchor = state.tether_anchor;
+            self.tether_length = state.tether_length;
+            self.tether_reels = state.tether_reels;
+            self.tether_extends = state.tether_extends;
                 self.lockgates = state.lockgates;
                 self.lockplates = state.lockplates;
                 self.lock_reshuffles = state.lock_reshuffles;
@@ -18602,6 +19225,15 @@ impl Game {
             self.shock_relocs = state.shock_relocs;
             self.shock_braces = state.shock_braces;
             self.shock_brace = state.shock_brace;
+            self.moat_cells = state.moat_cells;
+            self.moat_bridges = state.moat_bridges;
+            self.moat_swings = state.moat_swings;
+            self.moat_oils = state.moat_oils;
+            self.portcullis_gates = state.portcullis_gates;
+            self.portcullis_slams = state.portcullis_slams;
+            self.portcullis_shuffles = state.portcullis_shuffles;
+            self.portcullis_oils = state.portcullis_oils;
+            self.portcullis_oil = state.portcullis_oil;
             self.clockwork_pivot = state.clockwork_pivot;
             self.clockwork_arms = state.clockwork_arms;
             self.clockwork_blades = state.clockwork_blades;
@@ -18924,6 +19556,10 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            tether_anchor: self.tether_anchor,
+            tether_length: self.tether_length,
+            tether_reels: self.tether_reels,
+            tether_extends: self.tether_extends,
             lockgates: self.lockgates.clone(),
             lockplates: self.lockplates.clone(),
             lock_reshuffles: self.lock_reshuffles,
@@ -18965,6 +19601,15 @@ impl Game {
             shock_relocs: self.shock_relocs,
             shock_braces: self.shock_braces,
             shock_brace: self.shock_brace,
+            moat_cells: self.moat_cells.clone(),
+            moat_bridges: self.moat_bridges.clone(),
+            moat_swings: self.moat_swings,
+            moat_oils: self.moat_oils,
+            portcullis_gates: self.portcullis_gates.clone(),
+            portcullis_slams: self.portcullis_slams,
+            portcullis_shuffles: self.portcullis_shuffles,
+            portcullis_oils: self.portcullis_oils,
+            portcullis_oil: self.portcullis_oil,
             clockwork_pivot: self.clockwork_pivot,
             clockwork_arms: self.clockwork_arms.clone(),
             clockwork_blades: self.clockwork_blades.clone(),
@@ -20063,7 +20708,10 @@ impl Game {
             let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                    continue;
+                }
+                if self.portcullis_blocks(next_p) {
                     continue;
                 }
 
@@ -21976,6 +22624,9 @@ impl Game {
             && self.mode != GameMode::Drawbridge
             && self.mode != GameMode::Lighthouse
             && self.mode != GameMode::Shockwave
+            && self.mode != GameMode::Moat
+            && self.mode != GameMode::Tether
+            && self.mode != GameMode::Portcullis
             && self.mode != GameMode::Clockwork
         {
             self.weather = match self.rng.gen_range(0..8) {
@@ -22973,11 +23624,14 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_tether();
         self.manage_lockgates();
         self.manage_drawbridge();
         self.manage_revolve();
         self.manage_resonance();
         self.manage_shockwave();
+        self.manage_moat();
+        self.manage_portcullis();
         self.manage_clockwork();
         self.manage_gale();
         self.manage_faultline();
@@ -23080,8 +23734,10 @@ impl Game {
                     || next_head.x >= self.width - 1 - margin
                     || next_head.y <= margin
                     || next_head.y >= self.height - 1 - margin
-                    || !self.oneway_allows(next_head, self.bots[i].direction)
+                    || !self.move_entry_allows(next_head, self.bots[i].direction)
                     || !self.lockgate_allows(next_head)
+                    || !self.portcullis_allows(next_head)
+                    || self.portcullis_crushes(self.bots[i].head())
                 {
                     hit_wall = true;
                 }
@@ -24509,6 +25165,9 @@ impl Game {
             || self.mode == GameMode::Drawbridge
             || self.mode == GameMode::Lighthouse
             || self.mode == GameMode::Shockwave
+            || self.mode == GameMode::Moat
+            || self.mode == GameMode::Tether
+            || self.mode == GameMode::Portcullis
             || self.mode == GameMode::Clockwork
             {
                 self.handle_death("You Died!");
@@ -26090,6 +26749,17 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::Tether && self.tether_length < self.tether_max_length() {
+            // Eating food extends the leash by one cell
+            self.tether_length += 1;
+            self.tether_extends += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                format!("Food extends the leash! ({})", self.tether_length),
+                crate::color::Color::Green,
+            );
+        }
         if self.mode == GameMode::OneWay && !self.oneway_signs.is_empty() {
             // Eating food spins one random sign 90 degrees clockwise
             let keys: Vec<Point> = self.oneway_signs.keys().copied().collect();
@@ -26122,6 +26792,18 @@ if self.mode == GameMode::Steamroller {
             );
         }
 
+        if self.mode == GameMode::Portcullis {
+            // Eating food oils the gates: they stay open for a while and the
+            // next slam is delayed
+            self.portcullis_oil = Self::PORTCULLIS_OIL_TICKS;
+            self.portcullis_oils += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Oiled the gates!".to_string(),
+                crate::color::Color::DarkYellow,
+            );
+        }
         if self.mode == GameMode::Revolve {
             // Eating food spins the whole obstacle field 90 degrees clockwise
             let kept = self.revolve_obstacles();
@@ -26160,6 +26842,19 @@ if self.mode == GameMode::Steamroller {
                 "Braced!".to_string(),
                 crate::color::Color::DarkYellow,
             );
+        }
+        if self.mode == GameMode::Moat && !self.moat_bridges.is_empty() {
+            // Eating food greases the hinges: every bridge swings one extra step
+            let moved = self.moat_advance();
+            if moved > 0 {
+                self.moat_oils += 1;
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    format!("Greased the bridges! ({moved})"),
+                    crate::color::Color::DarkYellow,
+                );
+            }
         }
         if self.mode == GameMode::Clockwork {
             // Eating food greases the gears: the arms hold still for a while
@@ -26745,6 +27440,12 @@ if self.mode == GameMode::Sludge {
             let body_map = self.snake.body_map.clone();
             self.obstacles.retain(|p| !body_map.contains_key(p));
         }
+        let tether_anchor = self.tether_anchor;
+        let tether_length = self.tether_length;
+        let tether_mode = self.mode == GameMode::Tether;
+        let tether_blocked = |p: &Point| {
+            tether_mode && Self::point_manhattan(tether_anchor, *p) > tether_length
+        };
         let avoid = |p: &Point| {
             self.obstacles.contains(p)
                 || *p == final_head
@@ -26755,6 +27456,9 @@ if self.mode == GameMode::Sludge {
                 || self.lockplates.contains_key(p)
                 || self.drawbridge_plates.contains(p)
                 || self.drawbridge_gates.contains(p)
+                || self.moat_bridges.contains(p)
+                || tether_blocked(p)
+                || self.portcullis_gates.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -29271,6 +29975,10 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between leash reel-ins in Tether mode
+    pub const TETHER_PERIOD: u32 = 20;
+    /// Shortest the leash may ever reel in to in Tether mode
+    pub const TETHER_MIN: u16 = 4;
     /// Ticks between whole-layout gate reshuffles in Lockgate mode
     pub const LOCKGATE_PERIOD: u32 = 24;
     /// Tick of the 250-tick cycle at which every lock gate slams shut in Lockgate mode
@@ -29279,6 +29987,14 @@ if self.mode == GameMode::Sludge {
     pub const DRAWBRIDGE_PERIOD: u32 = 24;
     /// Ticks the drawbridge stays lifted open after food is eaten in Drawbridge mode
     pub const DRAWBRIDGE_LIFT_TICKS: u32 = 12;
+    /// Length of one open/close cycle of the portcullises in Portcullis mode
+    pub const PORTCULLIS_PERIOD: u32 = 24;
+    /// Tick within the cycle at which the portcullises slam shut
+    pub const PORTCULLIS_CLOSE_TICK: u32 = 18;
+    /// Tick within the cycle at which the closing is first telegraphed
+    pub const PORTCULLIS_WARN_TICK: u32 = 12;
+    /// Ticks the gates stay oiled (never slam) after eating food in Portcullis mode
+    pub const PORTCULLIS_OIL_TICKS: u32 = 12;
     /// Ticks between whole-board obstacle revolves in Revolve mode
     pub const REVOLVE_PERIOD: u32 = 30;
     /// Chebyshev radius of a Resonance shockwave ring
@@ -29299,6 +30015,10 @@ if self.mode == GameMode::Sludge {
     pub const SHOCK_MAX_WAVES: usize = 5;
     /// Ticks of shove immunity granted by eating food in Shockwave mode
     pub const SHOCK_BRACE_TICKS: u32 = 12;
+    /// Ticks between moat swings in Moat mode
+    pub const MOAT_PERIOD: u32 = 24;
+    /// How far inside the board edge the moat ring sits in Moat mode
+    pub const MOAT_RING_INSET: u16 = 5;
     /// Ticks between gear rotations in Clockwork mode
     pub const CLOCKWORK_PERIOD: u32 = 6;
     /// Tick of the 250-tick cycle at which the mainspring unwinds in Clockwork mode
@@ -29730,9 +30450,12 @@ if self.mode == GameMode::Sludge {
                 }
             }
             if idx >= 1
-            && (!self.oneway_allows(p, dir_between(path[idx - 1], p))
+            && (!self.move_entry_allows(p, dir_between(path[idx - 1], p))
                 || !self.lockgate_allows(p))
         {
+                return false;
+            }
+            if self.portcullis_blocks(p) {
                 return false;
             }
             let is_final = idx + 1 == path.len();
@@ -30369,7 +31092,10 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+            if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                continue;
+            }
+            if self.portcullis_blocks(next_p) {
                 continue;
             }
             if let Some(final_p) = self.get_final_p(next_p)
@@ -30504,7 +31230,10 @@ if self.mode == GameMode::Sludge {
             let current_g = *g_score.get(&current).unwrap_or(&u16::MAX);
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                    continue;
+                }
+                if self.portcullis_blocks(next_p) {
                     continue;
                 }
                 let dir_at_current = came_from.get(&current).map_or_else(
@@ -30684,6 +31413,19 @@ if self.mode == GameMode::Sludge {
             // path_is_safe, which know the travel direction.
             blocked.extend(self.oneway_signs.keys().copied());
         }
+        if self.mode == GameMode::Tether {
+            // Conservatively treat every cell beyond the leash as blocked in
+            // the trap flood fill; the frontier is enforced in A* and
+            // path_is_safe via move_entry_allows.
+            for x in 0..self.width {
+                for y in 0..self.height {
+                    let p = Point { x, y };
+                    if !self.tether_allows(p) {
+                        blocked.insert(p);
+                    }
+                }
+            }
+        }
         if self.mode == GameMode::Lockgate {
             // Closed gates block entry like walls in the trap flood fill
             blocked.extend(
@@ -30692,6 +31434,11 @@ if self.mode == GameMode::Sludge {
                     .filter(|(_, open)| !**open)
                     .map(|(p, _)| *p),
             );
+        }
+        if self.mode == GameMode::Portcullis {
+            // Conservatively treat every gate as blocked in the trap flood
+            // fill; the bot never plans onto a gate cell at all.
+            blocked.extend(self.portcullis_gates.iter().copied());
         }
         if self.mode == GameMode::Resonance {
             // Telegraphed and blasting ring cells are blocked in the trap flood fill
@@ -30920,8 +31667,9 @@ if self.mode == GameMode::Sludge {
                 let next_p = Self::calculate_next_head_dir(curr, d);
                 if let Some(final_p) = self.get_final_p(next_p)
                     && self.within_safe_zone(final_p, horizon)
-                    && self.oneway_allows(next_p, d)
+                    && self.move_entry_allows(next_p, d)
                     && self.lockgate_allows(next_p)
+                    && !self.portcullis_blocks(next_p)
                     && !blocked.contains(&final_p)
                     && !visited.contains(&final_p)
                 {
@@ -30989,7 +31737,10 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+            if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                continue;
+            }
+            if self.portcullis_blocks(next_p) {
                 continue;
             }
             if let Some(final_p) = self.get_final_p(next_p)
@@ -31015,8 +31766,9 @@ if self.mode == GameMode::Sludge {
                         let step_p = Self::calculate_next_head_dir(curr, next_d);
                         let next_steps = steps.saturating_add(1);
                         if let Some(valid_p) = self.get_final_p(step_p)
-                            && self.oneway_allows(step_p, next_d)
+                            && self.move_entry_allows(step_p, next_d)
                             && self.lockgate_allows(step_p)
+                            && !self.portcullis_blocks(step_p)
                             && (step_p == valid_p
                                 || (self.is_safe_final_p(step_p, next_steps, checking_player)
                                     && !self.obstacles.contains(&step_p)))
@@ -31053,7 +31805,10 @@ if self.mode == GameMode::Sludge {
                     continue;
                 }
                 let next_p = Self::calculate_next_head_dir(start, d);
-                if !self.oneway_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                    continue;
+                }
+                if self.portcullis_blocks(next_p) {
                     continue;
                 }
                 let Some(final_p) = self.get_final_p(next_p) else {
