@@ -1442,6 +1442,22 @@ mod tests {
         game.saw_oils = 7;
         game.saw_pause = 3;
         let file_path = "savegame_test_sawmill.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Sawmill);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.saw_blades.len(), 1);
+        assert_eq!(loaded.saw_blades[0].position, Point { x: 12, y: 9 });
+        assert_eq!(loaded.saw_blades[0].dir, crate::snake::Direction::Right);
+        assert_eq!(loaded.saw_jams, 5);
+        assert_eq!(loaded.saw_shifts, 42);
+        assert_eq!(loaded.saw_oils, 7);
+        assert_eq!(loaded.saw_pause, 3);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_pressure_plates_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::PressurePlates;
@@ -1460,15 +1476,6 @@ mod tests {
         let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         let success = loaded.load_game_from_file(file_path);
         assert!(success);
-        assert_eq!(loaded.mode, GameMode::Sawmill);
-        assert_eq!(loaded.weather, Weather::Clear);
-        assert_eq!(loaded.saw_blades.len(), 1);
-        assert_eq!(loaded.saw_blades[0].position, Point { x: 12, y: 9 });
-        assert_eq!(loaded.saw_blades[0].dir, crate::snake::Direction::Right);
-        assert_eq!(loaded.saw_jams, 5);
-        assert_eq!(loaded.saw_shifts, 42);
-        assert_eq!(loaded.saw_oils, 7);
-        assert_eq!(loaded.saw_pause, 3);
         assert_eq!(loaded.mode, GameMode::PressurePlates);
         assert_eq!(loaded.weather, Weather::Clear);
         assert!(loaded.plate_tiles.contains(&Point { x: 12, y: 9 }));
