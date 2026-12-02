@@ -1097,7 +1097,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 =======
 ## Permafrost
 
-`GameMode::Permafrost` (menu entry "Permafrost Mode", entry 160 in the main menu) is a survival mode built around a creeping frost front that slowly constricts the arena inward from all four edges. The weather is pinned to `Weather::Clear` so the frost stays visible.
+`GameMode::Permafrost` (menu entry "Permafrost Mode", entry 159 in the main menu) is a survival mode built around a creeping frost front that slowly constricts the arena inward from all four edges. The weather is pinned to `Weather::Clear` so the frost stays visible.
 
 - **Creeping front:** every `PERMAFROST_PERIOD` (6th) tick `manage_permafrost` calls `creep_permafrost`, which advances `frost_ring` by one and freezes every fair cell whose edge distance (`min(x, w-1-x, y, h-1-y)`) equals the current ring. Frozen cells live in `frost_tiles: HashSet<Point>` and are mirrored into `obstacles`, so entering a frozen cell kills the snake exactly like a wall, and the autopilot treats them as hard obstacles in the A* search and the verified-safe path checks.
 - **Fairness:** a cell is only frozen if it passes `permafrost_cell_free` — in bounds within the safe-zone margin and free of snake bodies, the cells any snake is about to enter (`singularity_cell_free`), and any leftover seismic rubble — so the frost can never freeze a snake or a snake's next step. In Battle Royale the safe-zone rule additionally applies. Unfair cells of a ring are simply skipped; the frost flows around them.
