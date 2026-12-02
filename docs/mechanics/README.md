@@ -917,6 +917,19 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Persistence:** `oneway_signs`, `oneway_shuffles`, and `oneway_flips` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_one_way_mode.rs](../../tests/test_one_way_mode.rs) and the save/load unit test `test_save_and_load_one_way_mode` in `src/game/tests.rs`.
 
+
+## Vault
+`GameMode::Vault` (menu entry "Vault Mode", entry 157 in the main menu) is a survival mode of sealed doors and keys. The weather is pinned to `Weather::Clear` so doors and keys stay visible.
+- **Sealed doors:** on reset `spawn_vault` seeds `vault_door_count()` = `clamp(width*height/100, 3, 6)` doors (`vault_doors: HashSet<Point>`) on fair cells at least 5 cells (Manhattan) from the spawn. `vault_add` mirrors every door into `obstacles`, so a door is a hard wall and lethal on entry (like blight). Doors render as a dark-yellow `█` (terminal) / goldenrod `#DAA520` cell (web).
+- **Keys:** `vault_key_count()` = `clamp(width*height/150, 2, 4)` keys (`vault_keys: HashSet<Point>`) seed on fair cells at least 4 cells from the spawn — never on a snake, an entity, an obstacle/door, a hazard tile, or the food. Keys are walkable and render as a yellow `k` (terminal) / gold `#FFD700` cell (web).
+- **Key pickup:** when player 1 or player 2's head ends a tick on a key, `process_vault_key_collision` consumes the key and dissolves the nearest remaining door (Manhattan distance, tie-break by x then y) via `vault_remove` (removed from both `vault_doors` and `obstacles`), `vault_unlocks += 1`, "Unlocked a door!" — removing a door only ever opens space, so a key can never kill.
+- **Scheduled reseal:** every `VAULT_RESEAL_PERIOD` (12) ticks `vault_reseal` slams up to `VAULT_RESEAL_SIZE` (2) fresh doors shut on fair cells (`vault_reseals`, "The vault reseals! (+N)"), capped at `width*height/VAULT_MAX_DIVISOR` (10% of the board). Fairness: `vault_cell_fair` + `vault_random_fair_point` reject any cell on a snake body, on the cell any snake is about to enter (`singularity_next_heads`), on any entity or hazard tile, on the food, on a key, or within 4 cells of any snake head.
+- **Cycle reset:** at `tick_counter % 250 == VAULT_RESET_TICK (200)` every door dissolves ("The vault unlocks!"). Doors whose obstacle is removed elsewhere (boulder, fire, revolve) are scrapped via `vault_doors.retain(|p| self.obstacles.contains(p))` and `remove_obstacle_and_hazards`.
+- **Food picks:** eating food calls `vault_pick_at(final_head)`, dissolving the four adjacent doors (`vault_picks`, "Picked N lock(s)!"), and the respawned food never lands on a key.
+- **Autopilot:** because doors live in `obstacles`, the A* search, `is_safe_final_p`, and the flood fills treat them as hard obstacles natively — no special-casing needed.
+- **Status bar:** `Doors: <count> | Keys: <count> | Unlocks: <count> | Reseals: <count> | Picks: <count>` (`vault_str`).
+- **Persistence:** `vault_doors`, `vault_keys`, `vault_unlocks`, `vault_reseals`, and `vault_picks` are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
+- **Tests:** see [tests/test_vault_mode.rs](../../tests/test_vault_mode.rs) and the save/load unit test `test_save_and_load_vault_mode` in `src/game/tests.rs`.
 ## Smog Mode
 `GameMode::Smog` (menu entry "Smog Mode", entry 146 in the main menu) is a survival hazard mode built around a single mobile toxic smog cloud. The weather is pinned to `Weather::Clear` so the cloud stays visible.
 

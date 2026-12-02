@@ -976,6 +976,34 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_vault_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Vault;
+        game.reset();
+        game.vault_doors.clear();
+        game.vault_keys.clear();
+        game.obstacles.remove(&Point { x: 12, y: 9 });
+        game.vault_doors.insert(Point { x: 12, y: 9 });
+        game.obstacles.insert(Point { x: 12, y: 9 });
+        game.vault_keys.insert(Point { x: 5, y: 5 });
+        game.vault_unlocks = 42;
+        game.vault_reseals = 3;
+        game.vault_picks = 7;
+        let file_path = "savegame_test_vault.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Vault);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.vault_doors.contains(&Point { x: 12, y: 9 }));
+        assert!(loaded.vault_keys.contains(&Point { x: 5, y: 5 }));
+        assert_eq!(loaded.vault_unlocks, 42);
+        assert_eq!(loaded.vault_reseals, 3);
+        assert_eq!(loaded.vault_picks, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_beacon_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Beacon;

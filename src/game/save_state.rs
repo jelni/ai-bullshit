@@ -394,6 +394,16 @@ pub struct SaveState {
     #[serde(default)]
     pub blight_clears: u32,
     #[serde(default)]
+    pub vault_doors: HashSet<Point>,
+    #[serde(default)]
+    pub vault_keys: HashSet<Point>,
+    #[serde(default)]
+    pub vault_unlocks: u32,
+    #[serde(default)]
+    pub vault_reseals: u32,
+    #[serde(default)]
+    pub vault_picks: u32,
+    #[serde(default)]
     pub smog_cells: HashSet<Point>,
     #[serde(default)]
     pub smog_drifts: u32,

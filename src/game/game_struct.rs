@@ -393,6 +393,11 @@ pub struct Game {
     pub blight_tiles: HashSet<Point>,
     pub blight_spreads: u32,
     pub blight_clears: u32,
+    pub vault_doors: HashSet<Point>,
+    pub vault_keys: HashSet<Point>,
+    pub vault_unlocks: u32,
+    pub vault_reseals: u32,
+    pub vault_picks: u32,
     pub fault_tiles: std::collections::HashMap<Point, u32>,
     pub fault_pits: HashSet<Point>,
     pub fault_waves: u32,
@@ -1137,6 +1142,11 @@ impl Game {
             blight_tiles: HashSet::new(),
             blight_spreads: 0,
             blight_clears: 0,
+            vault_doors: HashSet::new(),
+            vault_keys: HashSet::new(),
+            vault_unlocks: 0,
+            vault_reseals: 0,
+            vault_picks: 0,
             fault_tiles: std::collections::HashMap::new(),
             fault_pits: HashSet::new(),
             fault_waves: 0,
@@ -1610,6 +1620,11 @@ impl Game {
             blight_tiles: self.blight_tiles.clone(),
             blight_spreads: self.blight_spreads,
             blight_clears: self.blight_clears,
+            vault_doors: self.vault_doors.clone(),
+            vault_keys: self.vault_keys.clone(),
+            vault_unlocks: self.vault_unlocks,
+            vault_reseals: self.vault_reseals,
+            vault_picks: self.vault_picks,
             fault_tiles: self.fault_tiles.clone(),
             fault_pits: self.fault_pits.clone(),
             fault_waves: self.fault_waves,
@@ -2050,6 +2065,11 @@ impl Game {
                 self.blight_tiles = state.blight_tiles;
                 self.blight_spreads = state.blight_spreads;
                 self.blight_clears = state.blight_clears;
+                self.vault_doors = state.vault_doors;
+                self.vault_keys = state.vault_keys;
+                self.vault_unlocks = state.vault_unlocks;
+                self.vault_reseals = state.vault_reseals;
+                self.vault_picks = state.vault_picks;
                 self.fault_tiles = state.fault_tiles;
                 self.fault_pits = state.fault_pits;
                 self.fault_waves = state.fault_waves;
@@ -2746,6 +2766,7 @@ impl Game {
         self.seismic_rubble.remove(&p);
         self.blight_tiles.remove(&p);
         self.smog_cells.remove(&p);
+        self.vault_doors.remove(&p);
     }
     fn manage_meteors(&mut self) {
         let asteroids = self.mode == GameMode::Asteroids;
@@ -12981,6 +13002,293 @@ impl Game {
             self.blight_spread();
         }
     }
+    fn vault_door_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 100).clamp(3, 6)
+    }
+    fn vault_key_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 150).clamp(2, 4)
+    }
+    const fn vault_cap(&self) -> usize {
+        (self.width as usize * self.height as usize) / Self::VAULT_MAX_DIVISOR
+    }
+    // A cell is fair for a vault door or key only if it is in bounds within the
+    // safe-zone margin and free of every snake (body and the cell any snake is
+    // about to enter) and every entity or hazard. Doors are mirrored into
+    // `obstacles`, so the obstacles check also rejects cells already sealed.
+    fn vault_cell_fair(&self, p: Point, next_heads: &[Point]) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.xp_gems.contains(&p)
+            || self.vault_keys.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || self.snow_tiles.contains(&p)
+            || self.sand_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.rubble_tiles.contains(&p)
+            || self.ice_tiles.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.tramp_pads.contains(&p)
+            || self.phase_gates.contains(&p)
+            || self.spike_tiles.contains_key(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.blight_tiles.contains(&p)
+            || self.smog_cells.contains(&p)
+            || self.drawbridge_plates.contains(&p)
+            || self.drawbridge_gates.contains(&p)
+            || self.resonance_blast.contains(&p)
+            || self.lighthouse_cells.contains(&p)
+            || self.moat_cells.contains(&p)
+            || self.portcullis_gates.contains(&p)
+            || self.hourglass_walls.contains(&p)
+            || p == self.tether_anchor
+            || self.hive_bees.contains(&p)
+            || self.beacon_beam.contains(&p)
+            || self.beacon_next_beam.contains(&p)
+            || self.clockwork_blades.contains(&p)
+            || self.oneway_signs.contains_key(&p)
+        {
+            return false;
+        }
+        true
+    }
+    fn vault_heads(&self) -> Vec<Point> {
+        std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect()
+    }
+    fn vault_add(&mut self, p: Point) {
+        if self.vault_doors.insert(p) {
+            self.obstacles.insert(p);
+        }
+    }
+    fn vault_remove(&mut self, p: Point) -> bool {
+        if self.vault_doors.remove(&p) {
+            self.obstacles.remove(&p);
+            true
+        } else {
+            false
+        }
+    }
+    fn vault_random_fair_point(
+        &mut self,
+        next_heads: &[Point],
+        min_dist: u16,
+        min_head_dist: u16,
+    ) -> Option<Point> {
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let margin = self.safe_zone_margin;
+        let min_x = 1 + margin;
+        let max_x = (self.width - 1).saturating_sub(margin).max(min_x + 1);
+        let min_y = 1 + margin;
+        let max_y = (self.height - 1).saturating_sub(margin).max(min_y + 1);
+        if min_x >= max_x || min_y >= max_y {
+            return None;
+        }
+        let heads = self.vault_heads();
+        for _ in 0..100 {
+            let x = self.rng.gen_range(min_x..max_x);
+            let y = self.rng.gen_range(min_y..max_y);
+            let p = Point { x, y };
+            if self.vault_cell_fair(p, next_heads)
+                && p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) >= min_dist
+                && heads.iter().all(|h| {
+                    p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) >= min_head_dist
+                })
+            {
+                return Some(p);
+            }
+        }
+        let mut empty = Vec::new();
+        for y_ in min_y..max_y {
+            for x_ in min_x..max_x {
+                let p_ = Point { x: x_, y: y_ };
+                if self.vault_cell_fair(p_, next_heads)
+                    && p_.x.abs_diff(spawn_x).saturating_add(p_.y.abs_diff(spawn_y)) >= min_dist
+                    && heads.iter().all(|h| {
+                        p_.x.abs_diff(h.x).saturating_add(p_.y.abs_diff(h.y)) >= min_head_dist
+                    })
+                {
+                    empty.push(p_);
+                }
+            }
+        }
+        if !empty.is_empty() {
+            let idx = self.rng.gen_range(0..empty.len());
+            return Some(empty[idx]);
+        }
+        None
+    }
+    fn spawn_vault(&mut self) {
+        self.vault_doors.clear();
+        self.vault_keys.clear();
+        self.vault_unlocks = 0;
+        self.vault_reseals = 0;
+        self.vault_picks = 0;
+        let next_heads = self.singularity_next_heads();
+        for _ in 0..self.vault_door_count() {
+            if let Some(p) = self.vault_random_fair_point(&next_heads, 5, 5) {
+                self.vault_add(p);
+            }
+        }
+        for _ in 0..self.vault_key_count() {
+            if let Some(p) = self.vault_random_fair_point(&next_heads, 4, 4) {
+                self.vault_keys.insert(p);
+            }
+        }
+    }
+    fn vault_reseal(&mut self) {
+        let cap = self.vault_cap();
+        if self.vault_doors.len() >= cap {
+            return;
+        }
+        let next_heads = self.singularity_next_heads();
+        let mut added = 0u32;
+        for _ in 0..Self::VAULT_RESEAL_SIZE {
+            if self.vault_doors.len() >= cap {
+                break;
+            }
+            if let Some(p) = self.vault_random_fair_point(&next_heads, 4, 4) {
+                self.vault_add(p);
+                added += 1;
+            }
+        }
+        if added > 0 {
+            self.vault_reseals += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The vault reseals! (+{added})"),
+                crate::color::Color::DarkYellow,
+            );
+        }
+    }
+    fn vault_pick_at(&mut self, center: Point) {
+        let mut picked = 0u32;
+        for dir in [
+            Direction::Up,
+            Direction::Down,
+            Direction::Left,
+            Direction::Right,
+        ] {
+            let np = Self::calculate_next_head_dir(center, dir);
+            if self.vault_remove(np) {
+                picked += 1;
+            }
+        }
+        if picked > 0 {
+            self.vault_picks += picked;
+            self.spawn_floating_text(
+                f32::from(center.x),
+                f32::from(center.y),
+                format!("Picked {picked} lock(s)!"),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn process_vault_key_collision(&mut self, head: Point) {
+        if self.mode != GameMode::Vault {
+            return;
+        }
+        if !self.vault_keys.remove(&head) {
+            return;
+        }
+        self.spawn_particles(
+            f32::from(head.x),
+            f32::from(head.y),
+            8,
+            crate::color::Color::Yellow,
+            '*',
+        );
+        crate::game::beep();
+        // The key dissolves the nearest remaining door (deterministic tie-break
+        // by x, then y); removing a door only ever opens space, never kills.
+        let door = self.vault_doors.iter().copied().min_by_key(|p| {
+            (
+                p.x.abs_diff(head.x).saturating_add(p.y.abs_diff(head.y)),
+                p.x,
+                p.y,
+            )
+        });
+        if let Some(door) = door {
+            self.vault_remove(door);
+            self.vault_unlocks += 1;
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "Unlocked a door!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        } else {
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "No locks left!".to_string(),
+                crate::color::Color::DarkGrey,
+            );
+        }
+    }
+    fn manage_vault(&mut self) {
+        if self.mode != GameMode::Vault {
+            return;
+        }
+        // Clear skies in Vault mode: the doors and keys must always stay visible
+        self.weather = Weather::Clear;
+        // Keep the mirror consistent: drop doors whose obstacle was removed
+        // elsewhere (e.g. crushed by a boulder or burned by fire)
+        self.vault_doors.retain(|p| self.obstacles.contains(p));
+        // Periodic reset: at tick 200 of every 250-tick cycle the whole vault unlocks
+        if self.tick_counter % 250 == Self::VAULT_RESET_TICK && !self.vault_doors.is_empty() {
+            let cells: Vec<Point> = self.vault_doors.drain().collect();
+            for p in cells {
+                self.obstacles.remove(&p);
+            }
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The vault unlocks!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        // Scheduled reseal: every VAULT_RESEAL_PERIOD-th tick fresh doors slam shut
+        if self.tick_counter.is_multiple_of(Self::VAULT_RESEAL_PERIOD) {
+            self.vault_reseal();
+        }
+    }
     const fn smog_cap(&self) -> usize {
         (self.width as usize * self.height as usize) / Self::SMOG_MAX_DIVISOR
     }
@@ -18043,7 +18351,8 @@ impl Game {
 | GameMode::Sawmill
             | GameMode::Permafrost | GameMode::Clockwork
             | GameMode::Beacon
-            | GameMode::Permafrost => {
+            | GameMode::Permafrost
+            | GameMode::Vault => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -18215,6 +18524,7 @@ impl Game {
             || self.mode == GameMode::Clockwork
             || self.mode == GameMode::Hive
             || self.mode == GameMode::Sawmill
+            || self.mode == GameMode::Vault
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -18351,6 +18661,7 @@ impl Game {
         || self.mode == GameMode::Hive
         || self.mode == GameMode::Sawmill
         || self.mode == GameMode::Beacon
+        || self.mode == GameMode::Vault
         {
             &self.snake
         } else {
@@ -18634,6 +18945,11 @@ impl Game {
         self.smog_puffs = 0;
         self.smog_vents = 0;
         self.smog_dispersals = 0;
+        self.vault_doors.clear();
+        self.vault_keys.clear();
+        self.vault_unlocks = 0;
+        self.vault_reseals = 0;
+        self.vault_picks = 0;
         self.fault_tiles.clear();
         self.fault_pits.clear();
         self.fault_waves = 0;
@@ -19398,6 +19714,9 @@ impl Game {
         if self.mode == GameMode::Smog {
             self.spawn_smog_cloud();
         }
+        if self.mode == GameMode::Vault {
+            self.spawn_vault();
+        }
         if self.mode == GameMode::Resonance {
             self.spawn_resonance_pulse();
         }
@@ -19777,6 +20096,9 @@ impl Game {
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Smog {
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Vault {
             self.weather = Weather::Clear;
         }
         self.lightning_column = None;
@@ -20255,7 +20577,8 @@ impl Game {
 | GameMode::Sawmill
             | GameMode::Permafrost | GameMode::Clockwork
             | GameMode::Beacon
-            | GameMode::Permafrost => {
+            | GameMode::Permafrost
+            | GameMode::Vault => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -21129,6 +21452,11 @@ impl Game {
             self.blight_tiles = state.blight_tiles;
             self.blight_spreads = state.blight_spreads;
             self.blight_clears = state.blight_clears;
+            self.vault_doors = state.vault_doors;
+            self.vault_keys = state.vault_keys;
+            self.vault_unlocks = state.vault_unlocks;
+            self.vault_reseals = state.vault_reseals;
+            self.vault_picks = state.vault_picks;
             self.fault_tiles = state.fault_tiles;
             self.fault_pits = state.fault_pits;
             self.fault_waves = state.fault_waves;
@@ -21536,6 +21864,11 @@ impl Game {
             blight_tiles: self.blight_tiles.clone(),
             blight_spreads: self.blight_spreads,
             blight_clears: self.blight_clears,
+            vault_doors: self.vault_doors.clone(),
+            vault_keys: self.vault_keys.clone(),
+            vault_unlocks: self.vault_unlocks,
+            vault_reseals: self.vault_reseals,
+            vault_picks: self.vault_picks,
             fault_tiles: self.fault_tiles.clone(),
             fault_pits: self.fault_pits.clone(),
             fault_waves: self.fault_waves,
@@ -24557,6 +24890,7 @@ impl Game {
             && self.mode != GameMode::Hive
             && self.mode != GameMode::Sawmill
             && self.mode != GameMode::Beacon
+            && self.mode != GameMode::Vault
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -25554,6 +25888,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_vault();
         self.manage_pendulum();
         self.manage_beacon();
         self.manage_hive();
@@ -27153,6 +27488,7 @@ impl Game {
             || self.mode == GameMode::Clockwork
             || self.mode == GameMode::Hive
             || self.mode == GameMode::Sawmill
+            || self.mode == GameMode::Vault
             {
                 self.handle_death("You Died!");
             } else {
@@ -27353,6 +27689,13 @@ impl Game {
                     '+',
                 );
                 crate::game::beep();
+            }
+        }
+
+        if self.mode == GameMode::Vault {
+            self.process_vault_key_collision(final_head1);
+            if let Some(final_head2) = final_head2_opt {
+                self.process_vault_key_collision(final_head2);
             }
         }
 
@@ -29175,6 +29518,10 @@ if self.mode == GameMode::Steamroller {
             // Eating food cleanses the blight around the eaten cell
             self.blight_cleanse_at(final_head);
         }
+        if self.mode == GameMode::Vault {
+            // Eating food picks the locks on the doors around the eaten cell
+            self.vault_pick_at(final_head);
+        }
         if self.mode == GameMode::Smog {
             self.smog_vent_at(final_head);
         }
@@ -29543,6 +29890,7 @@ if self.mode == GameMode::Sludge {
                 || self.saw_blades.iter().any(|s| s.position == *p)
                 || self.pendulums.iter().any(|pd| pd.pivot == *p)
                 || pendulum_blades.contains(p)
+                || self.vault_keys.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -32093,6 +32441,14 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between scheduled vault reseals in Vault mode
+    pub const VAULT_RESEAL_PERIOD: u32 = 12;
+    /// Fresh doors slammed shut by each scheduled reseal in Vault mode
+    pub const VAULT_RESEAL_SIZE: usize = 2;
+    /// Doors may never seal more than one tenth of the board (10%) in Vault mode
+    pub const VAULT_MAX_DIVISOR: usize = 10;
+    /// Tick of the 250-tick cycle at which the whole vault unlocks in Vault mode
+    pub const VAULT_RESET_TICK: u32 = 200;
     /// Ticks between pendulum swings in Pendulum mode
     pub const PENDULUM_SWING_PERIOD: u32 = 6;
     /// Ticks between single-pendulum rehangs in Pendulum mode

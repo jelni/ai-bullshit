@@ -135,4 +135,5 @@ pub enum GameMode {
     Permafrost,
     Beacon,
     Pendulum,
+    Vault,
 }
