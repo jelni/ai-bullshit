@@ -1081,6 +1081,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Bees: <count> | Moves: <count> | Swarms: <count> | Smokes: <count>` plus `Smoke: <ticks>` while smoke is active (`hive_str`).
 - **Persistence:** `hive_bees`, `hive_moves`, `hive_swarms`, `hive_smokes`, and `hive_smoke` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_hive_mode.rs](../../tests/test_hive_mode.rs) and the save/load unit test `test_save_and_load_hive_mode` in `src/game/tests.rs`.
+<<<<<<< HEAD
 ## Sawmill Mode
 `GameMode::Sawmill` (menu entry "Sawmill Mode", entry 159 in the main menu) is a survival mode patrolled by lethal circular saw blades. The weather is pinned to `Weather::Clear` so the blades stay visible.
 - **Saw blades:** on reset `saw_count()` = `clamp(width*height/80, 3, 6)` blades (`saw_blades: Vec<SawBlade>`, each a `position` plus a rail `dir`) are seeded on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, another blade, or the food. Blades render as a red `*` (dark-yellow while `saw_pause > 0`) on the terminal / red or dark-yellow cells on the web.
@@ -1093,3 +1094,19 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Saws: <count> | Jams: <count> | Shifts: <count> | Oils: <count>` (`saw_str`).
 - **Persistence:** `saw_blades`, `saw_jams`, `saw_shifts`, `saw_oils`, and `saw_pause` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_sawmill_mode.rs](../../tests/test_sawmill_mode.rs) and the save/load unit test `test_save_and_load_sawmill_mode` in `src/game/tests.rs`.
+=======
+## Permafrost
+
+`GameMode::Permafrost` (menu entry "Permafrost Mode", entry 160 in the main menu) is a survival mode built around a creeping frost front that slowly constricts the arena inward from all four edges. The weather is pinned to `Weather::Clear` so the frost stays visible.
+
+- **Creeping front:** every `PERMAFROST_PERIOD` (6th) tick `manage_permafrost` calls `creep_permafrost`, which advances `frost_ring` by one and freezes every fair cell whose edge distance (`min(x, w-1-x, y, h-1-y)`) equals the current ring. Frozen cells live in `frost_tiles: HashSet<Point>` and are mirrored into `obstacles`, so entering a frozen cell kills the snake exactly like a wall, and the autopilot treats them as hard obstacles in the A* search and the verified-safe path checks.
+- **Fairness:** a cell is only frozen if it passes `permafrost_cell_free` — in bounds within the safe-zone margin and free of snake bodies, the cells any snake is about to enter (`singularity_cell_free`), and any leftover seismic rubble — so the frost can never freeze a snake or a snake's next step. In Battle Royale the safe-zone rule additionally applies. Unfair cells of a ring are simply skipped; the frost flows around them.
+- **Cap:** the front never advances past `permafrost_max_ring` (`min(width, height) / PERMAFROST_MAX_RING_FRAC` (3), minimum 1), so the center band of the board always stays open. A creep past the cap is a no-op.
+- **Periodic thaw:** at tick 200 of every 250-tick cycle (`PERMAFROST_RESET_TICK`) the whole field melts away (`thaw_permafrost`, "The permafrost thaws!", `frost_thaws += 1`): every frost tile is removed from `frost_tiles` and the `obstacles` mirror, and `frost_ring` restarts at 0.
+- **Thawing by food:** eating food thaws the frost on the four cells adjacent to the eaten cell ("Thawed N frost!"), keeping the arena navigable around food-rich routes.
+- **Self-healing:** each tick `frost_tiles` is pruned to cells still present in `obstacles`, so effects that clear obstacles (e.g. the Bomb power-up) also clear stale frost records.
+- **Rendering:** frost tiles are drawn as a cyan `#` (terminal) / aquamarine `#7FFFD4` cell (web), on top of the red `X` obstacles.
+- **Status bar:** `Frost: <count> | Creeps: <count> | Thaws: <count>` (`frost_str`).
+- **Persistence:** `frost_tiles`, `frost_ring`, `frost_creeps`, and `frost_thaws` are stored in `SaveState` and `HistoryState` (save/load and time-rewind stay consistent).
+- **Tests:** see [tests/test_permafrost_mode.rs](../../tests/test_permafrost_mode.rs) and the save/load unit test `test_save_and_load_permafrost_mode` in `src/game/tests.rs`.
+>>>>>>> 7aad2f6 (feat: add Permafrost mode with fair inward-creeping frost front, 6-tick ring creeps, capped rings, tick-200 thaw, and food thaws)

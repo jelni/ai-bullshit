@@ -291,6 +291,14 @@ pub struct SaveState {
     #[serde(default)]
     pub portcullis_oil: u32,
     #[serde(default)]
+    pub frost_tiles: HashSet<Point>,
+    #[serde(default)]
+    pub frost_ring: u16,
+    #[serde(default)]
+    pub frost_creeps: u32,
+    #[serde(default)]
+    pub frost_thaws: u32,
+    #[serde(default)]
     pub tether_anchor: Point,
     #[serde(default)]
     pub tether_length: u16,

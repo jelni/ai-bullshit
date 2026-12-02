@@ -582,6 +582,24 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the creeping permafrost front (Permafrost mode)
+    if game.mode == crate::game::GameMode::Permafrost {
+        ctx.set_fill_style_str("#7FFFD4");
+        for frost in &game.frost_tiles {
+            if frost.x < game.width
+                && frost.y < game.height
+                && is_visible(f64::from(frost.x), f64::from(frost.y))
+            {
+                ctx.fill_rect(
+                    f64::from(frost.x) * cell_size,
+                    f64::from(frost.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw flux coils (Flux mode): magenta while attracting, cyan while repelling
     if game.mode == crate::game::GameMode::Flux {
         ctx.set_fill_style_str(if game.flux_attract {

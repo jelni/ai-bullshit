@@ -1261,6 +1261,31 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_permafrost_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Permafrost;
+        game.reset();
+        game.frost_tiles = vec![Point { x: 3, y: 3 }, Point { x: 4, y: 3 }]
+            .into_iter()
+            .collect();
+        game.frost_ring = 4;
+        game.frost_creeps = 12;
+        game.frost_thaws = 2;
+        let file_path = "savegame_test_permafrost.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Permafrost);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.frost_tiles.len(), 2);
+        assert!(loaded.frost_tiles.contains(&Point { x: 3, y: 3 }));
+        assert_eq!(loaded.frost_ring, 4);
+        assert_eq!(loaded.frost_creeps, 12);
+        assert_eq!(loaded.frost_thaws, 2);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_revolve_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Revolve;
