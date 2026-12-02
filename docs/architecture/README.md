@@ -2,6 +2,14 @@
 
 The `snake_game` is designed using a monolithic modular structure in Rust.
 
+## Source Map
+
+A file-by-file reference for every module lives in [Source Module Reference](../modules/README.md):
+core crate files (`lib.rs`, `main.rs`, `snake.rs`, `color.rs`), the game engine
+(`game/game_struct.rs` and friends), entities, AI/pathfinding, progression systems, and
+content data. Tests are cataloged in [Testing](../testing.md); build/CI tooling in the
+[Development Guide](../development.md).
+
 - **Entry Point:** `src/main.rs` initializes the game state, parses CLI arguments (such as `--bot` or `--spectator`), and runs the main event loop.
 - **Library Root:** `src/lib.rs` exports all internal modules.
 - **Game Engine:** `src/game/` handles all logic related to state progression, scoring, pathfinding, and interactions.
