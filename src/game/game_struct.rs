@@ -246,6 +246,21 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub hive_bees: Vec<Point>,
+    pub hive_moves: u32,
+    pub hive_swarms: u32,
+    pub hive_smokes: u32,
+    pub hive_smoke: u32,
+    pub searchlight: Option<Point>,
+    pub searchlight_dir: Direction,
+    pub searchlight_dazzle: u32,
+    pub searchlight_sweeps: u32,
+    pub searchlight_dazzles: u32,
+    pub hourglass_walls: HashSet<Point>,
+    pub hourglass_ring: u16,
+    pub hourglass_closes: u32,
+    pub hourglass_reopens: u32,
+    pub hourglass_braces: u32,
     pub tether_anchor: Point,
     pub tether_length: u16,
     pub tether_reels: u32,
@@ -959,6 +974,21 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            hive_bees: Vec::new(),
+            hive_moves: 0,
+            hive_swarms: 0,
+            hive_smokes: 0,
+            hive_smoke: 0,
+            searchlight: None,
+            searchlight_dir: Direction::Right,
+            searchlight_dazzle: 0,
+            searchlight_sweeps: 0,
+            searchlight_dazzles: 0,
+            hourglass_walls: HashSet::new(),
+            hourglass_ring: 0,
+            hourglass_closes: 0,
+            hourglass_reopens: 0,
+            hourglass_braces: 0,
             tether_anchor: Point { x: 0, y: 0 },
             tether_length: 0,
             tether_reels: 0,
@@ -1395,6 +1425,21 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            hive_bees: self.hive_bees.clone(),
+            hive_moves: self.hive_moves,
+            hive_swarms: self.hive_swarms,
+            hive_smokes: self.hive_smokes,
+            hive_smoke: self.hive_smoke,
+            searchlight: self.searchlight,
+            searchlight_dir: self.searchlight_dir,
+            searchlight_dazzle: self.searchlight_dazzle,
+            searchlight_sweeps: self.searchlight_sweeps,
+            searchlight_dazzles: self.searchlight_dazzles,
+            hourglass_walls: self.hourglass_walls.clone(),
+            hourglass_ring: self.hourglass_ring,
+            hourglass_closes: self.hourglass_closes,
+            hourglass_reopens: self.hourglass_reopens,
+            hourglass_braces: self.hourglass_braces,
             tether_anchor: self.tether_anchor,
             tether_length: self.tether_length,
             tether_reels: self.tether_reels,
@@ -1798,6 +1843,21 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.hive_bees = state.hive_bees;
+                self.hive_moves = state.hive_moves;
+                self.hive_swarms = state.hive_swarms;
+                self.hive_smokes = state.hive_smokes;
+                self.hive_smoke = state.hive_smoke;
+                self.searchlight = state.searchlight;
+                self.searchlight_dir = state.searchlight_dir;
+                self.searchlight_dazzle = state.searchlight_dazzle;
+                self.searchlight_sweeps = state.searchlight_sweeps;
+                self.searchlight_dazzles = state.searchlight_dazzles;
+                self.hourglass_walls = state.hourglass_walls;
+                self.hourglass_ring = state.hourglass_ring;
+                self.hourglass_closes = state.hourglass_closes;
+                self.hourglass_reopens = state.hourglass_reopens;
+                self.hourglass_braces = state.hourglass_braces;
                 self.tether_anchor = state.tether_anchor;
                 self.tether_length = state.tether_length;
                 self.tether_reels = state.tether_reels;
@@ -9076,6 +9136,264 @@ impl Game {
             self.toggle_drawbridge(head, label, crate::color::Color::White);
         }
     }
+    fn hive_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(3, 6)
+    }
+    fn hive_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 40).clamp(6, 12)
+    }
+    // A cell is fair for a bee to fly onto only if it is in bounds within the
+    // safe-zone margin and free of snakes (bodies and the cells they are about
+    // to enter), obstacles, and every entity or hazard — so a stalk or a spawn
+    // can never land directly on a kill.
+    fn hive_cell_free(&self, p: Point) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.black_hole == Some(p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || self.singularity_next_heads().contains(&p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.xp_gems.contains(&p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.tornado == Some(p)
+        {
+            return false;
+        }
+        true
+    }
+    fn hive_nearest_head(&self, from: Point) -> Point {
+        let mut best = self.snake.head();
+        let mut best_d = u16::MAX;
+        let mut snakes: Vec<&Snake> = vec![&self.snake];
+        if let Some(p2) = &self.player2 {
+            snakes.push(p2);
+        }
+        snakes.extend(self.bots.iter());
+        for s in snakes {
+            let h = s.head();
+            let d = from.x.abs_diff(h.x).saturating_add(from.y.abs_diff(h.y));
+            if d < best_d {
+                best_d = d;
+                best = h;
+            }
+        }
+        best
+    }
+    // One greedy stalk step from `from` toward the nearest snake head, accepted
+    // only when the destination closes the distance and is fair — never onto a
+    // snake, the cell any snake is about to enter, an entity or hazard, or
+    // another bee in `blocked_bees`; otherwise the bee holds still.
+    fn hive_stalk_step(&mut self, from: Point, blocked_bees: &[Point]) -> Option<Point> {
+        let target = self.hive_nearest_head(from);
+        let cur = (i32::from(target.x) - i32::from(from.x)).abs()
+            + (i32::from(target.y) - i32::from(from.y)).abs();
+        if cur == 0 {
+            return None;
+        }
+        let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
+        let mut options = Vec::new();
+        for &d in &dirs {
+            let np = Self::calculate_next_head_dir(from, d);
+            let nd = (i32::from(target.x) - i32::from(np.x)).abs()
+                + (i32::from(target.y) - i32::from(np.y)).abs();
+            if nd < cur && self.hive_cell_free(np) && !blocked_bees.contains(&np) {
+                options.push(np);
+            }
+        }
+        if options.is_empty() {
+            None
+        } else {
+            Some(options[self.rng.gen_range(0..options.len())])
+        }
+    }
+    // A bee is lethal on contact, and each bee can stalk at most one cell per
+    // HIVE_PERIOD ticks, so any cell within a bee's movement reach at the
+    // arrival step is a hard hazard for the autopilot.
+    fn hive_threatens(&self, p: Point, steps: u16) -> bool {
+        if self.mode != GameMode::Hive {
+            return false;
+        }
+        let reach = steps.div_ceil(u16::try_from(Self::HIVE_PERIOD).unwrap_or(u16::MAX));
+        self.hive_bees
+            .iter()
+            .any(|b| b.x.abs_diff(p.x).saturating_add(b.y.abs_diff(p.y)) <= reach)
+    }
+    fn spawn_hive_bees(&mut self) {
+        self.hive_bees.clear();
+        self.hive_moves = 0;
+        self.hive_swarms = 0;
+        self.hive_smokes = 0;
+        self.hive_smoke = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let next_heads = self.singularity_next_heads();
+        for _ in 0..self.hive_initial_count() {
+            // Fairness: a bee never spawns on a snake, on an entity or hazard,
+            // on another bee, or within 5 cells of the spawn point.
+            let avoid_bee = |p: &Point| {
+                let margin = self.safe_zone_margin;
+                (p.x <= margin
+                    || p.x >= self.width - 1 - margin
+                    || p.y <= margin
+                    || p.y >= self.height - 1 - margin)
+                    || self.obstacles.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| pu.location == *p)
+                    || self.mines.contains(p)
+                    || self.black_hole == Some(*p)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.tornado == Some(*p)
+                    || self.hive_bees.contains(p)
+                    || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_bee,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.hive_bees.push(p);
+            }
+        }
+    }
+    fn manage_hive(&mut self) {
+        if self.mode != GameMode::Hive {
+            return;
+        }
+        // The skies stay clear in the Hive so the bees are always visible
+        self.weather = Weather::Clear;
+        if self.hive_smoke > 0 {
+            self.hive_smoke -= 1;
+        }
+        // Scheduled stalk: every HIVE_PERIOD-th tick each bee creeps one cell
+        // toward the nearest snake head — unless smoke from eaten food keeps
+        // the hive docile. Fairness: a bee never lands on a snake, on the cell
+        // any snake is about to enter, on any entity or hazard, or on another
+        // bee, so a stalk can never directly kill.
+        if self.tick_counter.is_multiple_of(Self::HIVE_PERIOD) && self.hive_smoke == 0 {
+            let original: Vec<Point> = self.hive_bees.clone();
+            let mut placed: Vec<Point> = Vec::with_capacity(original.len());
+            let mut moved = 0u32;
+            for bee in &original {
+                let mut blocked_bees: Vec<Point> =
+                    original.iter().copied().filter(|b| b != bee).collect();
+                blocked_bees.extend(placed.iter().copied());
+                if let Some(dest) = self.hive_stalk_step(*bee, &blocked_bees) {
+                    moved += 1;
+                    placed.push(dest);
+                } else {
+                    placed.push(*bee);
+                }
+            }
+            self.hive_bees = placed;
+            self.hive_moves += moved;
+        }
+        // Scheduled swarm: every HIVE_SWARM_PERIOD-th tick the hive swells with
+        // up to 2 fresh bees (up to the cap), spawned on fair cells at least 4
+        // cells from any snake head — never on a snake, on the cell any snake
+        // is about to enter, on any entity or hazard, or on another bee.
+        if self.tick_counter.is_multiple_of(Self::HIVE_SWARM_PERIOD) {
+            let cap = self.hive_cap();
+            let heads: Vec<Point> = std::iter::once(self.snake.head())
+                .chain(self.player2.as_ref().map(Snake::head))
+                .chain(self.bots.iter().map(Snake::head))
+                .collect();
+            let room = cap.saturating_sub(self.hive_bees.len());
+            let next_heads = self.singularity_next_heads();
+            let mut spawned = 0usize;
+            for _ in 0..room.min(2) {
+                let avoid_bee = |p: &Point| {
+                    let margin = self.safe_zone_margin;
+                    (p.x <= margin
+                        || p.x >= self.width - 1 - margin
+                        || p.y <= margin
+                        || p.y >= self.height - 1 - margin)
+                        || self.obstacles.contains(p)
+                        || *p == self.food
+                        || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                        || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                        || self.power_up.as_ref().is_some_and(|pu| pu.location == *p)
+                        || self.mines.contains(p)
+                        || self.black_hole == Some(*p)
+                        || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                        || self.snake.body_map.contains_key(p)
+                        || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                        || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                        || next_heads.contains(p)
+                        || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                        || self.bosses.iter().any(|b| b.position == *p)
+                        || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                        || self.turrets.iter().any(|t| t.position == *p)
+                        || self.xp_gems.contains(p)
+                        || self.lasers.iter().any(|l| l.position == *p)
+                        || self.meteors.iter().any(|m| m.position == *p)
+                        || self.rocks.iter().any(|r| r.position == *p)
+                        || self.tornado == Some(*p)
+                        || self.hive_bees.contains(p)
+                        || heads
+                            .iter()
+                            .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < 4)
+                };
+                if let Some(p) = Self::get_random_empty_point(
+                    self.width,
+                    self.height,
+                    &self.snake,
+                    avoid_bee,
+                    &mut self.rng,
+                    self.safe_zone_margin,
+                ) {
+                    self.hive_bees.push(p);
+                    spawned += 1;
+                }
+            }
+            if spawned > 0 {
+                self.hive_swarms += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The hive swells! ({spawned})"),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+    }
     fn revolve_next_heads(&self) -> Vec<Point> {
         // The player's and player 2's direction queues are popped before the
         // manage_* calls, so their current direction is the one they will move
@@ -10412,6 +10730,347 @@ impl Game {
                     f32::from(head.y),
                     format!("The portcullises shift! ({placed})"),
                     crate::color::Color::DarkYellow,
+                );
+            }
+        }
+    }
+    fn hourglass_max_ring(&self) -> u16 {
+        // Leave a playable core of at least ~9 cells in the middle
+        (self.width.min(self.height) / 2).saturating_sub(4).max(1)
+    }
+    // Cells of the ring that lies `ring` cells in from the arena border
+    // (ring 0 is the border wall itself, ring 1 the outermost playable ring)
+    fn hourglass_ring_cells(&self, ring: u16) -> Vec<Point> {
+        let margin = self.safe_zone_margin;
+        let max_x = self.width.saturating_sub(1).saturating_sub(margin);
+        let max_y = self.height.saturating_sub(1).saturating_sub(margin);
+        let mut cells = Vec::new();
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let ring_of = x
+                    .min(self.width.saturating_sub(1).saturating_sub(x))
+                    .min(y.min(self.height.saturating_sub(1).saturating_sub(y)));
+                if ring_of == ring && x > margin && x < max_x && y > margin && y < max_y {
+                    cells.push(Point { x, y });
+                }
+            }
+        }
+        cells
+    }
+    // A ring cell blocks the closure when a snake stands on it (or is about to
+    // enter it this tick) or when a pickup sits on it; pre-existing obstacles
+    // do not block, they are already walls
+    fn hourglass_ring_cell_blocked(&self, p: Point, next_heads: &[Point]) -> bool {
+        self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.xp_gems.contains(&p)
+    }
+    fn hourglass_close(&mut self) {
+        let next = self.hourglass_ring.saturating_add(1);
+        if next > self.hourglass_max_ring() {
+            return;
+        }
+        let ring_cells = self.hourglass_ring_cells(next);
+        let next_heads = self.singularity_next_heads();
+        // Fairness: the walls never close onto a snake (or the cell any snake
+        // is about to enter this tick) or onto a pickup - the closure is
+        // postponed instead, so a ring can never kill or seal anything cheaply
+        if ring_cells
+            .iter()
+            .any(|p| self.hourglass_ring_cell_blocked(*p, &next_heads))
+        {
+            return;
+        }
+        for p in ring_cells {
+            // `insert` returns true only for cells that were not already
+            // obstacles, so pre-existing obstacles are never tracked in
+            // `hourglass_walls` and are never removed on re-open
+            if self.obstacles.insert(p) {
+                self.hourglass_walls.insert(p);
+            }
+        }
+        self.hourglass_ring = next;
+        self.hourglass_closes += 1;
+        let head = self.snake.head();
+        self.spawn_floating_text(
+            f32::from(head.x),
+            f32::from(head.y),
+            format!("The walls close in! (ring {next})"),
+            crate::color::Color::DarkRed,
+        );
+    }
+    // Re-open the outermost closed ring (used when food is eaten)
+    fn hourglass_brace(&mut self) -> bool {
+        if self.hourglass_ring == 0 {
+            return false;
+        }
+        let ring = self.hourglass_ring;
+        let cells = self.hourglass_ring_cells(ring);
+        for p in cells {
+            if self.hourglass_walls.remove(&p) {
+                self.obstacles.remove(&p);
+            }
+        }
+        self.hourglass_ring = ring - 1;
+        self.hourglass_braces += 1;
+        true
+    }
+    fn hourglass_reopen(&mut self) {
+        if self.hourglass_ring == 0 && self.hourglass_walls.is_empty() {
+            return;
+        }
+        let cells: Vec<Point> = self.hourglass_walls.drain().collect();
+        for p in cells {
+            self.obstacles.remove(&p);
+        }
+        self.hourglass_ring = 0;
+        self.hourglass_reopens += 1;
+        let head = self.snake.head();
+        self.spawn_floating_text(
+            f32::from(head.x),
+            f32::from(head.y),
+            "The walls re-expand!".to_string(),
+            crate::color::Color::Yellow,
+        );
+    }
+    fn spawn_hourglass(&mut self) {
+        let cells: Vec<Point> = self.hourglass_walls.drain().collect();
+        for p in cells {
+            self.obstacles.remove(&p);
+        }
+        self.hourglass_ring = 0;
+        self.hourglass_closes = 0;
+        self.hourglass_reopens = 0;
+        self.hourglass_braces = 0;
+    }
+    // Cells of the next ring that would close (telegraphed to the player)
+    #[must_use]
+    pub fn hourglass_warning_cells(&self) -> Vec<Point> {
+        if self.mode != GameMode::Hourglass {
+            return Vec::new();
+        }
+        let next = self.hourglass_ring.saturating_add(1);
+        if next > self.hourglass_max_ring() {
+            return Vec::new();
+        }
+        self.hourglass_ring_cells(next)
+            .into_iter()
+            .filter(|p| !self.hourglass_walls.contains(p) && !self.obstacles.contains(p))
+            .collect()
+    }
+    fn manage_hourglass(&mut self) {
+        if self.mode != GameMode::Hourglass {
+            return;
+        }
+        // Clear skies in Hourglass mode: the closing walls must always stay visible
+        self.weather = Weather::Clear;
+        // The walls are structural: re-assert the obstacle mirror in case an
+        // external effect (e.g. a boulder crush) removed a wall cell
+        let walls: Vec<Point> = self.hourglass_walls.iter().copied().collect();
+        for p in walls {
+            self.obstacles.insert(p);
+        }
+        // Re-expansion: at HOURGLASS_RESET_TICK of every 250-tick cycle the
+        // arena opens back up completely
+        if self.tick_counter % 250 == Self::HOURGLASS_RESET_TICK {
+            self.hourglass_reopen();
+        }
+        // Scheduled closure: every HOURGLASS_PERIOD-th tick the walls close in
+        // one ring from every edge
+        if self.tick_counter.is_multiple_of(Self::HOURGLASS_PERIOD) {
+            self.hourglass_close();
+        }
+    }
+    fn searchlight_ray_cells(
+        lighthouse: Point,
+        dir: Direction,
+        width: u16,
+        height: u16,
+        obstacles: &HashSet<Point>,
+    ) -> Vec<Point> {
+        let mut cells = Vec::new();
+        let mut p = lighthouse;
+        for _ in 0..Self::SEARCHLIGHT_RANGE {
+            p = Self::calculate_next_head_dir(p, dir);
+            if p.x == 0 || p.y == 0 || p.x >= width - 1 || p.y >= height - 1 {
+                break;
+            }
+            if obstacles.contains(&p) {
+                break;
+            }
+            cells.push(p);
+        }
+        cells
+    }
+    #[must_use]
+    pub fn searchlight_beam_cells(&self) -> Vec<Point> {
+        if self.mode != GameMode::Searchlight {
+            return Vec::new();
+        }
+        self.searchlight.map_or_else(Vec::new, |l| {
+            Self::searchlight_ray_cells(l, self.searchlight_dir, self.width, self.height, &self.obstacles)
+        })
+    }
+    // Is `p` on the ray from the lighthouse in direction `dir` (within range
+    // and not blocked by an obstacle)?
+    fn searchlight_on_ray(&self, p: Point, dir: Direction) -> bool {
+        let Some(l) = self.searchlight else {
+            return false;
+        };
+        let dist = match dir {
+            Direction::Right if p.y == l.y && p.x > l.x => p.x - l.x,
+            Direction::Left if p.y == l.y && p.x < l.x => l.x - p.x,
+            Direction::Down if p.x == l.x && p.y > l.y => p.y - l.y,
+            Direction::Up if p.x == l.x && p.y < l.y => l.y - p.y,
+            _ => return false,
+        };
+        if dist > Self::SEARCHLIGHT_RANGE {
+            return false;
+        }
+        let mut q = l;
+        for _ in 1..dist {
+            q = Self::calculate_next_head_dir(q, dir);
+            if self.obstacles.contains(&q) {
+                return false;
+            }
+        }
+        true
+    }
+    // The active beam is lethal: a snake head entering a beam cell while the
+    // light is not dazzled is a wall hit.
+    #[must_use]
+    pub fn searchlight_on_beam(&self, p: Point) -> bool {
+        self.mode == GameMode::Searchlight
+            && self.searchlight_dazzle == 0
+            && self.searchlight_on_ray(p, self.searchlight_dir)
+    }
+    // Cells the autopilot must never plan onto: the tower itself plus the
+    // active beam ray. The beam only ever rotates onto rays that no snake
+    // occupies, so blocking the current ray keeps the bot safe.
+    #[must_use]
+    pub fn searchlight_blocked(&self, p: Point) -> bool {
+        if self.mode != GameMode::Searchlight {
+            return false;
+        }
+        self.searchlight == Some(p) || self.searchlight_on_ray(p, self.searchlight_dir)
+    }
+    fn spawn_searchlight(&mut self) {
+        self.searchlight = None;
+        self.searchlight_dazzle = 0;
+        self.searchlight_sweeps = 0;
+        self.searchlight_dazzles = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        // Fairness: the tower never spawns on a snake, on an entity or hazard,
+        // or within 5 cells of the spawn point.
+        let avoid_tower = |p: &Point| {
+            self.obstacles.contains(p)
+                || self.mines.contains(p)
+                || *p == self.food
+                || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                || self.black_hole == Some(*p)
+                || self.tornado == Some(*p)
+                || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                || self.bosses.iter().any(|b| b.position == *p)
+                || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                || self.turrets.iter().any(|t| t.position == *p)
+                || self.lasers.iter().any(|l| l.position == *p)
+                || self.meteors.iter().any(|m| m.position == *p)
+                || self.rocks.iter().any(|r| r.position == *p)
+                || self.xp_gems.contains(p)
+                || self.belt_tiles.contains_key(p)
+                || self.tramp_pads.contains(p)
+                || self.pinball_bumpers.contains(p)
+                || self.flux_coils.contains(p)
+                || self.oneway_signs.contains_key(p)
+                || self.snake.body_map.contains_key(p)
+                || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+        };
+        if let Some(p) = Self::get_random_empty_point(
+            self.width,
+            self.height,
+            &self.snake,
+            avoid_tower,
+            &mut self.rng,
+            self.safe_zone_margin,
+        ) {
+            self.obstacles.insert(p);
+            self.searchlight = Some(p);
+            // The initial beam never covers the snake either
+            let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
+            let mut chosen = dirs[self.rng.gen_range(0..dirs.len())];
+            for &d in &dirs {
+                let cells =
+                    Self::searchlight_ray_cells(p, d, self.width, self.height, &self.obstacles);
+                if !cells.iter().any(|c| self.snake.body_map.contains_key(c)) {
+                    chosen = d;
+                    break;
+                }
+            }
+            self.searchlight_dir = chosen;
+        }
+    }
+    fn manage_searchlight(&mut self) {
+        if self.mode != GameMode::Searchlight {
+            return;
+        }
+        // The skies stay clear in Searchlight mode so the beam is always visible
+        self.weather = Weather::Clear;
+        let Some(lighthouse) = self.searchlight else {
+            return;
+        };
+        // The tower stays a hard obstacle even if something cleared the cell
+        self.obstacles.insert(lighthouse);
+        if self.searchlight_dazzle > 0 {
+            self.searchlight_dazzle -= 1;
+            return;
+        }
+        // Scheduled sweep: every SEARCHLIGHT_PERIOD-th tick the beam rotates
+        // 90 degrees clockwise. Fairness: the beam never sweeps onto a snake
+        // (body) or onto the cell any snake is about to enter.
+        if self.tick_counter.is_multiple_of(Self::SEARCHLIGHT_PERIOD) {
+            let next_dir = Self::rotate_belt(self.searchlight_dir);
+            let next_heads = self.singularity_next_heads();
+            let new_beam = Self::searchlight_ray_cells(
+                lighthouse,
+                next_dir,
+                self.width,
+                self.height,
+                &self.obstacles,
+            );
+            let threatens_snake = new_beam.iter().any(|p| {
+                self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+            });
+            let head = self.snake.head();
+            if threatens_snake {
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The beam holds!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            } else {
+                self.searchlight_dir = next_dir;
+                self.searchlight_sweeps += 1;
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The searchlight sweeps!".to_string(),
+                    crate::color::Color::Yellow,
                 );
             }
         }
@@ -16346,6 +17005,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::Hourglass
             | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
@@ -16354,6 +17014,9 @@ impl Game {
             | GameMode::Moat
             | GameMode::Tether
             | GameMode::Portcullis
+
+            | GameMode::Hive
+            | GameMode::Searchlight
             | GameMode::Clockwork => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -16383,6 +17046,7 @@ impl Game {
             || self.mode == GameMode::Maze
             || self.mode == GameMode::Cave
             || self.mode == GameMode::Dungeon
+            || self.mode == GameMode::Hive
         {
             0
         } else {
@@ -16444,6 +17108,7 @@ impl Game {
                 || self.mode == GameMode::Eclipse
                 || self.mode == GameMode::Sandstorm
                 || self.mode == GameMode::BombTag
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::AcidRain
                 || self.mode == GameMode::Monsoon
@@ -16451,10 +17116,13 @@ impl Game {
                 || self.mode == GameMode::Wildfire
                 || self.mode == GameMode::EventHorizon
                 || self.mode == GameMode::Infection
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Inferno
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Minefield
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::LaserGrid
                 || self.mode == GameMode::Tsunami
@@ -16474,6 +17142,7 @@ impl Game {
                 || self.mode == GameMode::Avalanche
                 || self.mode == GameMode::Pinball
             || self.mode == GameMode::Steamroller
+            || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Landslide
             || self.mode == GameMode::PhaseShift
@@ -16503,6 +17172,9 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Searchlight
+        || self.mode == GameMode::Hourglass
+            || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Lockgate
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
@@ -16513,6 +17185,7 @@ impl Game {
             || self.mode == GameMode::Tether
             || self.mode == GameMode::Portcullis
             || self.mode == GameMode::Clockwork
+            || self.mode == GameMode::Hive
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -16570,16 +17243,20 @@ impl Game {
             || self.mode == GameMode::Seismic
             || self.mode == GameMode::Eclipse
             || self.mode == GameMode::Sandstorm
+            || self.mode == GameMode::Hive
 
             || self.mode == GameMode::AcidRain
             || self.mode == GameMode::Monsoon
             || self.mode == GameMode::Singularity
             || self.mode == GameMode::Wildfire
             || self.mode == GameMode::EventHorizon
+            || self.mode == GameMode::Hive
 
             || self.mode == GameMode::Inferno
+            || self.mode == GameMode::Hive
 
             || self.mode == GameMode::Minefield
+            || self.mode == GameMode::Hive
 
             || self.mode == GameMode::LaserGrid
             || self.mode == GameMode::Tsunami
@@ -16599,6 +17276,7 @@ impl Game {
             || self.mode == GameMode::Avalanche
             || self.mode == GameMode::Pinball
         || self.mode == GameMode::Steamroller
+        || self.mode == GameMode::Hive
 
             || self.mode == GameMode::Landslide
         || self.mode == GameMode::PhaseShift
@@ -16628,6 +17306,8 @@ impl Game {
         || self.mode == GameMode::Induction
         || self.mode == GameMode::Sinkhole
         || self.mode == GameMode::OneWay
+        || self.mode == GameMode::Searchlight
+        || self.mode == GameMode::Hourglass
         || self.mode == GameMode::Lockgate
         || self.mode == GameMode::Revolve
         || self.mode == GameMode::Resonance
@@ -16638,6 +17318,7 @@ impl Game {
         || self.mode == GameMode::Tether
         || self.mode == GameMode::Portcullis
         || self.mode == GameMode::Clockwork
+        || self.mode == GameMode::Hive
         {
             &self.snake
         } else {
@@ -16788,6 +17469,20 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.hive_bees.clear();
+        self.hive_moves = 0;
+        self.hive_swarms = 0;
+        self.hive_smokes = 0;
+        self.hive_smoke = 0;
+        self.searchlight = None;
+        self.searchlight_dazzle = 0;
+        self.searchlight_sweeps = 0;
+        self.searchlight_dazzles = 0;
+        self.hourglass_walls.clear();
+        self.hourglass_ring = 0;
+        self.hourglass_closes = 0;
+        self.hourglass_reopens = 0;
+        self.hourglass_braces = 0;
         self.tether_anchor = Point {
             x: self.width / 2,
             y: self.height / 2,
@@ -17626,6 +18321,15 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Hive {
+            self.spawn_hive_bees();
+        }
+        if self.mode == GameMode::Searchlight {
+            self.spawn_searchlight();
+        }
+        if self.mode == GameMode::Hourglass {
+            self.spawn_hourglass();
+        }
         if self.mode == GameMode::Lockgate {
             self.spawn_lockgates();
         }
@@ -17923,6 +18627,18 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Hive {
+            // The skies stay clear in the Hive so the bees are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Searchlight {
+            // The skies stay clear in Searchlight mode so the beam is always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Hourglass {
+            // The skies stay clear in Hourglass mode so the closing walls are visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Tether {
@@ -18276,6 +18992,7 @@ impl Game {
             || self.mode == GameMode::TurfWar
             || self.mode == GameMode::BombTag
             || self.mode == GameMode::Infection
+            || self.mode == GameMode::Hive
         {
             let margin = self.safe_zone_margin;
             let count = if self.mode == GameMode::MassiveMultiplayer {
@@ -18444,6 +19161,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::Hourglass
             | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
@@ -18452,6 +19170,9 @@ impl Game {
             | GameMode::Moat
             | GameMode::Tether
             | GameMode::Portcullis
+
+            | GameMode::Hive
+            | GameMode::Searchlight
             | GameMode::Clockwork => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -18747,10 +19468,12 @@ impl Game {
     pub fn handle_autopilot_moves(&mut self) {
         let delay_bot = self.weather == Weather::Snow
             && self.mode != GameMode::Blizzard
+            && self.mode != GameMode::Hive
             && self.rng.gen_bool(0.2);
         if !delay_bot {
             if (self.auto_pilot
                 || self.mode == GameMode::BotVsBot
+                || self.mode == GameMode::Hive
                 || self.mode == GameMode::Tournament)
                 && self.snake.direction_queue.is_empty()
             {
@@ -18764,6 +19487,7 @@ impl Game {
             if self.mode == GameMode::PlayerVsBot
                 || self.mode == GameMode::BotVsBot
                 || self.mode == GameMode::Tournament
+                || self.mode == GameMode::Hive
             {
                 let is_empty =
                     self.player2.as_ref().is_some_and(|p2| p2.direction_queue.is_empty());
@@ -18785,6 +19509,7 @@ impl Game {
                 || self.mode == GameMode::TurfWar
                 || self.mode == GameMode::BombTag
                 || self.mode == GameMode::Infection
+                || self.mode == GameMode::Hive
             {
                 for i in 0..self.bots.len() {
                     if self.bots[i].direction_queue.is_empty() {
@@ -19004,6 +19729,7 @@ impl Game {
             self.portals.unwrap().0
         } else if (self.wrap_mode || can_pass_through_walls || self.mode == GameMode::Zen)
             && self.mode != GameMode::BattleRoyale
+            && self.mode != GameMode::Hive
         {
             let wrapped = self.calculate_wrapped_head(next_head1);
             if wrapped != next_head1 {
@@ -19023,6 +19749,7 @@ impl Game {
                 || !self.move_entry_allows(next_head1, self.snake.direction)
                 || !self.lockgate_allows(next_head1)
                 || !self.portcullis_allows(next_head1)
+                || self.searchlight_on_beam(next_head1)
                 || self.portcullis_crushes(self.snake.head())
             {
                 hit_wall1 = true;
@@ -19037,6 +19764,7 @@ impl Game {
                 self.portals.unwrap().0
             } else if (self.wrap_mode || can_pass_through_walls || self.mode == GameMode::Zen)
                 && self.mode != GameMode::BattleRoyale
+                && self.mode != GameMode::Hive
             {
                 let wrapped = self.calculate_wrapped_head(next_head2);
                 if wrapped != next_head2 {
@@ -19059,6 +19787,7 @@ impl Game {
                     )
                     || !self.lockgate_allows(next_head2)
                     || !self.portcullis_allows(next_head2)
+                    || self.searchlight_on_beam(next_head2)
                     || self
                         .player2
                         .as_ref()
@@ -19180,6 +19909,21 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.hive_bees = state.hive_bees;
+            self.hive_moves = state.hive_moves;
+            self.hive_swarms = state.hive_swarms;
+            self.hive_smokes = state.hive_smokes;
+            self.hive_smoke = state.hive_smoke;
+            self.searchlight = state.searchlight;
+            self.searchlight_dir = state.searchlight_dir;
+            self.searchlight_dazzle = state.searchlight_dazzle;
+            self.searchlight_sweeps = state.searchlight_sweeps;
+            self.searchlight_dazzles = state.searchlight_dazzles;
+            self.hourglass_walls = state.hourglass_walls;
+            self.hourglass_ring = state.hourglass_ring;
+            self.hourglass_closes = state.hourglass_closes;
+            self.hourglass_reopens = state.hourglass_reopens;
+            self.hourglass_braces = state.hourglass_braces;
             self.tether_anchor = state.tether_anchor;
             self.tether_length = state.tether_length;
             self.tether_reels = state.tether_reels;
@@ -19556,6 +20300,21 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            hive_bees: self.hive_bees.clone(),
+            hive_moves: self.hive_moves,
+            hive_swarms: self.hive_swarms,
+            hive_smokes: self.hive_smokes,
+            hive_smoke: self.hive_smoke,
+            searchlight: self.searchlight,
+            searchlight_dir: self.searchlight_dir,
+            searchlight_dazzle: self.searchlight_dazzle,
+            searchlight_sweeps: self.searchlight_sweeps,
+            searchlight_dazzles: self.searchlight_dazzles,
+            hourglass_walls: self.hourglass_walls.clone(),
+            hourglass_ring: self.hourglass_ring,
+            hourglass_closes: self.hourglass_closes,
+            hourglass_reopens: self.hourglass_reopens,
+            hourglass_braces: self.hourglass_braces,
             tether_anchor: self.tether_anchor,
             tether_length: self.tether_length,
             tether_reels: self.tether_reels,
@@ -20624,6 +21383,18 @@ impl Game {
                     }
                 }
             }
+            if self.mode == GameMode::Hive {
+                for b in &self.hive_bees {
+                    if *b == p {
+                        penalty = penalty.saturating_add(50000);
+                    } else {
+                        let d = calc_dist(p, *b);
+                        if d < 5 {
+                            penalty = penalty.saturating_add(u32::from(5 - d).saturating_mul(10000));
+                        }
+                    }
+                }
+            }
             for l in &self.lasers {
                 if l.position == p {
                     penalty = penalty.saturating_add(50000);
@@ -20708,7 +21479,10 @@ impl Game {
             let dirs = [Direction::Up, Direction::Down, Direction::Left, Direction::Right];
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d)
+                    || !self.lockgate_allows(next_p)
+                    || self.searchlight_blocked(next_p)
+                {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
@@ -20727,6 +21501,7 @@ impl Game {
                 if final_p.is_none()
                     && (self.wrap_mode || self.mode == GameMode::Zen)
                     && self.mode != GameMode::BattleRoyale
+                    && self.mode != GameMode::Hive
                 {
                     final_p = Some(self.calculate_wrapped_head(next_p));
                 }
@@ -20812,6 +21587,14 @@ impl Game {
                             let d_dist = calc_dist(final_p, *m);
                             if d_dist < 4 {
                                 edge_cost = edge_cost.saturating_add((4 - d_dist) * 100);
+                            }
+                        }
+                        if self.mode == GameMode::Hive {
+                            for b in &self.hive_bees {
+                                let d_dist = calc_dist(final_p, *b);
+                                if d_dist < 4 {
+                                    edge_cost = edge_cost.saturating_add((4 - d_dist) * 100);
+                                }
                             }
                         }
                         for t in &self.turrets {
@@ -21050,6 +21833,7 @@ impl Game {
                 || self.mode == GameMode::DecadeChallenge
                 || self.mode == GameMode::CenturyChallenge
                 || self.mode == GameMode::MillenniumChallenge
+                || self.mode == GameMode::Hive
                 || self.mode == GameMode::EonChallenge)
                 && self.bosses.is_empty()
                 && self.rng.gen_bool(0.005)
@@ -22513,6 +23297,7 @@ impl Game {
         if self.weather == Weather::Earthquake
             && self.stats.equipped_class != Some(crate::game::HeroClass::Druid)
             && self.mode != GameMode::Earthquake
+            && self.mode != GameMode::Hive
             && self.rng.gen_bool(0.05)
         {
             if !self.obstacles.is_empty() && self.rng.gen_bool(0.5) {
@@ -22581,15 +23366,19 @@ impl Game {
             && self.mode != GameMode::Seismic
             && self.mode != GameMode::Eclipse
             && self.mode != GameMode::Sandstorm
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::AcidRain
             && self.mode != GameMode::Monsoon
             && self.mode != GameMode::Wildfire
             && self.mode != GameMode::EventHorizon
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::Inferno
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::Minefield
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::LaserGrid
             && self.mode != GameMode::Tsunami
@@ -22602,6 +23391,7 @@ impl Game {
             && self.mode != GameMode::Thornfield
             && self.mode != GameMode::Avalanche
             && self.mode != GameMode::SpikePit
+            && self.mode != GameMode::Hive
 
             && self.mode != GameMode::Landslide
             && self.mode != GameMode::PhaseShift
@@ -22617,6 +23407,8 @@ impl Game {
             && self.mode != GameMode::Sinkhole
             && self.mode != GameMode::Blight
             && self.mode != GameMode::OneWay
+            && self.mode != GameMode::Searchlight
+            && self.mode != GameMode::Hourglass
             && self.mode != GameMode::Lockgate
             && self.mode != GameMode::Smog
             && self.mode != GameMode::Revolve
@@ -22628,6 +23420,7 @@ impl Game {
             && self.mode != GameMode::Tether
             && self.mode != GameMode::Portcullis
             && self.mode != GameMode::Clockwork
+            && self.mode != GameMode::Hive
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -22824,6 +23617,7 @@ impl Game {
             || self.mode == GameMode::CenturyChallenge
             || self.mode == GameMode::MillenniumChallenge
             || self.mode == GameMode::EonChallenge
+            || self.mode == GameMode::Hive
         {
             Duration::from_secs(3)
         } else {
@@ -23624,6 +24418,9 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_hive();
+        self.manage_searchlight();
+        self.manage_hourglass();
         self.manage_tether();
         self.manage_lockgates();
         self.manage_drawbridge();
@@ -23722,6 +24519,7 @@ impl Game {
                 self.portals.unwrap().0
             } else if (self.wrap_mode || can_pass_through_walls || self.mode == GameMode::Zen)
                 && self.mode != GameMode::BattleRoyale
+                && self.mode != GameMode::Hive
             {
                 self.calculate_wrapped_head(next_head)
             } else {
@@ -23737,6 +24535,7 @@ impl Game {
                     || !self.move_entry_allows(next_head, self.bots[i].direction)
                     || !self.lockgate_allows(next_head)
                     || !self.portcullis_allows(next_head)
+                    || self.searchlight_on_beam(next_head)
                     || self.portcullis_crushes(self.bots[i].head())
                 {
                     hit_wall = true;
@@ -24443,6 +25242,23 @@ impl Game {
             }
             p2_dead = true;
         }
+
+        let hit_bee1 = self.mode == GameMode::Hive && self.hive_bees.contains(&final_head1);
+        let hit_bee2 = final_head2_opt
+            .is_some_and(|fh2| self.mode == GameMode::Hive && self.hive_bees.contains(&fh2));
+        if hit_bee1 && !is_invincible {
+            p1_dead = true;
+            self.spawn_particles(
+                f32::from(final_head1.x),
+                f32::from(final_head1.y),
+                20,
+                crate::color::Color::Yellow,
+                'w',
+            );
+        }
+        if hit_bee2 && !is_invincible {
+            p2_dead = true;
+        }
         let hit_thorn1 = self.mode == GameMode::Thornfield && self.thorn_lashes(final_head1);
         let hit_thorn2 = final_head2_opt
             .is_some_and(|fh2| self.mode == GameMode::Thornfield && self.thorn_lashes(fh2));
@@ -24911,6 +25727,10 @@ impl Game {
                 bots_to_remove.insert(*i);
                 continue;
             }
+            if self.mode == GameMode::Hive && self.hive_bees.contains(final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
             if self.black_hole.is_some_and(|bh| bh == *final_head) {
                 bots_to_remove.insert(*i);
                 continue;
@@ -25110,9 +25930,11 @@ impl Game {
                 || self.mode == GameMode::Gravity
                 || self.mode == GameMode::KingOfTheHill
                 || self.mode == GameMode::BombTag
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Singularity
                 || self.mode == GameMode::Infection
+                || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Minefield
                 || self.mode == GameMode::Tsunami
@@ -25130,6 +25952,7 @@ impl Game {
                 || self.mode == GameMode::Avalanche
                 || self.mode == GameMode::Pinball
             || self.mode == GameMode::Steamroller
+            || self.mode == GameMode::Hive
 
                 || self.mode == GameMode::Landslide
             || self.mode == GameMode::PhaseShift
@@ -25159,6 +25982,9 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+            || self.mode == GameMode::Searchlight
+        || self.mode == GameMode::Hourglass
+            || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Lockgate
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
@@ -25169,6 +25995,7 @@ impl Game {
             || self.mode == GameMode::Tether
             || self.mode == GameMode::Portcullis
             || self.mode == GameMode::Clockwork
+            || self.mode == GameMode::Hive
             {
                 self.handle_death("You Died!");
             } else {
@@ -25557,6 +26384,7 @@ impl Game {
                 }
                 if (self.wrap_mode || self.mode == GameMode::Zen)
                     && self.mode != GameMode::BattleRoyale
+                    && self.mode != GameMode::Hive
                 {
                     next_ghost_head = self.calculate_wrapped_head(next_ghost_head);
                 }
@@ -26815,6 +27643,18 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::DarkYellow,
             );
         }
+
+        if self.mode == GameMode::Hive {
+            // Eating food releases smoke: the bees hold still for a while
+            self.hive_smoke = Self::HIVE_SMOKE_TICKS;
+            self.hive_smokes += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Smoked out!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Resonance && !self.resonance_pulses.is_empty() {
             // Eating food dampens the most imminent pulse: it fizzles without detonating
             let dampen_idx = self
@@ -26864,6 +27704,26 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 "Greased the gears!".to_string(),
                 crate::color::Color::Cyan,
+            );
+        }
+        if self.mode == GameMode::Hourglass && self.hourglass_brace() {
+            // Eating food braces the walls: the outermost closed ring re-opens
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                format!("Braced the walls! (ring {})", self.hourglass_ring),
+                crate::color::Color::DarkYellow,
+            );
+        }
+        if self.mode == GameMode::Searchlight {
+            // Eating food dazzles the light: the beam is off for a while
+            self.searchlight_dazzle = Self::SEARCHLIGHT_DAZZLE_TICKS;
+            self.searchlight_dazzles += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Dazzled the light!".to_string(),
+                crate::color::Color::Yellow,
             );
         }
         if self.mode == GameMode::Induction {
@@ -27459,6 +28319,7 @@ if self.mode == GameMode::Sludge {
                 || self.moat_bridges.contains(p)
                 || tether_blocked(p)
                 || self.portcullis_gates.contains(p)
+                || self.hive_bees.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -27549,6 +28410,7 @@ if self.mode == GameMode::Sludge {
             || self.mode == GameMode::CenturyChallenge
             || self.mode == GameMode::MillenniumChallenge
             || self.mode == GameMode::EonChallenge
+            || self.mode == GameMode::Hive
         {
             return;
         }
@@ -28669,6 +29531,7 @@ if self.mode == GameMode::Sludge {
             || self.stats.equipped_vehicle == Some(crate::game::Vehicle::Spaceship);
         if (self.wrap_mode || can_pass_through_walls || self.mode == GameMode::Zen)
             && self.mode != GameMode::BattleRoyale
+            && self.mode != GameMode::Hive
         {
             Some(self.calculate_wrapped_head(p))
         } else if self.mode == GameMode::DungeonCrawler && self.is_door(p) {
@@ -28753,6 +29616,7 @@ if self.mode == GameMode::Sludge {
         let mut dy = p1.y.abs_diff(p2.y);
         if (self.wrap_mode || through_walls || self.mode == GameMode::Zen)
             && self.mode != GameMode::BattleRoyale
+            && self.mode != GameMode::Hive
         {
             dx = std::cmp::min(dx, self.width.saturating_sub(2).saturating_sub(dx));
             dy = std::cmp::min(dy, self.height.saturating_sub(2).saturating_sub(dy));
@@ -28766,6 +29630,7 @@ if self.mode == GameMode::Sludge {
             let mut dy_p2 = portal2.y.abs_diff(p2.y);
             if (self.wrap_mode || through_walls || self.mode == GameMode::Zen)
                 && self.mode != GameMode::BattleRoyale
+                && self.mode != GameMode::Hive
             {
                 dx_p1 = std::cmp::min(
                     dx_p1,
@@ -28796,6 +29661,7 @@ if self.mode == GameMode::Sludge {
             let mut dy_p1_2 = portal1.y.abs_diff(p2.y);
             if (self.wrap_mode || through_walls || self.mode == GameMode::Zen)
                 && self.mode != GameMode::BattleRoyale
+                && self.mode != GameMode::Hive
             {
                 dx_p2_1 = std::cmp::min(
                     dx_p2_1,
@@ -28925,6 +29791,7 @@ if self.mode == GameMode::Sludge {
                             let mut dy_p2 = portal2.y.abs_diff(boss.position.y);
                             if (self.wrap_mode || self.mode == GameMode::Zen)
                                 && self.mode != GameMode::BattleRoyale
+                                && self.mode != GameMode::Hive
                             {
                                 dx_p1 = std::cmp::min(
                                     dx_p1,
@@ -28953,6 +29820,7 @@ if self.mode == GameMode::Sludge {
                             let mut dy_p1_2 = portal1.y.abs_diff(boss.position.y);
                             if (self.wrap_mode || self.mode == GameMode::Zen)
                                 && self.mode != GameMode::BattleRoyale
+                                && self.mode != GameMode::Hive
                             {
                                 dx_p2_1 = std::cmp::min(
                                     dx_p2_1,
@@ -29037,6 +29905,13 @@ if self.mode == GameMode::Sludge {
             }
             // Merchant is considered safe.
             if self.mines.contains(&final_p) {
+                return false;
+            }
+
+            // Bees (Hive mode) are lethal on contact, and each bee can stalk at
+            // most one cell per HIVE_PERIOD ticks, so any cell within a bee's
+            // movement reach at the arrival step is rejected as well.
+            if self.hive_threatens(final_p, steps) {
                 return false;
             }
             if self.mode == GameMode::Thornfield && self.thorn_lashes(final_p) {
@@ -29230,6 +30105,7 @@ if self.mode == GameMode::Sludge {
                             let mut dy_p2 = portal2.y.abs_diff(boss.position.y);
                             if (self.wrap_mode || self.mode == GameMode::Zen)
                                 && self.mode != GameMode::BattleRoyale
+                                && self.mode != GameMode::Hive
                             {
                                 dx_p1 = std::cmp::min(
                                     dx_p1,
@@ -29258,6 +30134,7 @@ if self.mode == GameMode::Sludge {
                             let mut dy_p1_2 = portal1.y.abs_diff(boss.position.y);
                             if (self.wrap_mode || self.mode == GameMode::Zen)
                                 && self.mode != GameMode::BattleRoyale
+                                && self.mode != GameMode::Hive
                             {
                                 dx_p2_1 = std::cmp::min(
                                     dx_p2_1,
@@ -29431,6 +30308,7 @@ if self.mode == GameMode::Sludge {
                                         let mut dy_p2 = portal2.y.abs_diff(boss.position.y);
                                         if (self.wrap_mode || self.mode == GameMode::Zen)
                                             && self.mode != GameMode::BattleRoyale
+                                            && self.mode != GameMode::Hive
                                         {
                                             dx_p1 = std::cmp::min(
                                                 dx_p1,
@@ -29459,6 +30337,7 @@ if self.mode == GameMode::Sludge {
                                         let mut dy_p1_2 = portal1.y.abs_diff(boss.position.y);
                                         if (self.wrap_mode || self.mode == GameMode::Zen)
                                             && self.mode != GameMode::BattleRoyale
+                                            && self.mode != GameMode::Hive
                                         {
                                             dx_p2_1 = std::cmp::min(
                                                 dx_p2_1,
@@ -29975,6 +30854,22 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between scheduled bee stalks in Hive mode
+    pub const HIVE_PERIOD: u32 = 6;
+    /// Ticks between scheduled hive swells in Hive mode
+    pub const HIVE_SWARM_PERIOD: u32 = 24;
+    /// Ticks of smoke (the bees hold still) granted by eating food in Hive mode
+    pub const HIVE_SMOKE_TICKS: u32 = 6;
+    /// Ticks between searchlight beam sweeps in Searchlight mode
+    pub const SEARCHLIGHT_PERIOD: u32 = 6;
+    /// How far the searchlight beam reaches in Searchlight mode
+    pub const SEARCHLIGHT_RANGE: u16 = 10;
+    /// Ticks the searchlight stays dazzled after eating food in Searchlight mode
+    pub const SEARCHLIGHT_DAZZLE_TICKS: u32 = 6;
+    /// Ticks between scheduled wall closures in Hourglass mode
+    pub const HOURGLASS_PERIOD: u32 = 12;
+    /// Tick within each 250-tick cycle when the Hourglass walls fully re-expand
+    pub const HOURGLASS_RESET_TICK: u32 = 200;
     /// Ticks between leash reel-ins in Tether mode
     pub const TETHER_PERIOD: u32 = 20;
     /// Shortest the leash may ever reel in to in Tether mode
@@ -30451,7 +31346,8 @@ if self.mode == GameMode::Sludge {
             }
             if idx >= 1
             && (!self.move_entry_allows(p, dir_between(path[idx - 1], p))
-                || !self.lockgate_allows(p))
+                || !self.lockgate_allows(p)
+                || self.searchlight_blocked(p))
         {
                 return false;
             }
@@ -30989,6 +31885,18 @@ if self.mode == GameMode::Sludge {
                     }
                 }
             }
+            if self.mode == GameMode::Hive {
+                for b in &self.hive_bees {
+                    if *b == p {
+                        penalty = penalty.saturating_add(50000);
+                    } else {
+                        let d = calc_dist(p, *b);
+                        if d < 5 {
+                            penalty = penalty.saturating_add(u32::from(5 - d).saturating_mul(10000));
+                        }
+                    }
+                }
+            }
             for t in &self.turrets {
                 let d = calc_dist(p, t.position);
                 if d < 4 {
@@ -31092,7 +32000,10 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+            if !self.move_entry_allows(next_p, d)
+                || !self.lockgate_allows(next_p)
+                || self.searchlight_blocked(next_p)
+            {
                 continue;
             }
             if self.portcullis_blocks(next_p) {
@@ -31120,6 +32031,14 @@ if self.mode == GameMode::Sludge {
                     let d_dist = calc_dist(final_p, *m);
                     if d_dist < 4 {
                         edge_cost = edge_cost.saturating_add((4 - d_dist) * 100);
+                    }
+                }
+                if self.mode == GameMode::Hive {
+                    for b in &self.hive_bees {
+                        let d_dist = calc_dist(final_p, *b);
+                        if d_dist < 4 {
+                            edge_cost = edge_cost.saturating_add((4 - d_dist) * 100);
+                        }
                     }
                 }
                 for t in &self.turrets {
@@ -31230,7 +32149,10 @@ if self.mode == GameMode::Sludge {
             let current_g = *g_score.get(&current).unwrap_or(&u16::MAX);
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
-                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d)
+                    || !self.lockgate_allows(next_p)
+                    || self.searchlight_blocked(next_p)
+                {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {
@@ -31413,6 +32335,13 @@ if self.mode == GameMode::Sludge {
             // path_is_safe, which know the travel direction.
             blocked.extend(self.oneway_signs.keys().copied());
         }
+        if self.mode == GameMode::Searchlight {
+            // The tower and the active beam ray are blocked in the trap flood fill
+            if let Some(l) = self.searchlight {
+                blocked.insert(l);
+            }
+            blocked.extend(self.searchlight_beam_cells());
+        }
         if self.mode == GameMode::Tether {
             // Conservatively treat every cell beyond the leash as blocked in
             // the trap flood fill; the frontier is enforced in A* and
@@ -31446,6 +32375,9 @@ if self.mode == GameMode::Sludge {
                 blocked.extend(self.resonance_ring_cells(*center));
             }
             blocked.extend(self.resonance_blast.iter().copied());
+        }
+        if self.mode == GameMode::Hive {
+            blocked.extend(self.hive_bees.iter().copied());
         }
         blocked.extend(self.mines.iter().copied());
         for t in &self.turrets {
@@ -31669,6 +32601,7 @@ if self.mode == GameMode::Sludge {
                     && self.within_safe_zone(final_p, horizon)
                     && self.move_entry_allows(next_p, d)
                     && self.lockgate_allows(next_p)
+                    && !self.searchlight_blocked(next_p)
                     && !self.portcullis_blocks(next_p)
                     && !blocked.contains(&final_p)
                     && !visited.contains(&final_p)
@@ -31737,7 +32670,10 @@ if self.mode == GameMode::Sludge {
                 continue;
             }
             let next_p = Self::calculate_next_head_dir(start, d);
-            if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+            if !self.move_entry_allows(next_p, d)
+                || !self.lockgate_allows(next_p)
+                || self.searchlight_blocked(next_p)
+            {
                 continue;
             }
             if self.portcullis_blocks(next_p) {
@@ -31768,6 +32704,7 @@ if self.mode == GameMode::Sludge {
                         if let Some(valid_p) = self.get_final_p(step_p)
                             && self.move_entry_allows(step_p, next_d)
                             && self.lockgate_allows(step_p)
+                            && !self.searchlight_blocked(step_p)
                             && !self.portcullis_blocks(step_p)
                             && (step_p == valid_p
                                 || (self.is_safe_final_p(step_p, next_steps, checking_player)
@@ -31793,6 +32730,7 @@ if self.mode == GameMode::Sludge {
             let in_bounds = |p: Point| {
                 self.wrap_mode
                     || self.mode == GameMode::Zen
+                    || self.mode == GameMode::Hive
                     || (p.x > 0 && p.y > 0 && p.x < self.width - 1 && p.y < self.height - 1)
             };
             let mut fallback_best = None;
@@ -31805,7 +32743,10 @@ if self.mode == GameMode::Sludge {
                     continue;
                 }
                 let next_p = Self::calculate_next_head_dir(start, d);
-                if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                if !self.move_entry_allows(next_p, d)
+                    || !self.lockgate_allows(next_p)
+                    || self.searchlight_blocked(next_p)
+                {
                     continue;
                 }
                 if self.portcullis_blocks(next_p) {

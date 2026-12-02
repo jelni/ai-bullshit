@@ -203,6 +203,63 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     }
 
 
+    // Draw hive bees (Hive mode)
+    if game.mode == crate::game::GameMode::Hive {
+        ctx.set_fill_style_str("#FFFF00");
+        for p in &game.hive_bees {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
+
+    // Draw the searchlight tower and its beam (Searchlight mode)
+    if game.mode == crate::game::GameMode::Searchlight {
+        if let Some(l) = game.searchlight {
+            if l.x < game.width
+                && l.y < game.height
+                && is_visible(f64::from(l.x), f64::from(l.y))
+            {
+                ctx.set_fill_style_str(if game.searchlight_dazzle > 0 {
+                    "#B8860B"
+                } else {
+                    "#FFFF00"
+                });
+                ctx.fill_rect(
+                    f64::from(l.x) * cell_size,
+                    f64::from(l.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        if game.searchlight_dazzle == 0 {
+            ctx.set_fill_style_str("#FFFF00");
+            for p in game.searchlight_beam_cells() {
+                if p.x < game.width
+                    && p.y < game.height
+                    && is_visible(f64::from(p.x), f64::from(p.y))
+                {
+                    ctx.fill_rect(
+                        f64::from(p.x) * cell_size,
+                        f64::from(p.y) * cell_size,
+                        cell_size,
+                        cell_size,
+                    );
+                }
+            }
+        }
+    }
+
     // Draw portcullis gates (Portcullis mode): dark-goldenrod while open,
     // yellow while telegraphing the closing, red once slammed shut
     if game.mode == crate::game::GameMode::Portcullis {
@@ -500,6 +557,34 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(cell.x) * cell_size,
                     f64::from(cell.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
+    // Draw the Hourglass walls and the telegraphed next ring (Hourglass mode)
+    if game.mode == crate::game::GameMode::Hourglass {
+        ctx.set_fill_style_str("#8B0000"); // Dark red closed walls
+        for p in &game.hourglass_walls {
+            if p.x < game.width && p.y < game.height && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#B8860B"); // Dark goldenrod telegraphed next ring
+        for p in game.hourglass_warning_cells() {
+            if p.x < game.width && p.y < game.height && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
                     cell_size,
                     cell_size,
                 );

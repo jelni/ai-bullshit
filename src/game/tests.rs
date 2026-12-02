@@ -975,6 +975,85 @@ mod tests {
         assert_eq!(loaded.oneway_flips, 7);
         let _ = std::fs::remove_file(file_path);
     }
+
+    #[test]
+    fn test_save_and_load_hive_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Hive;
+        game.reset();
+        game.hive_bees = vec![Point { x: 12, y: 9 }, Point { x: 8, y: 8 }];
+        game.hive_moves = 42;
+        game.hive_swarms = 3;
+        game.hive_smokes = 7;
+        game.hive_smoke = 5;
+        let file_path = "savegame_test_hive.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Hive);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.hive_bees,
+            vec![Point { x: 12, y: 9 }, Point { x: 8, y: 8 }]
+        );
+        assert_eq!(loaded.hive_moves, 42);
+        assert_eq!(loaded.hive_swarms, 3);
+        assert_eq!(loaded.hive_smokes, 7);
+        assert_eq!(loaded.hive_smoke, 5);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
+    fn test_save_and_load_searchlight_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Searchlight;
+        game.reset();
+        game.searchlight = Some(Point { x: 12, y: 9 });
+        game.searchlight_dir = crate::snake::Direction::Down;
+        game.searchlight_dazzle = 3;
+        game.searchlight_sweeps = 42;
+        game.searchlight_dazzles = 7;
+        let file_path = "savegame_test_searchlight.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Searchlight);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.searchlight, Some(Point { x: 12, y: 9 }));
+        assert_eq!(loaded.searchlight_dir, crate::snake::Direction::Down);
+        assert_eq!(loaded.searchlight_dazzle, 3);
+        assert_eq!(loaded.searchlight_sweeps, 42);
+        assert_eq!(loaded.searchlight_dazzles, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
+    fn test_save_and_load_hourglass_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Hourglass;
+        game.reset();
+        game.hourglass_walls.clear();
+        game.hourglass_walls.insert(Point { x: 1, y: 5 });
+        game.hourglass_walls.insert(Point { x: 28, y: 5 });
+        game.hourglass_ring = 1;
+        game.hourglass_closes = 3;
+        game.hourglass_reopens = 1;
+        game.hourglass_braces = 2;
+        let file_path = "savegame_test_hourglass.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Hourglass);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.hourglass_walls.contains(&Point { x: 1, y: 5 }));
+        assert!(loaded.hourglass_walls.contains(&Point { x: 28, y: 5 }));
+        assert_eq!(loaded.hourglass_ring, 1);
+        assert_eq!(loaded.hourglass_closes, 3);
+        assert_eq!(loaded.hourglass_reopens, 1);
+        assert_eq!(loaded.hourglass_braces, 2);
+        let _ = std::fs::remove_file(file_path);
+    }
     #[test]
     fn test_save_and_load_tether_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);

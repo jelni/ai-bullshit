@@ -204,6 +204,26 @@ pub struct SaveState {
     pub oneway_shuffles: u32,
     #[serde(default)]
     pub oneway_flips: u32,
+    #[serde(default)]
+    pub hive_bees: Vec<Point>,
+    #[serde(default)]
+    pub hive_moves: u32,
+    #[serde(default)]
+    pub hive_swarms: u32,
+    #[serde(default)]
+    pub hive_smokes: u32,
+    #[serde(default)]
+    pub hive_smoke: u32,
+    #[serde(default)]
+    pub searchlight: Option<Point>,
+    #[serde(default = "default_gale_dir")]
+    pub searchlight_dir: Direction,
+    #[serde(default)]
+    pub searchlight_dazzle: u32,
+    #[serde(default)]
+    pub searchlight_sweeps: u32,
+    #[serde(default)]
+    pub searchlight_dazzles: u32,
     #[serde(default, with = "super::map_as_pairs")]
     pub lockgates: std::collections::HashMap<Point, bool>,
     #[serde(default, with = "super::map_as_pairs")]
@@ -294,6 +314,15 @@ pub struct SaveState {
     pub clockwork_grease: u32,
     #[serde(default)]
     pub clockwork_retract: u32,
+    pub hourglass_walls: HashSet<Point>,
+    #[serde(default)]
+    pub hourglass_ring: u16,
+    #[serde(default)]
+    pub hourglass_closes: u32,
+    #[serde(default)]
+    pub hourglass_reopens: u32,
+    #[serde(default)]
+    pub hourglass_braces: u32,
     #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]

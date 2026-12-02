@@ -738,6 +738,9 @@ fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "Moat Mode",
         "Tether Mode",
         "Portcullis Mode",
+        "Hourglass Mode",
+        "Searchlight Mode",
+        "Hive Mode",
         "Clockwork Mode",
         "Quit",
     ];
@@ -2883,6 +2886,46 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Draw hive bees (Hive mode)
+    if game.mode == crate::game::GameMode::Hive {
+        for p in &game.hive_bees {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                stdout.queue(SetForegroundColor(Color::Yellow))?;
+                write!(stdout, "w")?;
+            }
+        }
+    }
+
+    // Draw the searchlight tower and its beam (Searchlight mode)
+    if game.mode == crate::game::GameMode::Searchlight {
+        if let Some(l) = game.searchlight
+            && is_visible(l.x, l.y)
+        {
+            stdout.queue(cursor::MoveTo(l.x, l.y))?;
+            stdout.queue(SetForegroundColor(if game.searchlight_dazzle > 0 {
+                Color::DarkYellow
+            } else {
+                Color::Yellow
+            }))?;
+            write!(stdout, "&")?;
+        }
+        if game.searchlight_dazzle == 0 {
+            for p in game.searchlight_beam_cells() {
+                if is_visible(p.x, p.y) {
+                    let c = match game.searchlight_dir {
+                        Direction::Left | Direction::Right => '-',
+                        Direction::Up | Direction::Down => '|',
+                    };
+                    stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                    stdout.queue(SetForegroundColor(Color::Yellow))?;
+                    write!(stdout, "{c}")?;
+                }
+            }
+        }
+    }
+
+
     // Draw the tether anchor and leash frontier (Tether mode)
     if game.mode == crate::game::GameMode::Tether {
         let a = game.tether_anchor;
@@ -3082,6 +3125,208 @@ fn draw_entities<W: Write>(
             stdout.queue(cursor::MoveTo(pivot.x, pivot.y))?;
             stdout.queue(SetForegroundColor(Color::Yellow))?;
             write!(stdout, "O")?;
+        }
+    }
+
+    // Draw the tether anchor and leash frontier (Tether mode)
+    if game.mode == crate::game::GameMode::Tether {
+        let a = game.tether_anchor;
+        if is_visible(a.x, a.y) {
+            stdout.queue(cursor::MoveTo(a.x, a.y))?;
+            stdout.queue(SetForegroundColor(Color::Yellow))?;
+            write!(stdout, "A")?;
+        }
+        for x in 0..game.width {
+            for y in 0..game.height {
+                let d = x.abs_diff(a.x).saturating_add(y.abs_diff(a.y));
+                if d == game.tether_length.saturating_add(1) && is_visible(x, y) {
+                    stdout.queue(cursor::MoveTo(x, y))?;
+                    stdout.queue(SetForegroundColor(Color::DarkGrey))?;
+                    write!(stdout, "\u{2591}")?;
+                }
+            }
+        }
+    }
+
+    // Draw lock gates and pressure plates (Lockgate mode)
+    if game.mode == crate::game::GameMode::Lockgate {
+        for (p, open) in &game.lockgates {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                if *open {
+                    stdout.queue(SetForegroundColor(Color::Green))?;
+                    write!(stdout, "=")?;
+                } else {
+                    stdout.queue(SetForegroundColor(Color::Red))?;
+                    write!(stdout, "#")?;
+                }
+            }
+        }
+        for p in game.lockplates.keys() {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                stdout.queue(SetForegroundColor(Color::Yellow))?;
+                write!(stdout, "o")?;
+            }
+        }
+    }
+
+    // Draw portcullis gates (Portcullis mode): dark-yellow while open, yellow
+    // while telegraphing the closing, red once slammed shut
+    if game.mode == crate::game::GameMode::Portcullis {
+        let closed = game.portcullis_closed();
+        let warning = game.portcullis_warning();
+        for p in &game.portcullis_gates {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                stdout.queue(SetForegroundColor(if closed {
+                    Color::Red
+                } else if warning {
+                    Color::Yellow
+                } else {
+                    Color::DarkYellow
+                }))?;
+                write!(stdout, "H")?;
+            }
+        }
+    }
+
+    // Draw Resonance pulse rings and blasts (Resonance mode)
+    if game.mode == crate::game::GameMode::Resonance {
+        for p in &game.resonance_blast {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                stdout.queue(SetForegroundColor(Color::Red))?;
+                write!(stdout, "X")?;
+            }
+        }
+        for (center, _) in &game.resonance_pulses {
+            let r = i32::from(Game::RESONANCE_RADIUS);
+            let cx = i32::from(center.x);
+            let cy = i32::from(center.y);
+            for dx in -r..=r {
+                for dy in -r..=r {
+                    if dx.abs().max(dy.abs()) != r {
+                        continue;
+                    }
+                    let x = cx + dx;
+                    let y = cy + dy;
+                    if let (Ok(px), Ok(py)) = (
+                        u16::try_from(x),
+                        u16::try_from(y),
+                    ) {
+                        let p = Point { x: px, y: py };
+                        if px < game.width
+                            && py < game.height
+                            && is_visible(px, py)
+                            && !game.resonance_blast.contains(&p)
+                        {
+                            stdout.queue(cursor::MoveTo(px, py))?;
+                            stdout.queue(SetForegroundColor(Color::Yellow))?;
+                            write!(stdout, "o")?;
+                        }
+                    }
+                }
+            }
+            if is_visible(center.x, center.y) {
+                stdout.queue(cursor::MoveTo(center.x, center.y))?;
+                stdout.queue(SetForegroundColor(Color::Magenta))?;
+                write!(stdout, "*")?;
+            }
+        }
+    }
+
+    // Draw drawbridge plates and gates (Drawbridge mode)
+    if game.mode == crate::game::GameMode::Drawbridge {
+        for p in &game.drawbridge_plates {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                stdout.queue(SetForegroundColor(Color::Yellow))?;
+                write!(stdout, "o")?;
+            }
+        }
+        for p in &game.drawbridge_gates {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                if game.drawbridge_open {
+                    stdout.queue(SetForegroundColor(Color::Green))?;
+                    write!(stdout, ".")?;
+                } else {
+                    stdout.queue(SetForegroundColor(Color::Red))?;
+                    write!(stdout, "#")?;
+                }
+            }
+        }
+    }
+
+    // Draw shockwave epicenter and rings (Shockwave mode)
+    if game.mode == crate::game::GameMode::Shockwave {
+        for (center, radius) in &game.shock_waves {
+            let r = u16::try_from(*radius).unwrap_or(u16::MAX);
+            let x_hi = center.x.saturating_add(r).min(game.width - 1);
+            let y_hi = center.y.saturating_add(r).min(game.height - 1);
+            for px in center.x.saturating_sub(r)..=x_hi {
+                for py in center.y.saturating_sub(r)..=y_hi {
+                    let dist = u32::from(px.abs_diff(center.x).max(py.abs_diff(center.y)));
+                    if dist != *radius && dist != radius.saturating_add(1) {
+                        continue;
+                    }
+                    if !is_visible(px, py) {
+                        continue;
+                    }
+                    stdout.queue(cursor::MoveTo(px, py))?;
+                    if dist == *radius {
+                        stdout.queue(SetForegroundColor(Color::DarkYellow))?;
+                        write!(stdout, "o")?;
+                    } else {
+                        stdout.queue(SetForegroundColor(Color::DarkGrey))?;
+                        write!(stdout, ".")?;
+                    }
+                }
+            }
+        }
+        if let Some(epi) = game.shock_epicenter
+            && is_visible(epi.x, epi.y)
+        {
+            stdout.queue(cursor::MoveTo(epi.x, epi.y))?;
+            stdout.queue(SetForegroundColor(Color::Yellow))?;
+            write!(stdout, "*")?;
+        }
+    }
+
+    // Draw the moat and bridges (Moat mode)
+    if game.mode == crate::game::GameMode::Moat {
+        stdout.queue(SetForegroundColor(Color::Blue))?;
+        for cell in &game.moat_cells {
+            if is_visible(cell.x, cell.y) {
+                stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+                write!(stdout, "~")?;
+            }
+        }
+        stdout.queue(SetForegroundColor(Color::DarkYellow))?;
+        for cell in &game.moat_bridges {
+            if is_visible(cell.x, cell.y) {
+                stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+                write!(stdout, "=")?;
+            }
+        }
+    }
+
+    // Draw the Hourglass walls and the telegraphed next ring (Hourglass mode)
+    if game.mode == crate::game::GameMode::Hourglass {
+        stdout.queue(SetForegroundColor(Color::DarkRed))?;
+        for p in &game.hourglass_walls {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                write!(stdout, "\u{2588}")?;
+            }
+        }
+        stdout.queue(SetForegroundColor(Color::DarkYellow))?;
+        for p in game.hourglass_warning_cells() {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                write!(stdout, ".")?;
+            }
         }
     }
 
@@ -4247,6 +4492,34 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         String::new()
     };
+    let hive_str = if game.mode == crate::game::GameMode::Hive {
+        let smoke_str = if game.hive_smoke > 0 {
+            format!(" | Smoke: {}", game.hive_smoke)
+        } else {
+            String::new()
+        };
+        format!(
+            " | Bees: {} | Moves: {} | Swarms: {} | Smokes: {}{}",
+            game.hive_bees.len(),
+            game.hive_moves,
+            game.hive_swarms,
+            game.hive_smokes,
+            smoke_str
+        )
+    } else {
+        String::new()
+    };
+    let hourglass_str = if game.mode == crate::game::GameMode::Hourglass {
+        format!(
+            " | Ring: {} | Closes: {} | Reopens: {} | Braces: {}",
+            game.hourglass_ring,
+            game.hourglass_closes,
+            game.hourglass_reopens,
+            game.hourglass_braces
+        )
+    } else {
+        String::new()
+    };
     let tether_str = if game.mode == crate::game::GameMode::Tether {
         format!(
             " | Leash: {} | Reels: {} | Extends: {}",
@@ -4341,6 +4614,20 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         format!(
             " | Gears: {} | Jams: {} | Unwinds: {}",
             game.clockwork_rotations, game.clockwork_jams, game.clockwork_unwinds
+        )
+    } else {
+        String::new()
+    };
+    let searchlight_str = if game.mode == crate::game::GameMode::Searchlight {
+        let arrow = match game.searchlight_dir {
+            Direction::Up => '^',
+            Direction::Down => 'v',
+            Direction::Left => '<',
+            Direction::Right => '>',
+        };
+        format!(
+            " | Beam: {arrow} | Sweeps: {} | Dazzle: {} | Dazzles: {}",
+            game.searchlight_sweeps, game.searchlight_dazzle, game.searchlight_dazzles
         )
     } else {
         String::new()
@@ -4638,7 +4925,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     write!(
         stdout,
 
-"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{clockwork_str}"
+"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{clockwork_str}"
     )?;
 
     if !game.bosses.is_empty() {
