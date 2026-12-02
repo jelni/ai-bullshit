@@ -135,4 +135,5 @@ pub enum GameMode {
     Searchlight,
     Hive,
     Sawmill,
+    Permafrost,
 }
