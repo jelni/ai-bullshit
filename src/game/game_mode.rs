@@ -131,4 +131,5 @@ pub enum GameMode {
     Moat,
     Tether,
     Portcullis,
+    Hourglass,
 }

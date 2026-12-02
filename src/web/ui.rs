@@ -475,6 +475,34 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the Hourglass walls and the telegraphed next ring (Hourglass mode)
+    if game.mode == crate::game::GameMode::Hourglass {
+        ctx.set_fill_style_str("#8B0000"); // Dark red closed walls
+        for p in &game.hourglass_walls {
+            if p.x < game.width && p.y < game.height && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#B8860B"); // Dark goldenrod telegraphed next ring
+        for p in game.hourglass_warning_cells() {
+            if p.x < game.width && p.y < game.height && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw flux coils (Flux mode): magenta while attracting, cyan while repelling
     if game.mode == crate::game::GameMode::Flux {
         ctx.set_fill_style_str(if game.flux_attract {
