@@ -975,6 +975,40 @@ mod tests {
         assert_eq!(loaded.oneway_flips, 7);
         let _ = std::fs::remove_file(file_path);
     }
+    #[test]
+    fn test_save_and_load_beacon_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Beacon;
+        game.reset();
+        game.beacon = Some(Point { x: 8, y: 8 });
+        game.beacon_dir = 2;
+        game.beacon_beam.clear();
+        game.beacon_beam.insert(Point { x: 9, y: 8 });
+        game.beacon_beam.insert(Point { x: 10, y: 8 });
+        game.beacon_next_beam.clear();
+        game.beacon_next_beam.insert(Point { x: 8, y: 9 });
+        game.beacon_dark = 3;
+        game.beacon_sweeps = 11;
+        game.beacon_shuffles = 42;
+        game.beacon_shades = 7;
+        let file_path = "savegame_test_beacon.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Beacon);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.beacon, Some(Point { x: 8, y: 8 }));
+        assert_eq!(loaded.beacon_dir, 2);
+        assert!(loaded.beacon_beam.contains(&Point { x: 9, y: 8 }));
+        assert!(loaded.beacon_beam.contains(&Point { x: 10, y: 8 }));
+        assert!(loaded.beacon_next_beam.contains(&Point { x: 8, y: 9 }));
+        assert_eq!(loaded.beacon_dark, 3);
+        assert_eq!(loaded.beacon_sweeps, 11);
+        assert_eq!(loaded.beacon_shuffles, 42);
+        assert_eq!(loaded.beacon_shades, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
 
     #[test]
     fn test_save_and_load_hive_mode() {
@@ -1001,6 +1035,41 @@ mod tests {
         assert_eq!(loaded.hive_swarms, 3);
         assert_eq!(loaded.hive_smokes, 7);
         assert_eq!(loaded.hive_smoke, 5);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
+    fn test_save_and_load_pendulum_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Pendulum;
+        game.reset();
+        game.pendulums.clear();
+        game.pendulums.push(crate::game::Pendulum {
+            pivot: Point { x: 12, y: 9 },
+            dir: crate::snake::Direction::Down,
+            len: 3,
+        });
+        game.pendulum_swings = 5;
+        game.pendulum_relocs = 2;
+        game.pendulum_oils = 1;
+        game.pendulum_oiled = 7;
+        let file_path = "savegame_test_pendulum.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Pendulum);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.pendulums.len(), 1);
+        assert_eq!(loaded.pendulums[0].pivot, Point { x: 12, y: 9 });
+        assert_eq!(
+            loaded.pendulums[0].dir,
+            crate::snake::Direction::Down
+        );
+        assert_eq!(loaded.pendulums[0].len, 3);
+        assert_eq!(loaded.pendulum_swings, 5);
+        assert_eq!(loaded.pendulum_relocs, 2);
+        assert_eq!(loaded.pendulum_oils, 1);
+        assert_eq!(loaded.pendulum_oiled, 7);
         let _ = std::fs::remove_file(file_path);
     }
     #[test]

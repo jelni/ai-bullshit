@@ -153,6 +153,53 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the beacon beam (Beacon mode): telegraphed next sweep in
+    // dark yellow, the lit beam in gold, and the beacon itself in yellow
+    if game.mode == crate::game::GameMode::Beacon {
+        ctx.set_fill_style_str("#8B8B00");
+        for p in &game.beacon_next_beam {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#FFD700");
+        for p in &game.beacon_beam {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        if let Some(b) = game.beacon {
+            ctx.set_fill_style_str("#FFFF00");
+            if b.x < game.width
+                && b.y < game.height
+                && is_visible(f64::from(b.x), f64::from(b.y))
+            {
+                ctx.fill_rect(
+                    f64::from(b.x) * cell_size,
+                    f64::from(b.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw one-way signs (One-Way Alley mode)
     if game.mode == crate::game::GameMode::OneWay {
         ctx.set_fill_style_str("#FFFFFF");
@@ -202,6 +249,38 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+
+    // Draw pendulums (Pendulum mode): white pivot cell, red blade cells
+    if game.mode == crate::game::GameMode::Pendulum {
+        ctx.set_fill_style_str("#FFFFFF");
+        for pd in &game.pendulums {
+            if pd.pivot.x < game.width
+                && pd.pivot.y < game.height
+                && is_visible(f64::from(pd.pivot.x), f64::from(pd.pivot.y))
+            {
+                ctx.fill_rect(
+                    f64::from(pd.pivot.x) * cell_size,
+                    f64::from(pd.pivot.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#FF0000");
+        for cell in game.pendulum_blade_cells() {
+            if cell.x < game.width
+                && cell.y < game.height
+                && is_visible(f64::from(cell.x), f64::from(cell.y))
+            {
+                ctx.fill_rect(
+                    f64::from(cell.x) * cell_size,
+                    f64::from(cell.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw hive bees (Hive mode)
     if game.mode == crate::game::GameMode::Hive {
