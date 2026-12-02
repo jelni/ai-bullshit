@@ -132,4 +132,5 @@ pub enum GameMode {
     Tether,
     Portcullis,
     Hourglass,
+    Searchlight,
 }
