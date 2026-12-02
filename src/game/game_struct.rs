@@ -258,6 +258,11 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub roundabout_ring: HashSet<Point>,
+    pub roundabout_center: Point,
+    pub roundabout_radius: u16,
+    pub roundabout_clockwise: bool,
+    pub roundabout_flips: u32,
     pub pendulums: Vec<Pendulum>,
     pub pendulum_swings: u32,
     pub pendulum_relocs: u32,
@@ -1019,6 +1024,11 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            roundabout_ring: HashSet::new(),
+            roundabout_center: Point { x: 0, y: 0 },
+            roundabout_radius: 0,
+            roundabout_clockwise: true,
+            roundabout_flips: 0,
             pendulums: Vec::new(),
             pendulum_swings: 0,
             pendulum_relocs: 0,
@@ -1503,6 +1513,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            roundabout_ring: self.roundabout_ring.clone(),
+            roundabout_center: self.roundabout_center,
+            roundabout_radius: self.roundabout_radius,
+            roundabout_clockwise: self.roundabout_clockwise,
+            roundabout_flips: self.roundabout_flips,
             pendulums: self.pendulums.clone(),
             pendulum_swings: self.pendulum_swings,
             pendulum_relocs: self.pendulum_relocs,
@@ -1954,6 +1969,11 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.roundabout_ring = state.roundabout_ring;
+                self.roundabout_center = state.roundabout_center;
+                self.roundabout_radius = state.roundabout_radius;
+                self.roundabout_clockwise = state.roundabout_clockwise;
+                self.roundabout_flips = state.roundabout_flips;
                 self.pendulums = state.pendulums;
                 self.pendulum_swings = state.pendulum_swings;
                 self.pendulum_relocs = state.pendulum_relocs;
@@ -8663,6 +8683,8 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.roundabout_ring.clear();
+        self.roundabout_flips = 0;
         self.beacon = None;
         self.beacon_beam.clear();
         self.beacon_next_beam.clear();
@@ -8812,6 +8834,220 @@ impl Game {
                     crate::color::Color::White,
                 );
             }
+        }
+    }
+    // The flow direction of the roundabout ring at cell `p` (clockwise or
+    // counter-clockwise around the ring center, in screen coordinates).
+    #[must_use]
+    pub fn roundabout_tangent(&self, p: Point) -> Option<Direction> {
+        if self.mode != GameMode::Roundabout || !self.roundabout_ring.contains(&p) {
+            return None;
+        }
+        let r = self.roundabout_radius;
+        if r == 0 {
+            return None;
+        }
+        let cx = self.roundabout_center.x;
+        let cy = self.roundabout_center.y;
+        let dx = p.x.abs_diff(cx);
+        let dy = p.y.abs_diff(cy);
+        if dx != r && dy != r {
+            return None;
+        }
+        let right = p.x >= cx;
+        let below = p.y >= cy;
+        if dx == r && dy == r {
+            // Corner: the flow turns the corner
+            return Some(if self.roundabout_clockwise {
+                match (right, below) {
+                    (false, false) => Direction::Right,
+                    (true, false) => Direction::Down,
+                    (true, true) => Direction::Left,
+                    (false, true) => Direction::Up,
+                }
+            } else {
+                match (right, below) {
+                    (false, false) => Direction::Down,
+                    (true, false) => Direction::Left,
+                    (true, true) => Direction::Up,
+                    (false, true) => Direction::Right,
+                }
+            });
+        }
+        if dx == r {
+            // Left/right edge of the ring
+            return Some(if self.roundabout_clockwise {
+                if right {
+                    Direction::Down
+                } else {
+                    Direction::Up
+                }
+            } else if right {
+                Direction::Up
+            } else {
+                Direction::Down
+            });
+        }
+        // Top/bottom edge of the ring
+        Some(if self.roundabout_clockwise {
+            if below {
+                Direction::Left
+            } else {
+                Direction::Right
+            }
+        } else if below {
+            Direction::Right
+        } else {
+            Direction::Left
+        })
+    }
+    // On the roundabout ring, a ring-to-ring move is only allowed WITH the
+    // flow; entering or leaving the ring (any off-ring neighbor) is always
+    // fine, and so is every move that does not start on the ring.
+    fn roundabout_allows(&self, from: Point, to: Point) -> bool {
+        if self.mode != GameMode::Roundabout {
+            return true;
+        }
+        if !self.roundabout_ring.contains(&from) || !self.roundabout_ring.contains(&to) {
+            return true;
+        }
+        self.roundabout_tangent(from)
+            .is_some_and(|t| to == Self::calculate_next_head_dir(from, t))
+    }
+    fn spawn_roundabout(&mut self) {
+        self.roundabout_ring.clear();
+        self.roundabout_flips = 0;
+        self.roundabout_clockwise = self.rng.gen_bool(0.5);
+        let cx = self.width / 2;
+        let cy = self.height / 2;
+        self.roundabout_center = Point { x: cx, y: cy };
+        self.roundabout_radius = 0;
+        let max_r = usize::from(cx)
+            .min(usize::from(cy))
+            .min(usize::from(self.width - 1 - cx))
+            .min(usize::from(self.height - 1 - cy))
+            .saturating_sub(1);
+        let cap = (usize::from(self.width.min(self.height)) / 4).max(2);
+        let top = max_r.min(cap);
+        // Pick the largest ring radius whose cells are all fair: never on an
+        // obstacle, a mine, an entity, or a snake.
+        for r in (2..=top).rev() {
+            let ru = u16::try_from(r).unwrap_or(2);
+            let ring: HashSet<Point> = (cx.saturating_sub(ru)..=cx.saturating_add(ru))
+                .flat_map(|x| {
+                    (cy.saturating_sub(ru)..=cy.saturating_add(ru)).map(move |y| Point { x, y })
+                })
+                .filter(|p| p.x.abs_diff(cx).max(p.y.abs_diff(cy)) == ru)
+                .collect();
+            let fair = ring.iter().all(|p| {
+                !self.obstacles.contains(p)
+                    && !self.mines.contains(p)
+                    && *p != self.food
+                    && self.bonus_food.is_none_or(|(bp, _)| *p != bp)
+                    && self.poison_food.is_none_or(|(pp, _)| *p != pp)
+                    && self.power_up.as_ref().is_none_or(|pu| *p != pu.location)
+                    && self.portals.is_none_or(|(p1, p2)| *p != p1 && *p != p2)
+                    && !self.snake.body_map.contains_key(p)
+                    && !self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    && !self.bots.iter().any(|b| b.body_map.contains_key(p))
+            });
+            if fair && !ring.is_empty() {
+                self.roundabout_ring = ring;
+                self.roundabout_radius = ru;
+                break;
+            }
+        }
+    }
+    // Fairness helper for flow reversals: a snake circulating on the ring
+    // under the old flow would now drive against it; return the new tangent
+    // direction when turning with the flow is safe.
+    fn roundabout_redirect(
+        &self,
+        head: Point,
+        dir: Direction,
+        occupied: &HashSet<Point>,
+    ) -> Option<Direction> {
+        if !self.roundabout_ring.contains(&head) {
+            return None;
+        }
+        let to = Self::calculate_next_head_dir(head, dir);
+        if !self.roundabout_ring.contains(&to) {
+            return None;
+        }
+        let in_bounds = |p: Point| p.x < self.width && p.y < self.height;
+        // Prefer keeping the snake circulating with the new flow
+        if let Some(tangent) = self.roundabout_tangent(head) {
+            let target = Self::calculate_next_head_dir(head, tangent);
+            if in_bounds(target) && !occupied.contains(&target) {
+                return Some(tangent);
+            }
+        }
+        // Otherwise hop off the ring (always legal) through a free exit
+        for d in [Direction::Up, Direction::Down, Direction::Left, Direction::Right] {
+            let t = Self::calculate_next_head_dir(head, d);
+            if in_bounds(t) && !self.roundabout_ring.contains(&t) && !occupied.contains(&t) {
+                return Some(d);
+            }
+        }
+        None
+    }
+    fn reverse_roundabout_flow(&mut self) {
+        self.roundabout_clockwise = !self.roundabout_clockwise;
+        self.roundabout_flips += 1;
+        let occupied: HashSet<Point> = self
+            .snake
+            .body_map
+            .keys()
+            .copied()
+            .chain(
+                self.player2
+                    .iter()
+                    .flat_map(|p2| p2.body_map.keys().copied()),
+            )
+            .chain(self.bots.iter().flat_map(|b| b.body_map.keys().copied()))
+            .collect();
+        let d1 = self.roundabout_redirect(self.snake.head(), self.snake.direction, &occupied);
+        if let Some(d) = d1 {
+            self.snake.direction = d;
+        }
+        let p2_redirect = self
+            .player2
+            .as_ref()
+            .and_then(|p2| self.roundabout_redirect(p2.head(), p2.direction, &occupied));
+        if let (Some(p2), Some(d)) = (self.player2.as_mut(), p2_redirect) {
+            p2.direction = d;
+        }
+        let bot_redirects: Vec<Option<Direction>> = self
+            .bots
+            .iter()
+            .map(|b| self.roundabout_redirect(b.head(), b.direction, &occupied))
+            .collect();
+        for (b, d) in self.bots.iter_mut().zip(bot_redirects) {
+            if let Some(d) = d {
+                b.direction = d;
+            }
+        }
+    }
+    fn manage_roundabout(&mut self) {
+        if self.mode != GameMode::Roundabout {
+            return;
+        }
+        // The skies stay clear in the Roundabout so the ring is always visible
+        self.weather = Weather::Clear;
+        // Ring cells under fresh obstacles are scrapped
+        self.roundabout_ring.retain(|p| !self.obstacles.contains(p));
+        // Scheduled reversal: every ROUNDABOUT_PERIOD-th tick the flow flips
+        if self.tick_counter.is_multiple_of(Self::ROUNDABOUT_PERIOD)
+            && !self.roundabout_ring.is_empty()
+        {
+            self.reverse_roundabout_flow();
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The roundabout reverses!".to_string(),
+                crate::color::Color::Cyan,
+            );
         }
     }
     fn drawbridge_plate_count(&self) -> usize {
@@ -10645,7 +10881,16 @@ impl Game {
     // Combined entry rule for every movement/pathfinding site: one-way signs
     // (One-Way Alley) plus the leash frontier (Tether).
     fn move_entry_allows(&self, to: Point, dir: Direction) -> bool {
-        self.oneway_allows(to, dir) && self.tether_allows(to)
+        // The cell that moving in `dir` would reach `to` from
+        let from = match dir {
+            Direction::Up => Point { x: to.x, y: to.y.saturating_add(1) },
+            Direction::Down => Point { x: to.x, y: to.y.saturating_sub(1) },
+            Direction::Left => Point { x: to.x.saturating_add(1), y: to.y },
+            Direction::Right => Point { x: to.x.saturating_sub(1), y: to.y },
+        };
+        self.oneway_allows(to, dir)
+            && self.tether_allows(to)
+            && self.roundabout_allows(from, to)
     }
     fn manage_tether(&mut self) {
         if self.mode != GameMode::Tether {
@@ -18648,6 +18893,7 @@ impl Game {
             | GameMode::Beacon
             | GameMode::Permafrost
             | GameMode::Vault
+            | GameMode::Roundabout
             | GameMode::PressurePlates => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -18821,6 +19067,7 @@ impl Game {
             || self.mode == GameMode::Hive
             || self.mode == GameMode::Sawmill
             || self.mode == GameMode::PressurePlates
+            || self.mode == GameMode::Roundabout
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -18958,6 +19205,7 @@ impl Game {
         || self.mode == GameMode::Sawmill
         || self.mode == GameMode::Beacon
         || self.mode == GameMode::PressurePlates
+        || self.mode == GameMode::Roundabout
         {
             &self.snake
         } else {
@@ -19992,6 +20240,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Roundabout {
+            self.spawn_roundabout();
+        }
         if self.mode == GameMode::Pendulum {
             self.spawn_pendulums();
         }
@@ -20316,6 +20567,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Roundabout {
+            // The skies stay clear in the Roundabout so the ring is always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Pendulum {
@@ -20888,6 +21143,7 @@ impl Game {
             | GameMode::Beacon
             | GameMode::Permafrost
             | GameMode::Vault
+            | GameMode::Roundabout
             | GameMode::PressurePlates => {
                 self.snake = Snake::new(Point {
                     x: start_x,
@@ -21627,6 +21883,11 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.roundabout_ring = state.roundabout_ring;
+            self.roundabout_center = state.roundabout_center;
+            self.roundabout_radius = state.roundabout_radius;
+            self.roundabout_clockwise = state.roundabout_clockwise;
+            self.roundabout_flips = state.roundabout_flips;
             self.pendulums = state.pendulums;
             self.pendulum_swings = state.pendulum_swings;
             self.pendulum_relocs = state.pendulum_relocs;
@@ -22051,6 +22312,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            roundabout_ring: self.roundabout_ring.clone(),
+            roundabout_center: self.roundabout_center,
+            roundabout_radius: self.roundabout_radius,
+            roundabout_clockwise: self.roundabout_clockwise,
+            roundabout_flips: self.roundabout_flips,
             pendulums: self.pendulums.clone(),
             pendulum_swings: self.pendulum_swings,
             pendulum_relocs: self.pendulum_relocs,
@@ -25213,6 +25479,7 @@ impl Game {
             && self.mode != GameMode::Sawmill
             && self.mode != GameMode::Beacon
             && self.mode != GameMode::PressurePlates
+            && self.mode != GameMode::Roundabout
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -26210,6 +26477,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_roundabout();
         self.manage_vault();
         self.manage_pendulum();
         self.manage_beacon();
@@ -27812,6 +28080,7 @@ impl Game {
             || self.mode == GameMode::Hive
             || self.mode == GameMode::Sawmill
             || self.mode == GameMode::PressurePlates
+            || self.mode == GameMode::Roundabout
             {
                 self.handle_death("You Died!");
             } else {
@@ -29448,6 +29717,16 @@ if self.mode == GameMode::Steamroller {
                     crate::color::Color::White,
                 );
             }
+        }
+        if self.mode == GameMode::Roundabout && !self.roundabout_ring.is_empty() {
+            // Eating food reverses the roundabout flow
+            self.reverse_roundabout_flow();
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "The flow reverses!".to_string(),
+                crate::color::Color::Cyan,
+            );
         }
         if self.mode == GameMode::Pendulum {
             // Eating food oils the pendulums: no swings while the oil lasts
@@ -32780,6 +33059,7 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    pub const ROUNDABOUT_PERIOD: u32 = 24;
     /// Ticks between scheduled vault reseals in Vault mode
     pub const VAULT_RESEAL_PERIOD: u32 = 12;
     /// Fresh doors slammed shut by each scheduled reseal in Vault mode
@@ -34306,6 +34586,12 @@ if self.mode == GameMode::Sludge {
             // flood fill; the directional entry rule is enforced in A* and
             // path_is_safe, which know the travel direction.
             blocked.extend(self.oneway_signs.keys().copied());
+        }
+        if self.mode == GameMode::Roundabout {
+            // Conservatively treat every ring cell as blocked in the trap
+            // flood fill; the flow rule is enforced in A* and path_is_safe,
+            // which know the travel direction.
+            blocked.extend(self.roundabout_ring.iter().copied());
         }
         if self.mode == GameMode::Pendulum {
             // Conservatively block every cell any blade could ever cover in

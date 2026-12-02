@@ -205,6 +205,16 @@ pub struct SaveState {
     #[serde(default)]
     pub oneway_flips: u32,
     #[serde(default)]
+    pub roundabout_ring: HashSet<Point>,
+    #[serde(default = "default_roundabout_center")]
+    pub roundabout_center: Point,
+    #[serde(default)]
+    pub roundabout_radius: u16,
+    #[serde(default = "default_roundabout_clockwise")]
+    pub roundabout_clockwise: bool,
+    #[serde(default)]
+    pub roundabout_flips: u32,
+    #[serde(default)]
     pub hive_bees: Vec<Point>,
     #[serde(default)]
     pub hive_moves: u32,
@@ -747,5 +757,15 @@ pub const fn default_xp_to_next_level() -> u32 {
 
 #[must_use]
 pub const fn default_induction_attract() -> bool {
+    true
+}
+
+#[must_use]
+pub const fn default_roundabout_center() -> Point {
+    Point { x: 0, y: 0 }
+}
+
+#[must_use]
+pub const fn default_roundabout_clockwise() -> bool {
     true
 }

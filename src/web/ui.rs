@@ -218,6 +218,24 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the roundabout ring (Roundabout mode)
+    if game.mode == crate::game::GameMode::Roundabout {
+        ctx.set_fill_style_str("#00FFFF");
+        for p in &game.roundabout_ring {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw the clockwork gears (Clockwork mode): goldenrod blades around a yellow hub
     if game.mode == crate::game::GameMode::Clockwork {
         ctx.set_fill_style_str("#DAA520");

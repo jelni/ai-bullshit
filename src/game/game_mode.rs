@@ -136,5 +136,6 @@ pub enum GameMode {
     Beacon,
     Pendulum,
     Vault,
+    Roundabout,
     PressurePlates,
 }
