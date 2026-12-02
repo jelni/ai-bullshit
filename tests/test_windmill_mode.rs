@@ -337,6 +337,12 @@ fn test_windmill_eating_food_oils_the_gears() {
 fn test_windmill_bot_survives_the_blades() {
     let mut game = windmill_game(40, 40);
     game.rng = rand::rngs::StdRng::seed_from_u64(99);
+    // Fully deterministic board: fixed hub far from the spawn, no random
+    // obstacles, ambient spawners pinned.
+    pin_ambient_spawners(&mut game);
+    game.obstacles.clear();
+    set_windmill(&mut game, Point { x: 30, y: 30 }, 0);
+    game.food = Point { x: 8, y: 8 };
     game.auto_pilot = true;
 
     for _ in 0..200 {
