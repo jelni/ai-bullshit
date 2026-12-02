@@ -19387,7 +19387,8 @@ impl Game {
             | GameMode::Vault
             | GameMode::Roundabout
             | GameMode::PressurePlates
-            | GameMode::Cascade => {
+            | GameMode::Cascade
+            | GameMode::Windmill => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -19401,8 +19402,7 @@ impl Game {
             | GameMode::BotVsBot
             | GameMode::BattleRoyale
             | GameMode::Tron
-            | GameMode::CaptureTheFlag
-            | GameMode::Windmill => {
+            | GameMode::CaptureTheFlag => {
                 self.snake = Snake::new(Point {
                     x: start_x - 5,
                     y: start_y,
@@ -19563,6 +19563,7 @@ impl Game {
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::Vault
             || self.mode == GameMode::Cascade
+            || self.mode == GameMode::Windmill
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -19702,6 +19703,7 @@ impl Game {
         || self.mode == GameMode::Roundabout
         || self.mode == GameMode::Vault
         || self.mode == GameMode::Cascade
+        || self.mode == GameMode::Windmill
         {
             &self.snake
         } else {
@@ -21644,7 +21646,8 @@ impl Game {
             | GameMode::Vault
             | GameMode::Roundabout
             | GameMode::PressurePlates
-            | GameMode::Cascade => {
+            | GameMode::Cascade
+            | GameMode::Windmill => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -21661,8 +21664,7 @@ impl Game {
             | GameMode::BotVsBot
             | GameMode::BattleRoyale
             | GameMode::Tron
-            | GameMode::CaptureTheFlag
-            | GameMode::Windmill => {
+            | GameMode::CaptureTheFlag => {
                 self.snake = Snake::new(Point {
                     x: start_x - 5,
                     y: start_y,
@@ -25988,6 +25990,7 @@ impl Game {
             && self.mode != GameMode::Roundabout
             && self.mode != GameMode::Vault
             && self.mode != GameMode::Cascade
+            && self.mode != GameMode::Windmill
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -28591,6 +28594,7 @@ impl Game {
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::Vault
             || self.mode == GameMode::Cascade
+            || self.mode == GameMode::Windmill
             {
                 self.handle_death("You Died!");
             } else {
