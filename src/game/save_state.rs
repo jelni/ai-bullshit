@@ -279,6 +279,16 @@ pub struct SaveState {
     #[serde(default)]
     pub tether_extends: u32,
     #[serde(default)]
+    pub hourglass_walls: HashSet<Point>,
+    #[serde(default)]
+    pub hourglass_ring: u16,
+    #[serde(default)]
+    pub hourglass_closes: u32,
+    #[serde(default)]
+    pub hourglass_reopens: u32,
+    #[serde(default)]
+    pub hourglass_braces: u32,
+    #[serde(default)]
     pub flux_pulls: u32,
     #[serde(default)]
     pub flux_shuffles: u32,

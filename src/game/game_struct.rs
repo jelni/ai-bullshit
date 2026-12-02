@@ -246,6 +246,11 @@ pub struct Game {
     pub oneway_signs: std::collections::HashMap<Point, Direction>,
     pub oneway_shuffles: u32,
     pub oneway_flips: u32,
+    pub hourglass_walls: HashSet<Point>,
+    pub hourglass_ring: u16,
+    pub hourglass_closes: u32,
+    pub hourglass_reopens: u32,
+    pub hourglass_braces: u32,
     pub tether_anchor: Point,
     pub tether_length: u16,
     pub tether_reels: u32,
@@ -951,6 +956,11 @@ impl Game {
             oneway_signs: std::collections::HashMap::new(),
             oneway_shuffles: 0,
             oneway_flips: 0,
+            hourglass_walls: HashSet::new(),
+            hourglass_ring: 0,
+            hourglass_closes: 0,
+            hourglass_reopens: 0,
+            hourglass_braces: 0,
             tether_anchor: Point { x: 0, y: 0 },
             tether_length: 0,
             tether_reels: 0,
@@ -1379,6 +1389,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            hourglass_walls: self.hourglass_walls.clone(),
+            hourglass_ring: self.hourglass_ring,
+            hourglass_closes: self.hourglass_closes,
+            hourglass_reopens: self.hourglass_reopens,
+            hourglass_braces: self.hourglass_braces,
             tether_anchor: self.tether_anchor,
             tether_length: self.tether_length,
             tether_reels: self.tether_reels,
@@ -1774,6 +1789,11 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.hourglass_walls = state.hourglass_walls;
+                self.hourglass_ring = state.hourglass_ring;
+                self.hourglass_closes = state.hourglass_closes;
+                self.hourglass_reopens = state.hourglass_reopens;
+                self.hourglass_braces = state.hourglass_braces;
                 self.tether_anchor = state.tether_anchor;
                 self.tether_length = state.tether_length;
                 self.tether_reels = state.tether_reels;
@@ -10151,6 +10171,159 @@ impl Game {
             }
         }
     }
+    fn hourglass_max_ring(&self) -> u16 {
+        // Leave a playable core of at least ~9 cells in the middle
+        (self.width.min(self.height) / 2).saturating_sub(4).max(1)
+    }
+    // Cells of the ring that lies `ring` cells in from the arena border
+    // (ring 0 is the border wall itself, ring 1 the outermost playable ring)
+    fn hourglass_ring_cells(&self, ring: u16) -> Vec<Point> {
+        let margin = self.safe_zone_margin;
+        let max_x = self.width.saturating_sub(1).saturating_sub(margin);
+        let max_y = self.height.saturating_sub(1).saturating_sub(margin);
+        let mut cells = Vec::new();
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let ring_of = x
+                    .min(self.width.saturating_sub(1).saturating_sub(x))
+                    .min(y.min(self.height.saturating_sub(1).saturating_sub(y)));
+                if ring_of == ring && x > margin && x < max_x && y > margin && y < max_y {
+                    cells.push(Point { x, y });
+                }
+            }
+        }
+        cells
+    }
+    // A ring cell blocks the closure when a snake stands on it (or is about to
+    // enter it this tick) or when a pickup sits on it; pre-existing obstacles
+    // do not block, they are already walls
+    fn hourglass_ring_cell_blocked(&self, p: Point, next_heads: &[Point]) -> bool {
+        self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.xp_gems.contains(&p)
+    }
+    fn hourglass_close(&mut self) {
+        let next = self.hourglass_ring.saturating_add(1);
+        if next > self.hourglass_max_ring() {
+            return;
+        }
+        let ring_cells = self.hourglass_ring_cells(next);
+        let next_heads = self.singularity_next_heads();
+        // Fairness: the walls never close onto a snake (or the cell any snake
+        // is about to enter this tick) or onto a pickup - the closure is
+        // postponed instead, so a ring can never kill or seal anything cheaply
+        if ring_cells
+            .iter()
+            .any(|p| self.hourglass_ring_cell_blocked(*p, &next_heads))
+        {
+            return;
+        }
+        for p in ring_cells {
+            // `insert` returns true only for cells that were not already
+            // obstacles, so pre-existing obstacles are never tracked in
+            // `hourglass_walls` and are never removed on re-open
+            if self.obstacles.insert(p) {
+                self.hourglass_walls.insert(p);
+            }
+        }
+        self.hourglass_ring = next;
+        self.hourglass_closes += 1;
+        let head = self.snake.head();
+        self.spawn_floating_text(
+            f32::from(head.x),
+            f32::from(head.y),
+            format!("The walls close in! (ring {next})"),
+            crate::color::Color::DarkRed,
+        );
+    }
+    // Re-open the outermost closed ring (used when food is eaten)
+    fn hourglass_brace(&mut self) -> bool {
+        if self.hourglass_ring == 0 {
+            return false;
+        }
+        let ring = self.hourglass_ring;
+        let cells = self.hourglass_ring_cells(ring);
+        for p in cells {
+            if self.hourglass_walls.remove(&p) {
+                self.obstacles.remove(&p);
+            }
+        }
+        self.hourglass_ring = ring - 1;
+        self.hourglass_braces += 1;
+        true
+    }
+    fn hourglass_reopen(&mut self) {
+        if self.hourglass_ring == 0 && self.hourglass_walls.is_empty() {
+            return;
+        }
+        let cells: Vec<Point> = self.hourglass_walls.drain().collect();
+        for p in cells {
+            self.obstacles.remove(&p);
+        }
+        self.hourglass_ring = 0;
+        self.hourglass_reopens += 1;
+        let head = self.snake.head();
+        self.spawn_floating_text(
+            f32::from(head.x),
+            f32::from(head.y),
+            "The walls re-expand!".to_string(),
+            crate::color::Color::Yellow,
+        );
+    }
+    fn spawn_hourglass(&mut self) {
+        let cells: Vec<Point> = self.hourglass_walls.drain().collect();
+        for p in cells {
+            self.obstacles.remove(&p);
+        }
+        self.hourglass_ring = 0;
+        self.hourglass_closes = 0;
+        self.hourglass_reopens = 0;
+        self.hourglass_braces = 0;
+    }
+    // Cells of the next ring that would close (telegraphed to the player)
+    #[must_use]
+    pub fn hourglass_warning_cells(&self) -> Vec<Point> {
+        if self.mode != GameMode::Hourglass {
+            return Vec::new();
+        }
+        let next = self.hourglass_ring.saturating_add(1);
+        if next > self.hourglass_max_ring() {
+            return Vec::new();
+        }
+        self.hourglass_ring_cells(next)
+            .into_iter()
+            .filter(|p| !self.hourglass_walls.contains(p) && !self.obstacles.contains(p))
+            .collect()
+    }
+    fn manage_hourglass(&mut self) {
+        if self.mode != GameMode::Hourglass {
+            return;
+        }
+        // Clear skies in Hourglass mode: the closing walls must always stay visible
+        self.weather = Weather::Clear;
+        // The walls are structural: re-assert the obstacle mirror in case an
+        // external effect (e.g. a boulder crush) removed a wall cell
+        let walls: Vec<Point> = self.hourglass_walls.iter().copied().collect();
+        for p in walls {
+            self.obstacles.insert(p);
+        }
+        // Re-expansion: at HOURGLASS_RESET_TICK of every 250-tick cycle the
+        // arena opens back up completely
+        if self.tick_counter % 250 == Self::HOURGLASS_RESET_TICK {
+            self.hourglass_reopen();
+        }
+        // Scheduled closure: every HOURGLASS_PERIOD-th tick the walls close in
+        // one ring from every edge
+        if self.tick_counter.is_multiple_of(Self::HOURGLASS_PERIOD) {
+            self.hourglass_close();
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -16084,6 +16257,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::Hourglass
             | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
@@ -16240,6 +16414,8 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+        || self.mode == GameMode::Hourglass
+            || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Lockgate
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
@@ -16364,6 +16540,7 @@ impl Game {
         || self.mode == GameMode::Induction
         || self.mode == GameMode::Sinkhole
         || self.mode == GameMode::OneWay
+        || self.mode == GameMode::Hourglass
         || self.mode == GameMode::Lockgate
         || self.mode == GameMode::Revolve
         || self.mode == GameMode::Resonance
@@ -16523,6 +16700,11 @@ impl Game {
         self.oneway_signs.clear();
         self.oneway_shuffles = 0;
         self.oneway_flips = 0;
+        self.hourglass_walls.clear();
+        self.hourglass_ring = 0;
+        self.hourglass_closes = 0;
+        self.hourglass_reopens = 0;
+        self.hourglass_braces = 0;
         self.tether_anchor = Point {
             x: self.width / 2,
             y: self.height / 2,
@@ -17349,6 +17531,9 @@ impl Game {
         if self.mode == GameMode::OneWay {
             self.spawn_oneway_signs();
         }
+        if self.mode == GameMode::Hourglass {
+            self.spawn_hourglass();
+        }
         if self.mode == GameMode::Lockgate {
             self.spawn_lockgates();
         }
@@ -17643,6 +17828,10 @@ impl Game {
         }
         if self.mode == GameMode::OneWay {
             // The skies stay clear in One-Way Alley so the signs are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Hourglass {
+            // The skies stay clear in Hourglass mode so the closing walls are visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Tether {
@@ -18160,6 +18349,7 @@ impl Game {
 | GameMode::Sinkhole | GameMode::Dipole | GameMode::Blight
             | GameMode::Lodestone
             | GameMode::OneWay
+            | GameMode::Hourglass
             | GameMode::Lockgate
             | GameMode::Smog | GameMode::Revolve
             | GameMode::Resonance
@@ -18895,6 +19085,11 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.hourglass_walls = state.hourglass_walls;
+            self.hourglass_ring = state.hourglass_ring;
+            self.hourglass_closes = state.hourglass_closes;
+            self.hourglass_reopens = state.hourglass_reopens;
+            self.hourglass_braces = state.hourglass_braces;
             self.tether_anchor = state.tether_anchor;
             self.tether_length = state.tether_length;
             self.tether_reels = state.tether_reels;
@@ -19263,6 +19458,11 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            hourglass_walls: self.hourglass_walls.clone(),
+            hourglass_ring: self.hourglass_ring,
+            hourglass_closes: self.hourglass_closes,
+            hourglass_reopens: self.hourglass_reopens,
+            hourglass_braces: self.hourglass_braces,
             tether_anchor: self.tether_anchor,
             tether_length: self.tether_length,
             tether_reels: self.tether_reels,
@@ -22316,6 +22516,7 @@ impl Game {
             && self.mode != GameMode::Sinkhole
             && self.mode != GameMode::Blight
             && self.mode != GameMode::OneWay
+            && self.mode != GameMode::Hourglass
             && self.mode != GameMode::Lockgate
             && self.mode != GameMode::Smog
             && self.mode != GameMode::Revolve
@@ -23322,6 +23523,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_hourglass();
         self.manage_tether();
         self.manage_lockgates();
         self.manage_drawbridge();
@@ -24856,6 +25058,8 @@ impl Game {
             || self.mode == GameMode::Induction
             || self.mode == GameMode::Sinkhole
             || self.mode == GameMode::OneWay
+        || self.mode == GameMode::Hourglass
+            || self.mode == GameMode::Hourglass
             || self.mode == GameMode::Lockgate
             || self.mode == GameMode::Revolve
             || self.mode == GameMode::Resonance
@@ -26551,6 +26755,15 @@ if self.mode == GameMode::Steamroller {
                     crate::color::Color::DarkYellow,
                 );
             }
+        }
+        if self.mode == GameMode::Hourglass && self.hourglass_brace() {
+            // Eating food braces the walls: the outermost closed ring re-opens
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                format!("Braced the walls! (ring {})", self.hourglass_ring),
+                crate::color::Color::DarkYellow,
+            );
         }
         if self.mode == GameMode::Induction {
             // Eating food shields the snakes: no magnet tugs for a while
@@ -29661,6 +29874,10 @@ if self.mode == GameMode::Sludge {
     pub const FLUX_PERIOD: u32 = 24;
     /// Ticks between sign shuffles in One-Way Alley mode
     pub const ONEWAY_PERIOD: u32 = 24;
+    /// Ticks between scheduled wall closures in Hourglass mode
+    pub const HOURGLASS_PERIOD: u32 = 12;
+    /// Tick within each 250-tick cycle when the Hourglass walls fully re-expand
+    pub const HOURGLASS_RESET_TICK: u32 = 200;
     /// Ticks between leash reel-ins in Tether mode
     pub const TETHER_PERIOD: u32 = 20;
     /// Shortest the leash may ever reel in to in Tether mode

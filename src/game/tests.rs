@@ -976,6 +976,33 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_hourglass_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Hourglass;
+        game.reset();
+        game.hourglass_walls.clear();
+        game.hourglass_walls.insert(Point { x: 1, y: 5 });
+        game.hourglass_walls.insert(Point { x: 28, y: 5 });
+        game.hourglass_ring = 1;
+        game.hourglass_closes = 3;
+        game.hourglass_reopens = 1;
+        game.hourglass_braces = 2;
+        let file_path = "savegame_test_hourglass.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Hourglass);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.hourglass_walls.contains(&Point { x: 1, y: 5 }));
+        assert!(loaded.hourglass_walls.contains(&Point { x: 28, y: 5 }));
+        assert_eq!(loaded.hourglass_ring, 1);
+        assert_eq!(loaded.hourglass_closes, 3);
+        assert_eq!(loaded.hourglass_reopens, 1);
+        assert_eq!(loaded.hourglass_braces, 2);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_tether_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Tether;

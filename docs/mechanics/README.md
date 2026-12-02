@@ -1039,3 +1039,21 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Gates: <count> | Slams: <count> | Shuffles: <count> | Oiled: <ticks>` (`portcullis_str`).
 - **Persistence:** `portcullis_gates`, `portcullis_slams`, `portcullis_shuffles`, `portcullis_oils`, and `portcullis_oil` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_portcullis_mode.rs](../../tests/test_portcullis_mode.rs) and the save/load unit test `test_save_and_load_portcullis_mode` in `src/game/tests.rs`.
+
+
+## Hourglass Mode
+
+`GameMode::Hourglass` (menu entry "Hourglass Mode", entry 154 in the main menu) is a survival mode where the arena walls close in from all four edges. The weather is pinned to `Weather::Clear` so the walls stay visible.
+
+- **Closed walls:** `hourglass_walls: HashSet<Point>` holds the closed ring cells and is mirrored into `obstacles` (only cells that were not already obstacles), so every closed wall blocks movement like a wall and is lethal on entry (dark-red `█` on the terminal / `#8B0000` cell on the web).
+- **Ring geometry:** ring `r` is the set of cells `r` cells in from the arena border (`hourglass_ring_cells`); `hourglass_ring` tracks how many rings are closed. The ring is capped at `min(width, height)/2 - 4` (`hourglass_max_ring`), so a playable core always remains.
+- **Scheduled closure:** every `HOURGLASS_PERIOD` (12) ticks `manage_hourglass` → `hourglass_close` closes the next ring (`hourglass_closes += 1`, "The walls close in! (ring N)").
+- **Fairness:** `hourglass_ring_cell_blocked` postpones the closure whenever any snake body or next-head (`singularity_next_heads`) or any pickup (food, bonus food, poison food, power-up, XP gem) sits on the next ring — the walls can never close onto a snake or seal a pickup inside a wall. Pre-existing obstacles on the ring do not block the closure (they are already walls) and are not tracked in `hourglass_walls`, so they are never removed on re-open.
+- **Telegraph:** `hourglass_warning_cells()` returns the next ring's non-wall, non-obstacle cells, drawn as dark-yellow `.` (terminal) / dark-goldenrod `#B8860B` (web).
+- **Re-expansion:** at `HOURGLASS_RESET_TICK` (200) of every 250-tick cycle `hourglass_reopen` removes every tracked wall from `hourglass_walls` and `obstacles`, resets `hourglass_ring` to 0 (`hourglass_reopens += 1`, "The walls re-expand!").
+- **Bracing:** eating food calls `hourglass_brace`, re-opening the outermost closed ring (`hourglass_braces += 1`, "Braced the walls! (ring N)").
+- **Structural walls:** `manage_hourglass` re-inserts every `hourglass_walls` cell into `obstacles` each tick, so an external obstacle removal (e.g. a boulder crush) cannot punch a hole in a closed ring.
+- **Autopilot:** because the walls live in `obstacles`, the A* search and the verified-safe `is_safe_final_p` checks treat them as hard obstacles, and the postpone rule guarantees a closure never lands on a snake — the bot routes around the closing rings natively.
+- **Status bar:** `Ring: <count> | Closes: <count> | Reopens: <count> | Braces: <count>` (`hourglass_str`).
+- **Persistence:** `hourglass_walls`, `hourglass_ring`, `hourglass_closes`, `hourglass_reopens`, and `hourglass_braces` are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
+- **Tests:** see [tests/test_hourglass_mode.rs](../../tests/test_hourglass_mode.rs) and the save/load unit test `test_save_and_load_hourglass_mode` in `src/game/tests.rs`.
