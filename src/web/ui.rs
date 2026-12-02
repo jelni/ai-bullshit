@@ -171,6 +171,34 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw portcullis gates (Portcullis mode): dark-goldenrod while open,
+    // yellow while telegraphing the closing, red once slammed shut
+    if game.mode == crate::game::GameMode::Portcullis {
+        let closed = game.portcullis_closed();
+        let warning = game.portcullis_warning();
+        ctx.set_fill_style_str(if closed {
+            "#FF0000"
+        } else if warning {
+            "#FFFF00"
+        } else {
+            "#B8860B"
+        });
+        for p in &game.portcullis_gates {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
+
     // Draw the tether anchor and leash frontier (Tether mode)
     if game.mode == crate::game::GameMode::Tether {
         let a = game.tether_anchor;

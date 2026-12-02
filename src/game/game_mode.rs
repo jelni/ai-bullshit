@@ -130,4 +130,5 @@ pub enum GameMode {
     Shockwave,
     Moat,
     Tether,
+    Portcullis,
 }

@@ -295,6 +295,11 @@ pub struct Game {
     pub moat_bridges: HashSet<Point>,
     pub moat_swings: u32,
     pub moat_oils: u32,
+    pub portcullis_gates: HashSet<Point>,
+    pub portcullis_slams: u32,
+    pub portcullis_shuffles: u32,
+    pub portcullis_oils: u32,
+    pub portcullis_oil: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -995,6 +1000,11 @@ impl Game {
             moat_bridges: HashSet::new(),
             moat_swings: 0,
             moat_oils: 0,
+            portcullis_gates: HashSet::new(),
+            portcullis_slams: 0,
+            portcullis_shuffles: 0,
+            portcullis_oils: 0,
+            portcullis_oil: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1418,6 +1428,11 @@ impl Game {
             moat_bridges: self.moat_bridges.clone(),
             moat_swings: self.moat_swings,
             moat_oils: self.moat_oils,
+            portcullis_gates: self.portcullis_gates.clone(),
+            portcullis_slams: self.portcullis_slams,
+            portcullis_shuffles: self.portcullis_shuffles,
+            portcullis_oils: self.portcullis_oils,
+            portcullis_oil: self.portcullis_oil,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -1808,6 +1823,11 @@ impl Game {
                 self.moat_bridges = state.moat_bridges;
                 self.moat_swings = state.moat_swings;
                 self.moat_oils = state.moat_oils;
+                self.portcullis_gates = state.portcullis_gates;
+                self.portcullis_slams = state.portcullis_slams;
+                self.portcullis_shuffles = state.portcullis_shuffles;
+                self.portcullis_oils = state.portcullis_oils;
+                self.portcullis_oil = state.portcullis_oil;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -9930,6 +9950,207 @@ impl Game {
             }
         }
     }
+    fn portcullis_gate_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 60).clamp(4, 8)
+    }
+    // The portcullises slam shut on a fixed cycle: open for the first
+    // PORTCULLIS_CLOSE_TICK ticks of every PORTCULLIS_PERIOD, telegraphed during
+    // the warning window, then closed for the rest of the cycle. Freshly oiled
+    // gates (after eating food) never slam while the oil lasts.
+    pub(crate) fn portcullis_closed(&self) -> bool {
+        if self.mode != GameMode::Portcullis {
+            return false;
+        }
+        self.portcullis_oil == 0
+            && self.tick_counter % Self::PORTCULLIS_PERIOD >= Self::PORTCULLIS_CLOSE_TICK
+    }
+    pub(crate) fn portcullis_warning(&self) -> bool {
+        if self.mode != GameMode::Portcullis {
+            return false;
+        }
+        self.portcullis_oil == 0
+            && self.tick_counter % Self::PORTCULLIS_PERIOD >= Self::PORTCULLIS_WARN_TICK
+            && self.tick_counter % Self::PORTCULLIS_PERIOD < Self::PORTCULLIS_CLOSE_TICK
+    }
+    // A closed portcullis may not be ENTERED (that is a wall hit); an open
+    // portcullis is an ordinary walkable cell in any direction.
+    fn portcullis_allows(&self, to: Point) -> bool {
+        if self.mode != GameMode::Portcullis {
+            return true;
+        }
+        !self.portcullis_gates.contains(&to) || !self.portcullis_closed()
+    }
+    // A slammed portcullis crushes any snake still standing on its cell.
+    fn portcullis_crushes(&self, at: Point) -> bool {
+        if self.mode != GameMode::Portcullis {
+            return false;
+        }
+        self.portcullis_gates.contains(&at) && self.portcullis_closed()
+    }
+    // Conservative autopilot check: the bot never plans onto a gate cell at
+    // all, so a slamming portcullis can never catch the bot on or behind one.
+    fn portcullis_blocks(&self, to: Point) -> bool {
+        self.mode == GameMode::Portcullis && self.portcullis_gates.contains(&to)
+    }
+    fn spawn_portcullis_gates(&mut self) {
+        self.portcullis_gates.clear();
+        self.portcullis_slams = 0;
+        self.portcullis_shuffles = 0;
+        self.portcullis_oils = 0;
+        self.portcullis_oil = 0;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        for _ in 0..self.portcullis_gate_count() {
+            // Fairness: a gate never spawns on a snake, on an entity or hazard,
+            // on another gate, or within 5 cells of the spawn point.
+            let avoid_gate = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.belt_tiles.contains_key(p)
+                    || self.tramp_pads.contains(p)
+                    || self.pinball_bumpers.contains(p)
+                    || self.flux_coils.contains(p)
+                    || self.oneway_signs.contains_key(p)
+                    || self.portcullis_gates.contains(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < 5
+            };
+            if let Some(p) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid_gate,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.portcullis_gates.insert(p);
+            }
+        }
+    }
+    fn manage_portcullis(&mut self) {
+        if self.mode != GameMode::Portcullis {
+            return;
+        }
+        // The skies stay clear in Portcullis mode so the gates are always visible
+        self.weather = Weather::Clear;
+        if self.portcullis_oil > 0 {
+            self.portcullis_oil -= 1;
+        }
+        // Gates under fresh obstacles are scrapped
+        self.portcullis_gates.retain(|p| !self.obstacles.contains(p));
+        let phase = self.tick_counter % Self::PORTCULLIS_PERIOD;
+        // Telegraph the slam for the whole warning window of every cycle
+        if phase == Self::PORTCULLIS_WARN_TICK && self.portcullis_oil == 0 {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The portcullises are closing!".to_string(),
+                crate::color::Color::DarkYellow,
+            );
+        }
+        // The slam itself: from here on a gate cell is lethal to enter and
+        // crushes any snake still standing on it
+        if phase == Self::PORTCULLIS_CLOSE_TICK && self.portcullis_oil == 0 {
+            self.portcullis_slams += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The portcullises slam shut!".to_string(),
+                crate::color::Color::Red,
+            );
+        }
+        // Scheduled shuffle: at the start of every cycle (while the gates are
+        // open) the whole layout rearranges and every gate relocates to a fresh
+        // fair cell. Fairness: a relocated gate never lands on a snake, on the
+        // cell any snake is about to enter, on any entity or hazard, or within
+        // 4 cells of any snake head.
+        if self.tick_counter.is_multiple_of(Self::PORTCULLIS_PERIOD) {
+            let count = self.portcullis_gate_count();
+            let next_heads = self.singularity_next_heads();
+            let heads: Vec<Point> = std::iter::once(self.snake.head())
+                .chain(self.player2.as_ref().map(Snake::head))
+                .chain(self.bots.iter().map(Snake::head))
+                .collect();
+            let old_gates = std::mem::take(&mut self.portcullis_gates);
+            let avoid_gate = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.mines.contains(p)
+                    || *p == self.food
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
+                    || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+                    || self.goblin.as_ref().is_some_and(|g| g.position == *p)
+                    || self.bosses.iter().any(|b| b.position == *p)
+                    || self.companion.as_ref().is_some_and(|c| c.position == *p)
+                    || self.turrets.iter().any(|t| t.position == *p)
+                    || self.lasers.iter().any(|l| l.position == *p)
+                    || self.meteors.iter().any(|m| m.position == *p)
+                    || self.rocks.iter().any(|r| r.position == *p)
+                    || self.xp_gems.contains(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || next_heads.contains(p)
+                    || old_gates.contains(p)
+                    || self.fire_tiles.contains(p)
+                    || self.acid_puddles.contains(p)
+                    || self.puddle_tiles.contains(p)
+                    || self.lava_tiles.contains(p)
+                    || self.inferno_tiles.contains(p)
+                    || self.blaze_tiles.contains_key(p)
+                    || self.seismic_rubble.contains(p)
+                    || heads
+                        .iter()
+                        .any(|h| p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < 4)
+            };
+            let mut placed = 0usize;
+            for _ in 0..count {
+                if let Some(p) = Self::get_random_empty_point(
+                    self.width,
+                    self.height,
+                    &self.snake,
+                    avoid_gate,
+                    &mut self.rng,
+                    self.safe_zone_margin,
+                ) {
+                    self.portcullis_gates.insert(p);
+                    placed += 1;
+                }
+            }
+            if placed > 0 {
+                self.portcullis_shuffles += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The portcullises shift! ({placed})"),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -15869,7 +16090,8 @@ impl Game {
             | GameMode::Drawbridge | GameMode::Lighthouse
             | GameMode::Shockwave
             | GameMode::Moat
-            | GameMode::Tether => {
+            | GameMode::Tether
+            | GameMode::Portcullis => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -16026,6 +16248,7 @@ impl Game {
             || self.mode == GameMode::Shockwave
             || self.mode == GameMode::Moat
             || self.mode == GameMode::Tether
+            || self.mode == GameMode::Portcullis
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -16149,6 +16372,7 @@ impl Game {
         || self.mode == GameMode::Shockwave
         || self.mode == GameMode::Moat
         || self.mode == GameMode::Tether
+        || self.mode == GameMode::Portcullis
         {
             &self.snake
         } else {
@@ -16336,6 +16560,11 @@ impl Game {
         self.moat_bridges.clear();
         self.moat_swings = 0;
         self.moat_oils = 0;
+        self.portcullis_gates.clear();
+        self.portcullis_slams = 0;
+        self.portcullis_shuffles = 0;
+        self.portcullis_oils = 0;
+        self.portcullis_oil = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -17141,6 +17370,9 @@ impl Game {
         if self.mode == GameMode::Moat {
             self.spawn_moat();
         }
+        if self.mode == GameMode::Portcullis {
+            self.spawn_portcullis_gates();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -17443,6 +17675,10 @@ impl Game {
         }
         if self.mode == GameMode::Moat {
             // The skies stay clear in Moat mode so the moat is always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Portcullis {
+            // The skies stay clear in Portcullis mode so the gates are always visible
             self.weather = Weather::Clear;
         }
 
@@ -17930,7 +18166,8 @@ impl Game {
             | GameMode::Drawbridge | GameMode::Lighthouse
             | GameMode::Shockwave
             | GameMode::Moat
-            | GameMode::Tether => {
+            | GameMode::Tether
+            | GameMode::Portcullis => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -18500,6 +18737,8 @@ impl Game {
                 || next_head1.y >= self.height - 1 - margin
                 || !self.move_entry_allows(next_head1, self.snake.direction)
                 || !self.lockgate_allows(next_head1)
+                || !self.portcullis_allows(next_head1)
+                || self.portcullis_crushes(self.snake.head())
             {
                 hit_wall1 = true;
             }
@@ -18534,6 +18773,11 @@ impl Game {
                         self.player2.as_ref().map_or(Direction::Up, |p| p.direction),
                     )
                     || !self.lockgate_allows(next_head2)
+                    || !self.portcullis_allows(next_head2)
+                    || self
+                        .player2
+                        .as_ref()
+                        .is_some_and(|p2| self.portcullis_crushes(p2.head()))
                 {
                     hit_wall2 = true;
                 }
@@ -18700,6 +18944,11 @@ impl Game {
             self.moat_bridges = state.moat_bridges;
             self.moat_swings = state.moat_swings;
             self.moat_oils = state.moat_oils;
+            self.portcullis_gates = state.portcullis_gates;
+            self.portcullis_slams = state.portcullis_slams;
+            self.portcullis_shuffles = state.portcullis_shuffles;
+            self.portcullis_oils = state.portcullis_oils;
+            self.portcullis_oil = state.portcullis_oil;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -19063,6 +19312,11 @@ impl Game {
             moat_bridges: self.moat_bridges.clone(),
             moat_swings: self.moat_swings,
             moat_oils: self.moat_oils,
+            portcullis_gates: self.portcullis_gates.clone(),
+            portcullis_slams: self.portcullis_slams,
+            portcullis_shuffles: self.portcullis_shuffles,
+            portcullis_oils: self.portcullis_oils,
+            portcullis_oil: self.portcullis_oil,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -20154,6 +20408,9 @@ impl Game {
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
                 if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                    continue;
+                }
+                if self.portcullis_blocks(next_p) {
                     continue;
                 }
 
@@ -22068,6 +22325,7 @@ impl Game {
             && self.mode != GameMode::Shockwave
             && self.mode != GameMode::Moat
             && self.mode != GameMode::Tether
+            && self.mode != GameMode::Portcullis
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -23071,6 +23329,7 @@ impl Game {
         self.manage_resonance();
         self.manage_shockwave();
         self.manage_moat();
+        self.manage_portcullis();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -23174,6 +23433,8 @@ impl Game {
                     || next_head.y >= self.height - 1 - margin
                     || !self.move_entry_allows(next_head, self.bots[i].direction)
                     || !self.lockgate_allows(next_head)
+                    || !self.portcullis_allows(next_head)
+                    || self.portcullis_crushes(self.bots[i].head())
                 {
                     hit_wall = true;
                 }
@@ -24603,6 +24864,7 @@ impl Game {
             || self.mode == GameMode::Shockwave
             || self.mode == GameMode::Moat
             || self.mode == GameMode::Tether
+            || self.mode == GameMode::Portcullis
             {
                 self.handle_death("You Died!");
             } else {
@@ -26226,6 +26488,18 @@ if self.mode == GameMode::Steamroller {
             );
         }
 
+        if self.mode == GameMode::Portcullis {
+            // Eating food oils the gates: they stay open for a while and the
+            // next slam is delayed
+            self.portcullis_oil = Self::PORTCULLIS_OIL_TICKS;
+            self.portcullis_oils += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Oiled the gates!".to_string(),
+                crate::color::Color::DarkYellow,
+            );
+        }
         if self.mode == GameMode::Revolve {
             // Eating food spins the whole obstacle field 90 degrees clockwise
             let kept = self.revolve_obstacles();
@@ -26870,6 +27144,7 @@ if self.mode == GameMode::Sludge {
                 || self.drawbridge_gates.contains(p)
                 || self.moat_bridges.contains(p)
                 || tether_blocked(p)
+                || self.portcullis_gates.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -29398,6 +29673,14 @@ if self.mode == GameMode::Sludge {
     pub const DRAWBRIDGE_PERIOD: u32 = 24;
     /// Ticks the drawbridge stays lifted open after food is eaten in Drawbridge mode
     pub const DRAWBRIDGE_LIFT_TICKS: u32 = 12;
+    /// Length of one open/close cycle of the portcullises in Portcullis mode
+    pub const PORTCULLIS_PERIOD: u32 = 24;
+    /// Tick within the cycle at which the portcullises slam shut
+    pub const PORTCULLIS_CLOSE_TICK: u32 = 18;
+    /// Tick within the cycle at which the closing is first telegraphed
+    pub const PORTCULLIS_WARN_TICK: u32 = 12;
+    /// Ticks the gates stay oiled (never slam) after eating food in Portcullis mode
+    pub const PORTCULLIS_OIL_TICKS: u32 = 12;
     /// Ticks between whole-board obstacle revolves in Revolve mode
     pub const REVOLVE_PERIOD: u32 = 30;
     /// Chebyshev radius of a Resonance shockwave ring
@@ -29848,6 +30131,9 @@ if self.mode == GameMode::Sludge {
             && (!self.move_entry_allows(p, dir_between(path[idx - 1], p))
                 || !self.lockgate_allows(p))
         {
+                return false;
+            }
+            if self.portcullis_blocks(p) {
                 return false;
             }
             let is_final = idx + 1 == path.len();
@@ -30487,6 +30773,9 @@ if self.mode == GameMode::Sludge {
             if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
                 continue;
             }
+            if self.portcullis_blocks(next_p) {
+                continue;
+            }
             if let Some(final_p) = self.get_final_p(next_p)
                 && (next_p == final_p
                     || (self.is_safe_final_p(next_p, 1, checking_player)
@@ -30620,6 +30909,9 @@ if self.mode == GameMode::Sludge {
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
                 if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                    continue;
+                }
+                if self.portcullis_blocks(next_p) {
                     continue;
                 }
                 let dir_at_current = came_from.get(&current).map_or_else(
@@ -30820,6 +31112,11 @@ if self.mode == GameMode::Sludge {
                     .filter(|(_, open)| !**open)
                     .map(|(p, _)| *p),
             );
+        }
+        if self.mode == GameMode::Portcullis {
+            // Conservatively treat every gate as blocked in the trap flood
+            // fill; the bot never plans onto a gate cell at all.
+            blocked.extend(self.portcullis_gates.iter().copied());
         }
         if self.mode == GameMode::Resonance {
             // Telegraphed and blasting ring cells are blocked in the trap flood fill
@@ -31050,6 +31347,7 @@ if self.mode == GameMode::Sludge {
                     && self.within_safe_zone(final_p, horizon)
                     && self.move_entry_allows(next_p, d)
                     && self.lockgate_allows(next_p)
+                    && !self.portcullis_blocks(next_p)
                     && !blocked.contains(&final_p)
                     && !visited.contains(&final_p)
                 {
@@ -31120,6 +31418,9 @@ if self.mode == GameMode::Sludge {
             if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
                 continue;
             }
+            if self.portcullis_blocks(next_p) {
+                continue;
+            }
             if let Some(final_p) = self.get_final_p(next_p)
                 && (next_p == final_p
                     || (self.is_safe_final_p(next_p, 1, checking_player)
@@ -31145,6 +31446,7 @@ if self.mode == GameMode::Sludge {
                         if let Some(valid_p) = self.get_final_p(step_p)
                             && self.move_entry_allows(step_p, next_d)
                             && self.lockgate_allows(step_p)
+                            && !self.portcullis_blocks(step_p)
                             && (step_p == valid_p
                                 || (self.is_safe_final_p(step_p, next_steps, checking_player)
                                     && !self.obstacles.contains(&step_p)))
@@ -31182,6 +31484,9 @@ if self.mode == GameMode::Sludge {
                 }
                 let next_p = Self::calculate_next_head_dir(start, d);
                 if !self.move_entry_allows(next_p, d) || !self.lockgate_allows(next_p) {
+                    continue;
+                }
+                if self.portcullis_blocks(next_p) {
                     continue;
                 }
                 let Some(final_p) = self.get_final_p(next_p) else {
