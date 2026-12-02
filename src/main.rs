@@ -959,7 +959,6 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
                 game.reset();
             },
             153 => {
-                game.mode = game::GameMode::Clockwork;
                 game.mode = game::GameMode::Moat;
                 game.reset();
             },
@@ -981,8 +980,6 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
             if game.menu_selection > 0 {
                 game.menu_selection -= 1;
             } else {
-                game.menu_selection = 154;
-                game.menu_selection = 155;
                 game.menu_selection = 156;
             }
         },
