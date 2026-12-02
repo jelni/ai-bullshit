@@ -328,6 +328,10 @@ pub struct Game {
     pub saw_shifts: u32,
     pub saw_oils: u32,
     pub saw_pause: u32,
+    pub frost_tiles: HashSet<Point>,
+    pub frost_ring: u16,
+    pub frost_creeps: u32,
+    pub frost_thaws: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1061,6 +1065,10 @@ impl Game {
             saw_shifts: 0,
             saw_oils: 0,
             saw_pause: 0,
+            frost_tiles: HashSet::new(),
+            frost_ring: 0,
+            frost_creeps: 0,
+            frost_thaws: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1512,6 +1520,10 @@ impl Game {
             clockwork_unwinds: self.clockwork_unwinds,
             clockwork_grease: self.clockwork_grease,
             clockwork_retract: self.clockwork_retract,
+            frost_tiles: self.frost_tiles.clone(),
+            frost_ring: self.frost_ring,
+            frost_creeps: self.frost_creeps,
+            frost_thaws: self.frost_thaws,
             saw_blades: self.saw_blades.clone(),
             saw_jams: self.saw_jams,
             saw_shifts: self.saw_shifts,
@@ -1935,6 +1947,10 @@ impl Game {
                 self.clockwork_unwinds = state.clockwork_unwinds;
                 self.clockwork_grease = state.clockwork_grease;
                 self.clockwork_retract = state.clockwork_retract;
+                self.frost_tiles = state.frost_tiles;
+                self.frost_ring = state.frost_ring;
+                self.frost_creeps = state.frost_creeps;
+                self.frost_thaws = state.frost_thaws;
                 self.saw_blades = state.saw_blades;
                 self.saw_jams = state.saw_jams;
                 self.saw_shifts = state.saw_shifts;
@@ -11349,6 +11365,106 @@ impl Game {
             };
         }
     }
+    // A cell the permafrost front may freeze must be fair right now: in bounds
+    // within the safe-zone margin and free of snakes (bodies and the cells they
+    // are about to enter) and of every entity or lethal tile, so the frost can
+    // never freeze a snake or a snake's next step.
+    fn permafrost_cell_free(&self, p: Point) -> bool {
+        if !self.singularity_cell_free(p) {
+            return false;
+        }
+        if self.seismic_rubble.contains(&p) {
+            return false;
+        }
+        if self.mode == GameMode::BattleRoyale && !self.within_safe_zone(p, 0) {
+            return false;
+        }
+        true
+    }
+    fn permafrost_max_ring(&self) -> u16 {
+        (self.width.min(self.height) / u16::try_from(Self::PERMAFROST_MAX_RING_FRAC).unwrap_or(1)).max(1)
+    }
+    // One scheduled creep: the frost front advances one ring inward from every
+    // board edge. Every empty cell of the ring freezes into a frost tile that
+    // is mirrored into `obstacles`, so it blocks movement for the player, the
+    // autopilot, and all arena bots like any other obstacle; unfair cells of
+    // the ring (snakes, entities, hazards) are skipped, so the frost is
+    // dangerous but never cheap.
+    fn creep_permafrost(&mut self) {
+        let ring = self.frost_ring;
+        if ring >= self.permafrost_max_ring() {
+            return;
+        }
+        self.frost_ring = ring.saturating_add(1);
+        self.frost_creeps += 1;
+        let mut frozen = 0u32;
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let edge = x.min(self.width - 1 - x).min(y).min(self.height - 1 - y);
+                if edge != ring {
+                    continue;
+                }
+                let p = Point { x, y };
+                if self.obstacles.contains(&p)
+                    || self.frost_tiles.contains(&p)
+                    || !self.permafrost_cell_free(p)
+                {
+                    continue;
+                }
+                self.frost_tiles.insert(p);
+                self.obstacles.insert(p);
+                frozen += 1;
+            }
+        }
+        if frozen > 0 {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The frost creeps inward!".to_string(),
+                crate::color::Color::Cyan,
+            );
+        }
+    }
+    // Thaw the whole frost field: every frost tile melts away from `frost_tiles`
+    // and from the `obstacles` mirror.
+    fn thaw_permafrost(&mut self, message: &str) {
+        if self.frost_tiles.is_empty() {
+            return;
+        }
+        for p in self.frost_tiles.drain() {
+            self.obstacles.remove(&p);
+        }
+        self.frost_ring = 0;
+        self.frost_thaws += 1;
+        let head = self.snake.head();
+        self.spawn_floating_text(
+            f32::from(head.x),
+            f32::from(head.y),
+            message.to_string(),
+            crate::color::Color::Cyan,
+        );
+    }
+    fn manage_permafrost(&mut self) {
+        if self.mode != GameMode::Permafrost {
+            return;
+        }
+        // The skies stay clear in Permafrost mode so the frost is always visible
+        self.weather = Weather::Clear;
+        // Self-heal: if something else cleared obstacles (e.g. a Bomb), drop
+        // stale frost records
+        self.frost_tiles.retain(|p| self.obstacles.contains(p));
+        // Periodic thaw: at tick 200 of every 250-tick cycle the frost melts
+        if self.tick_counter == Self::PERMAFROST_RESET_TICK {
+            self.thaw_permafrost("The permafrost thaws!");
+            return;
+        }
+        // Scheduled creep: every PERMAFROST_PERIOD-th tick the frost front
+        // advances one ring inward from every board edge
+        if self.tick_counter.is_multiple_of(Self::PERMAFROST_PERIOD) {
+            self.creep_permafrost();
+        }
+    }
     fn decay_seed_count(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 100).clamp(2, 6)
     }
@@ -17292,7 +17408,9 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
             | GameMode::Sawmill
-            | GameMode::Clockwork => {
+| GameMode::Sawmill
+            | GameMode::Permafrost | GameMode::Clockwork
+            => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -17814,6 +17932,10 @@ impl Game {
         self.clockwork_unwinds = 0;
         self.clockwork_grease = 0;
         self.clockwork_retract = 0;
+        self.frost_tiles.clear();
+        self.frost_ring = 0;
+        self.frost_creeps = 0;
+        self.frost_thaws = 0;
         self.saw_blades.clear();
         self.saw_jams = 0;
         self.saw_shifts = 0;
@@ -18629,6 +18751,9 @@ impl Game {
         }
         if self.mode == GameMode::Shockwave {
             self.spawn_shockwave_epicenter();
+        }
+        if self.mode == GameMode::Permafrost {
+            self.frost_ring = 0;
         }
         if self.mode == GameMode::Moat {
             self.spawn_moat();
@@ -19463,7 +19588,9 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
             | GameMode::Sawmill
-            | GameMode::Clockwork => {
+| GameMode::Sawmill
+            | GameMode::Permafrost | GameMode::Clockwork
+            => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -20279,6 +20406,10 @@ impl Game {
             self.clockwork_unwinds = state.clockwork_unwinds;
             self.clockwork_grease = state.clockwork_grease;
             self.clockwork_retract = state.clockwork_retract;
+            self.frost_tiles = state.frost_tiles;
+            self.frost_ring = state.frost_ring;
+            self.frost_creeps = state.frost_creeps;
+            self.frost_thaws = state.frost_thaws;
             self.saw_blades = state.saw_blades;
             self.saw_jams = state.saw_jams;
             self.saw_shifts = state.saw_shifts;
@@ -20675,6 +20806,10 @@ impl Game {
             clockwork_unwinds: self.clockwork_unwinds,
             clockwork_grease: self.clockwork_grease,
             clockwork_retract: self.clockwork_retract,
+            frost_tiles: self.frost_tiles.clone(),
+            frost_ring: self.frost_ring,
+            frost_creeps: self.frost_creeps,
+            frost_thaws: self.frost_thaws,
             saw_blades: self.saw_blades.clone(),
             saw_jams: self.saw_jams,
             saw_shifts: self.saw_shifts,
@@ -24728,6 +24863,7 @@ impl Game {
         self.manage_hive();
         self.manage_searchlight();
         self.manage_hourglass();
+        self.manage_permafrost();
         self.manage_tether();
         self.manage_lockgates();
         self.manage_drawbridge();
@@ -27350,6 +27486,29 @@ impl Game {
                     f32::from(final_head.x),
                     f32::from(final_head.y),
                     format!("Melted {melted} snow!"),
+                    crate::color::Color::Cyan,
+                );
+            }
+        }
+        if self.mode == GameMode::Permafrost {
+            let mut thawed = 0u32;
+            for dir in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                let np = Self::calculate_next_head_dir(final_head, dir);
+                if self.frost_tiles.remove(&np) {
+                    self.obstacles.remove(&np);
+                    thawed += 1;
+                }
+            }
+            if thawed > 0 {
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    format!("Thawed {thawed} frost!"),
                     crate::color::Color::Cyan,
                 );
             }
@@ -31238,6 +31397,12 @@ if self.mode == GameMode::Sludge {
     pub const SHOCK_MAX_WAVES: usize = 5;
     /// Ticks of shove immunity granted by eating food in Shockwave mode
     pub const SHOCK_BRACE_TICKS: u32 = 12;
+    /// Ticks between permafrost ring creeps in Permafrost mode
+    pub const PERMAFROST_PERIOD: u32 = 6;
+    /// Tick of every 250-tick cycle at which the whole frost field thaws
+    pub const PERMAFROST_RESET_TICK: u32 = 200;
+    /// Maximum frost ring depth: the innermost board band that never freezes
+    pub const PERMAFROST_MAX_RING_FRAC: u32 = 3;
     /// Ticks between moat swings in Moat mode
     pub const MOAT_PERIOD: u32 = 24;
     /// How far inside the board edge the moat ring sits in Moat mode
