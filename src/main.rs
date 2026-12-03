@@ -1035,6 +1035,10 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
                 game.reset();
             },
             171 => {
+                game.mode = game::GameMode::HornetNest;
+                game.reset();
+            },
+            172 => {
                 game.previous_state = Some(GameState::Menu);
                 game.state = GameState::ConfirmQuit;
             },
@@ -1044,11 +1048,11 @@ fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
             if game.menu_selection > 0 {
                 game.menu_selection -= 1;
             } else {
-                game.menu_selection = 171;
+                game.menu_selection = 172;
             }
         },
         KeyCode::Down | KeyCode::Char('s' | 'S') => {
-            if game.menu_selection < 171 {                game.menu_selection += 1;
+            if game.menu_selection < 172 {                game.menu_selection += 1;
             } else {
                 game.menu_selection = 139;
             }

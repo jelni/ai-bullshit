@@ -142,4 +142,5 @@ pub enum GameMode {
     Cascade,
     Windmill,
     BoobyTrap,
+    HornetNest,
 }

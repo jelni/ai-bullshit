@@ -489,6 +489,12 @@ pub struct Game {
     pub lodestone: Option<Point>,
     pub lodestone_pulses: u32,
     pub lodestone_cooldown: u32,
+    pub hornet_hive: Option<Point>,
+    pub hornets: HashSet<Point>,
+    pub hornet_spawns: u32,
+    pub hornet_drifts: u32,
+    pub hornet_smokes: u32,
+    pub hornet_calms: u32,
 
     pub turret_volleys: u32,
     pub turret_jammed: u32,
@@ -1267,6 +1273,12 @@ impl Game {
             lodestone: None,
             lodestone_pulses: 0,
             lodestone_cooldown: 0,
+            hornet_hive: None,
+            hornets: HashSet::new(),
+            hornet_spawns: 0,
+            hornet_drifts: 0,
+            hornet_smokes: 0,
+            hornet_calms: 0,
             sinkholes: HashSet::new(),
             sinkhole_warnings: HashSet::new(),
             sinkhole_collapses: 0,
@@ -1557,6 +1569,12 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            hornet_hive: self.hornet_hive,
+            hornets: self.hornets.clone(),
+            hornet_spawns: self.hornet_spawns,
+            hornet_drifts: self.hornet_drifts,
+            hornet_smokes: self.hornet_smokes,
+            hornet_calms: self.hornet_calms,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -2035,6 +2053,12 @@ impl Game {
                 self.oneway_signs = state.oneway_signs;
                 self.oneway_shuffles = state.oneway_shuffles;
                 self.oneway_flips = state.oneway_flips;
+                self.hornet_hive = state.hornet_hive;
+                self.hornets = state.hornets;
+                self.hornet_spawns = state.hornet_spawns;
+                self.hornet_drifts = state.hornet_drifts;
+                self.hornet_smokes = state.hornet_smokes;
+                self.hornet_calms = state.hornet_calms;
                 self.booby_tiles = state.booby_tiles;
                 self.booby_armed = state.booby_armed;
                 self.booby_shuffles = state.booby_shuffles;
@@ -10305,6 +10329,269 @@ impl Game {
             }
         }
     }
+    fn hornet_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 150).clamp(6, 12)
+    }
+    fn initial_hornet_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 300).clamp(2, 4)
+    }
+    // A hornet or the hive cell itself is lethal on entry (like the tornado
+    // vortex); the engine treats an entry as a wall hit via move_entry_allows,
+    // kills a snake whose final head lands on one, and the autopilot treats
+    // both as hard walls.
+    fn hornet_blocks(&self, p: Point) -> bool {
+        self.mode == GameMode::HornetNest
+            && (self.hornets.contains(&p) || self.hornet_hive == Some(p))
+    }
+    fn hornet_heads(&self) -> Vec<Point> {
+        std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect()
+    }
+    // A cell is fair for the hive or a hornet only if it is in bounds within the
+    // safe-zone margin and free of every snake (bodies and the cells they are
+    // about to enter), every entity, and every hazard tile.
+    fn hornet_cell_fair(&self, p: Point, min_head_dist: u16) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lodestone == Some(p)
+            || self.maelstrom == Some(p)
+            || self.hornet_hive == Some(p)
+            || self.hornets.contains(&p)
+            || self.hive_bees.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || self.singularity_next_heads().contains(&p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.comets.iter().any(|c| c.position == p)
+            || self.boulders.iter().any(|b| b.position == p)
+            || self.xp_gems.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.quicksand.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.saw_blades.iter().any(|s| s.position == p)
+        {
+            return false;
+        }
+        if min_head_dist > 0 {
+            for h in self.hornet_heads() {
+                if p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < min_head_dist {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+    fn hornet_random_fair_cell(&mut self, min_head_dist: u16) -> Option<Point> {
+        let margin = self.safe_zone_margin;
+        let min_x = 1 + margin;
+        let max_x = (self.width - 1).saturating_sub(margin).max(min_x + 1);
+        let min_y = 1 + margin;
+        let max_y = (self.height - 1).saturating_sub(margin).max(min_y + 1);
+        if min_x >= max_x || min_y >= max_y {
+            return None;
+        }
+        for _ in 0..64 {
+            let p = Point {
+                x: self.rng.gen_range(min_x..max_x),
+                y: self.rng.gen_range(min_y..max_y),
+            };
+            if self.hornet_cell_fair(p, min_head_dist) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn spawn_hornet_hive_fair(&mut self) {
+        // Fairness: the hive never spawns on a snake, on any entity or hazard,
+        // on an obstacle, or within 6 cells (Manhattan) of the spawn point.
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        for _ in 0..64 {
+            if let Some(p) = self.hornet_random_fair_cell(5)
+                && p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) >= 6
+            {
+                self.hornet_hive = Some(p);
+                self.spawn_particles(
+                    f32::from(p.x),
+                    f32::from(p.y),
+                    20,
+                    crate::color::Color::Red,
+                    'H',
+                );
+                return;
+            }
+        }
+    }
+    fn spawn_initial_hornets(&mut self) {
+        self.hornets.clear();
+        self.hornet_spawns = 0;
+        self.hornet_drifts = 0;
+        self.hornet_smokes = 0;
+        self.hornet_calms = 0;
+        for _ in 0..self.initial_hornet_count() {
+            // Fairness: an initial hornet never spawns within 4 cells of a head
+            if let Some(p) = self.hornet_random_fair_cell(4) {
+                self.hornets.insert(p);
+            }
+        }
+    }
+    fn manage_hornet_nest(&mut self) {
+        if self.mode != GameMode::HornetNest {
+            return;
+        }
+        // The skies stay clear in Hornet Nest so the swarm is always visible
+        self.weather = Weather::Clear;
+        // The hive reforms if it was lost (e.g. after a respawn)
+        if self.hornet_hive.is_none() {
+            self.spawn_hornet_hive_fair();
+        }
+        // Hornets under fresh obstacles (e.g. a meteor crash) are scrapped
+        self.hornets.retain(|p| !self.obstacles.contains(p));
+        // Periodic calm: at tick 200 of every 250-tick cycle the swarm disperses
+        if self.tick_counter == 200 && !self.hornets.is_empty() {
+            let cleared = self.hornets.len();
+            self.hornets.clear();
+            self.hornet_calms += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The nest calms down! ({cleared})"),
+                crate::color::Color::Yellow,
+            );
+        }
+        // Scheduled spawn: every HORNET_SPAWN_PERIOD-th tick the nest pushes out
+        // one more hornet (up to the cap), preferring the cells around the hive.
+        // Fairness: a new hornet never spawns on a snake, on the cell any snake
+        // is about to enter, on any entity or hazard, or within 3 cells of a head.
+        if self.tick_counter.is_multiple_of(Self::HORNET_SPAWN_PERIOD)
+            && self.hornets.len() < self.hornet_cap()
+        {
+            let mut placed = false;
+            if let Some(h) = self.hornet_hive {
+                let mut candidates: Vec<Point> = Vec::new();
+                for dx in -1_i32..=1 {
+                    for dy in -1_i32..=1 {
+                        if dx == 0 && dy == 0 {
+                            continue;
+                        }
+                        let x = i32::from(h.x) + dx;
+                        let y = i32::from(h.y) + dy;
+                        if x >= 0
+                            && y >= 0
+                            && x < i32::from(self.width)
+                            && y < i32::from(self.height)
+                        {
+                            candidates.push(Point {
+                                x: u16::try_from(x).unwrap_or(0),
+                                y: u16::try_from(y).unwrap_or(0),
+                            });
+                        }
+                    }
+                }
+                for i in (1..candidates.len()).rev() {
+                    let j = self.rng.gen_range(0..=i);
+                    candidates.swap(i, j);
+                }
+                for p in candidates {
+                    if self.hornet_cell_fair(p, 3) {
+                        self.hornets.insert(p);
+                        placed = true;
+                        break;
+                    }
+                }
+            }
+            if !placed && let Some(p) = self.hornet_random_fair_cell(3) {
+                self.hornets.insert(p);
+                placed = true;
+            }
+            if placed {
+                self.hornet_spawns += 1;
+                if let Some(h) = self.hornet_hive {
+                    self.spawn_floating_text(
+                        f32::from(h.x),
+                        f32::from(h.y),
+                        "A hornet emerges!".to_string(),
+                        crate::color::Color::Yellow,
+                    );
+                }
+            }
+        }
+        // Scheduled drift: every HORNET_DRIFT_PERIOD-th tick every hornet sneaks
+        // one cell closer to the nearest snake head. Fairness: a hornet never
+        // drifts onto a snake (its body or the cell any snake is about to
+        // enter) or onto any entity, obstacle, or another hornet, so the swarm
+        // is dangerous but never cheap - a snake only dies by walking into it.
+        if self.tick_counter.is_multiple_of(Self::HORNET_DRIFT_PERIOD) {
+            let heads = self.hornet_heads();
+            let mut hornets: Vec<Point> = self.hornets.iter().copied().collect();
+            for i in (1..hornets.len()).rev() {
+                let j = self.rng.gen_range(0..=i);
+                hornets.swap(i, j);
+            }
+            for h in hornets {
+                let target = heads
+                    .iter()
+                    .min_by_key(|hh| h.x.abs_diff(hh.x).saturating_add(h.y.abs_diff(hh.y)))
+                    .copied()
+                    .unwrap_or(h);
+                let mut dirs = [
+                    Direction::Up,
+                    Direction::Down,
+                    Direction::Left,
+                    Direction::Right,
+                ];
+                for i in (1..dirs.len()).rev() {
+                    let j = self.rng.gen_range(0..=i);
+                    dirs.swap(i, j);
+                }
+                // Prefer the drift directions that close in on the target head
+                dirs.sort_by_key(|d| {
+                    let n = Self::calculate_next_head_dir(h, *d);
+                    n.x.abs_diff(target.x).saturating_add(n.y.abs_diff(target.y))
+                });
+                for d in dirs {
+                    let next = Self::calculate_next_head_dir(h, d);
+                    if self.hornet_cell_fair(next, 0) {
+                        self.hornets.remove(&h);
+                        self.hornets.insert(next);
+                        self.hornet_drifts += 1;
+                        break;
+                    }
+                }
+            }
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -11913,6 +12200,7 @@ impl Game {
         self.oneway_allows(to, dir)
             && self.tether_allows(to)
             && self.roundabout_allows(from, to)
+            && !self.hornet_blocks(to)
     }
     fn manage_tether(&mut self) {
         if self.mode != GameMode::Tether {
@@ -19925,7 +20213,8 @@ impl Game {
             | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
             | GameMode::PressurePlates
             | GameMode::Cascade
-            | GameMode::Windmill => {                self.snake = Snake::new(Point {
+            | GameMode::Windmill
+            | GameMode::HornetNest => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -20102,7 +20391,8 @@ impl Game {
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::Vault
             || self.mode == GameMode::Cascade
-            || self.mode == GameMode::Windmill
+            || self.mode == GameMode::Roundabout
+            || self.mode == GameMode::HornetNest
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -20245,7 +20535,8 @@ impl Game {
         || self.mode == GameMode::Roundabout
         || self.mode == GameMode::Vault
         || self.mode == GameMode::Cascade
-        || self.mode == GameMode::Windmill
+        || self.mode == GameMode::Roundabout
+        || self.mode == GameMode::HornetNest
         {
             &self.snake
         } else {
@@ -20508,7 +20799,13 @@ impl Game {
         self.lockdown_sectors = 0;
         self.lockdown_locks = 0;
         self.lockdown_lifts = 0;
-        self.lockdown_breaches = 0;
+        self.plate_disarms = 0;
+        self.hornet_hive = None;
+        self.hornets.clear();
+        self.hornet_spawns = 0;
+        self.hornet_drifts = 0;
+        self.hornet_smokes = 0;
+        self.hornet_calms = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -21367,6 +21664,10 @@ impl Game {
         }
         if self.mode == GameMode::Lockdown {
             self.spawn_lockdown_sectors();        }
+        if self.mode == GameMode::HornetNest {
+            self.spawn_hornet_hive_fair();
+            self.spawn_initial_hornets();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -21724,6 +22025,10 @@ impl Game {
         }
         if self.mode == GameMode::Lockdown {
             // The skies stay clear in Lockdown mode so the sectors are always visible            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::HornetNest {
+            // The skies stay clear in Hornet Nest so the swarm is always visible
+            self.weather = Weather::Clear;
         }
 
             self.weather = Weather::Clear;
@@ -22235,7 +22540,8 @@ impl Game {
             | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
             | GameMode::PressurePlates
             | GameMode::Cascade
-            | GameMode::Windmill => {                self.snake = Snake::new(Point {
+            | GameMode::Windmill
+            | GameMode::HornetNest => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -22975,6 +23281,12 @@ impl Game {
             self.oneway_signs = state.oneway_signs;
             self.oneway_shuffles = state.oneway_shuffles;
             self.oneway_flips = state.oneway_flips;
+            self.hornet_hive = state.hornet_hive;
+            self.hornets = state.hornets;
+            self.hornet_spawns = state.hornet_spawns;
+            self.hornet_drifts = state.hornet_drifts;
+            self.hornet_smokes = state.hornet_smokes;
+            self.hornet_calms = state.hornet_calms;
             self.booby_tiles = state.booby_tiles;
             self.booby_armed = state.booby_armed;
             self.booby_shuffles = state.booby_shuffles;
@@ -23426,6 +23738,12 @@ impl Game {
             oneway_signs: self.oneway_signs.clone(),
             oneway_shuffles: self.oneway_shuffles,
             oneway_flips: self.oneway_flips,
+            hornet_hive: self.hornet_hive,
+            hornets: self.hornets.clone(),
+            hornet_spawns: self.hornet_spawns,
+            hornet_drifts: self.hornet_drifts,
+            hornet_smokes: self.hornet_smokes,
+            hornet_calms: self.hornet_calms,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -24749,6 +25067,8 @@ impl Game {
                     } else if self.black_hole == Some(final_p) {
                         can_move = false;
                     } else if self.tornado == Some(final_p) {
+                        can_move = false;
+                    } else if self.hornet_blocks(final_p) {
                         can_move = false;
                     } else if self.poison_food.is_some_and(|(pf, _)| pf == final_p) {
                         can_move = false;
@@ -26623,7 +26943,8 @@ impl Game {
             && self.mode != GameMode::Roundabout
             && self.mode != GameMode::Vault
             && self.mode != GameMode::Cascade
-            && self.mode != GameMode::Windmill
+            && self.mode != GameMode::Roundabout
+            && self.mode != GameMode::HornetNest
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -27621,6 +27942,7 @@ impl Game {
         self.manage_magnet();
         self.manage_flux();
         self.manage_oneway();
+        self.manage_hornet_nest();
         self.manage_booby();
         self.manage_windmill();
         self.manage_roundabout();
@@ -28556,6 +28878,8 @@ impl Game {
         let hit_tornado1 = self.tornado.is_some_and(|t| final_head1 == t);
         let hit_tornado2 =
             final_head2_opt.is_some_and(|fh2| self.tornado.is_some_and(|t| fh2 == t));
+        let hit_hornet1 = self.hornet_blocks(final_head1);
+        let hit_hornet2 = final_head2_opt.is_some_and(|fh2| self.hornet_blocks(fh2));
         let mut hit_meteor1 = false;
         let mut hit_meteor2 = false;
         for meteor in &self.meteors {
@@ -28747,6 +29071,28 @@ impl Game {
                     30,
                     crate::color::Color::DarkGrey,
                     '@',
+                );
+            }
+        }
+        if hit_hornet1 && !is_invincible {
+            p1_dead = true;
+            self.spawn_particles(
+                f32::from(final_head1.x),
+                f32::from(final_head1.y),
+                30,
+                crate::color::Color::Yellow,
+                'h',
+            );
+        }
+        if hit_hornet2 && !is_invincible {
+            p2_dead = true;
+            if let Some(fh2) = final_head2_opt {
+                self.spawn_particles(
+                    f32::from(fh2.x),
+                    f32::from(fh2.y),
+                    30,
+                    crate::color::Color::Yellow,
+                    'h',
                 );
             }
         }
@@ -28961,6 +29307,10 @@ impl Game {
                 continue;
             }
             if self.tornado.is_some_and(|t| t == *final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
+            if self.hornet_blocks(*final_head) {
                 bots_to_remove.insert(*i);
                 continue;
             }
@@ -29234,7 +29584,8 @@ impl Game {
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::Vault
             || self.mode == GameMode::Cascade
-            || self.mode == GameMode::Windmill
+            || self.mode == GameMode::Roundabout
+            || self.mode == GameMode::HornetNest
             {
                 self.handle_death("You Died!");
             } else {
@@ -30903,6 +31254,18 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::HornetNest && !self.hornets.is_empty() {
+            // Eating food releases a smoke puff that drives the whole swarm off
+            let cleared = u32::try_from(self.hornets.len()).unwrap_or(u32::MAX);
+            self.hornets.clear();
+            self.hornet_smokes += cleared;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                format!("Smoked out {cleared} hornet(s)!"),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -31754,6 +32117,8 @@ if self.mode == GameMode::Sludge {
                 || self.plate_tiles.contains(p)
                 || self.lockdown_warnings.contains_key(p)
                 || self.lockdown_sealed.contains_key(p)
+                || self.hornets.contains(p)
+                || self.hornet_hive == Some(*p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -33415,6 +33780,26 @@ if self.mode == GameMode::Sludge {
             if self.tornado.is_some_and(|t| t == final_p) {
                 return false;
             }
+            if self.mode == GameMode::HornetNest {
+                if self.hornets.contains(&final_p) || self.hornet_hive == Some(final_p) {
+                    return false;
+                }
+                // A drifting hornet closes in one cell per drift: reject any cell
+                // a hornet could reach by the arrival step (like the black-hole
+                // drift prediction), so the bot never waits inside the swarm's reach.
+                let t = self.tick_counter;
+                let drifts = (t + u32::from(steps)) / Self::HORNET_DRIFT_PERIOD
+                    - t / Self::HORNET_DRIFT_PERIOD;
+                if drifts > 0 {
+                    for h in &self.hornets {
+                        let dist = u32::from(final_p.x.abs_diff(h.x))
+                            + u32::from(final_p.y.abs_diff(h.y));
+                        if dist <= drifts {
+                            return false;
+                        }
+                    }
+                }
+            }
             for meteor in &self.meteors {
                 if meteor.vx == 0 {
                     if meteor.position == final_p
@@ -34000,6 +34385,11 @@ if self.mode == GameMode::Sludge {
             if self.tornado.is_some_and(|t| final_p == t) {
                 return false;
             }
+            if self.mode == GameMode::HornetNest
+                && (self.hornets.contains(&final_p) || self.hornet_hive == Some(final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -34294,6 +34684,10 @@ if self.mode == GameMode::Sludge {
     pub const TSUNAMI_PERIOD: u32 = 40;
     pub const TSUNAMI_WARNING: u32 = 8;
     pub const PHASE_PERIOD: u32 = 12;
+    /// Ticks between scheduled hornet spawns in `GameMode::HornetNest`.
+    pub const HORNET_SPAWN_PERIOD: u32 = 12;
+    /// Ticks between scheduled hornet drifts in `GameMode::HornetNest`.
+    pub const HORNET_DRIFT_PERIOD: u32 = 6;
     /// Ticks between scheduled comet launches in Comet mode
     pub const COMET_PERIOD: u32 = 18;
     /// Maximum concurrent comets streaking across the board in Comet mode
@@ -35910,6 +36304,14 @@ if self.mode == GameMode::Sludge {
             // flood fill; the directional entry rule is enforced in A* and
             // path_is_safe, which know the travel direction.
             blocked.extend(self.oneway_signs.keys().copied());
+        }
+        if self.mode == GameMode::HornetNest {
+            // Hornets and the nest are lethal on entry: treat them as blocked in
+            // the trap flood fill.
+            blocked.extend(self.hornets.iter().copied());
+            if let Some(h) = self.hornet_hive {
+                blocked.insert(h);
+            }
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

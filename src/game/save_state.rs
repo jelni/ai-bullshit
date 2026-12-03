@@ -249,6 +249,18 @@ pub struct SaveState {
     #[serde(default)]
     pub hive_smoke: u32,
     #[serde(default)]
+    pub hornet_hive: Option<Point>,
+    #[serde(default)]
+    pub hornets: HashSet<Point>,
+    #[serde(default)]
+    pub hornet_spawns: u32,
+    #[serde(default)]
+    pub hornet_drifts: u32,
+    #[serde(default)]
+    pub hornet_smokes: u32,
+    #[serde(default)]
+    pub hornet_calms: u32,
+    #[serde(default)]
     pub searchlight: Option<Point>,
     #[serde(default = "default_gale_dir")]
     pub searchlight_dir: Direction,
