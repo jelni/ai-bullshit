@@ -249,6 +249,18 @@ pub struct SaveState {
     #[serde(default)]
     pub hive_smoke: u32,
     #[serde(default)]
+    pub hornet_hive: Option<Point>,
+    #[serde(default)]
+    pub hornets: HashSet<Point>,
+    #[serde(default)]
+    pub hornet_spawns: u32,
+    #[serde(default)]
+    pub hornet_drifts: u32,
+    #[serde(default)]
+    pub hornet_smokes: u32,
+    #[serde(default)]
+    pub hornet_calms: u32,
+    #[serde(default)]
     pub searchlight: Option<Point>,
     #[serde(default = "default_gale_dir")]
     pub searchlight_dir: Direction,
@@ -353,6 +365,21 @@ pub struct SaveState {
     #[serde(default)]
     pub tether_extends: u32,
     #[serde(default)]
+    pub clockwork_pivot: Option<Point>,
+    #[serde(default)]
+    pub clockwork_arms: Vec<Direction>,
+    #[serde(default)]
+    pub clockwork_blades: HashSet<Point>,
+    #[serde(default)]
+    pub clockwork_rotations: u32,
+    #[serde(default)]
+    pub clockwork_jams: u32,
+    #[serde(default)]
+    pub clockwork_unwinds: u32,
+    #[serde(default)]
+    pub clockwork_grease: u32,
+    #[serde(default)]
+    pub clockwork_retract: u32,
     pub hourglass_walls: HashSet<Point>,
     #[serde(default)]
     pub hourglass_ring: u16,

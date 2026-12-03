@@ -124,6 +124,7 @@ pub enum GameMode {
     Lighthouse,
     Lockgate,
     Shockwave,
+    Clockwork,
     Moat,
     Tether,
     Portcullis,
@@ -141,4 +142,5 @@ pub enum GameMode {
     Cascade,
     Windmill,
     BoobyTrap,
+    HornetNest,
 }

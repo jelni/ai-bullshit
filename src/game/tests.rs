@@ -976,6 +976,36 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_hornet_nest_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::HornetNest;
+        game.reset();
+        game.hornet_hive = Some(Point { x: 5, y: 5 });
+        game.hornets.clear();
+        game.hornets.insert(Point { x: 12, y: 9 });
+        game.hornets.insert(Point { x: 13, y: 9 });
+        game.hornet_spawns = 3;
+        game.hornet_drifts = 11;
+        game.hornet_smokes = 2;
+        game.hornet_calms = 1;
+        let file_path = "savegame_test_hornet_nest.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::HornetNest);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.hornet_hive, Some(Point { x: 5, y: 5 }));
+        assert!(loaded.hornets.contains(&Point { x: 12, y: 9 }));
+        assert!(loaded.hornets.contains(&Point { x: 13, y: 9 }));
+        assert_eq!(loaded.hornets.len(), 2);
+        assert_eq!(loaded.hornet_spawns, 3);
+        assert_eq!(loaded.hornet_drifts, 11);
+        assert_eq!(loaded.hornet_smokes, 2);
+        assert_eq!(loaded.hornet_calms, 1);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_windmill_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Windmill;
