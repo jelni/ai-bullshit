@@ -1,5 +1,5 @@
 use super::{Deserialize, Serialize};
-#[derive(PartialEq, Eq, Serialize, Deserialize, Clone, Copy)]
+#[derive(PartialEq, Eq, Serialize, Deserialize, Clone, Copy, Debug)]
 pub enum GameState {
     Menu,
     Playing,

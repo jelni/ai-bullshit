@@ -1,0 +1,113 @@
+use std::collections::HashSet;
+
+use snake_game::game::menu::{
+    MENU_ENTRIES, MENU_ENTRY_COUNT, MenuAction, activate, menu_entry, next_selection,
+    previous_selection,
+};
+use snake_game::game::{Difficulty, Game, GameMode, GameState, Theme};
+use snake_game::snake::Point;
+
+fn new_game() -> Game {
+    Game::new(
+        40,
+        40,
+        false,
+        'x',
+        Theme::Classic,
+        Difficulty::Normal,
+    )
+}
+
+#[test]
+fn catalog_labels_are_unique_and_indices_are_stable() {
+    let mut labels = HashSet::new();
+    for (index, entry) in MENU_ENTRIES.iter().enumerate() {
+        assert!(labels.insert(entry.label), "duplicate label: {}", entry.label);
+        assert_eq!(menu_entry(index).map(|entry| entry.label), Some(entry.label));
+    }
+    assert_eq!(menu_entry(MENU_ENTRIES.len()).map(|entry| entry.label), None);
+    assert_eq!(MENU_ENTRY_COUNT, MENU_ENTRIES.len());
+    assert!(!MENU_ENTRIES.is_empty());
+}
+
+#[test]
+fn every_mode_entry_activates_its_registered_mode() {
+    for (index, entry) in MENU_ENTRIES.iter().enumerate() {
+        let MenuAction::Start(expected_mode) = entry.action else {
+            continue;
+        };
+        let mut game = new_game();
+        assert!(activate(&mut game, index), "inactive entry: {}", entry.label);
+        assert_eq!(game.mode, expected_mode, "wrong mode for {}", entry.label);
+    }
+}
+
+#[test]
+fn formerly_misaligned_entries_select_their_visible_modes() {
+    let expected = [
+        (64, GameMode::EventHorizon),
+        (71, GameMode::GravityWell),
+        (72, GameMode::Conveyor),
+        (73, GameMode::Firestorm),
+        (74, GameMode::IceRink),
+        (75, GameMode::BlackHole),
+        (77, GameMode::TurretBattery),
+        (162, GameMode::Lockdown),
+        (163, GameMode::Pendulum),
+        (164, GameMode::Clockwork),
+        (165, GameMode::Vault),
+        (166, GameMode::PressurePlates),
+        (167, GameMode::Roundabout),
+        (168, GameMode::Cascade),
+        (169, GameMode::Windmill),
+        (170, GameMode::BoobyTrap),
+        (171, GameMode::HornetNest),
+    ];
+    for (index, mode) in expected {
+        assert_eq!(menu_entry(index).map(|entry| entry.action), Some(MenuAction::Start(mode)));
+    }
+}
+
+#[test]
+fn navigation_wraps_in_both_directions_and_handles_invalid_selection() {
+    let last = MENU_ENTRIES.len() - 1;
+    assert_eq!(next_selection(0), 1);
+    assert_eq!(next_selection(last - 1), last);
+    assert_eq!(next_selection(last), 0);
+    assert_eq!(next_selection(usize::MAX), 0);
+    assert_eq!(previous_selection(0), last);
+    assert_eq!(previous_selection(1), 0);
+    assert_eq!(previous_selection(last), last - 1);
+    assert_eq!(previous_selection(usize::MAX), last);
+}
+
+#[test]
+fn special_entries_preserve_screen_specific_setup() {
+    let mut game = new_game();
+    game.settings_selection = 7;
+    assert!(activate(&mut game, 91));
+    assert_eq!(game.state, GameState::Settings);
+    assert_eq!(game.settings_selection, 7);
+
+    assert!(activate(&mut game, 99));
+    assert_eq!(game.state, GameState::Crafting);
+    assert_eq!(game.settings_selection, 0);
+
+    game.obstacles.insert(Point { x: 2, y: 2 });
+    assert!(activate(&mut game, 98));
+    assert_eq!(game.state, GameState::LevelEditor);
+    assert_eq!(game.editor_cursor, Some(Point { x: 20, y: 20 }));
+    assert!(game.obstacles.is_empty());
+
+    game.is_fishing = true;
+    game.fishing_progress = 4;
+    assert!(activate(&mut game, 108));
+    assert_eq!(game.state, GameState::Fishing);
+    assert!(!game.is_fishing);
+    assert_eq!(game.fishing_progress, 0);
+
+    assert!(activate(&mut game, 172));
+    assert_eq!(game.previous_state, Some(GameState::Menu));
+    assert_eq!(game.state, GameState::ConfirmQuit);
+    assert!(!activate(&mut game, MENU_ENTRIES.len()));
+}

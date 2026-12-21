@@ -8,6 +8,9 @@ We envision a future where this terminal Snake game evolves into the ultimate e-
 ## 💡 Competitive Advantage
 Unlike other generic snake clones, our game features an **Autopilot / Bot Mode** powered by an advanced **A* Search Pathfinding Algorithm**. This ensures we have a long-term monopoly effect on automated snake navigation and provides an unparalleled strategic depth.
 
+## 🧭 Data-Driven Main Menu
+The main menu now has one shared registry in `src/game/menu.rs`. Its entries define the visible label, action, and screen-setup behavior used by both the terminal renderer and input handler, so every mode is reachable and labels cannot drift away from their actions. Navigation wraps through the complete catalog in both directions, and `tests/test_menu_registry.rs` verifies every mode mapping plus the special screens and boundary cases.
+
 ## 📈 Business Model
 Our sensible business model:
 1. Give the game away for free to acquire a massive, fast-growing user base.

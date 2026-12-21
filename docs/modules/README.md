@@ -7,7 +7,7 @@ Module-by-module documentation of every file under `src/`. For gameplay rules se
 - [Core crate files](core.md) — `src/lib.rs`, `src/main.rs`, `src/snake.rs`, `src/color.rs`
 - [Game core](game-core.md) — `src/game/mod.rs`, `game_struct.rs`, `game_state.rs`,
   `game_mode.rs`, `difficulty.rs`, `save_state.rs`, `history_state.rs`,
-  `game_struct_patch.rs`, `campaign_maps.rs`, `map_as_pairs.rs`, `misc.rs`,
+  `game_struct_patch.rs`, `campaign_maps.rs`, `map_as_pairs.rs`, `menu.rs`, `misc.rs`,
   `class.rs`, `default_*.rs`
 - [Game entities](game-entities.md) — boss, goblin, companion, laser, turret, meteor,
   boulder, landslide, comet, power-up, particle, floating text, planet, dungeon

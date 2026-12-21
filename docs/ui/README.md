@@ -18,7 +18,9 @@ dispatches on `game.state` to the current screen. Style comes from `src/color.rs
   (the big per-cell renderer for every entity/hazard type), `draw_status`,
   `draw_base_status`, `draw_powerup_status`, `draw_overlays`, `draw_countdown`.
 - **Menus:** `draw_menu` (main menu), `draw_settings`, `draw_help`,
-  `draw_enter_name`, `draw_confirm_quit`, `draw_chat`.
+  `draw_enter_name`, `draw_confirm_quit`, `draw_chat`. The main menu renders the
+  shared `game::menu::MENU_ENTRIES` catalog rather than maintaining a separate
+  label list.
 - **Meta screens:** `draw_achievements`, `draw_stats`, `draw_nft_shop`,
   `draw_skill_tree`, `draw_level_up`, `draw_level_editor`, `draw_bounty_board`,
   `draw_crafting`, `draw_merchant_shop`, `draw_companion_camp`, `draw_class_select`,

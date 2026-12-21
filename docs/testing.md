@@ -1,12 +1,13 @@
 # Testing
 
 The project has two test layers: unit tests inside the crate and a large integration
-suite in `tests/` (161 files).
+suite in `tests/` (180 files).
 
 ## Running
 
 ```bash
 cargo test                 # everything (default `cli` feature)
+cargo test --test test_menu_registry
 cargo test --features wasm # wasm-related targets where applicable
 ./clippy.sh                # cargo clippy -- -D warnings (pedantic + nursery are warn-level in Cargo.toml)
 ```
@@ -47,5 +48,7 @@ by theme:
   `test_turf_war*.rs`, `test_zombie_mode.rs`, `test_pacman_mode.rs`,
   `test_bullet_hell.rs`, `test_dodgeball_mode.rs`, `test_miner_mode.rs`.
 - **Classes:** `test_ninja_class.rs`, `test_ranger_class.rs`.
+- **Menu infrastructure:** `test_menu_registry.rs` checks catalog uniqueness, every
+  mode-to-label activation, special screen setup, and navigation wraparound.
 
 Every mode in `GameMode` and every major system has at least one dedicated test file.

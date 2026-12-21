@@ -69,6 +69,14 @@ family: Blizzard … Moat). Each mode's rules are documented in
 [mechanics](../mechanics/README.md) and verified by the per-mode files in
 [tests/](../../tests/).
 
+## `src/game/menu.rs`
+
+The shared main-menu catalog and activation API. `MENU_ENTRIES` pairs labels with
+`MenuAction` values, `activate` applies the selected action to `Game`, and the
+selection helpers implement wraparound navigation. The terminal input handler and
+renderer both use this module; `tests/test_menu_registry.rs` covers the complete
+mode catalog and special screen behavior.
+
 ## `src/game/difficulty.rs`
 
 `pub enum Difficulty` (`Easy`, `Normal`, `Hard`, `Insane`, `GodMode`) with

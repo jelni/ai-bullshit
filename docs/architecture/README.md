@@ -40,6 +40,10 @@ In **Tar Pit mode** (`GameMode::TarPit`) the spreading tar pits are mirrored int
 In **Faultline mode** (`GameMode::Faultline`) the collapsing floor needs no prediction: collapsed pits live in `obstacles`, so they are already hard constraints in the A* search, `is_safe_final_p`, and the `trap_blocked_cells` flood fill, and the still-telegraphing cracks (`fault_tiles`) are added to the same `is_safe_final_p` and `trap_blocked_cells` wall sets, so the bot simply never routes onto cracking floor — and since `fault_collapse_blocked` defers any collapse onto a snake's body or next-head cell, the floor can never collapse under the bot either.
 
 
+## Main-Menu Registry
+
+`src/game/menu.rs` is the single source of truth for the terminal main menu. `MENU_ENTRIES` associates each visible label with a `MenuAction`, including game-mode startup, screen navigation, load/quit behavior, and the setup required by the level editor and fishing screens. `activate` applies an entry to `Game`, while `next_selection` and `previous_selection` provide bounded wraparound navigation. Both `src/main.rs` and `src/ui.rs` consume this registry, eliminating independent label and input mappings. The public registry is covered by `tests/test_menu_registry.rs`, including activation of every mode entry.
+
 ## Persistence / Save Format
 
 `SaveState` (`src/game/save_state.rs`) is serialized to JSON by `save_game`/`save_game_to_file` and read back by `load_game_from_file`; `HistoryState` mirrors the same fields for time-rewind. Maps whose keys are not strings (e.g. `painted_tiles: HashMap<Point, u8>`, `eggs_on_board: HashMap<Point, EggType>`, `dungeon_grid: HashMap<(i32, i32), DungeonRoom>`, `blaze_tiles: HashMap<Point, u32>`, `blaze_tiles: HashMap<Point, u32>`) cannot be JSON objects, so they are serialized through the `map_as_pairs` helper (`src/game/map_as_pairs.rs`) as JSON arrays of `[key, value]` pairs. Deserialization accepts both that pair form and the legacy empty-object form written by older versions, so existing save files keep loading. Covered by [tests/test_save_integrity.rs](../../tests/test_save_integrity.rs).
