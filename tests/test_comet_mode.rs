@@ -49,13 +49,16 @@ fn test_comet_reset_clears_state() {
 #[test]
 fn test_comet_scheduled_launch_every_period() {
     let mut game = comet_game(30, 30);
-    game.auto_pilot = true;
+    game.auto_pilot = false;
     game.rng = rand::rngs::StdRng::seed_from_u64(11);
+    game.obstacles.clear();
 
     // update() increments tick_counter first, so setting it to 18k - 1 makes
     // the next update run tick 18k, which must launch a comet.
     for k in 1..=6_u32 {
         game.state = GameState::Playing;
+        park_snake(&mut game, 8, 15);
+        game.food = Point { x: 25, y: 25 };
         game.comets.clear(); // keep the MAX_COMETS cap out of the way
         game.tick_counter = Game::COMET_PERIOD * k - 1;
         let launches_before = game.comet_launches;
@@ -414,8 +417,11 @@ fn test_comet_fairness_over_many_ticks_with_autopilot() {
         game.tick_counter = tick - 1;
         game.update();
         launches = game.comet_launches;
-        if game.lives == 0 || game.state != GameState::Playing {
+        if game.lives == 0 {
             break;
+        }
+        if game.state != GameState::Playing {
+            game.state = GameState::Playing;
         }
     }
 

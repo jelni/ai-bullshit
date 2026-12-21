@@ -65,9 +65,10 @@ Key method groups on `impl Game`:
 
 `pub enum GameMode` — all 141 game modes (SinglePlayer, Campaign, Tournament,
 challenge modes from DailyChallenge to EonChallenge, and the large hazard-mode
-family: Blizzard … HornetNest). Each mode's rules are documented in
-[mechanics](../mechanics/README.md) and verified by the per-mode files in
-[tests/](../../tests/).
+family: Blizzard … HornetNest). A declarative macro generates both the enum and
+`GameMode::ALL`, which the menu registry tests use to detect missing entries. Each
+mode's rules are documented in [mechanics](../mechanics/README.md) and verified by
+the per-mode files in [tests/](../../tests/).
 
 ## `src/game/menu.rs`
 
@@ -79,9 +80,10 @@ confirmation. `activate`, `menu_entry`, `next_selection`, and `previous_selectio
 preserve the original registry API. `MenuInput`, `Game::handle_menu_input`, and
 `Game::activate_menu_action` are used by both front ends, while
 `filtered_menu_items` and `menu_page` implement search and bounded scrolling.
-Unit tests enforce catalog uniqueness and regression-check mode mappings;
-`tests/test_menu_registry.rs` verifies every registration and special screen, and
-`tests/test_menu_catalog.rs` exercises search, pagination, and cross-frontend use.
+Unit tests enforce catalog uniqueness and regression-check mode mappings against
+`GameMode::ALL`; `tests/test_menu_registry.rs` verifies every registration and special
+screen, and `tests/test_menu_catalog.rs` exercises search, pagination, and
+cross-frontend use.
 
 ## `src/game/difficulty.rs`
 

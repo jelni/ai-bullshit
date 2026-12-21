@@ -8,14 +8,7 @@ use snake_game::game::{Difficulty, Game, GameMode, GameState, Theme};
 use snake_game::snake::Point;
 
 fn new_game() -> Game {
-    Game::new(
-        40,
-        40,
-        false,
-        'x',
-        Theme::Classic,
-        Difficulty::Normal,
-    )
+    Game::new(40, 40, false, 'x', Theme::Classic, Difficulty::Normal)
 }
 
 #[test]
@@ -28,6 +21,22 @@ fn catalog_labels_are_unique_and_indices_are_stable() {
     assert_eq!(menu_entry(MENU_ENTRIES.len()).map(|entry| entry.label), None);
     assert_eq!(MENU_ENTRY_COUNT, MENU_ENTRIES.len());
     assert!(!MENU_ENTRIES.is_empty());
+
+    for (index, label) in [(32, "Vampire Mode"), (42, "Dodgeball Mode"), (83, "Pinball Mode")] {
+        assert_eq!(menu_entry(index).map(|entry| entry.label), Some(label));
+    }
+
+    let mut modes = Vec::new();
+    for entry in MENU_ENTRIES {
+        if let MenuAction::Start(mode) = entry.action {
+            assert!(!modes.contains(&mode), "duplicate mode: {mode:?}");
+            modes.push(mode);
+        }
+    }
+    assert_eq!(modes.len(), GameMode::ALL.len());
+    for mode in GameMode::ALL {
+        assert!(modes.contains(mode), "missing menu action for {mode:?}");
+    }
 }
 
 #[test]
@@ -45,26 +54,28 @@ fn every_mode_entry_activates_its_registered_mode() {
 #[test]
 fn formerly_misaligned_entries_select_their_visible_modes() {
     let expected = [
-        (64, GameMode::EventHorizon),
-        (71, GameMode::GravityWell),
-        (72, GameMode::Conveyor),
-        (73, GameMode::Firestorm),
-        (74, GameMode::IceRink),
-        (75, GameMode::BlackHole),
-        (77, GameMode::TurretBattery),
-        (162, GameMode::Lockdown),
-        (163, GameMode::Pendulum),
-        (164, GameMode::Clockwork),
-        (165, GameMode::Vault),
-        (166, GameMode::PressurePlates),
-        (167, GameMode::Roundabout),
-        (168, GameMode::Cascade),
-        (169, GameMode::Windmill),
-        (170, GameMode::BoobyTrap),
-        (171, GameMode::HornetNest),
+        (64, "Event Horizon Mode", GameMode::EventHorizon),
+        (71, "Gravity Well", GameMode::GravityWell),
+        (72, "Conveyor Mode", GameMode::Conveyor),
+        (73, "Firestorm Mode", GameMode::Firestorm),
+        (74, "Ice Rink", GameMode::IceRink),
+        (75, "Black Hole", GameMode::BlackHole),
+        (77, "Turret Battery Mode", GameMode::TurretBattery),
+        (162, "Lockdown Mode", GameMode::Lockdown),
+        (163, "Pendulum Mode", GameMode::Pendulum),
+        (164, "Clockwork Mode", GameMode::Clockwork),
+        (165, "Vault Mode", GameMode::Vault),
+        (166, "Pressure Plates", GameMode::PressurePlates),
+        (167, "Roundabout Mode", GameMode::Roundabout),
+        (168, "Cascade Mode", GameMode::Cascade),
+        (169, "Windmill Mode", GameMode::Windmill),
+        (170, "Booby Traps", GameMode::BoobyTrap),
+        (171, "Hornet Nest", GameMode::HornetNest),
     ];
-    for (index, mode) in expected {
-        assert_eq!(menu_entry(index).map(|entry| entry.action), Some(MenuAction::Start(mode)));
+    for (index, label, mode) in expected {
+        let entry = menu_entry(index).expect("registered menu entry");
+        assert_eq!(entry.label, label);
+        assert_eq!(entry.action, MenuAction::Start(mode));
     }
 }
 
@@ -93,10 +104,19 @@ fn special_entries_preserve_screen_specific_setup() {
     assert_eq!(game.state, GameState::Crafting);
     assert_eq!(game.settings_selection, 0);
 
-    game.obstacles.insert(Point { x: 2, y: 2 });
+    game.obstacles.insert(Point {
+        x: 2,
+        y: 2,
+    });
     assert!(activate(&mut game, 98));
     assert_eq!(game.state, GameState::LevelEditor);
-    assert_eq!(game.editor_cursor, Some(Point { x: 20, y: 20 }));
+    assert_eq!(
+        game.editor_cursor,
+        Some(Point {
+            x: 20,
+            y: 20
+        })
+    );
     assert!(game.obstacles.is_empty());
 
     game.is_fishing = true;

@@ -508,26 +508,24 @@ fn handle_hatchery_input(code: KeyCode, game: &mut Game) -> bool {
                 game.settings_selection = 0;
             }
         },
-        KeyCode::Enter | KeyCode::Char(' ') => {
-            if game.stats.incubator.is_none() {
-                let egg_type = match game.settings_selection {
-                    0 => crate::game::EggType::Common,
-                    1 => crate::game::EggType::Rare,
-                    _ => crate::game::EggType::Legendary,
-                };
+        KeyCode::Enter | KeyCode::Char(' ') if game.stats.incubator.is_none() => {
+            let egg_type = match game.settings_selection {
+                0 => crate::game::EggType::Common,
+                1 => crate::game::EggType::Rare,
+                _ => crate::game::EggType::Legendary,
+            };
 
-                let count = game.stats.inventory_eggs.get(&egg_type).copied().unwrap_or(0);
-                if count > 0 {
-                    *game.stats.inventory_eggs.get_mut(&egg_type).unwrap() -= 1;
-                    let timer = match egg_type {
-                        crate::game::EggType::Common => 100,
-                        crate::game::EggType::Rare => 250,
-                        crate::game::EggType::Legendary => 500,
-                    };
-                    game.stats.incubator = Some((egg_type, timer));
-                    game.save_stats();
-                    crate::game::beep();
-                }
+            let count = game.stats.inventory_eggs.get(&egg_type).copied().unwrap_or(0);
+            if count > 0 {
+                *game.stats.inventory_eggs.get_mut(&egg_type).unwrap() -= 1;
+                let timer = match egg_type {
+                    crate::game::EggType::Common => 100,
+                    crate::game::EggType::Rare => 250,
+                    crate::game::EggType::Legendary => 500,
+                };
+                game.stats.incubator = Some((egg_type, timer));
+                game.save_stats();
+                crate::game::beep();
             }
         },
         _ => {},
@@ -1053,34 +1051,34 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
                 }
             }
         },
-        KeyCode::Char('5') => {
-            if game.mode == game::game_mode::GameMode::Farmstead && game.stats.coins >= 10 {
-                let head = game.snake.head();
-                // Plant behind the head
-                let p = crate::game::Game::calculate_next_head_dir(
-                    head,
-                    match game.snake.direction {
-                        crate::snake::Direction::Up => crate::snake::Direction::Down,
-                        crate::snake::Direction::Down => crate::snake::Direction::Up,
-                        crate::snake::Direction::Left => crate::snake::Direction::Right,
-                        crate::snake::Direction::Right => crate::snake::Direction::Left,
-                    },
-                );
-                if p.x > 0
-                    && p.x < game.width - 1
-                    && p.y > 0
-                    && p.y < game.height - 1
-                    && !game.obstacles.contains(&p)
-                    && !game.crops.iter().any(|c| c.position == p)
-                {
-                    game.stats.coins -= 10;
-                    game.crops.push(crate::game::Crop {
-                        position: p,
-                        growth_stage: 0,
-                        timer: 0,
-                    });
-                    crate::game::beep();
-                }
+        KeyCode::Char('5')
+            if game.mode == game::game_mode::GameMode::Farmstead && game.stats.coins >= 10 =>
+        {
+            let head = game.snake.head();
+            // Plant behind the head
+            let p = crate::game::Game::calculate_next_head_dir(
+                head,
+                match game.snake.direction {
+                    crate::snake::Direction::Up => crate::snake::Direction::Down,
+                    crate::snake::Direction::Down => crate::snake::Direction::Up,
+                    crate::snake::Direction::Left => crate::snake::Direction::Right,
+                    crate::snake::Direction::Right => crate::snake::Direction::Left,
+                },
+            );
+            if p.x > 0
+                && p.x < game.width - 1
+                && p.y > 0
+                && p.y < game.height - 1
+                && !game.obstacles.contains(&p)
+                && !game.crops.iter().any(|c| c.position == p)
+            {
+                game.stats.coins -= 10;
+                game.crops.push(crate::game::Crop {
+                    position: p,
+                    growth_stage: 0,
+                    timer: 0,
+                });
+                crate::game::beep();
             }
         },
         _ => {},
@@ -1985,27 +1983,25 @@ fn handle_artifact_shrine_input(code: KeyCode, game: &mut Game) -> bool {
         KeyCode::Char('q' | 'Q') | KeyCode::Esc | KeyCode::Backspace => {
             game.state = GameState::Menu;
         },
-        KeyCode::Enter | KeyCode::Char(' ') => {
-            if game.stats.coins >= 1000 {
-                game.stats.coins -= 1000;
-                let artifacts = [
-                    crate::game::Artifact::CoinAmulet,
-                    crate::game::Artifact::LifeChalice,
-                    crate::game::Artifact::GhostCloak,
-                    crate::game::Artifact::MagnetStone,
-                    crate::game::Artifact::TimeCrystal,
-                ];
-                let idx = game.rng.gen_range(0..artifacts.len());
-                let artifact = artifacts[idx];
+        KeyCode::Enter | KeyCode::Char(' ') if game.stats.coins >= 1000 => {
+            game.stats.coins -= 1000;
+            let artifacts = [
+                crate::game::Artifact::CoinAmulet,
+                crate::game::Artifact::LifeChalice,
+                crate::game::Artifact::GhostCloak,
+                crate::game::Artifact::MagnetStone,
+                crate::game::Artifact::TimeCrystal,
+            ];
+            let idx = game.rng.gen_range(0..artifacts.len());
+            let artifact = artifacts[idx];
 
-                if game.stats.unlocked_artifacts.contains(&artifact) {
-                    game.stats.coins += 500;
-                } else {
-                    game.stats.unlocked_artifacts.push(artifact);
-                }
-                game.save_stats();
-                crate::game::beep();
+            if game.stats.unlocked_artifacts.contains(&artifact) {
+                game.stats.coins += 500;
+            } else {
+                game.stats.unlocked_artifacts.push(artifact);
             }
+            game.save_stats();
+            crate::game::beep();
         },
         _ => {},
     }

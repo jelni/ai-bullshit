@@ -1,7 +1,21 @@
 use super::{Deserialize, Serialize};
-#[derive(PartialEq, Eq, Serialize, Deserialize, Clone, Copy, Debug, Default)]
-pub enum GameMode {
-    #[default]
+
+macro_rules! define_game_modes {
+    ($first:ident $(, $rest:ident)* $(,)?) => {
+        #[derive(PartialEq, Eq, Serialize, Deserialize, Clone, Copy, Debug, Default)]
+        pub enum GameMode {
+            #[default]
+            $first,
+            $($rest),*
+        }
+
+        impl GameMode {
+            pub const ALL: &'static [Self] = &[Self::$first, $(Self::$rest),*];
+        }
+    };
+}
+
+define_game_modes! {
     SinglePlayer,
     Campaign,
     LocalMultiplayer,

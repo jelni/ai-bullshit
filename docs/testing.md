@@ -52,7 +52,8 @@ by theme:
   `test_bullet_hell.rs`, `test_dodgeball_mode.rs`, `test_miner_mode.rs`.
 - **Classes:** `test_ninja_class.rs`, `test_ranger_class.rs`.
 - **Menu infrastructure:** `test_menu_registry.rs` checks catalog uniqueness, every
-  mode-to-label activation, special screen setup, and navigation wraparound;
-  `test_menu_catalog.rs` covers search, pagination, and terminal/web filtering.
+  `GameMode::ALL` entry exactly once, mode-to-label activation, special screen setup,
+  and navigation wraparound; `test_menu_catalog.rs` covers search, pagination, and
+  terminal/web filtering.
 
 Every mode in `GameMode` and every major system has at least one dedicated test file.

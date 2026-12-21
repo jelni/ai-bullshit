@@ -50,7 +50,7 @@ The primary entities in the game include:
 
 ## Hourglass Mode
 
-`GameMode::Hourglass` (menu entry "Hourglass Mode", entry 154 in the main menu) is a survival mode where the arena walls close in from all four edges. The weather is pinned to `Weather::Clear` so the walls stay visible.
+`GameMode::Hourglass` (menu entry "Hourglass Mode", entry 156 in the main menu) is a survival mode where the arena walls close in from all four edges. The weather is pinned to `Weather::Clear` so the walls stay visible.
 
 - **Closed walls:** `hourglass_walls: HashSet<Point>` holds the closed ring cells and is mirrored into `obstacles` (only cells that were not already obstacles), so every closed wall blocks movement like a wall and is lethal on entry (dark-red `█` on the terminal / `#8B0000` cell on the web).
 - **Ring geometry:** ring `r` is the set of cells `r` cells in from the arena border (`hourglass_ring_cells`); `hourglass_ring` tracks how many rings are closed. The ring is capped at `min(width, height)/2 - 4` (`hourglass_max_ring`), so a playable core always remains.

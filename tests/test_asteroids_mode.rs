@@ -671,6 +671,7 @@ fn test_asteroids_bot_survives_showers_and_craters() {
     let mut game = asteroids_game(50, 40);
     game.auto_pilot = true;
     game.lives = 100;
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
 
     for _ in 0..150 {
         game.update();

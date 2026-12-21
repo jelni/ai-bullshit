@@ -240,12 +240,12 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Wildfire Mode
 
-`GameMode::Wildfire` (menu entry "Wildfire Mode", entry 61 in the main menu) is a survival mode wrapped in a permanent wildfire (`weather` is forced to `Weather::Wildfire` every tick, and the ambient weather randomization is skipped in this mode):
+`GameMode::Wildfire` (menu entry "Wildfire Mode", entry 63 in the main menu) is a survival mode wrapped in a permanent wildfire (`weather` is forced to `Weather::Wildfire` every tick, and the ambient weather randomization is skipped in this mode):
 
 
 ## Singularity Mode
 
-`GameMode::Singularity` (menu entry "Singularity Mode", entry 79 in the main menu) is a survival mode built around a permanent black hole:
+`GameMode::Singularity` (menu entry "Singularity Mode", entry 62 in the main menu) is a survival mode built around a permanent black hole:
 
 - **Permanent singularity:** in this mode `manage_black_hole` skips the random spawn/despawn rolls; `manage_singularity` (re)spawns the hole on a fair cell if it is missing — never on a snake, an entity, an obstacle, the food, or within Manhattan distance 6 of the spawn point (`get_random_empty_point` with `safe_zone_margin + 2`) — so a hole is always on the board. The hole cell is lethal on entry (existing `hit_black_hole` check), and the hole swallows adjacent obstacles and mines every tick (`singularity_consume_adjacent`).
 - **Drift:** on every 8th tick the hole creeps one cell in a random direction, but only onto a fair cell (`singularity_cell_free`: in bounds within the safe-zone margin, not on any snake body or the cell any snake is about to enter, not on the hole itself, an obstacle, the food, any entity, or a hazard). Drifts are counted in `singularity_drifts` and announced with "The singularity drifts!".
@@ -269,7 +269,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_wildfire_mode.rs](../../tests/test_wildfire_mode.rs) and the save/load unit test `test_save_and_load_wildfire_mode` in `src/game/tests.rs`.
 ## Event Horizon Mode
 
-`GameMode::EventHorizon` (menu entry "Event Horizon Mode", entry 79 in the main menu) is a survival mode built around a permanent black hole (`black_hole`, rendered as a dark `O` on terminal and web):
+`GameMode::EventHorizon` (menu entry "Event Horizon Mode", entry 64 in the main menu) is a survival mode built around a permanent black hole (`black_hole`, rendered as a dark `O` on terminal and web):
 
 - **Permanence:** the event horizon is seeded on a fair cell at reset (never on a snake, an obstacle, or any entity) and never despawns — the ambient random black-hole spawn/despawn in `manage_black_hole` is disabled in this mode, and `manage_event_horizon` re-seeds the hole if it was ever lost. The skies stay `Weather::Clear` (ambient weather randomization is skipped in this mode).
 - **Scheduled drifts:** every 6th tick the event horizon drifts one cell in a random direction (`event_horizon_drifts`, shown as `Drifts: <count>`). Fairness: a drift never lands off the board, on a snake's body, on the cell any snake is about to enter, on an obstacle, or on any entity (food, bonus/poison food, power-ups, portals, mines, lava, the tornado vortex, goblin, bosses, companion, turrets, XP gems, equipment boxes, crops, eggs, the KotH zone, flags, resources, lasers, meteors) — if every direction is blocked the drift fizzles and the hole stays put (`manage_event_horizon` via `event_horizon_forbidden`).
@@ -365,7 +365,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Conveyor Mode
 
-`GameMode::Conveyor` (menu entry "Conveyor Mode", 73) is a survival mode played on a factory floor: the weather is pinned to `Weather::Clear` (ambient weather re-rolls are skipped in this mode) and `belt_tiles: HashMap<Point, Direction>` is seeded at reset with `max(board/40, 4)` directional belts on fair empty cells (never on a snake, an entity, an obstacle, or another belt):
+`GameMode::Conveyor` (menu entry "Conveyor Mode", 72) is a survival mode played on a factory floor: the weather is pinned to `Weather::Clear` (ambient weather re-rolls are skipped in this mode) and `belt_tiles: HashMap<Point, Direction>` is seeded at reset with `max(board/40, 4)` directional belts on fair empty cells (never on a snake, an entity, an obstacle, or another belt):
 
 - **Shove:** when a snake's head (player, Player 2, or any arena bot) enters a belt cell, `belt_shove` (applied in `calculate_final_heads` and in the bot-head loop, right after portal/wrap resolution) shoves the head one extra cell in the belt's direction. Fairness: the destination must be in bounds (or wrapped when `wrap_mode`), and free of obstacles, all snake bodies, portals, mines, bosses, turrets, lasers, meteors, the black hole, the tornado vortex, the active lightning column, wildfire tiles, and the Battle Royale safe zone — otherwise the shove fizzles and the snake stays on the belt cell. A shove never grows the snake, and a belt never shoves onto another belt's cell twice in one tick (single-step semantics).
 - **Scheduled shuffle:** every 6th tick `manage_conveyor` rotates every belt 90° clockwise (`rotate_belt`), counted in `belt_shifts` (status bar `Belts: <count> | Shifts: <count>`), with a "The belts shift!" floating text. Belts that end up under a fresh obstacle are scrapped.
@@ -400,7 +400,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Ricochet Mode
 
-`GameMode::Ricochet` (menu entry "Ricochet Mode", entry 75 in the main menu) is a movement mode: the board walls bounce the snake Pong-style instead of killing it.
+`GameMode::Ricochet` (menu entry "Ricochet Mode", entry 76 in the main menu) is a movement mode: the board walls bounce the snake Pong-style instead of killing it.
 
 - **Bounce:** in `update_tick`, when `calculate_final_heads` reports a wall hit (`hit_wall1`) for the player in this mode, `ricochet_bounce` reflects the direction on the offending axis (left wall → `Right`, right wall → `Left`, top wall → `Down`, bottom wall → `Up`) and re-targets from the current head, so the bounced cell is always back inside the board. The snake's direction is set (and re-queued) to the reflected direction, `ricochet_bounces` is incremented, and "Bounce!" is shown; the wall never sets `p1_dead` in this mode.
 - **Everything else stays lethal:** obstacles, mines, hazards, and self-collision (a bounce straight into your own body still kills) are unchanged, and in every other mode walls still kill via the standard `hit_wall` flow.
@@ -409,7 +409,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_ricochet_mode.rs](../../tests/test_ricochet_mode.rs).
 ## Turret Battery Mode
 
-`GameMode::TurretBattery` (menu entry "Turret Battery Mode", entry 79 in the main menu) is a survival mode with a permanent enemy turret battery:
+`GameMode::TurretBattery` (menu entry "Turret Battery Mode", entry 77 in the main menu) is a survival mode with a permanent enemy turret battery:
 
 - **Battery:** on reset `TURRET_BATTERY_COUNT` (3) enemy turrets (`is_enemy: true`, drawn as `T`) are seeded on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, the black hole, the tornado, a laser, or the cell any snake is about to enter. `manage_turret_battery` re-seeds missing enemy turrets every tick, so the battery always stays armed. The weather is pinned to `Weather::Clear` on reset and every tick (the ambient weather re-roll is skipped in this mode), so every turret and beam is visible.
 - **Scheduled volley:** every 6th tick a volley fires (`turret_volleys += 1`, "Volley! (N beams)"): each enemy turret fires one laser (`Laser { position: turret, direction, player: 3 }`) in a shuffled random direction. Fairness: a beam fizzles when its first cell (`turret + direction`) is out of bounds or fails `singularity_cell_free` — never onto a snake's body, the cell any snake is about to enter, an obstacle, a mine, or any entity — so a volley is dangerous but never cheap.
@@ -462,7 +462,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Thornfield Mode
 
-`GameMode::Thornfield` (menu entry "Thornfield Mode", index 80 in the main menu) is a survival mode built around a growing **thorn field** (`thorn_tiles`, rendered as a dark-green `Y` terminal / forest-green cell web):
+`GameMode::Thornfield` (menu entry "Thornfield Mode", index 81 in the main menu) is a survival mode built around a growing **thorn field** (`thorn_tiles`, rendered as a dark-green `Y` terminal / forest-green cell web):
 
 - **Initial briars:** on reset, `max(board/100, 2)` thorns are seeded on fair cells (never on a snake, an entity, an obstacle, or the cell any snake is about to enter) via `spawn_initial_thorns`. The weather is pinned to `Weather::Clear` every tick (ambient weather randomization is skipped in this mode) so the briars always stay visible.
 - **Scheduled blooms:** on every 6th tick `manage_thornfield` fires a bloom (`thorn_blooms += 1`, shown as `Blooms: <count>`): up to 3 thorns spread from the current thorn frontier onto random orthogonal neighbors, capped at `board/12` (~8% of the board). A bloom announces itself with "The briars bloom! (+N)".
@@ -610,7 +610,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_blink_mode.rs](../../tests/test_blink_mode.rs).
 ## Crossfire Mode
 
-`GameMode::Crossfire` (menu entry "Crossfire Mode", entry 123 in the main menu) is a survival mode built around scheduled **cross beams**:
+`GameMode::Crossfire` (menu entry "Crossfire Mode", entry 125 in the main menu) is a survival mode built around scheduled **cross beams**:
 
 - **Scheduling:** every `CROSSFIRE_PERIOD` (6) ticks `manage_crossfire` picks a cross — one column and one row (`crossfire_target: Option<(u16, u16)>`, column first) — via `pick_safe_cross`.
 - **Fairness:** `pick_safe_cross` never picks a column or row any snake currently occupies (head *or* body, since a beam sweeps the whole line) or is about to enter this tick (the player's and player 2's current direction is the one they will move in this tick; bots use their queued direction), so a cross can never be scheduled on top of a snake. Lines are drawn from the playable area `1..width-1` / `1..height-1` (honoring the Battle Royale safe-zone margin).
@@ -638,7 +638,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Domino Mode
 
-`GameMode::Domino` (menu entry "Domino Mode", entry 126 in the main menu) is a survival mode played among standing domino obstacles that periodically topple in chains:
+`GameMode::Domino` (menu entry "Domino Mode", entry 127 in the main menu) is a survival mode played among standing domino obstacles that periodically topple in chains:
 
 - **Dominoes:** on reset `domino_count()` = `clamp(width*height/80, 4, 10)` dominoes (`domino_tiles`) are seeded on fair cells at least 4 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, the black hole, the tornado, another domino, or the food. Dominoes are mirrored into `obstacles`, so entering one kills the snake, and they render as a dark-yellow `D` (terminal) / goldenrod cell (web).
 - **Topple wave:** every `DOMINO_PERIOD` (8) ticks `manage_domino` fires a wave (`domino_waves += 1`): a random standing domino is picked and knocked in a random direction. The whole chain of dominoes along that line (up to `DOMINO_CHAIN_MAX` = 6) is shoved one cell forward — the first cell is vacated and the last domino lands on the first non-domino cell ("The dominoes topple! (N)", counted in `domino_falls`). A wave shoves dominoes; it never adds new ones.
@@ -653,7 +653,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_domino_mode.rs](../../tests/test_domino_mode.rs).
 ## Magnet Mode
 
-`GameMode::Magnet` (menu entry "Magnet Mode", entry 126 in the main menu) is a survival mode played among a permanent set of magnetic poles:
+`GameMode::Magnet` (menu entry "Magnet Mode", entry 128 in the main menu) is a survival mode played among a permanent set of magnetic poles:
 
 - **Magnetic poles:** on reset `magnet_pole_count()` = `clamp(width*height/150, 2, 6)` poles (`magnet_poles: HashMap<Point, bool>`, `true` = attract, `false` = repel) are seeded by `spawn_magnet_poles` on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, on the cell any snake is about to enter, on any entity or hazard tile, on another pole, or on an obstacle. Poles are walkable markers (they are *not* mirrored into `obstacles`) and render as a cyan `+` (attract) / red `-` (repel) on the terminal and cyan / red cells on the web.
 - **Pulse:** every `MAGNET_PULSE_PERIOD` (6) ticks `manage_magnet_pulse` (called at the end of `update`, right after `manage_tornado_gust`) fires a board-wide pulse counted in `magnet_pulses`. Each snake — the player, player 2, and every bot, sequentially so earlier pulses are respected by later checks — is shoved one cell toward (attract) or away from (repel) its nearest pole along the dominant axis (`magnet_pulse_step`) with `move_to(dest, false)`, so a pulse never grows the snake ("Pulled!"/"Pushed!").
@@ -666,7 +666,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_magnet_mode.rs](../../tests/test_magnet_mode.rs).
 ## Gale Mode
 
-`GameMode::Gale` (menu entry "Gale Mode", entry 127 in the main menu) is a survival mode played under a board-wide wind:
+`GameMode::Gale` (menu entry "Gale Mode", entry 129 in the main menu) is a survival mode played under a board-wide wind:
 
 - **Wind:** `gale_dir` is randomized at reset. After every snake's regular move (player, player 2, and every bot — applied right where `belt_shove`/`tramp_launch` are applied in `update`), `gale_shove` pushes the head one extra cell along `gale_dir` and counts it in `gale_pushes` ("Gust!").
 - **Fairness:** a gust only fires when the sinkholeget cell is in bounds, passes `tramp_cell_free` (in bounds within the safe-zone margin and free of snake bodies and the cells snakes are about to enter via `singularity_cell_free`, plus obstacles, food, mines, the black hole, portals, entities, the lightning column, and every lethal tile set), lies outside every falling meteor's lane (`gale_meteor_lane`), and is not claimed by another snake's head this tick (`gale_claimed`, seeded from `singularity_next_heads` and extended with every final head). If the sinkholeget is not fair the snake simply braces in place, so **a gust can never push anyone into a kill or into another head**.
@@ -694,7 +694,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Comet Mode
 
-`GameMode::Comet` (menu entry "Comet Mode", entry 132 in the main menu) is a survival mode where comets streak diagonally across a permanently clear sky:
+`GameMode::Comet` (menu entry "Comet Mode", entry 130 in the main menu) is a survival mode where comets streak diagonally across a permanently clear sky:
 
 - **Launch:** every `COMET_PERIOD` (18) ticks `manage_comet` guarantees a scheduled launch (`comet_launches`, "Comet!"), plus a rare ambient streak (2% per tick), capped at `MAX_COMETS` (2) concurrent comets. `launch_comet` picks a random edge cell and an inward diagonal `(dx, dy)` (±1, ±1) and only accepts it when `comet_path_fair` confirms the whole diagonal avoids every snake body segment and the cell every snake is about to enter — so a launch is dangerous but never cheap.
 - **Flight and trail:** each comet moves one cell per tick along its diagonal until it leaves the board. Every cell it touches is ignited via `comet_ignite` into `fire_tiles` + `fire_ttl` (`COMET_TAIL_TICKS` = 12) and mirrored into `obstacles`, so the burning trail is lethal on entry and a hard obstacle in the A* search and the verified-safe path checks; the head cell's timer is refreshed every tick while the comet occupies it. Burned-out cells cool off (removed from `fire_tiles`/`fire_ttl`/`obstacles`) each tick. A comet smashes through obstacles and mines on its path and kills any snake it touches (`hit_comet1`/`hit_comet2` and the bot kill checks in `update_tick`).
@@ -707,7 +707,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Elevator Mode
 
-`GameMode::Elevator` (menu entry "Elevator Mode", entry 130 in the main menu) is a movement mode played among a permanent set of elevator shafts:
+`GameMode::Elevator` (menu entry "Elevator Mode", entry 131 in the main menu) is a movement mode played among a permanent set of elevator shafts:
 
 - **Shafts:** on reset `elev_shaft_count()` = `clamp(width*height/160, 2, 5)` shafts (`elev_shafts`, each an ordered `(a, b)` pair of cells sharing one column, `ELEV_MIN_GAP`..=`ELEV_MAX_GAP` = 4..=10 rows apart) are seeded by `place_elev_shafts` on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, on the cell any snake is about to enter, on any entity, an obstacle, a mine, a portal, the black hole, the tornado, a hazard tile, or the food. Shaft ends are walkable (they are *not* mirrored into `obstacles`) and render as a cyan `|` (terminal) / cyan cell (web), dark cyan while the shaft is recharging, white while overcharged. The weather is pinned to `Weather::Clear` so the lifts stay visible.
 - **Ride:** when a snake's next head cell is one end of a shaft, `elev_ride` carries the head to the other end and counts it in `elev_rides` ("Ride!"). The ride is applied to the player, player 2, and every bot in `update` right after the belt/tramp/polarity/blink steps. The snake's direction is left unchanged.
@@ -722,7 +722,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Mire Mode
 
-`GameMode::Mire` (menu entry "Mire Mode", entry 131 in the main menu) is a survival mode played on treacherous ground. The weather is pinned to `Weather::Clear` (the ambient weather re-roll skips this mode) so the cracks and pools are always visible:
+`GameMode::Mire` (menu entry "Mire Mode", entry 132 in the main menu) is a survival mode played on treacherous ground. The weather is pinned to `Weather::Clear` (the ambient weather re-roll skips this mode) so the cracks and pools are always visible:
 
 - **Telegraph:** every `MIRE_PERIOD` (6) ticks, `MIRE_TELEGRAPH_TICKS` (3) ticks before the wave (tick % 6 == 3), `manage_mire` clears `mire_warnings` and cracks up to `MIRE_PER_WAVE` (3) fresh cells chosen at random from the fair candidate cells, at least 5 cells (Manhattan) from the spawn. On reset, `spawn_mire_warnings` seeds `MIRE_INITIAL_WARNINGS` (4) such cracks.
 - **Scheduled wave:** every 6th tick the warned cells sink: each becomes a mire pool (`mire_cells`, cell -> remaining ticks) and is mirrored into `obstacles`, so entering one kills through the standard obstacle path. Waves are counted in `mire_waves` ("The mire claims N cell(s)!").
@@ -736,7 +736,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Tar Pit Mode
 
-`GameMode::TarPit` (menu entry "Tar Pit Mode", entry 132 in the main menu) is a survival mode played on a board with spreading lethal tar pits:
+`GameMode::TarPit` (menu entry "Tar Pit Mode", entry 133 in the main menu) is a survival mode played on a board with spreading lethal tar pits:
 
 - **Seeding:** on reset `spawn_tar_patches` seeds `TAR_PATCHES` (3) plus-shaped pits: each pit center goes into `tar_patches`, and the center plus its four in-bounds neighbors become active tar (`tar_pits`, mirrored into `obstacles`) on fair interior cells at least 5 cells (Manhattan) from the spawn. The weather is pinned to `Weather::Clear` (ambient weather randomization is skipped in this mode).
 - **Schedule:** every `TAR_PERIOD` (6) ticks `manage_tar_pit` runs a cycle. At tick `TAR_TELEGRAPH_TICKS` (3) mod 6 the threatened cells are telegraphed into `tar_warnings` (loose tar, walkable, rendered as yellow `.` / yellow cells): a fresh plus-shaped pit is seeded every 12th tick while under `TAR_MAX_PATCHES` (6) centers and `TAR_MAX_CELLS` (80) active cells, and the existing pits creep outward by up to `TAR_SPREAD_CELLS` (2) cells per pit per cycle from the sorted tar frontier.
@@ -750,7 +750,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_tar_pit_mode.rs](../../tests/test_tar_pit_mode.rs) and the save/load test in `src/game/tests.rs`.
 ## Faultline Mode
 
-`GameMode::Faultline` (menu entry "Faultline Mode", entry 133 in the main menu) is a survival mode where the floor itself crumbles away under the snakes:
+`GameMode::Faultline` (menu entry "Faultline Mode", entry 134 in the main menu) is a survival mode where the floor itself crumbles away under the snakes:
 
 - **Crack waves:** on reset one wave of cracks (`fault_tiles: HashMap<Point, u32>`, each mapped to its remaining ticks) is seeded by `spawn_fault_wave(5)` on `clamp(width*height/60, 4, 10)` fair cells at least 5 cells (Manhattan) from the spawn; every `FAULT_PERIOD` (20) ticks `manage_crumble` seeds another wave (`fault_waves += 1`, "The floor cracks! (N)") at least 4 cells from every snake head. A crack never lands on a snake, on the cell any snake is about to enter (`fault_next_cells`: player/p2 use their current direction, bots their queued direction), on any entity, obstacle, mine, portal, pit, existing crack, food, power-up, hazard tile (fire, acid, puddles, lava, inferno, blaze, seismic rubble, ice, belts), or another mode's tile set.
 - **Telegraph and collapse:** each crack ticks down once per tick; at zero it collapses into `fault_pits` (`fault_collapses += 1`), which is mirrored into `obstacles` every tick — so a pit kills on entry and is a hard wall for the A* search, `is_safe_final_p`, and the `trap_blocked_cells` flood fill. Cracks themselves are also hard walls for the autopilot in `is_safe_final_p` and `trap_blocked_cells`, so the bot never routes onto cracking floor.
@@ -763,7 +763,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_fault_mode.rs](../../tests/test_fault_mode.rs).
 ## Electro Mode
 
-`GameMode::Electro` (menu entry "Electro Mode", entry 134 in the main menu) is a survival mode played among a permanent set of electromagnets. The weather is pinned to `Weather::Clear` so the magnets stay visible.
+`GameMode::Electro` (menu entry "Electro Mode", entry 135 in the main menu) is a survival mode played among a permanent set of electromagnets. The weather is pinned to `Weather::Clear` so the magnets stay visible.
 
 - **Electromagnets:** on reset `electro_magnet_count()` = `clamp(width*height/60, 3, 8)` magnets (`electro_magnets`) are seeded on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, the black hole, the tornado, another pad/bumper, or the food. Magnets are walkable (they are *not* mirrored into `obstacles`) and render as a cyan `M` while attracting, a red `M` while repelling, and a dark-grey `M` while grounded (terminal) / cyan, red, or grey cells (web).
 - **Pulse:** every `ELECTRO_PULSE_PERIOD` (6) ticks, `electro_drag` takes the snake's final head cell and steps one cell along the dominant axis (x on ties) toward the nearest active magnet (`electro_nearest_magnet`, Manhattan distance, ties broken by (x, y)) while `electro_attract` is true, or away from it while repelling, and counts the drag in `electro_pulses` ("Zap! Pulled!" / "Zap! Pushed!"). The pulse is applied to the player, player 2, and every bot right after `tramp_launch` in `update`. The snake's direction is left unchanged, exactly like a belt shove.
@@ -778,7 +778,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Sludge Mode
 
-`GameMode::Sludge` (menu entry "Sludge Mode", entry 135 in the main menu) is a survival mode where pools of lethal sludge keep appearing and creeping across the board:
+`GameMode::Sludge` (menu entry "Sludge Mode", entry 136 in the main menu) is a survival mode where pools of lethal sludge keep appearing and creeping across the board:
 
 - **Seeds:** on reset `spawn_initial_sludge` places `max(2, width*height/100)` sludge pools (`sludge_tiles`) on fair cells at least 5 cells (Manhattan) from the spawn point — never on a snake, an entity, an obstacle, or the food. Sludge is mirrored into `obstacles`, so it is lethal on entry and renders as a dark-grey `;` (terminal) / dark-slate cell (web).
 - **Scheduled spills:** every `SLUDGE_SPILL_PERIOD` (6) ticks `manage_sludge` fires a spill (counted in `sludge_spills`, "Sludge spills! (+N)"): `spill_sludge` opens `SLUDGE_BURST` (3) fresh pools on random fair cells via `get_random_empty_point` and creeps the field up to `SLUDGE_SPREAD` (2) cells outward from a random frontier cell, capped at `SLUDGE_CAP_PERCENT` (12)% of the board.
@@ -804,7 +804,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_maelstrom_mode.rs](../../tests/test_maelstrom_mode.rs) and the save/load test in `src/game/tests.rs`.
 ## Decay Mode
 
-`GameMode::Decay` (menu entry "Decay Mode", entry 136 in the main menu) is a survival mode played on a decaying floor; the weather is pinned to `Weather::Clear` (ambient weather re-rolls are skipped in this mode) so cracks and pits stay visible:
+`GameMode::Decay` (menu entry "Decay Mode", entry 139 in the main menu) is a survival mode played on a decaying floor; the weather is pinned to `Weather::Clear` (ambient weather re-rolls are skipped in this mode) so cracks and pits stay visible:
 
 - **State:** `decay_cracks: HashMap<Point, u32>` maps each cracked cell to its remaining ticks (`DECAY_DELAY` = 36 when the crack appears), `decay_pits: HashSet<Point>` holds collapsed cells (always mirrored into `obstacles`), and `decay_collapses` / `decay_tremors` / `decay_repairs` count collapses, tremors, and food patches.
 - **Board setup:** on reset `seed_initial_decay_cracks` places `clamp(width*height/100, 2, 6)` cracks on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, or the food.
@@ -820,7 +820,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Erosion Mode
 
-`GameMode::Erosion` (menu entry "Erosion Mode", entry 139 in the main menu) is a survival mode where the floor crumbles behind every snake:
+`GameMode::Erosion` (menu entry "Erosion Mode", entry 140 in the main menu) is a survival mode where the floor crumbles behind every snake:
 
 - **Weakening:** every tick `manage_erosion` refreshes `erode_timers[head] = ERODE_TICKS` (24) for the player's, player 2's, and every bot's head cell, then counts down every weakened cell that is *not* occupied — `erode_occupied_cells` collects every snake's whole `body_map` plus `singularity_next_heads` (the cells snakes are about to enter this tick). A cell whose timer reaches zero crumbles: it is inserted into `erode_holes`, mirrored into `obstacles` (lethal on entry), and counted in `erode_crumbles`. Cells already blocked by a foreign obstacle are not re-tracked, so resettle/reinforce never removes another system's obstacle.
 - **Fairness:** occupied and next-head timers freeze, so the floor never crumbles under a snake's body or on the cell any snake is about to enter — erosion can never kill anyone cheaply.
@@ -834,7 +834,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Induction Mode
 
-`GameMode::Induction` (menu entry "Induction Mode", entry 140 in the main menu) is a survival mode played among two permanent magnet poles:
+`GameMode::Induction` (menu entry "Induction Mode", entry 141 in the main menu) is a survival mode played among two permanent magnet poles:
 
 - **Magnet poles:** on reset `spawn_induction_poles` seeds exactly two poles (`induction_poles`) on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, the black hole, the tornado, a launch pad, a bumper, or the food. Poles are walkable fixtures (they are *not* mirrored into `obstacles`) and render as a red `N` / cyan `S` (terminal) and red / cyan cells (web), white while the shield is up.
 - **Tug:** when a snake's final head cell is orthogonally aligned with a pole (same row or same column) within `INDUCTION_RANGE` (6) cells, `induction_tug` moves the head one extra cell along the alignment axis — toward the pole while `induction_attract` is true, away from it while false — and counts it in `induction_tugs` ("Tug!"). The tug is applied to the player, player 2, and every bot right after the other movement modifiers in `update`.
@@ -848,7 +848,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_induction_mode.rs](../../tests/test_induction_mode.rs).
 ## Sinkhole Mode
 
-`GameMode::Sinkhole` (menu entry "Sinkhole Mode", entry 141 in the main menu) is a survival mode played on a board that slowly fills with sinkholes:
+`GameMode::Sinkhole` (menu entry "Sinkhole Mode", entry 142 in the main menu) is a survival mode played on a board that slowly fills with sinkholes:
 
 - **Seeding:** on reset `spawn_sinkholes` places `SINKHOLE_SEED` (3) sinkhole pits (`sinkholes`) on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, the black hole, the tornado, another patch, or the food. Sinkholes are mirrored into `obstacles`, so entering one kills the snake, and render as a dark-grey `"` (terminal) / dark-grey cell (web).
 - **Scheduled collapses:** every 6th tick `manage_sinkhole` fires a collapse (`sinkhole_collapses += 1`, "The ground collapses! (+N)"), converting up to `SINKHOLE_PER_COLLAPSE` (2) telegraphed cells into a sinkhole, capped at 10% of the board (`sinkhole_cap`).
@@ -865,7 +865,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Dipole Mode
 
-`GameMode::Dipole` (menu entry "Dipole Mode", entry 142 in the main menu) is a survival mode played among a permanent set of magnetic dipoles:
+`GameMode::Dipole` (menu entry "Dipole Mode", entry 143 in the main menu) is a survival mode played among a permanent set of magnetic dipoles:
 
 - **Magnetic dipoles:** on reset `dipole_pole_count()` = `clamp(width*height/80, 3, 6)` dipoles (`dipole_poles: HashMap<Point, DipolePol>`) are seeded with a random dipole (`DipolePol::Attract` / `DipolePol::Repel`) on fair cells at least 5 cells (Manhattan) from every snake head — never on a snake, on the cell any snake is about to enter, on any entity, on an obstacle, on a hazard tile, on another dipole, or on the food. Poles are walkable (they are *not* mirrored into `obstacles`) and render as a green `A` (Attract) / red `R` (Repel) on the terminal and green / red cells on the web. Weather is pinned to `Weather::Clear` so the dipoles stay visible.
 - **Shove:** when a snake's final head ends a tick orthogonally adjacent to a dipole, `dipole_shove` shoves the head one cell — toward the dipole for `Attract` (landing on the walkable dipole cell) or away from it for `Repel` — and counts it in `dipole_shoves` ("Shove!"). The shove is applied to the player, player 2, and every bot at the same points where `tramp_launch` is applied in `update`. With several adjacent dipoles the first in reading order whose shove is fair wins.
@@ -893,7 +893,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Blight Mode
 
-`GameMode::Blight` (menu entry "Blight Mode", entry 143 in the main menu) is a survival hazard mode where patches of blight slowly spread across the board. Unlike the Quicksand bog (walkable but sticky) and the Mire pools, blight is a **hard wall**:
+`GameMode::Blight` (menu entry "Blight Mode", entry 144 in the main menu) is a survival hazard mode where patches of blight slowly spread across the board. Unlike the Quicksand bog (walkable but sticky) and the Mire pools, blight is a **hard wall**:
 
 - **Blight tiles:** `blight_tiles` is a `HashSet<Point>` mirrored into `obstacles`, so every blight cell blocks movement like a wall and is lethal on entry (magenta `▓` on the terminal / medium-purple `#9370DB` cell on the web).
 - **Seeding:** on reset `spawn_blight_patches` places `BLIGHT_SEED_PATCHES` (3) patches of up to `BLIGHT_PATCH_SIZE` (3) cells each on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, or the food.
@@ -907,7 +907,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Persistence:** `blight_tiles`, `blight_spreads`, and `blight_clears` are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
 - **Tests:** see [tests/test_blight_mode.rs](../../tests/test_blight_mode.rs).
 ## One-Way Alley
-`GameMode::OneWay` (menu entry "One-Way Alley", entry 143 in the main menu) is a survival mode played among a permanent set of one-way signs. The weather is pinned to `Weather::Clear` so the signs stay visible.
+`GameMode::OneWay` (menu entry "One-Way Alley", entry 145 in the main menu) is a survival mode played among a permanent set of one-way signs. The weather is pinned to `Weather::Clear` so the signs stay visible.
 - **One-way signs:** on reset `oneway_sign_count()` = `clamp(width*height/60, 4, 8)` signs (`oneway_signs: HashMap<Point, Direction>`) are seeded with a random arrow on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, the black hole, the tornado, another belt/pad/bumper/coil, or the food. Signs are walkable (they are *not* mirrored into `obstacles`) and render as a white `^`/`v`/`<`/`>` (terminal) / white cell (web).
 - **One-way rule:** a sign may only be *entered* while moving along its arrow. `oneway_allows(to, dir)` returns false when the entry direction differs from the sign's arrow, and `calculate_final_heads` (player 1 and player 2) plus the arena-bot head loop treat that exactly like a wall hit, so driving into a sign the wrong way kills like a wall. Leaving a sign cell in any direction is always fine.
 - **Scheduled shuffle:** every `ONEWAY_PERIOD` (24) ticks `manage_oneway` relocates every sign to a fresh fair cell with a re-rolled arrow (`oneway_shuffles += 1`, "The signs rearrange! (N)") — never on a snake, on the cell any snake is about to enter, on any entity or hazard tile, on another sign, or within 4 cells (Manhattan) of any snake head. Signs that end up under a fresh obstacle (e.g. a meteor crash) are scrapped at the start of each tick.
@@ -919,7 +919,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 
 ## Vault
-`GameMode::Vault` (menu entry "Vault Mode", entry 157 in the main menu) is a survival mode of sealed doors and keys. The weather is pinned to `Weather::Clear` so doors and keys stay visible.
+`GameMode::Vault` (menu entry "Vault Mode", entry 165 in the main menu) is a survival mode of sealed doors and keys. The weather is pinned to `Weather::Clear` so doors and keys stay visible.
 - **Sealed doors:** on reset `spawn_vault` seeds `vault_door_count()` = `clamp(width*height/100, 3, 6)` doors (`vault_doors: HashSet<Point>`) on fair cells at least 5 cells (Manhattan) from the spawn. `vault_add` mirrors every door into `obstacles`, so a door is a hard wall and lethal on entry (like blight). Doors render as a dark-yellow `█` (terminal) / goldenrod `#DAA520` cell (web).
 - **Keys:** `vault_key_count()` = `clamp(width*height/150, 2, 4)` keys (`vault_keys: HashSet<Point>`) seed on fair cells at least 4 cells from the spawn — never on a snake, an entity, an obstacle/door, a hazard tile, or the food. Keys are walkable and render as a yellow `k` (terminal) / gold `#FFD700` cell (web).
 - **Key pickup:** when player 1 or player 2's head ends a tick on a key, `process_vault_key_collision` consumes the key and dissolves the nearest remaining door (Manhattan distance, tie-break by x then y) via `vault_remove` (removed from both `vault_doors` and `obstacles`), `vault_unlocks += 1`, "Unlocked a door!" — removing a door only ever opens space, so a key can never kill.
@@ -1006,7 +1006,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Persistence:** `lockgates`, `lockplates`, `lock_reshuffles`, `lock_toggles`, and `lock_unlocks` are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
 - **Tests:** see [tests/test_lockgate_mode.rs](../../tests/test_lockgate_mode.rs) and the save/load unit test `test_save_and_load_lockgate_mode` in `src/game/tests.rs`.
 ## Shockwave
-`GameMode::Shockwave` (menu entry "Shockwave Mode", entry 146 in the main menu) is a survival mode built around a marked blast epicenter. The weather is pinned to `Weather::Clear` so the rings stay visible.
+`GameMode::Shockwave` (menu entry "Shockwave Mode", entry 152 in the main menu) is a survival mode built around a marked blast epicenter. The weather is pinned to `Weather::Clear` so the rings stay visible.
 - **Epicenter:** on reset `spawn_shockwave_epicenter` places one epicenter (`shock_epicenter: Option<Point>`, rendered as a yellow `*` terminal / gold cell web) on a fair cell at least 5 cells (Manhattan) from the spawn — never on a snake, the cell any snake is about to enter, an entity, a hazard tile, an obstacle, or the food. The epicenter cell is walkable (it is *not* mirrored into `obstacles`).
 - **Ring emission:** every `SHOCK_PERIOD` (6th) tick `manage_shockwave` pushes a new ring `(epicenter, 0)` into `shock_waves: Vec<(Point, u32)>`, capped at `SHOCK_MAX_WAVES` (5) simultaneous rings (`shock_emits += 1`, "Shockwave!"). Every tick each ring's radius grows by one (Chebyshev); rings past the board edge dissipate.
 - **Ring shove:** when a snake's final head ends a tick on a ring (Chebyshev distance to the center equal to the radius), `shock_shove` shoves the head one cell radially outward along the dominant axis (`shock_shoves += 1`, "Shocked!"), applied to the player, player 2, and every arena bot right where the Dipole/Gale shoves are applied. Fairness: the destination must pass `shock_cell_free` (in bounds within the safe-zone margin, free of snake bodies and next-heads via `singularity_cell_free`, plus the lightning column, crossfire beam, and every lethal tile set, and inside the Battle Royale safe zone), otherwise the shove fizzles — so a ring can never shove a snake into a kill.
@@ -1019,7 +1019,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Persistence:** `shock_epicenter`, `shock_waves`, `shock_emits`, `shock_shoves`, `shock_relocs`, `shock_braces`, and `shock_brace` are stored in `SaveState` and `HistoryState` (save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_shockwave_mode.rs](../../tests/test_shockwave_mode.rs) and the save/load unit test `test_save_and_load_shockwave_mode` in `src/game/tests.rs`.
 ## Clockwork
-`GameMode::Clockwork` (menu entry "Clockwork Mode", entry 163 in the main menu) is a survival mode played around a rotating gear. The weather is pinned to `Weather::Clear` so the gears stay visible.
+`GameMode::Clockwork` (menu entry "Clockwork Mode", entry 164 in the main menu) is a survival mode played around a rotating gear. The weather is pinned to `Weather::Clear` so the gears stay visible.
 - **Hub and arms:** on reset `spawn_clockwork` seeds a solid hub (`clockwork_pivot`, mirrored into `obstacles`) in a quarter cell of the board — never on the snake, an obstacle, or the food — with three fan arms (`clockwork_arms` = Up/Right/Down). Each arm is a ray of up to `clamp(min(width,height)/6, 3, 8)` blade cells (`clockwork_blades`, rendered as a dark-yellow `=` terminal / goldenrod `#DAA520` cell web; the hub as a yellow `O` / `#FFFF00` cell); rays truncate at board edges and at permanent walls. Blades are mirrored into `obstacles`, so they are lethal on entry and hard obstacles for the autopilot's A* search and verified-safe path checks.
 - **Rotation:** every `CLOCKWORK_PERIOD` (6) ticks `manage_clockwork` rotates all arms 90° clockwise or counter-clockwise (`clockwork_rotations`, "The gears turn!"). Fairness: `clockwork_cell_fair` rejects any prospective blade cell on a snake body, on the cell any snake is about to enter (`singularity_next_heads`), or on any entity or hazard tile; the gear then tries the opposite direction and, if both are blocked, jams (`clockwork_jams`, "The gears jam!") leaving the blades exactly where they were.
 - **Mainspring unwind:** at tick 200 of every 250-tick cycle (`CLOCKWORK_UNWIND_TICK`) all blades retract from `clockwork_blades` and `obstacles` (`clockwork_unwinds`, "The mainspring unwinds!") and stay retracted for `CLOCKWORK_UNWIND_TICKS` (50) ticks, re-engaging when the cycle turns over if the arms can extend fairly.
@@ -1028,7 +1028,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Persistence:** `clockwork_pivot`, `clockwork_arms`, `clockwork_blades`, `clockwork_rotations`, `clockwork_jams`, `clockwork_unwinds`, `clockwork_grease`, and `clockwork_retract` are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
 - **Tests:** see [tests/test_clockwork_mode.rs](../../tests/test_clockwork_mode.rs) and the save/load unit test `test_save_and_load_clockwork_mode` in `src/game/tests.rs`.
 ## Moat
-`GameMode::Moat` (menu entry "Moat Mode", entry 163 in the main menu) is a survival mode played around a lethal moat ring. The weather is pinned to `Weather::Clear` so the moat stays visible.
+`GameMode::Moat` (menu entry "Moat Mode", entry 153 in the main menu) is a survival mode played around a lethal moat ring. The weather is pinned to `Weather::Clear` so the moat stays visible.
 - **Moat ring:** on reset `spawn_moat` builds a square ring of cells at Chebyshev radius `r = min(width, height)/2 - MOAT_RING_INSET` (5), floored at 3 and clamped to stay in bounds, centered on the spawn (the snake spawns at the board center), and mirrors every non-bridge ring cell into `obstacles` (`moat_cells`), so entering the moat is a wall hit and kills exactly like a wall. `manage_moat` re-mirrors the moat into `obstacles` every tick, so the ring stays lethal even if something else clears obstacle cells (e.g. a bomb blast).
 - **Bridges:** `clamp(8*r/16, 2, 6)` ring cells become walkable bridges (`moat_bridges`), seeded evenly spaced around the ring on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, a real obstacle, the food, or another bridge. If no fair bridge can be placed at all, the moat is skipped entirely so the board is never sealed forever.
 - **Scheduled swing:** every `MOAT_PERIOD` (24) ticks `manage_moat` calls `moat_advance`, which swings every bridge one cell clockwise along the ring (`moat_ring_next`) — only onto a cell passing `moat_cell_fair`: a ring cell that is not already a bridge, carries no real obstacle (only a moat mirror), and is not on a snake body, the cell any snake is about to enter, any entity or hazard tile, the food, or within 4 cells (Manhattan) of any snake head. Vacated cells become moat again (`moat_cells` + `obstacles`) and the new cells become walkable. Swings that move at least one bridge are counted in `moat_swings` ("The bridges swing! (N)").
@@ -1065,7 +1065,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 ## Hourglass Mode
 
-`GameMode::Hourglass` (menu entry "Hourglass Mode", entry 154 in the main menu) is a survival mode where the arena walls close in from all four edges. The weather is pinned to `Weather::Clear` so the walls stay visible.
+`GameMode::Hourglass` (menu entry "Hourglass Mode", entry 156 in the main menu) is a survival mode where the arena walls close in from all four edges. The weather is pinned to `Weather::Clear` so the walls stay visible.
 
 - **Closed walls:** `hourglass_walls: HashSet<Point>` holds the closed ring cells and is mirrored into `obstacles` (only cells that were not already obstacles), so every closed wall blocks movement like a wall and is lethal on entry (dark-red `█` on the terminal / `#8B0000` cell on the web).
 - **Ring geometry:** ring `r` is the set of cells `r` cells in from the arena border (`hourglass_ring_cells`); `hourglass_ring` tracks how many rings are closed. The ring is capped at `min(width, height)/2 - 4` (`hourglass_max_ring`), so a playable core always remains.
@@ -1081,7 +1081,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_hourglass_mode.rs](../../tests/test_hourglass_mode.rs) and the save/load unit test `test_save_and_load_hourglass_mode` in `src/game/tests.rs`.
 
 ## Searchlight
-`GameMode::Searchlight` (menu entry "Searchlight Mode", entry 163 in the main menu) is a survival mode built around a rotating lethal beam. The weather is pinned to `Weather::Clear` so the beam stays visible.
+`GameMode::Searchlight` (menu entry "Searchlight Mode", entry 157 in the main menu) is a survival mode built around a rotating lethal beam. The weather is pinned to `Weather::Clear` so the beam stays visible.
 - **Lighthouse tower:** on reset `spawn_searchlight` places one tower (`searchlight: Option<Point>`) on a fair cell at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, or the food. The tower cell is inserted into `obstacles` (and re-inserted every tick by `manage_searchlight`), so it is a hard wall for movement, the A* search, and `is_safe_final_p`. It renders as a yellow `&` (terminal) / yellow cell (web), dark yellow while dazzled.
 - **The beam:** `searchlight_beam_cells()` returns the ray from the tower in `searchlight_dir` up to `SEARCHLIGHT_RANGE` (10) cells, stopping at the board edge or the first obstacle. Beam cells render as yellow `-`/`|` (terminal) / yellow cells (web).
 - **Lethality:** `searchlight_on_beam(p)` is true for active beam cells while `searchlight_dazzle == 0`; `calculate_final_heads` (player 1 and player 2) and the arena-bot head loop treat entering the beam exactly like a wall hit, so driving into the beam kills like a wall.
@@ -1104,7 +1104,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Persistence:** `hive_bees`, `hive_moves`, `hive_swarms`, `hive_smokes`, and `hive_smoke` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_hive_mode.rs](../../tests/test_hive_mode.rs) and the save/load unit test `test_save_and_load_hive_mode` in `src/game/tests.rs`.
 ## Sawmill Mode
-`GameMode::Sawmill` (menu entry "Sawmill Mode", entry 163 in the main menu) is a survival mode patrolled by lethal circular saw blades. The weather is pinned to `Weather::Clear` so the blades stay visible.
+`GameMode::Sawmill` (menu entry "Sawmill Mode", entry 159 in the main menu) is a survival mode patrolled by lethal circular saw blades. The weather is pinned to `Weather::Clear` so the blades stay visible.
 - **Saw blades:** on reset `saw_count()` = `clamp(width*height/80, 3, 6)` blades (`saw_blades: Vec<SawBlade>`, each a `position` plus a rail `dir`) are seeded on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, another blade, or the food. Blades render as a red `*` (dark-yellow while `saw_pause > 0`) on the terminal / red or dark-yellow cells on the web.
 - **Lethality:** a blade cell is lethal on entry, exactly like a wall. `saw_allows(p)` returns false on any blade cell, and `calculate_final_heads` (player 1 and player 2) plus the arena-bot head loop treat that as a wall hit.
 - **Patrol:** each tick `manage_saws` advances every blade one cell along its rail, ping-ponging at the border ring (the direction flips when the next cell would leave the playable area).
@@ -1117,7 +1117,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_sawmill_mode.rs](../../tests/test_sawmill_mode.rs) and the save/load unit test `test_save_and_load_sawmill_mode` in `src/game/tests.rs`.
 ## Permafrost
 
-`GameMode::Permafrost` (menu entry "Permafrost Mode", entry 159 in the main menu) is a survival mode built around a creeping frost front that slowly constricts the arena inward from all four edges. The weather is pinned to `Weather::Clear` so the frost stays visible.
+`GameMode::Permafrost` (menu entry "Permafrost Mode", entry 160 in the main menu) is a survival mode built around a creeping frost front that slowly constricts the arena inward from all four edges. The weather is pinned to `Weather::Clear` so the frost stays visible.
 
 - **Creeping front:** every `PERMAFROST_PERIOD` (6th) tick `manage_permafrost` calls `creep_permafrost`, which advances `frost_ring` by one and freezes every fair cell whose edge distance (`min(x, w-1-x, y, h-1-y)`) equals the current ring. Frozen cells live in `frost_tiles: HashSet<Point>` and are mirrored into `obstacles`, so entering a frozen cell kills the snake exactly like a wall, and the autopilot treats them as hard obstacles in the A* search and the verified-safe path checks.
 - **Fairness:** a cell is only frozen if it passes `permafrost_cell_free` — in bounds within the safe-zone margin and free of snake bodies, the cells any snake is about to enter (`singularity_cell_free`), and any leftover seismic rubble — so the frost can never freeze a snake or a snake's next step. In Battle Royale the safe-zone rule additionally applies. Unfair cells of a ring are simply skipped; the frost flows around them.
@@ -1143,7 +1143,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Persistence:** `beacon`, `beacon_dir`, `beacon_beam`, `beacon_next_beam`, `beacon_dark`, `beacon_sweeps`, `beacon_shuffles`, and `beacon_shades` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_beacon_mode.rs](../../tests/test_beacon_mode.rs) and the save/load unit test `test_save_and_load_beacon_mode` in `src/game/tests.rs`.
 ## Lockdown Mode
-`GameMode::Lockdown` (menu entry "Lockdown Mode", entry 169 in the main menu) is a survival mode where the board is periodically quarantined in rectangular sectors. The weather is pinned to `Weather::Clear` so the sectors stay visible.
+`GameMode::Lockdown` (menu entry "Lockdown Mode", entry 162 in the main menu) is a survival mode where the board is periodically quarantined in rectangular sectors. The weather is pinned to `Weather::Clear` so the sectors stay visible.
 - **Seeded sector:** on reset `spawn_lockdown_sectors` telegraphs one `LOCKDOWN_SECTOR_W` x `LOCKDOWN_SECTOR_H` (4x4) sector (`lockdown_warnings: HashMap<Point, u32>` with `LOCKDOWN_WARN_TICKS` = 6 ticks each, `lockdown_sectors = 1`) via `lockdown_sector_cells`, whose anchor is at least 5 cells (Manhattan) from the spawn. Warned cells are walkable and render as a dark-yellow `?` (terminal) / orange cell (web).
 - **Scheduled quarantine:** every `LOCKDOWN_PERIOD` (12) ticks `manage_lockdown` schedules one fresh sector (`lockdown_sectors += 1`, "Sector quarantined!") — only if every cell of the 4x4 block passes `lockdown_cell_fair` (in bounds within the safe-zone margin; never on a snake's body, on the cell any snake is about to enter this tick — player/p2 use their current direction, bots their queued direction — on any entity, on an obstacle, or on any other hazard tile, including other modes' fixtures), and the total warned+sealed cell count stays under `lockdown_cap()` = `LOCKDOWN_MAX_PCT` (12)% of the board.
 - **Sealing:** each tick the warning timers count down; cells that expire **seal** — re-checked for fairness at seal time so a snake that moved onto a warning is spared — into `lockdown_sealed` (`HashMap<Point, u32>` with `LOCKDOWN_SEAL_TICKS` = 18 ticks) and mirrored into `obstacles`, so entering a sealed cell kills like a wall ("Sector sealed! (+N)", `lockdown_locks`, red `#` terminal / red cell web). Sealed timers then count down each tick and lift at zero, removing the cell from `obstacles` (`lockdown_lifts`).
@@ -1168,7 +1168,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_pendulum_mode.rs](../../tests/test_pendulum_mode.rs) and the save/load unit test `test_save_and_load_pendulum_mode` in `src/game/tests.rs`.
 ## Pressure Plates
 
-`GameMode::PressurePlates` (menu entry "Pressure Plates", entry 146 in the main menu) is a survival trap mode built around walkable pressure plates. The weather is pinned to `Weather::Clear` so the plates and their telegraphed strikes stay visible.
+`GameMode::PressurePlates` (menu entry "Pressure Plates", entry 166 in the main menu) is a survival trap mode built around walkable pressure plates. The weather is pinned to `Weather::Clear` so the plates and their telegraphed strikes stay visible.
 
 - **Pressure plates:** `plate_tiles: HashSet<Point>` is seeded on reset by `spawn_plates` at `clamp(width*height/60, 4, 8)` fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, the black hole, the tornado, another belt/pad/bumper/coil/sign, or the food. Plates are walkable (not mirrored into `obstacles`) and render as a dark-yellow `=` (terminal) / dark-gold cell (web), red `!` / red cell while armed.
 - **Arming:** `manage_plates` arms a plate when a snake's head (player, player 2, or a bot) stands on an unarmed plate (`armed_plates: HashMap<Point, u32>` with countdown `PLATE_DELAY` = 8, `plate_arms`, "Plate armed!"). Fairness: `plate_strike_cell` excludes the plate's four orthogonal neighbors from the strike, and if the cross covers the cell any snake is about to enter this tick (`singularity_next_heads`) the plate jams and stays inert — so arming never creates a cheap kill.
@@ -1181,7 +1181,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Tests:** see [tests/test_pressure_plates_mode.rs](../../tests/test_pressure_plates_mode.rs) and the save/load unit test `test_save_and_load_pressure_plates_mode` in `src/game/tests.rs`.
 
 ## Roundabout
-`GameMode::Roundabout` (menu entry "Roundabout Mode", entry 156 in the main menu) is a survival mode played around a one-way ring road. The weather is pinned to `Weather::Clear` so the ring stays visible.
+`GameMode::Roundabout` (menu entry "Roundabout Mode", entry 167 in the main menu) is a survival mode played around a one-way ring road. The weather is pinned to `Weather::Clear` so the ring stays visible.
 - **Ring road:** on reset `spawn_roundabout` builds `roundabout_ring: HashSet<Point>` as the largest centered square ring (Chebyshev distance `roundabout_radius` from `roundabout_center`, the board center) with radius `min(min(width, height)/4, border distance - 1)` counting down to 2, on cells that are never on an obstacle, a mine, an entity, the food, or a snake. The initial flow direction (`roundabout_clockwise`) is random. Ring cells render as a cyan flow arrow `^`/`v`/`<`/`>` (terminal) / cyan cell (web).
 - **One-way flow rule:** ring cells are walkable, but `roundabout_allows(from, to)` only allows a ring-to-ring move when `to` is the flow-tangent neighbor of `from` (`roundabout_tangent`, which turns the corners). `calculate_final_heads` (player 1 and player 2) plus the arena-bot head loop treat an against-flow ring step exactly like a wall hit, so going the wrong way around the ring kills like a wall. Entering or leaving the ring radially (any off-ring neighbor) is always free.
 - **Scheduled reversal:** every `ROUNDABOUT_PERIOD` (24) ticks `manage_roundabout` calls `reverse_roundabout_flow` (`roundabout_flips += 1`, "The roundabout reverses!"). Ring cells that end up under a fresh obstacle are scrapped at the start of each tick.
@@ -1194,7 +1194,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 
 
 ## Cascade Mode
-`GameMode::Cascade` (menu entry "Cascade Mode", entry 159 in the main menu) is a survival mode played under a permanent downpour (`Weather::Rain`; only `Weather::Fog` hides the board, so the fronts stay visible).
+`GameMode::Cascade` (menu entry "Cascade Mode", entry 168 in the main menu) is a survival mode played under a permanent downpour (`Weather::Rain`; only `Weather::Fog` hides the board, so the fronts stay visible).
 - **Seeding:** on reset `spawn_cascade_fronts` places `CASCADE_SEED_FRONTS` (1) storm front as a full row or column (`cascade_water: HashMap<Point, u32>` with `CASCADE_WATER_TICKS` (18) ticks remaining, mirrored into `obstacles`, lethal on entry) on fair cells at least 5 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, a mine, a portal, or the food. Water renders as a blue `≈` (terminal) / blue cell (web).
 - **Scheduled fronts:** every `CASCADE_PERIOD` (12th) tick `manage_cascade` floods the telegraphed squall line (`cascade_fronts += 1`, "A storm front crashes! (+N)"), capped at `width*height/CASCADE_MAX_DIVISOR` (1/8 of the board, min 8).
 - **Telegraph:** `CASCADE_TELEGRAPH_TICKS` (6) ticks before a flood (tick % 12 == 6) the threatened row/column shows in `cascade_warnings` (cyan `~` terminal / deep-sky-blue cells web) where it passes the fairness check.
@@ -1206,7 +1206,7 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Persistence:** `cascade_water`, `cascade_warnings`, `cascade_fronts`, and `cascade_douses` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_cascade_mode.rs](../../tests/test_cascade_mode.rs) and the save/load unit test `test_save_and_load_cascade_mode` in `src/game/tests.rs`.
 ## Windmill
-`GameMode::Windmill` (menu entry "Windmill Mode", entry 168 in the main menu) is a survival mode played around a rotating windmill. The weather is pinned to `Weather::Clear` so the blades stay visible.
+`GameMode::Windmill` (menu entry "Windmill Mode", entry 169 in the main menu) is a survival mode played around a rotating windmill. The weather is pinned to `Weather::Clear` so the blades stay visible.
 - **Windmill:** on reset `spawn_windmill` seeds a hub (`windmill_hub: Option<Point>`, rendered as a yellow `W` terminal / yellow cell web) on a fair cell whose whole reach — the hub plus the plus-shaped radius `WINDMILL_ARM` (3), i.e. every cell any blade can ever occupy (`windmill_reach_for`) — is at least 5 cells (Manhattan) from the spawn, off the board edge, and never on a snake, the cell any snake is about to enter, an entity, a hazard tile, or an obstacle. `windmill_blade_cells_for(hub, angle)` computes the lethal blade cells (`windmill_blades`, red `X` terminal / red cells web; the hub cell itself is a blade): at angle `a` the arm in direction `i` (Up/Right/Down/Left) is `WINDMILL_ARM` cells long when `i + a` is even and 1 cell when odd, so every quarter-turn visibly changes the blade set.
 - **Blade mirror:** `windmill_sync_obstacles` re-mirrors `windmill_blades` into `obstacles` every tick (stale blade cells are removed, current ones re-inserted), so blades are hard walls for movement and lethal on entry, exactly like Blight. Because they live in `obstacles`, the autopilot's A* search, `is_safe_final_p`, `path_is_safe`, the flood fills, and the trap-avoidance fill all treat blade cells as blocked natively.
 - **Rotation:** every tick `manage_windmill` turns the blades 90° (`windmill_angle = (angle + 1) % 4`, `windmill_rotations += 1`) — unless a turn would sweep a blade onto a snake body cell or the cell any snake is about to enter, in which case the turn is skipped that tick, so the windmill is dangerous but never cheap.

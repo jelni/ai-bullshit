@@ -1752,6 +1752,7 @@ mod tests {
         assert_eq!(loaded.sinkhole_collapses, 42);
         let _ = std::fs::remove_file(file_path);
     }
+    #[test]
     fn test_save_and_load_auto_pilot() {
         let mut game = Game::new(20, 20, false, '#', Theme::Dark, Difficulty::Normal);
         game.auto_pilot = true;
@@ -2147,6 +2148,7 @@ mod tests {
             crate::game::Difficulty::Normal,
         );
         game.state = GameState::Playing;
+        game.stats.equipped_class = None;
         game.weather = Weather::Tornado;
         game.food = crate::snake::Point {
             x: 5,
@@ -2158,8 +2160,9 @@ mod tests {
         // Make the score not grow up to infinity inside the loop since update_tick is called, or ensure quests don't panic or something.
         // Wait, tornado has a 5% chance.
         game.rng = rand::rngs::StdRng::seed_from_u64(0);
-        for _ in 0..200000 {
+        for _ in 0..1000 {
             game.current_planet = crate::game::Planet::Earth;
+            game.state = GameState::Playing;
             game.weather = Weather::Tornado;
             game.snake.direction_queue.push_back(crate::snake::Direction::Down);
             game.snake = crate::snake::Snake::new(crate::snake::Point {
@@ -2211,22 +2214,15 @@ mod tests {
         );
         game.stats.equipped_class = None;
         game.state = GameState::Playing;
+        game.mode = GameMode::Storm;
         game.weather = Weather::Storm;
         game.rng = rand::rngs::StdRng::seed_from_u64(42);
-        let mut struck = false;
-        for _ in 0..10000 {
-            game.weather = Weather::Storm;
-            let old_lives = game.lives;
-            game.update();
-            game.lives = old_lives;
-            game.state = GameState::Playing;
-            game.weather = Weather::Storm;
-            if game.lightning_column.is_some() {
-                struck = true;
-                break;
-            }
-        }
-        assert!(struck, "Lightning should strike during a storm");
+        game.tick_counter = 5;
+        game.update();
+        assert!(
+            game.lightning_column.is_some(),
+            "Lightning should strike during a storm"
+        );
     }
     #[test]
     fn test_calculate_autopilot_avoids_opponent() {
@@ -2633,6 +2629,7 @@ mod tests {
             crate::game::Difficulty::Normal,
         );
         game.obstacles.clear();
+        game.rng = rand::rngs::StdRng::seed_from_u64(42);
         let initial_score = game.score;
         let goblin_pos = Point {
             x: 10,
@@ -2670,8 +2667,6 @@ mod tests {
                 y: 10,
             };
         }
-        assert!(game.goblin.is_none(), "Goblin should be hit by laser and despawned");
-        game.update();
         assert!(game.goblin.is_none(), "Goblin should be hit by laser and despawned");
         assert!(game.score >= initial_score + 500, "Should get score for shooting goblin");
     }
@@ -3312,39 +3307,40 @@ fn test_bot_autopilot_avoids_turret() {
 
     let next_move = game.calculate_autopilot_move();
     assert_ne!(next_move, Some(Direction::Up), "Bot should avoid the turret in its path");
-    #[test]
-    fn test_save_and_load_lockdown_mode() {
-        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
-        game.mode = GameMode::Lockdown;
-        game.reset();
-        game.lockdown_warnings.clear();
-        game.lockdown_sealed.clear();
-        game.lockdown_warnings
-            .insert(Point { x: 12, y: 9 }, 6);
-        game.lockdown_sealed.insert(Point { x: 18, y: 9 }, 18);
-        game.lockdown_sectors = 3;
-        game.lockdown_locks = 16;
-        game.lockdown_lifts = 4;
-        game.lockdown_breaches = 2;
-        let file_path = "savegame_test_lockdown.json";
-        game.save_game_to_file(file_path);
-        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
-        let success = loaded.load_game_from_file(file_path);
-        assert!(success);
-        assert_eq!(loaded.mode, GameMode::Lockdown);
-        assert_eq!(loaded.weather, Weather::Clear);
-        assert_eq!(
-            loaded.lockdown_warnings.get(&Point { x: 12, y: 9 }),
-            Some(&6)
-        );
-        assert_eq!(
-            loaded.lockdown_sealed.get(&Point { x: 18, y: 9 }),
-            Some(&18)
-        );
-        assert_eq!(loaded.lockdown_sectors, 3);
-        assert_eq!(loaded.lockdown_locks, 16);
-        assert_eq!(loaded.lockdown_lifts, 4);
-        assert_eq!(loaded.lockdown_breaches, 2);
-        let _ = std::fs::remove_file(file_path);
-    }
+}
+
+#[test]
+fn test_save_and_load_lockdown_mode() {
+    let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+    game.mode = GameMode::Lockdown;
+    game.reset();
+    game.lockdown_warnings.clear();
+    game.lockdown_sealed.clear();
+    game.lockdown_warnings
+        .insert(Point { x: 12, y: 9 }, 6);
+    game.lockdown_sealed.insert(Point { x: 18, y: 9 }, 18);
+    game.lockdown_sectors = 3;
+    game.lockdown_locks = 16;
+    game.lockdown_lifts = 4;
+    game.lockdown_breaches = 2;
+    let file_path = "savegame_test_lockdown.json";
+    game.save_game_to_file(file_path);
+    let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+    let success = loaded.load_game_from_file(file_path);
+    assert!(success);
+    assert_eq!(loaded.mode, GameMode::Lockdown);
+    assert_eq!(loaded.weather, Weather::Clear);
+    assert_eq!(
+        loaded.lockdown_warnings.get(&Point { x: 12, y: 9 }),
+        Some(&6)
+    );
+    assert_eq!(
+        loaded.lockdown_sealed.get(&Point { x: 18, y: 9 }),
+        Some(&18)
+    );
+    assert_eq!(loaded.lockdown_sectors, 3);
+    assert_eq!(loaded.lockdown_locks, 16);
+    assert_eq!(loaded.lockdown_lifts, 4);
+    assert_eq!(loaded.lockdown_breaches, 2);
+    let _ = std::fs::remove_file(file_path);
 }

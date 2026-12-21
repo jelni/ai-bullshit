@@ -1,3 +1,4 @@
+use rand::SeedableRng;
 use snake_game::game::{Difficulty, Game, GameMode, GameState, Theme, Weather};
 use snake_game::snake::{Direction, Point, Snake};
 
@@ -49,7 +50,12 @@ fn test_conveyor_scheduled_shuffle_every_6_ticks() {
     game.belt_tiles.clear();
     game.belt_tiles.insert(Point { x: 10, y: 10 }, Direction::Up);
     game.belt_tiles.insert(Point { x: 20, y: 20 }, Direction::Left);
-    game.auto_pilot = true;
+    game.auto_pilot = false;
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
+    game.snake = Snake::new(Point { x: 5, y: 5 });
+    game.snake.direction = Direction::Right;
+    game.snake.direction_queue.push_back(Direction::Right);
+    game.food = Point { x: 25, y: 25 };
 
     // update() increments tick_counter first, so setting it to 6k - 1 makes the
     // next update run tick 6k, which must trigger a scheduled belt shuffle.

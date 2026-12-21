@@ -1,3 +1,4 @@
+use rand::SeedableRng;
 use snake_game::game::{Difficulty, Game, GameMode, GameState, Theme, Weather};
 use snake_game::snake::{Direction, Point, Snake};
 
@@ -31,19 +32,26 @@ fn open_rink(width: u16, height: u16) -> Game {
 
 #[test]
 fn test_ice_rink_reset_generates_ice_patches_and_clear_weather() {
-    let game = rink_game(30, 30);
+    for seed in 0..32 {
+        let mut game = rink_game(30, 30);
+        game.rng = rand::rngs::StdRng::seed_from_u64(seed);
+        game.reset();
 
-    assert_eq!(game.weather, Weather::Clear);
-    assert_eq!(game.ice_slips, 0);
-    assert!(
-        !game.ice_tiles.is_empty(),
-        "Ice Rink mode should scatter ice patches on the board"
-    );
-    for ice in &game.ice_tiles {
-        assert!(!game.obstacles.contains(ice), "ice patches must be walkable");
-        assert!(!game.snake.body_map.contains_key(ice));
+        assert_eq!(game.weather, Weather::Clear, "seed {seed}");
+        assert_eq!(game.ice_slips, 0, "seed {seed}");
+        assert!(
+            !game.ice_tiles.is_empty(),
+            "Ice Rink mode should scatter ice patches on the board (seed {seed})"
+        );
+        for ice in &game.ice_tiles {
+            assert!(!game.obstacles.contains(ice), "ice patches must be walkable");
+            assert!(!game.snake.body_map.contains_key(ice));
+        }
+        assert!(
+            !game.ice_tiles.contains(&game.food),
+            "reset food must not land on ice (seed {seed})"
+        );
     }
-    assert!(!game.ice_tiles.contains(&game.food));
 }
 
 #[test]

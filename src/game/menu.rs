@@ -90,7 +90,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Massive Multiplayer", GameMode::MassiveMultiplayer, "mmo multiplayer bots arena"),
     mode("Mirror Mode", GameMode::Mirror),
     alias("Flood Mode", GameMode::Flood, "water weather hazard"),
-    mode("Vampire", GameMode::Vampire),
+    mode("Vampire Mode", GameMode::Vampire),
     mode("Gravity Mode", GameMode::Gravity),
     alias("Tron Mode", GameMode::Tron, "multiplayer trail arena"),
     alias("Zombie Mode", GameMode::Zombie, "multiplayer infection arena"),
@@ -100,7 +100,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Bullet Hell Mode", GameMode::BulletHell, "laser projectile hazard"),
     mode("Snake Survivor Mode", GameMode::SnakeSurvivor),
     alias("King Of The Hill Mode", GameMode::KingOfTheHill, "koth multiplayer arena zone"),
-    mode("Dodgeball", GameMode::Dodgeball),
+    mode("Dodgeball Mode", GameMode::Dodgeball),
     mode("Dungeon Crawler Mode", GameMode::DungeonCrawler),
     mode("Chaos Mode", GameMode::Chaos),
     mode("Miner Mode", GameMode::Miner),
@@ -141,7 +141,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Geyser Mode", GameMode::Geyser, "water steam hazard"),
     alias("Thornfield Mode", GameMode::Thornfield, "thorn trap hazard"),
     mode("Mirage Mode", GameMode::Mirage),
-    mode("Pinball", GameMode::Pinball),
+    mode("Pinball Mode", GameMode::Pinball),
     alias("Phase Shift Mode", GameMode::PhaseShift, "phase gate hazard"),
     alias("Trampoline Mode", GameMode::Trampoline, "bounce launch hazard"),
     alias("Polarity Mode", GameMode::Polarity, "magnet polarity hazard"),
@@ -446,6 +446,7 @@ impl Game {
     pub fn activate_menu_action(&mut self, action: MenuAction) {
         match action {
             MenuAction::Start(mode) => {
+                debug_assert!(GameMode::ALL.contains(&mode), "unregistered game mode");
                 self.mode = mode;
                 self.reset();
             },
@@ -528,7 +529,8 @@ mod tests {
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
         assert_eq!(MENU_ITEMS.len(), 173);
-        assert_eq!(filtered_menu_items("", true).len(), 141);
+        assert_eq!(GameMode::ALL.len(), 141);
+        assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();
         assert_eq!(labels.len(), MENU_ITEMS.len());
@@ -540,6 +542,10 @@ mod tests {
             };
             assert!(!modes.contains(&mode), "duplicate mode: {mode:?}");
             modes.push(mode);
+        }
+        assert_eq!(modes.len(), GameMode::ALL.len());
+        for mode in GameMode::ALL {
+            assert!(modes.contains(mode), "missing menu action for {mode:?}");
         }
     }
 

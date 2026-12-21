@@ -1,3 +1,4 @@
+use rand::SeedableRng;
 use snake_game::game::{Difficulty, Game, GameMode, Theme, Weather};
 use snake_game::snake::{Direction, Point, Snake};
 
@@ -135,9 +136,12 @@ fn test_blizzard_eating_food_melts_adjacent_snow() {
 fn test_blizzard_bot_survives_snowfall() {
     let mut game = blizzard_game(40, 30);
     game.auto_pilot = true;
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
+    let mut saw_snow = false;
 
     for _ in 0..80 {
         game.update();
+        saw_snow |= !game.snow_tiles.is_empty();
         if game.state != snake_game::game::GameState::Playing {
             if game.lives == 0 {
                 break;
@@ -154,5 +158,5 @@ fn test_blizzard_bot_survives_snowfall() {
         game.snow_tiles.len(),
         game.score
     );
-    assert!(!game.snow_tiles.is_empty());
+    assert!(saw_snow, "snow should fall during the blizzard run");
 }

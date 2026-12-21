@@ -1388,11 +1388,11 @@ impl Game {
         } else {
             (0.0, 1.0)
         };
-        let k = 32.0;
+        let k = 32.0_f64;
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let new_p_elo = (p_elo + k * (score_p - expected_p)).max(0.0).round() as u32;
+        let new_p_elo = k.mul_add(score_p - expected_p, p_elo).max(0.0).round() as u32;
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let new_bot_elo = (b_elo + k * (score_b - expected_b)).max(0.0).round() as u32;
+        let new_bot_elo = k.mul_add(score_b - expected_b, b_elo).max(0.0).round() as u32;
         self.stats.player_elo = new_p_elo;
         self.stats.bot_elo = new_bot_elo;
     }
@@ -10606,35 +10606,35 @@ impl Game {
     // snake (body, or any cell adjacent to a head, which covers every cell a
     // snake could turn into this tick), never on the cell any snake is about
     // to enter, and never on an entity, item, mine, or hazard tile.
-    fn gate_can_close(&self, p: &Point, next_heads: &[Point]) -> bool {
-        if self.snake.body_map.contains_key(p)
-            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
-            || self.bots.iter().any(|b| b.body_map.contains_key(p))
-            || next_heads.contains(p)
-            || *p == self.food
-            || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
-            || self.poison_food.is_some_and(|(pp, _)| *p == pp)
-            || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
-            || self.mines.contains(p)
-            || self.portals.is_some_and(|(p1, p2)| *p == p1 || *p == p2)
-            || self.black_hole == Some(*p)
-            || self.tornado == Some(*p)
-            || self.goblin.as_ref().is_some_and(|g| g.position == *p)
-            || self.bosses.iter().any(|b| b.position == *p)
-            || self.companion.as_ref().is_some_and(|c| c.position == *p)
-            || self.turrets.iter().any(|t| t.position == *p)
-            || self.lasers.iter().any(|l| l.position == *p)
-            || self.meteors.iter().any(|m| m.position == *p)
-            || self.rocks.iter().any(|r| r.position == *p)
-            || self.xp_gems.contains(p)
-            || self.drawbridge_plates.contains(p)
-            || self.fire_tiles.contains(p)
-            || self.acid_puddles.contains(p)
-            || self.puddle_tiles.contains(p)
-            || self.lava_tiles.contains(p)
-            || self.inferno_tiles.contains(p)
-            || self.blaze_tiles.contains_key(p)
-            || self.seismic_rubble.contains(p)
+    fn gate_can_close(&self, p: Point, next_heads: &[Point]) -> bool {
+        if self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| p == pu.location)
+            || self.mines.contains(&p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.xp_gems.contains(&p)
+            || self.drawbridge_plates.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
         {
             return false;
         }
@@ -10657,9 +10657,9 @@ impl Game {
             }
         } else {
             let next_heads = self.singularity_next_heads();
-            for p in &gates {
+            for p in gates.iter().copied() {
                 if self.gate_can_close(p, &next_heads) {
-                    self.obstacles.insert(*p);
+                    self.obstacles.insert(p);
                 } else {
                     self.drawbridge_saves += 1;
                 }
@@ -14736,6 +14736,8 @@ impl Game {
         self.blight_spreads = 0;
         self.blight_clears = 0;
         let cap = self.blight_cap();
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
         let next_heads = self.singularity_next_heads();
         for _ in 0..Self::BLIGHT_SEED_PATCHES {
             if self.blight_tiles.len() >= cap {
@@ -14757,7 +14759,9 @@ impl Game {
                     ];
                     let dir = dirs[self.rng.gen_range(0..dirs.len())];
                     let np = Self::calculate_next_head_dir(base, dir);
-                    if self.blight_cell_fair(np, &next_heads) {
+                    if self.blight_cell_fair(np, &next_heads)
+                        && np.x.abs_diff(spawn_x).saturating_add(np.y.abs_diff(spawn_y)) >= 5
+                    {
                         self.blight_add(np);
                         frontier.push(np);
                     }
@@ -20209,13 +20213,13 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
             | GameMode::Sawmill
-| GameMode::Sawmill
-            | GameMode::Permafrost | GameMode::Clockwork
-            | GameMode::Beacon
             | GameMode::Permafrost
+            | GameMode::Clockwork
+            | GameMode::Beacon
             | GameMode::Vault
-            | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
             | GameMode::PressurePlates
+            | GameMode::Lockdown
+            | GameMode::Roundabout
             | GameMode::Cascade
             | GameMode::Windmill
             | GameMode::HornetNest => {                self.snake = Snake::new(Point {
@@ -21390,6 +21394,7 @@ impl Game {
         let tether_mode = self.mode == GameMode::Tether;
         let avoid_food = |p: &Point| {
             self.obstacles.contains(p)
+                || self.ice_tiles.contains(p)
                 || self.snake.body_map.contains_key(p)
                 || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
                 || (tether_mode && Self::point_manhattan(tether_anchor, *p) > tether_length)
@@ -21902,10 +21907,6 @@ impl Game {
         }
         if self.mode == GameMode::Tsunami {
             self.weather = Weather::Rain;
-        }
-        if self.mode == GameMode::GravityWell {
-        }
-        if self.mode == GameMode::Conveyor {
         }
         if self.mode == GameMode::IceRink {
             self.weather = Weather::Clear;
@@ -22536,13 +22537,13 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
             | GameMode::Sawmill
-| GameMode::Sawmill
-            | GameMode::Permafrost | GameMode::Clockwork
-            | GameMode::Beacon
             | GameMode::Permafrost
+            | GameMode::Clockwork
+            | GameMode::Beacon
             | GameMode::Vault
-            | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
             | GameMode::PressurePlates
+            | GameMode::Lockdown
+            | GameMode::Roundabout
             | GameMode::Cascade
             | GameMode::Windmill
             | GameMode::HornetNest => {                self.snake = Snake::new(Point {
@@ -22948,7 +22949,7 @@ impl Game {
                             }
                         }
 
-                        let mut targets = expected_targets.clone();
+                        let mut targets = expected_targets;
 
                         if self.mode != GameMode::Zombie || self.is_invisible() {
                             if let Some((bf_p, _)) = self.bonus_food {
@@ -29378,8 +29379,8 @@ impl Game {
                 bots_to_remove.insert(*i);
                 continue;
             }
-            for j in 0..self.bots.len() {
-                if *i != j && self.bots[j].body_map.contains_key(final_head) {
+            for (j, bot) in self.bots.iter().enumerate() {
+                if *i != j && bot.body_map.contains_key(final_head) {
                     bots_to_remove.insert(*i);
                     break;
                 }
@@ -29951,7 +29952,7 @@ impl Game {
                         winners.push("Player 2".to_string());
                     }
                     let mut sorted_bots: Vec<_> = bot_scores.into_iter().collect();
-                    sorted_bots.sort_by(|a, b| a.0.cmp(&b.0));
+                    sorted_bots.sort_by_key(|a| a.0);
                     for (bot_id, score) in sorted_bots {
                         if score == max_score && score > 0 {
                             // bot_id starts at 3 for index 0, so bot_id - 2 is the 1-based Bot number

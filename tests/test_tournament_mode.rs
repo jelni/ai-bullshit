@@ -244,20 +244,29 @@ fn test_tournament_draw_does_not_advance_bracket() {
 #[test]
 fn test_tournament_bots_drive_both_snakes_without_input() {
     let mut game = tournament_game(40, 30);
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
     game.state = GameState::Playing;
-    let start = game.snake.head();
-    let start2 = game.player2.as_ref().unwrap().head();
+    let mut player_moved = false;
+    let mut player2_moved = false;
 
     for _ in 0..10 {
+        let previous = game.snake.head();
+        let previous2 = game.player2.as_ref().unwrap().head();
         game.update();
+        player_moved |= game.snake.head() != previous;
+        player2_moved |= game
+            .player2
+            .as_ref()
+            .is_some_and(|p2| p2.head() != previous2);
         if game.state != GameState::Playing {
             game.state = GameState::Playing;
         }
     }
 
-    let moved =
-        game.snake.head() != start || game.player2.as_ref().is_some_and(|p2| p2.head() != start2);
-    assert!(moved, "autopilot must move both tournament snakes without player input");
+    assert!(
+        player_moved && player2_moved,
+        "autopilot must move both tournament snakes without player input"
+    );
 }
 
 #[test]

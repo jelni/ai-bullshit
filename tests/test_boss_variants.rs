@@ -693,6 +693,7 @@ fn test_wormhole_boss_spawns_portals() {
 
     game.obstacles.clear();
     game.bosses.clear();
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
     let start_pos = snake_game::snake::Point {
         x: 5,
         y: 5,
@@ -702,17 +703,18 @@ fn test_wormhole_boss_spawns_portals() {
         health: 5,
         max_health: 5,
         move_timer: 0,
-        shoot_timer: 0,
+        shoot_timer: 19,
         kind: snake_game::game::BossType::Wormhole,
         state_timer: 0,
     });
     game.portals = None;
     game.state = snake_game::game::GameState::Playing;
 
-    // Simulate enough ticks for Wormhole boss to spawn portals (threshold is 20)
-    for _ in 0..20 {
-        game.update();
-    }
+    game.update();
 
     assert!(game.portals.is_some(), "Wormhole boss should have spawned portals");
+    assert!(
+        game.bosses.first().is_some_and(|boss| boss.shoot_timer == 0),
+        "crossing the 20-tick threshold should reset the Wormhole timer"
+    );
 }

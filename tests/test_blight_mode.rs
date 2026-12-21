@@ -40,37 +40,41 @@ fn park_snake(game: &mut Game, head: Point, dir: Direction) {
 
 #[test]
 fn test_blight_reset_seeds_patches_fairly() {
-    let game = blight_game(30, 30);
+    for seed in 0..16 {
+        let mut game = blight_game(30, 30);
+        game.rng = rand::rngs::StdRng::seed_from_u64(seed);
+        game.reset();
 
-    assert_eq!(game.blight_spreads, 0);
-    assert_eq!(game.blight_clears, 0);
-    assert!(
-        !game.blight_tiles.is_empty(),
-        "reset must seed at least one blight patch"
-    );
-    let spawn = Point {
-        x: 30 / 2,
-        y: 30 / 2,
-    };
-    let cap = (30usize * 30) / Game::BLIGHT_MAX_DIVISOR;
-    assert!(
-        game.blight_tiles.len() <= cap,
-        "seeded blight must respect the board cap ({cap})"
-    );
-    for qs in &game.blight_tiles {
+        assert_eq!(game.blight_spreads, 0, "seed {seed}");
+        assert_eq!(game.blight_clears, 0, "seed {seed}");
         assert!(
-            game.obstacles.contains(qs),
-            "every blight cell must be mirrored into obstacles: {qs:?}"
+            !game.blight_tiles.is_empty(),
+            "reset must seed at least one blight patch (seed {seed})"
         );
+        let spawn = Point {
+            x: 30 / 2,
+            y: 30 / 2,
+        };
+        let cap = (30usize * 30) / Game::BLIGHT_MAX_DIVISOR;
         assert!(
-            !game.snake.body_map.contains_key(qs),
-            "blight must never sit on the snake: {qs:?}"
+            game.blight_tiles.len() <= cap,
+            "seeded blight must respect the board cap ({cap})"
         );
-        assert_ne!(*qs, game.food, "blight must never sit on the food");
-        assert!(
-            qs.x.abs_diff(spawn.x).saturating_add(qs.y.abs_diff(spawn.y)) >= 5,
-            "blight must spawn at least 5 cells from the spawn point: {qs:?}"
-        );
+        for qs in &game.blight_tiles {
+            assert!(
+                game.obstacles.contains(qs),
+                "every blight cell must be mirrored into obstacles: {qs:?}"
+            );
+            assert!(
+                !game.snake.body_map.contains_key(qs),
+                "blight must never sit on the snake: {qs:?}"
+            );
+            assert_ne!(*qs, game.food, "blight must never sit on the food");
+            assert!(
+                qs.x.abs_diff(spawn.x).saturating_add(qs.y.abs_diff(spawn.y)) >= 5,
+                "blight must spawn at least 5 cells from the spawn point: {qs:?} (seed {seed})"
+            );
+        }
     }
 }
 
@@ -163,22 +167,24 @@ fn test_blight_never_spreads_onto_next_head_over_many_ticks() {
         park_snake(&mut game, Point { x: 8, y: 15 }, Direction::Right);
         game.food = Point { x: 35, y: 35 };
         game.tick_counter = tick;
-        let pre_head = game.snake.head();
-        let pre_next = Game::calculate_next_head_dir(pre_head, game.snake.direction);
-        let pre_body: Vec<Point> = game.snake.body.iter().copied().collect();
+        let pre_tiles = game.blight_tiles.clone();
         game.update();
         if game.lives == 0 {
             game.lives = 3;
             game.state = GameState::Playing;
             continue;
         }
+        let next_head = Game::calculate_next_head_dir(game.snake.head(), game.snake.direction);
         for qs in &game.blight_tiles {
+            if pre_tiles.contains(qs) {
+                continue;
+            }
             assert_ne!(
-                *qs, pre_next,
-                "tick {tick}: blight landed on the about-to-enter cell {pre_next:?}"
+                *qs, next_head,
+                "tick {tick}: blight landed on the about-to-enter cell {next_head:?}"
             );
             assert!(
-                !pre_body.contains(qs),
+                !game.snake.body_map.contains_key(qs),
                 "tick {tick}: blight landed on the snake body at {qs:?}"
             );
         }

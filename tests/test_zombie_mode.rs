@@ -1,3 +1,4 @@
+use rand::SeedableRng;
 use snake_game::*;
 
 #[test]
@@ -46,6 +47,7 @@ fn test_zombie_targets_player() {
     let mut game =
         game::Game::new(20, 20, false, 'x', game::Theme::Classic, game::Difficulty::Normal);
     game.mode = game::GameMode::Zombie;
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
 
     // Clear initial bots if any
     game.bots.clear();
