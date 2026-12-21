@@ -2938,7 +2938,7 @@ impl Game {
         } else {
             0.01
         }) && max_x > min_x {
-            let spawn_x = if asteroids {
+            let spawn_x = if asteroids || self.mode == GameMode::BattleRoyale {
                 let allowed = self.meteor_safe_spawn_columns(min_x, max_x, false);
                 if allowed.is_empty() {
                     None
@@ -33801,15 +33801,7 @@ if self.mode == GameMode::Sludge {
                 }
             }
             for meteor in &self.meteors {
-                if meteor.vx == 0 {
-                    if meteor.position == final_p
-                        || (meteor.position.x == final_p.x
-                            && meteor.position.y <= final_p.y
-                            && meteor.position.y.saturating_add(steps) >= final_p.y)
-                    {
-                        return false;
-                    }
-                } else if self.meteor_would_hit(*meteor, final_p, steps) {
+                if self.meteor_would_hit(*meteor, final_p, steps) {
                     return false;
                 }
             }
@@ -34396,6 +34388,14 @@ if self.mode == GameMode::Sludge {
     pub fn calculate_autopilot_move(&mut self) -> Option<Direction> {
         let start = self.snake.head();
         let current_dir = self.snake.direction;
+        if self.mode == GameMode::BattleRoyale
+            && !self.meteors.is_empty()
+            && !self.is_invincible_active()
+            && let Some((dir, path)) = self.meteor_escape_move(start, current_dir, 1)
+        {
+            self.autopilot_path = path;
+            return Some(dir);
+        }
         let mut targets = vec![self.food];
         if let Some((bf_p, _)) = self.bonus_food {
             targets.push(bf_p);
@@ -35135,6 +35135,36 @@ if self.mode == GameMode::Sludge {
         }
         occupied
     }
+    fn meteor_body_hit(&self, body: &[Point], path: &[Point], horizon: u16) -> bool {
+        for meteor in &self.meteors {
+            let mut simulated: std::collections::VecDeque<Point> =
+                body.iter().copied().collect();
+            for step in 1..=horizon {
+                let Some(position) = self.meteor_position_after(*meteor, step) else {
+                    break;
+                };
+                if simulated.contains(&position)
+                    || path.get(usize::from(step - 1)) == Some(&position)
+                {
+                    return true;
+                }
+                if let Some(&next) = path.get(usize::from(step - 1)) {
+                    simulated.push_front(next);
+                    let grows = self.mode == GameMode::Tron
+                        || next == self.food
+                        || self.bonus_food.is_some_and(|(bonus, _)| bonus == next)
+                        || self.crops.iter().any(|crop| {
+                            crop.position == next && crop.growth_stage == 2
+                        });
+                    if !grows {
+                        simulated.pop_back();
+                    }
+                }
+            }
+        }
+        false
+    }
+
     #[must_use]
     pub fn path_is_safe(
         &self,
@@ -35156,9 +35186,28 @@ if self.mode == GameMode::Sludge {
         } else {
             std::collections::HashMap::new()
         };
-        // Drifting meteors can sweep into the body, not just the head: reject the path if
-        // a predicted meteor position coincides with any cell the moving snake still
-        // occupies (the head path cells within one body length, plus the current body).
+        let dir_between = |a: Point, b: Point| -> Direction {
+            if b.x > a.x {
+                Direction::Right
+            } else if b.x < a.x {
+                Direction::Left
+            } else if b.y > a.y {
+                Direction::Down
+            } else {
+                Direction::Up
+            }
+        };
+        let start_dir = match checking_player {
+            1 => self.snake.direction,
+            2 => self.player2.as_ref().map_or(Direction::Up, |p2| p2.direction),
+            id => self
+                .bots
+                .get(usize::from(id.saturating_sub(3)))
+                .map_or(Direction::Up, |b| b.direction),
+        };
+        // Falling meteors can hit the body, not just the head: reject the path if
+        // a predicted meteor position coincides with the actual head path or a cell
+        // occupied by the simulated moving body at that tick.
         if !self.is_invincible_active()
             && let Some(body) = self.moving_body_for(start, checking_player)
         {
@@ -35190,27 +35239,9 @@ if self.mode == GameMode::Sludge {
                     }
                 }
             }
-            for m in &self.meteors {
-                if m.vx == 0 {
-                    continue;
-                }
-                for s in 1..=meteor_horizon {
-                    if let Some(mp) = self.meteor_position_after(*m, s) {
-                        let s32 = u32::from(s);
-                        if let Some(&j) = path_idx.get(&mp)
-                            && j < s32
-                            && s32 <= j + 1 + l
-                        {
-                            return false;
-                        }
-                        if let Some(i) = body.iter().position(|&b| b == mp) {
-                            let i = u32::try_from(i).unwrap_or(u32::MAX);
-                            if s32 <= l.saturating_sub(i) {
-                                return false;
-                            }
-                        }
-                    }
-                }
+            let path_len = u16::try_from(path.len()).unwrap_or(u16::MAX);
+            if self.meteor_body_hit(&body, path, path_len) {
+                return false;
             }
             for b in &self.boulders {
                 for s in 1..=meteor_horizon {
@@ -35251,25 +35282,6 @@ if self.mode == GameMode::Sludge {
                 }
             }
         }
-        let dir_between = |a: Point, b: Point| -> Direction {
-            if b.x > a.x {
-                Direction::Right
-            } else if b.x < a.x {
-                Direction::Left
-            } else if b.y > a.y {
-                Direction::Down
-            } else {
-                Direction::Up
-            }
-        };
-        let start_dir = match checking_player {
-            1 => self.snake.direction,
-            2 => self.player2.as_ref().map_or(Direction::Up, |p2| p2.direction),
-            id => self
-                .bots
-                .get(usize::from(id.saturating_sub(3)))
-                .map_or(Direction::Up, |b| b.direction),
-        };
         let mut seen_traps: std::collections::HashSet<Point> = std::collections::HashSet::new();
         for (idx, &p) in path.iter().enumerate() {
             let steps = u16::try_from(idx + 1).unwrap_or(u16::MAX);
@@ -35634,10 +35646,12 @@ if self.mode == GameMode::Sludge {
     ) -> Option<(Direction, Vec<Point>)> {
         let mut open_set = std::collections::BinaryHeap::new();
         let mut g_score = std::collections::HashMap::new();
+        let mut steps_score = std::collections::HashMap::new();
         let mut first_step = std::collections::HashMap::new();
         let mut came_from = std::collections::HashMap::new();
         let mut tie_breaker_counter = 0u64;
         g_score.insert(start, 0);
+        steps_score.insert(start, 0);
 
         let lane_mask = if self.is_invincible_active() {
             std::collections::HashMap::new()
@@ -36069,6 +36083,7 @@ if self.mode == GameMode::Sludge {
 
                 let cost: u16 = edge_cost;
                 g_score.insert(final_p, cost);
+                steps_score.insert(final_p, 1);
                 first_step.insert(final_p, d);
                 came_from.insert(final_p, start);
                 tie_breaker_counter += 1;
@@ -36110,6 +36125,7 @@ if self.mode == GameMode::Sludge {
                 // searching for a non-trapping route instead of returning it.
             }
             let current_g = *g_score.get(&current).unwrap_or(&u16::MAX);
+            let current_steps = *steps_score.get(&current).unwrap_or(&u16::MAX);
             for &d in &dirs {
                 let next_p = Self::calculate_next_head_dir(current, d);
                 if !self.move_entry_allows(next_p, d)
@@ -36234,23 +36250,25 @@ if self.mode == GameMode::Sludge {
                 }
 
                 let tentative_g = current_g.saturating_add(edge_cost);
+                let tentative_steps = current_steps.saturating_add(1);
                 if let Some(final_p) = self.get_final_p(next_p)
-                    && !lane_hit(next_p, tentative_g)
-                    && !lane_hit(final_p, tentative_g)
+                    && !lane_hit(next_p, tentative_steps)
+                    && !lane_hit(final_p, tentative_steps)
                     // The shrinking safe zone is a hard constraint: even a
                     // target cell may never be entered outside the projected
                     // zone at its arrival step.
-                    && self.within_safe_zone(final_p, tentative_g)
+                    && self.within_safe_zone(final_p, tentative_steps)
                     && (next_p == final_p
-                        || (self.is_safe_final_p(next_p, tentative_g, checking_player)
+                        || (self.is_safe_final_p(next_p, tentative_steps, checking_player)
                             && !self.obstacles.contains(&next_p)))
-                    && (self.is_safe_final_p(final_p, tentative_g, checking_player)
+                    && (self.is_safe_final_p(final_p, tentative_steps, checking_player)
                         && !self.obstacles.contains(&final_p)
-                        || (targets.contains(&final_p) && tentative_g > 1))
+                        || (targets.contains(&final_p) && tentative_steps > 1))
                     && tentative_g < *g_score.get(&final_p).unwrap_or(&u16::MAX)
                 {
                     came_from.insert(final_p, current);
                     g_score.insert(final_p, tentative_g);
+                    steps_score.insert(final_p, tentative_steps);
                     first_step.insert(
                         final_p,
                         *first_step
@@ -36671,6 +36689,88 @@ if self.mode == GameMode::Sludge {
         let horizon = u16::try_from(path.len()).unwrap_or(u16::MAX);
         u32::try_from(self.flood_fill_reachable(head, &blocked, horizon).len()).unwrap_or(u32::MAX)
     }
+    fn meteor_escape_move(
+        &self,
+        start: Point,
+        current_dir: Direction,
+        checking_player: u8,
+    ) -> Option<(Direction, Vec<Point>)> {
+        let body_len = self.moving_body_for(start, checking_player)?.len();
+        let horizon = body_len.saturating_add(4).clamp(6, 12);
+        let distance = u16::try_from(horizon).unwrap_or(12);
+        let margin = self.zone_margin_at(distance);
+        let min_x = margin.saturating_add(1);
+        let min_y = margin.saturating_add(1);
+        let max_x = self.width.saturating_sub(2).saturating_sub(margin);
+        let max_y = self.height.saturating_sub(2).saturating_sub(margin);
+        if min_x > max_x || min_y > max_y {
+            return None;
+        }
+        let diagonal = i32::from(distance / 2);
+        let straight = i32::from(distance);
+        let offsets = [
+            (straight, 0),
+            (-straight, 0),
+            (0, straight),
+            (0, -straight),
+            (diagonal, diagonal),
+            (diagonal, -diagonal),
+            (-diagonal, diagonal),
+            (-diagonal, -diagonal),
+        ];
+        let mut targets = Vec::new();
+        for (dx, dy) in offsets {
+            let x = (i32::from(start.x) + dx).clamp(i32::from(min_x), i32::from(max_x));
+            let y = (i32::from(start.y) + dy).clamp(i32::from(min_y), i32::from(max_y));
+            let target = Point {
+                x: u16::try_from(x).ok()?,
+                y: u16::try_from(y).ok()?,
+            };
+            if target != start && !targets.contains(&target) {
+                targets.push(target);
+            }
+        }
+        let min_path_len = 6;
+        let mut best: Option<(u32, usize, Direction, Vec<Point>)> = None;
+        for target in targets {
+            let Some((dir, path)) =
+                self.astar_search(start, Some(current_dir), &[target], checking_player)
+            else {
+                continue;
+            };
+            if path.len() < min_path_len
+                || !self.path_is_safe(start, &path, &[target], checking_player)
+            {
+                continue;
+            }
+            let space = self.reachable_space_after_path(start, &path, checking_player);
+            let score = space.saturating_sub(u32::try_from(path.len()).unwrap_or(u32::MAX));
+            let is_better = match &best {
+                None => true,
+                Some((best_score, best_len, _, _)) => {
+                    score > *best_score
+                        || (score == *best_score && path.len() > *best_len)
+                },
+            };
+            if is_better {
+                best = Some((score, path.len(), dir, path));
+            }
+        }
+        best.map(|(_, _, dir, path)| (dir, path))
+    }
+
+    fn fallback_meteor_path_is_safe(
+        &self,
+        start: Point,
+        final_p: Point,
+        checking_player: u8,
+    ) -> bool {
+        if self.meteors.is_empty() || self.is_invincible_active() {
+            return true;
+        }
+        self.path_is_safe(start, &[final_p], &[], checking_player)
+    }
+
     fn flood_fill_fallback(
         &self,
         start: Point,
@@ -36710,6 +36810,7 @@ if self.mode == GameMode::Sludge {
                         && !self.obstacles.contains(&next_p)))
                 && self.is_safe_final_p(final_p, 1, checking_player)
                 && !self.obstacles.contains(&final_p)
+                && self.fallback_meteor_path_is_safe(start, final_p, checking_player)
             {
                 let mut visited = std::collections::HashSet::new();
                 let mut queue: std::collections::VecDeque<(Point, u16)> =
@@ -36792,6 +36893,9 @@ if self.mode == GameMode::Sludge {
                     continue;
                 };
                 if !in_bounds(final_p) || self.obstacles.contains(&final_p) {
+                    continue;
+                }
+                if !self.fallback_meteor_path_is_safe(start, final_p, checking_player) {
                     continue;
                 }
                 let mut visited = std::collections::HashSet::new();

@@ -1,4 +1,4 @@
-use snake_game::game::{Difficulty, Game, GameMode, Laser, Theme, Weather};
+use snake_game::game::{Difficulty, Game, GameMode, Laser, Meteor, Theme, Weather};
 use snake_game::snake::{Direction, Point, Snake};
 
 fn base_game() -> Game {
@@ -215,5 +215,91 @@ fn test_mmo_bot_avoids_unsafe_food_path() {
         game.bots_autopilot_paths[0].last(),
         Some(&p(2, 5)),
         "arena bot should chase its tail when the food path is unsafe"
+    );
+}
+
+#[test]
+fn test_path_is_safe_rejects_vertical_meteor_hitting_the_body() {
+    let mut game = base_game();
+    game.snake = Snake::new(p(10, 10));
+    game.snake.direction = Direction::Right;
+    set_body(
+        &mut game.snake,
+        &[p(10, 10), p(11, 10), p(12, 10), p(13, 10)],
+    );
+    game.meteors.push(Meteor {
+        position: p(12, 9),
+        timer: 1,
+        vx: 0,
+    });
+
+    let path = vec![p(10, 9)];
+    assert!(
+        !game.path_is_safe(game.snake.head(), &path, &[], 1),
+        "moving the head away must not hide a vertical meteor about to hit a body segment"
+    );
+}
+
+#[test]
+fn test_autopilot_meteor_escape_has_verified_multi_tick_route() {
+    let mut game = base_game();
+    game.mode = GameMode::BattleRoyale;
+    game.safe_zone_margin = 0;
+    game.snake = Snake::new(p(18, 13));
+    game.snake.direction = Direction::Up;
+    set_body(
+        &mut game.snake,
+        &[p(18, 13), p(18, 14), p(18, 15), p(18, 16)],
+    );
+    game.food = p(2, 2);
+    game.meteors.push(Meteor {
+        position: p(18, 8),
+        timer: 1,
+        vx: 0,
+    });
+
+    let direction = game
+        .calculate_autopilot_move()
+        .expect("a survival direction should be available");
+    let path = game.autopilot_path.clone();
+    assert!(
+        path.len() >= 6,
+        "direction {direction:?} should have a multi-tick escape route, got {path:?}"
+    );
+    assert!(
+        game.path_is_safe(game.snake.head(), &path, &[], 1),
+        "the escape route should remain verified against the meteor and body"
+    );
+}
+
+#[test]
+fn test_verified_search_separates_weighted_cost_from_arrival_ticks() {
+    let mut game = base_game();
+    game.mode = GameMode::BattleRoyale;
+    game.safe_zone_margin = 0;
+    game.snake = Snake::new(p(18, 13));
+    game.snake.direction = Direction::Up;
+    set_body(
+        &mut game.snake,
+        &[p(18, 13), p(18, 14), p(18, 15), p(18, 16)],
+    );
+    game.meteors.push(Meteor {
+        position: p(18, 8),
+        timer: 1,
+        vx: 0,
+    });
+    let target = p(10, 13);
+
+    let (direction, path) = game
+        .astar_search_verified(game.snake.head(), Some(Direction::Up), &[target], 1)
+        .expect("meteor avoidance penalties must not consume the arrival-tick budget");
+    assert_eq!(direction, Direction::Left);
+    assert_eq!(path.len(), 8);
+    assert_eq!(path.last(), Some(&target));
+    assert!(
+        path.iter().enumerate().all(|(index, cell)| {
+            game.within_safe_zone(*cell, u16::try_from(index + 1).unwrap())
+        }),
+        "zone projection must use path length rather than weighted edge cost"
     );
 }

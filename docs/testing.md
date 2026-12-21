@@ -49,3 +49,22 @@ by theme:
 - **Classes:** `test_ninja_class.rs`, `test_ranger_class.rs`.
 
 Every mode in `GameMode` and every major system has at least one dedicated test file.
+
+## Autopilot meteor regressions and benchmarks
+
+`tests/test_bot_path_verification.rs` covers vertical meteors hitting a moving body,
+verified multi-tick Battle Royale escape routes, and the requirement that weighted A*
+costs never substitute for actual arrival ticks. `tests/test_bot_zone_aware.rs` also
+runs the fixed-seed 150-tick Battle Royale survival regression while asserting that
+the head never leaves the safe zone. Its harness suppresses unrelated ambient hazards
+with inert out-of-zone sentinels, and a separate fixed-body test proves that ambient
+meteors never spawn on a body or next-head column.
+
+```bash
+cargo test --test test_bot_path_verification
+cargo test --test test_bot_zone_aware
+cargo bench --bench simulation_logic -- simulation/autopilot_meteor_safety
+```
+
+The Criterion group measures full vertical-meteor body replay and prioritized
+Battle Royale escape selection separately from game setup.

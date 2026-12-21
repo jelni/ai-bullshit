@@ -160,7 +160,7 @@ fn test_meteor_shower_meteor_column_is_lethal() {
                 x: 5,
                 y: 5
             },
-            2,
+            4,
             1
         ),
         "is_safe_final_p must reject a cell the falling meteor will reach"
@@ -171,7 +171,7 @@ fn test_meteor_shower_meteor_column_is_lethal() {
                 x: 5,
                 y: 5
             },
-            1,
+            3,
             1
         ),
         "the cell is still safe before the meteor reaches it"
@@ -182,7 +182,7 @@ fn test_meteor_shower_meteor_column_is_lethal() {
                 x: 6,
                 y: 5
             },
-            2,
+            4,
             1
         ),
         "a different column must remain safe"

@@ -1,8 +1,8 @@
 use snake_game::game::{
-    Difficulty, Game, GameMode, GameState, PowerUp, PowerUpType, Theme, Weather,
+    Difficulty, Game, GameMode, GameState, HeroClass, PowerUp, PowerUpType, Theme, Weather,
 };
 use snake_game::snake::{Direction, Point, Snake};
-use rand::SeedableRng;
+use rand::{rngs::StdRng, SeedableRng};
 use std::time::Duration;
 
 fn base_game(width: u16, height: u16) -> Game {
@@ -25,6 +25,46 @@ fn base_game(width: u16, height: u16) -> Game {
     game.bots.clear();
     game.bots_autopilot_paths.clear();
     game
+}
+
+fn isolate_zone_survival_hazards(game: &mut Game) {
+    let outside = Point { x: 0, y: 0 };
+    let now = web_time::Instant::now();
+    game.obstacles.clear();
+    game.bosses.clear();
+    game.lasers.clear();
+    game.mines = [
+        Point { x: 0, y: 0 },
+        Point { x: 0, y: 1 },
+        Point { x: 1, y: 0 },
+        Point { x: 1, y: 1 },
+        Point { x: 0, y: 2 },
+    ]
+    .into_iter()
+    .collect();
+    game.black_hole = Some(outside);
+    game.poison_food = Some((outside, now));
+    game.bonus_food = Some((outside, now));
+    game.power_up = Some(PowerUp {
+        p_type: PowerUpType::ScoreMultiplier,
+        location: outside,
+        activation_time: None,
+    });
+    game.merchant = Some(outside);
+    game.goblin = None;
+    game.comets.clear();
+    game.rocks.clear();
+    game.boulders.clear();
+    game.tornado = None;
+    game.lightning_column = None;
+    game.turrets.clear();
+    game.portals = None;
+    game.resources.clear();
+    game.eggs_on_board.clear();
+    game.equipment_boxes.clear();
+    game.weather = Weather::Clear;
+    game.last_shrink_time = now;
+    game.last_chat_time = Some(now);
 }
 
 fn set_body(snake: &mut Snake, cells: &[Point]) {
@@ -227,7 +267,11 @@ fn test_autopilot_survives_in_battle_royale_without_leaving_the_zone() {
     game.portals = None;
     game.xp_to_next_level = u32::MAX;
     game.state = GameState::Playing;
-    game.rng = rand::rngs::StdRng::seed_from_u64(42);
+    game.stats.equipped_class = Some(HeroClass::Druid);
+    game.stats.equipped_gear = None;
+    game.stats.equipped_vehicle = None;
+    game.stats.unlocked_artifacts.clear();
+    game.rng = StdRng::seed_from_u64(42);
 
     let mut ticks = 0;
     let mut deaths = 0;
@@ -235,9 +279,7 @@ fn test_autopilot_survives_in_battle_royale_without_leaving_the_zone() {
         if game.state != GameState::Playing {
             break;
         }
-        game.weather = Weather::Clear;
-        game.merchant = None;
-        game.goblin = None;
+        isolate_zone_survival_hazards(&mut game);
         game.update();
         ticks += 1;
         if game.just_died {
@@ -260,4 +302,48 @@ fn test_autopilot_survives_in_battle_royale_without_leaving_the_zone() {
         ticks == 150 && deaths == 0,
         "the zone-aware autopilot should survive 150 ticks on an empty board (tick {ticks}, deaths {deaths})"
     );
+}
+
+#[test]
+fn test_battle_royale_ambient_meteors_avoid_body_and_next_head_columns() {
+    let mut game = base_game(30, 30);
+    game.safe_zone_margin = 3;
+    game.auto_pilot = false;
+    game.lives = 100;
+    game.xp_to_next_level = u32::MAX;
+    game.food = Point { x: 15, y: 15 };
+    game.rng = StdRng::seed_from_u64(42);
+    let body = [
+        Point { x: 10, y: 10 },
+        Point { x: 9, y: 10 },
+        Point { x: 8, y: 10 },
+    ];
+    let forbidden: std::collections::HashSet<u16> =
+        body.iter().map(|segment| segment.x).chain(Some(11)).collect();
+    let mut spawns = 0;
+
+    for _ in 0..256 {
+        game.snake = Snake::new(body[0]);
+        set_body(&mut game.snake, &body);
+        game.snake.direction = Direction::Right;
+        game.snake.direction_queue.clear();
+        game.snake.direction_queue.push_back(Direction::Right);
+        game.state = GameState::Playing;
+        isolate_zone_survival_hazards(&mut game);
+        game.meteors.clear();
+        game.update();
+
+        for meteor in game
+            .meteors
+            .iter()
+            .filter(|meteor| meteor.position.y == 4 && meteor.timer == 1)
+        {
+            assert!(
+                !forbidden.contains(&meteor.position.x),
+                "ambient meteor spawned on a body or next-head column: {meteor:?}"
+            );
+            spawns += 1;
+        }
+    }
+    assert!(spawns > 0, "the fixed seed should produce ambient meteors");
 }

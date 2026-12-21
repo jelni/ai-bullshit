@@ -2,7 +2,7 @@ use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use snake_game::game::{
     BountyType, Boulder, Comet, Difficulty, Game, GameMode, GameState, Meteor, QuestType, Theme,
 };
-use snake_game::snake::{Direction, Point};
+use snake_game::snake::{Direction, Point, Snake};
 
 fn make_game(width: u16, height: u16) -> Game {
     let mut game = Game::new(width, height, false, 'x', Theme::Classic, Difficulty::Normal);
@@ -172,11 +172,65 @@ fn bench_hazard_queries(c: &mut Criterion) {
     group.finish();
 }
 
+fn meteor_safety_game() -> Game {
+    let mut game = make_game(30, 30);
+    game.mode = GameMode::BattleRoyale;
+    game.safe_zone_margin = 3;
+    game.obstacles.clear();
+    game.bosses.clear();
+    game.lasers.clear();
+    game.mines.clear();
+    game.player2 = None;
+    game.bots.clear();
+    game.snake = Snake::new(Point { x: 18, y: 13 });
+    game.snake.direction = Direction::Up;
+    game.snake.body = [
+        Point { x: 18, y: 13 },
+        Point { x: 18, y: 14 },
+        Point { x: 18, y: 15 },
+        Point { x: 18, y: 16 },
+    ]
+    .into_iter()
+    .collect();
+    game.snake.rebuild_map();
+    game.food = Point { x: 10, y: 10 };
+    game.meteors.push(Meteor {
+        position: Point { x: 18, y: 8 },
+        timer: 1,
+        vx: 0,
+    });
+    game
+}
+
+fn bench_autopilot_meteor_safety(c: &mut Criterion) {
+    let mut group = c.benchmark_group("simulation/autopilot_meteor_safety");
+    let game = meteor_safety_game();
+    let start = game.snake.head();
+    let path: Vec<Point> = (0..6)
+        .map(|offset| Point {
+            x: 17 - offset,
+            y: 13,
+        })
+        .collect();
+    group.bench_function("vertical_meteor_body_replay", |b| {
+        b.iter(|| game.path_is_safe(start, &path, &[], 1));
+    });
+    group.bench_function("battle_royale_escape_selection", |b| {
+        b.iter_batched(
+            meteor_safety_game,
+            |mut game| game.calculate_autopilot_move(),
+            BatchSize::SmallInput,
+        );
+    });
+    group.finish();
+}
+
 criterion_group!(
     benches,
     bench_meta_systems,
     bench_history,
     bench_hazard_projections,
-    bench_hazard_queries
+    bench_hazard_queries,
+    bench_autopilot_meteor_safety
 );
 criterion_main!(benches);
