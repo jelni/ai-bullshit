@@ -22,6 +22,7 @@ cargo run                 # play in the terminal (default features)
 cargo run -- --bot        # watch the autopilot
 cargo build --features wasm --target wasm32-unknown-unknown   # web build
 cargo test
+cargo bench --bench solar_flare
 ./clippy.sh
 ```
 
@@ -47,7 +48,7 @@ cargo test
 src/lib.rs, main.rs, snake.rs, color.rs, ui.rs   # crate root & CLI
 src/game/                                        # engine (see docs/modules/)
 src/web/                                         # WASM UI
-tests/                                           # 161 integration test files
+tests/                                           # 180 integration test files
 docs/                                            # this documentation
 index.html                                       # web host page
 ```

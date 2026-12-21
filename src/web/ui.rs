@@ -200,6 +200,55 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    if game.mode == crate::game::GameMode::SolarFlare {
+        ctx.set_fill_style_str("#8B8B00");
+        for p in game.solar_warning_cells() {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#FF4500");
+        for p in &game.solar_flare.blast {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        if let Some(core) = game.solar_flare.core {
+            ctx.set_fill_style_str(if game.solar_flare.cooldown > 0 {
+                "#00FFFF"
+            } else {
+                "#FFD700"
+            });
+            if core.x < game.width
+                && core.y < game.height
+                && is_visible(f64::from(core.x), f64::from(core.y))
+            {
+                ctx.fill_rect(
+                    f64::from(core.x) * cell_size,
+                    f64::from(core.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw one-way signs (One-Way Alley mode)
     if game.mode == crate::game::GameMode::OneWay {
         ctx.set_fill_style_str("#FFFFFF");

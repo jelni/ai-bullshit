@@ -1,7 +1,7 @@
 # Testing
 
 The project has two test layers: unit tests inside the crate and a large integration
-suite in `tests/` (161 files).
+suite in `tests/` (180 files).
 
 ## Running
 
@@ -29,7 +29,8 @@ by theme:
 
 - **Game modes:** `test_<mode>_mode.rs` for the hazard modes (acid rain, asteroids,
   avalanche, blizzard, … zombie, plus `test_game_mode.rs`, `test_sandbox_mode.rs`,
-  `test_mirror_mode.rs`, `test_chaos_mode.rs`, `test_flood_mode.rs`, …).
+  `test_mirror_mode.rs`, `test_chaos_mode.rs`, `test_flood_mode.rs`,
+  `test_solar_flare_mode.rs`, …).
 - **Bosses:** `test_boss_*.rs` (behemoth, kraken, leviathan, mecha, phantom, timeweaver,
   engineer, trapper, glitch, variants, rage phase, wrap mode, …) and
   `test_multiple_bosses.rs`.

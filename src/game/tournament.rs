@@ -144,7 +144,7 @@ impl Tournament {
 
     #[must_use]
     pub const fn total_matches(&self) -> usize {
-        TOURNAMENT_SIZE - 1
+        self.entrants.len().saturating_sub(1)
     }
 
     #[must_use]

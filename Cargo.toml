@@ -68,3 +68,7 @@ harness = false
 [[bench]]
 name = "simulation_logic"
 harness = false
+
+[[bench]]
+name = "solar_flare"
+harness = false

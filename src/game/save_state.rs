@@ -2,7 +2,7 @@
 use super::{
     Boss, Boulder, Comet, Companion, Deserialize, Difficulty, Direction, GameMode, Goblin, HashSet,
     InGameUpgrade, LandslideRock, Laser, Meteor, Pendulum, Point, DipolePol, PowerUp, SawBlade,
-    Serialize, Snake, Theme, Tournament, Weather, default_campaign_level, default_gale_dir, default_lives,
+    Serialize, Snake, SolarFlareState, Theme, Tournament, Weather, default_campaign_level, default_gale_dir, default_lives,
     default_skin, default_wrap_mode,
 };
 #[derive(Serialize, Deserialize)]
@@ -260,6 +260,8 @@ pub struct SaveState {
     pub hornet_smokes: u32,
     #[serde(default)]
     pub hornet_calms: u32,
+    #[serde(default)]
+    pub solar_flare: SolarFlareState,
     #[serde(default)]
     pub searchlight: Option<Point>,
     #[serde(default = "default_gale_dir")]

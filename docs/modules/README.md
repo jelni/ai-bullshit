@@ -8,7 +8,7 @@ Module-by-module documentation of every file under `src/`. For gameplay rules se
 - [Game core](game-core.md) — `src/game/mod.rs`, `game_struct.rs`, `game_state.rs`,
   `game_mode.rs`, `difficulty.rs`, `save_state.rs`, `history_state.rs`,
   `game_struct_patch.rs`, `campaign_maps.rs`, `map_as_pairs.rs`, `misc.rs`,
-  `class.rs`, `default_*.rs`
+  `solar_flare.rs`, `class.rs`, `default_*.rs`
 - [Game entities](game-entities.md) — boss, goblin, companion, laser, turret, meteor,
   boulder, landslide, comet, power-up, particle, floating text, planet, dungeon
 - [AI & pathfinding](ai-pathfinding.md) — `a_star_state.rs`, `flow_field.rs`

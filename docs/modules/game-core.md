@@ -87,6 +87,14 @@ and covered by `tests/test_save_integrity.rs`.
 `pub struct HistoryState` — mirrors `SaveState` fields but is pushed onto
 `Game::history` (a `VecDeque`) every N ticks so `rewind_time` can restore past states.
 
+## `src/game/solar_flare.rs`
+
+Implements `SolarFlareState` and the Solar Flare mode's `Game` methods: fair core
+placement, cross geometry, charge and blast timing, relocation, food cooldown,
+periodic calm, and allocation-free danger queries. The state is embedded in
+`Game`, `SaveState`, and `HistoryState` so persistence remains atomic. Engine and
+autopilot integration points remain in `game_struct.rs`.
+
 ## `src/game/game_struct_patch.rs`
 
 Currently an empty placeholder module (kept for out-of-line `Game` impl extensions).

@@ -19,7 +19,7 @@ use super::{
     Duration, File, FloatingText, GameMode, GameState, Goblin, HashSet, HistoryState,
     InGameUpgrade, Instant, LandslideRock, Laser, MatchOutcome, Meteor, Particle, Planet, Point,
     PowerUp,
-    PowerUpType, Read, Resource, Rng, SaveState, SawBlade, SeedableRng, Snake, Statistics, Theme, Tournament,
+    PowerUpType, Read, Resource, Rng, SaveState, SawBlade, SeedableRng, Snake, SolarFlareState, Statistics, Theme, Tournament,
     Turret, Weather, Write, beep, default_unlocked_themes, fs, io,
 };
 use serde::{Deserialize, Serialize};
@@ -495,6 +495,7 @@ pub struct Game {
     pub hornet_drifts: u32,
     pub hornet_smokes: u32,
     pub hornet_calms: u32,
+    pub solar_flare: SolarFlareState,
 
     pub turret_volleys: u32,
     pub turret_jammed: u32,
@@ -1279,6 +1280,7 @@ impl Game {
             hornet_drifts: 0,
             hornet_smokes: 0,
             hornet_calms: 0,
+            solar_flare: SolarFlareState::default(),
             sinkholes: HashSet::new(),
             sinkhole_warnings: HashSet::new(),
             sinkhole_collapses: 0,
@@ -1384,11 +1386,11 @@ impl Game {
         } else {
             (0.0, 1.0)
         };
-        let k = 32.0;
+        let k = 32.0_f64;
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let new_p_elo = (p_elo + k * (score_p - expected_p)).max(0.0).round() as u32;
+        let new_p_elo = k.mul_add(score_p - expected_p, p_elo).max(0.0).round() as u32;
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let new_bot_elo = (b_elo + k * (score_b - expected_b)).max(0.0).round() as u32;
+        let new_bot_elo = k.mul_add(score_b - expected_b, b_elo).max(0.0).round() as u32;
         self.stats.player_elo = new_p_elo;
         self.stats.bot_elo = new_bot_elo;
     }
@@ -1575,6 +1577,7 @@ impl Game {
             hornet_drifts: self.hornet_drifts,
             hornet_smokes: self.hornet_smokes,
             hornet_calms: self.hornet_calms,
+            solar_flare: self.solar_flare.clone(),
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -1902,6 +1905,12 @@ impl Game {
                 if !state.obstacles.iter().all(valid_point) {
                     return false;
                 }
+                if state.solar_flare.core.is_some_and(|p| !valid_point(&p)) {
+                    return false;
+                }
+                if !state.solar_flare.blast.iter().all(valid_point) {
+                    return false;
+                }
                 if let Some((bp, _)) = &state.bonus_food
                     && !valid_point(bp)
                 {
@@ -2059,6 +2068,7 @@ impl Game {
                 self.hornet_drifts = state.hornet_drifts;
                 self.hornet_smokes = state.hornet_smokes;
                 self.hornet_calms = state.hornet_calms;
+                self.solar_flare = state.solar_flare;
                 self.booby_tiles = state.booby_tiles;
                 self.booby_armed = state.booby_armed;
                 self.booby_shuffles = state.booby_shuffles;
@@ -10602,7 +10612,8 @@ impl Game {
     // snake (body, or any cell adjacent to a head, which covers every cell a
     // snake could turn into this tick), never on the cell any snake is about
     // to enter, and never on an entity, item, mine, or hazard tile.
-    fn gate_can_close(&self, p: &Point, next_heads: &[Point]) -> bool {
+    fn gate_can_close(&self, p: Point, next_heads: &[Point]) -> bool {
+        let p = &p;
         if self.snake.body_map.contains_key(p)
             || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
             || self.bots.iter().any(|b| b.body_map.contains_key(p))
@@ -10654,7 +10665,7 @@ impl Game {
         } else {
             let next_heads = self.singularity_next_heads();
             for p in &gates {
-                if self.gate_can_close(p, &next_heads) {
+                if self.gate_can_close(*p, &next_heads) {
                     self.obstacles.insert(*p);
                 } else {
                     self.drawbridge_saves += 1;
@@ -12201,6 +12212,7 @@ impl Game {
             && self.tether_allows(to)
             && self.roundabout_allows(from, to)
             && !self.hornet_blocks(to)
+            && !self.solar_lethal(to)
     }
     fn manage_tether(&mut self) {
         if self.mode != GameMode::Tether {
@@ -18684,7 +18696,7 @@ impl Game {
             self.mines.remove(&mine);
         }
     }
-    fn singularity_next_heads(&self) -> Vec<Point> {
+    pub(crate) fn singularity_next_heads(&self) -> Vec<Point> {
         let mut next_heads = Vec::new();
         let mut snakes: Vec<&Snake> = vec![&self.snake];
         if let Some(p2) = &self.player2 {
@@ -18696,7 +18708,7 @@ impl Game {
         }
         next_heads
     }
-    fn singularity_cell_free(&self, p: Point) -> bool {
+    pub(crate) fn singularity_cell_free(&self, p: Point) -> bool {
         // A cell is fair for the singularity to drift onto or to pull something
         // onto only if it is in bounds within the safe-zone margin and free of
         // snakes (bodies and the cells they are about to enter), the hole
@@ -20205,16 +20217,14 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
             | GameMode::Sawmill
-| GameMode::Sawmill
             | GameMode::Permafrost | GameMode::Clockwork
             | GameMode::Beacon
-            | GameMode::Permafrost
             | GameMode::Vault
-            | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
-            | GameMode::PressurePlates
+            | GameMode::PressurePlates | GameMode::Lockdown | GameMode::Roundabout
             | GameMode::Cascade
             | GameMode::Windmill
-            | GameMode::HornetNest => {                self.snake = Snake::new(Point {
+            | GameMode::HornetNest
+            | GameMode::SolarFlare => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -20393,6 +20403,7 @@ impl Game {
             || self.mode == GameMode::Cascade
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::HornetNest
+            || self.mode == GameMode::SolarFlare
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -20537,6 +20548,7 @@ impl Game {
         || self.mode == GameMode::Cascade
         || self.mode == GameMode::Roundabout
         || self.mode == GameMode::HornetNest
+            || self.mode == GameMode::SolarFlare
         {
             &self.snake
         } else {
@@ -21668,6 +21680,9 @@ impl Game {
             self.spawn_hornet_hive_fair();
             self.spawn_initial_hornets();
         }
+        if self.mode == GameMode::SolarFlare {
+            self.spawn_solar_core();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -21898,10 +21913,6 @@ impl Game {
         }
         if self.mode == GameMode::Tsunami {
             self.weather = Weather::Rain;
-        }
-        if self.mode == GameMode::GravityWell {
-        }
-        if self.mode == GameMode::Conveyor {
         }
         if self.mode == GameMode::IceRink {
             self.weather = Weather::Clear;
@@ -22532,16 +22543,14 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
             | GameMode::Sawmill
-| GameMode::Sawmill
             | GameMode::Permafrost | GameMode::Clockwork
             | GameMode::Beacon
-            | GameMode::Permafrost
             | GameMode::Vault
-            | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
-            | GameMode::PressurePlates
+            | GameMode::PressurePlates | GameMode::Lockdown | GameMode::Roundabout
             | GameMode::Cascade
             | GameMode::Windmill
-            | GameMode::HornetNest => {                self.snake = Snake::new(Point {
+            | GameMode::HornetNest
+            | GameMode::SolarFlare => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -22944,7 +22953,7 @@ impl Game {
                             }
                         }
 
-                        let mut targets = expected_targets.clone();
+                        let mut targets = expected_targets;
 
                         if self.mode != GameMode::Zombie || self.is_invisible() {
                             if let Some((bf_p, _)) = self.bonus_food {
@@ -23287,6 +23296,7 @@ impl Game {
             self.hornet_drifts = state.hornet_drifts;
             self.hornet_smokes = state.hornet_smokes;
             self.hornet_calms = state.hornet_calms;
+            self.solar_flare = state.solar_flare;
             self.booby_tiles = state.booby_tiles;
             self.booby_armed = state.booby_armed;
             self.booby_shuffles = state.booby_shuffles;
@@ -23744,6 +23754,7 @@ impl Game {
             hornet_drifts: self.hornet_drifts,
             hornet_smokes: self.hornet_smokes,
             hornet_calms: self.hornet_calms,
+            solar_flare: self.solar_flare.clone(),
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -24986,7 +24997,7 @@ impl Game {
                 if !self.move_entry_allows(next_p, d)
                     || self.pendulum_blocks(next_p)
                     || !self.lockgate_allows(next_p)
-                    || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
+                    || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p) || self.solar_blocks(next_p)
                 {
                     continue;
                 }
@@ -26945,6 +26956,7 @@ impl Game {
             && self.mode != GameMode::Cascade
             && self.mode != GameMode::Roundabout
             && self.mode != GameMode::HornetNest
+            && self.mode != GameMode::SolarFlare
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -27943,6 +27955,7 @@ impl Game {
         self.manage_flux();
         self.manage_oneway();
         self.manage_hornet_nest();
+        self.manage_solar_flare();
         self.manage_booby();
         self.manage_windmill();
         self.manage_roundabout();
@@ -28880,6 +28893,8 @@ impl Game {
             final_head2_opt.is_some_and(|fh2| self.tornado.is_some_and(|t| fh2 == t));
         let hit_hornet1 = self.hornet_blocks(final_head1);
         let hit_hornet2 = final_head2_opt.is_some_and(|fh2| self.hornet_blocks(fh2));
+        let hit_solar1 = self.solar_lethal(final_head1);
+        let hit_solar2 = final_head2_opt.is_some_and(|fh2| self.solar_lethal(fh2));
         let mut hit_meteor1 = false;
         let mut hit_meteor2 = false;
         for meteor in &self.meteors {
@@ -29093,6 +29108,28 @@ impl Game {
                     30,
                     crate::color::Color::Yellow,
                     'h',
+                );
+            }
+        }
+        if hit_solar1 && !is_invincible {
+            p1_dead = true;
+            self.spawn_particles(
+                f32::from(final_head1.x),
+                f32::from(final_head1.y),
+                30,
+                crate::color::Color::Red,
+                '*',
+            );
+        }
+        if hit_solar2 && !is_invincible {
+            p2_dead = true;
+            if let Some(fh2) = final_head2_opt {
+                self.spawn_particles(
+                    f32::from(fh2.x),
+                    f32::from(fh2.y),
+                    30,
+                    crate::color::Color::Red,
+                    '*',
                 );
             }
         }
@@ -29314,6 +29351,10 @@ impl Game {
                 bots_to_remove.insert(*i);
                 continue;
             }
+            if self.solar_lethal(*final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
             if self.mode == GameMode::Thornfield && self.thorn_lashes(*final_head) {
                 bots_to_remove.insert(*i);
                 continue;
@@ -29374,8 +29415,8 @@ impl Game {
                 bots_to_remove.insert(*i);
                 continue;
             }
-            for j in 0..self.bots.len() {
-                if *i != j && self.bots[j].body_map.contains_key(final_head) {
+            for (j, bot) in self.bots.iter().enumerate() {
+                if *i != j && bot.body_map.contains_key(final_head) {
                     bots_to_remove.insert(*i);
                     break;
                 }
@@ -29586,6 +29627,7 @@ impl Game {
             || self.mode == GameMode::Cascade
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::HornetNest
+            || self.mode == GameMode::SolarFlare
             {
                 self.handle_death("You Died!");
             } else {
@@ -29947,7 +29989,7 @@ impl Game {
                         winners.push("Player 2".to_string());
                     }
                     let mut sorted_bots: Vec<_> = bot_scores.into_iter().collect();
-                    sorted_bots.sort_by(|a, b| a.0.cmp(&b.0));
+                    sorted_bots.sort_by_key(|a| a.0);
                     for (bot_id, score) in sorted_bots {
                         if score == max_score && score > 0 {
                             // bot_id starts at 3 for index 0, so bot_id - 2 is the 1-based Bot number
@@ -31266,6 +31308,9 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::SolarFlare {
+            self.cool_solar_flare(final_head);
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -32092,6 +32137,7 @@ if self.mode == GameMode::Sludge {
             tether_mode && Self::point_manhattan(tether_anchor, *p) > tether_length
         };
         let pendulum_blades = self.pendulum_blade_cells();
+        let solar_threats = self.solar_threatened_cells();
         let avoid = |p: &Point| {
             self.obstacles.contains(p)
                 || *p == final_head
@@ -32119,6 +32165,7 @@ if self.mode == GameMode::Sludge {
                 || self.lockdown_sealed.contains_key(p)
                 || self.hornets.contains(p)
                 || self.hornet_hive == Some(*p)
+                || solar_threats.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -33740,7 +33787,7 @@ if self.mode == GameMode::Sludge {
             }
             // In Beacon mode the beacon, the lit beam, and the telegraphed next
             // beam are hard hazards for the autopilot.
-            if self.beacon_blocked(final_p) {
+            if self.beacon_blocked(final_p) || self.solar_blocks(final_p) {
                 return false;
             }
 
@@ -35288,7 +35335,7 @@ if self.mode == GameMode::Sludge {
             if idx >= 1
             && (!self.move_entry_allows(p, dir_between(path[idx - 1], p))
                 || !self.lockgate_allows(p)
-                || self.searchlight_blocked(p) || self.beacon_blocked(p)
+                || self.searchlight_blocked(p) || self.beacon_blocked(p) || self.solar_blocks(p)
                 || self.pendulum_blocks(p))
         {
                 return false;
@@ -35959,7 +36006,7 @@ if self.mode == GameMode::Sludge {
             if !self.move_entry_allows(next_p, d)
                 || self.pendulum_blocks(next_p)
                 || !self.lockgate_allows(next_p)
-                || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
+                || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p) || self.solar_blocks(next_p)
             {
                 continue;
             }
@@ -36115,7 +36162,7 @@ if self.mode == GameMode::Sludge {
                 if !self.move_entry_allows(next_p, d)
                     || self.pendulum_blocks(next_p)
                     || !self.lockgate_allows(next_p)
-                    || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
+                    || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p) || self.solar_blocks(next_p)
                 {
                     continue;
                 }
@@ -36293,6 +36340,9 @@ if self.mode == GameMode::Sludge {
     }
     fn trap_blocked_cells(&self, start: Point, checking_player: u8) -> HashSet<Point> {
         let mut blocked: HashSet<Point> = self.obstacles.iter().copied().collect();
+        if self.mode == GameMode::SolarFlare {
+            blocked.extend(self.solar_threatened_cells());
+        }
         if self.mode == GameMode::PhaseShift {
             blocked.extend(self.phase_gates.iter().copied());
         }
@@ -36616,7 +36666,7 @@ if self.mode == GameMode::Sludge {
                     && self.move_entry_allows(next_p, d)
                     && !self.pendulum_blocks(next_p)
                     && self.lockgate_allows(next_p)
-                    && !self.searchlight_blocked(next_p) && !self.beacon_blocked(next_p)
+                    && !self.searchlight_blocked(next_p) && !self.beacon_blocked(next_p) && !self.solar_blocks(next_p)
                     && !self.portcullis_blocks(next_p)
                     && !self.booby_blocks(next_p)
                     && self.oneway_allows(next_p, d)
@@ -36691,7 +36741,7 @@ if self.mode == GameMode::Sludge {
             if !self.move_entry_allows(next_p, d)
                 || self.pendulum_blocks(next_p)
                 || !self.lockgate_allows(next_p)
-                || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
+                || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p) || self.solar_blocks(next_p)
             {
                 continue;
             }
@@ -36730,7 +36780,7 @@ if self.mode == GameMode::Sludge {
                             && self.move_entry_allows(step_p, next_d)
                             && !self.pendulum_blocks(step_p)
                             && self.lockgate_allows(step_p)
-                            && !self.searchlight_blocked(step_p) && !self.beacon_blocked(step_p)
+                            && !self.searchlight_blocked(step_p) && !self.beacon_blocked(step_p) && !self.solar_blocks(step_p)
                             && !self.portcullis_blocks(step_p)
                             && !self.booby_blocks(step_p)
                             && self.oneway_allows(step_p, next_d)
@@ -36775,7 +36825,7 @@ if self.mode == GameMode::Sludge {
                 if !self.move_entry_allows(next_p, d)
                     || self.pendulum_blocks(next_p)
                     || !self.lockgate_allows(next_p)
-                    || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p)
+                    || self.searchlight_blocked(next_p) || self.beacon_blocked(next_p) || self.solar_blocks(next_p)
                 {
                     continue;
                 }

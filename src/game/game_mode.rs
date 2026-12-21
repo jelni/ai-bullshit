@@ -143,4 +143,5 @@ pub enum GameMode {
     Windmill,
     BoobyTrap,
     HornetNest,
+    SolarFlare,
 }

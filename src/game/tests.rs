@@ -1006,6 +1006,36 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_solar_flare_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::SolarFlare;
+        game.reset();
+        game.solar_flare = SolarFlareState {
+            core: Some(Point { x: 5, y: 5 }),
+            charge: 3,
+            blast: [Point { x: 12, y: 9 }, Point { x: 13, y: 9 }]
+                .into_iter()
+                .collect(),
+            blast_ttl: 2,
+            cooldown: 4,
+            flares: 7,
+            relocations: 2,
+            cools: 5,
+            fizzles: 1,
+            calms: 3,
+        };
+        let expected = game.solar_flare.clone();
+        let file_path = "savegame_test_solar_flare.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::SolarFlare);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.solar_flare, expected);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_windmill_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Windmill;
@@ -1375,7 +1405,6 @@ mod tests {
         assert_eq!(loaded.smog_dispersals, 1);
         let _ = std::fs::remove_file(file_path);
     }
-    #[test]
     #[test]
     fn test_save_and_load_lighthouse_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
@@ -1753,6 +1782,7 @@ mod tests {
         assert_eq!(loaded.sinkhole_collapses, 42);
         let _ = std::fs::remove_file(file_path);
     }
+    #[test]
     fn test_save_and_load_auto_pilot() {
         let mut game = Game::new(20, 20, false, '#', Theme::Dark, Difficulty::Normal);
         game.auto_pilot = true;
@@ -3312,39 +3342,40 @@ fn test_bot_autopilot_avoids_turret() {
 
     let next_move = game.calculate_autopilot_move();
     assert_ne!(next_move, Some(Direction::Up), "Bot should avoid the turret in its path");
-    #[test]
-    fn test_save_and_load_lockdown_mode() {
-        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
-        game.mode = GameMode::Lockdown;
-        game.reset();
-        game.lockdown_warnings.clear();
-        game.lockdown_sealed.clear();
-        game.lockdown_warnings
-            .insert(Point { x: 12, y: 9 }, 6);
-        game.lockdown_sealed.insert(Point { x: 18, y: 9 }, 18);
-        game.lockdown_sectors = 3;
-        game.lockdown_locks = 16;
-        game.lockdown_lifts = 4;
-        game.lockdown_breaches = 2;
-        let file_path = "savegame_test_lockdown.json";
-        game.save_game_to_file(file_path);
-        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
-        let success = loaded.load_game_from_file(file_path);
-        assert!(success);
-        assert_eq!(loaded.mode, GameMode::Lockdown);
-        assert_eq!(loaded.weather, Weather::Clear);
-        assert_eq!(
-            loaded.lockdown_warnings.get(&Point { x: 12, y: 9 }),
-            Some(&6)
-        );
-        assert_eq!(
-            loaded.lockdown_sealed.get(&Point { x: 18, y: 9 }),
-            Some(&18)
-        );
-        assert_eq!(loaded.lockdown_sectors, 3);
-        assert_eq!(loaded.lockdown_locks, 16);
-        assert_eq!(loaded.lockdown_lifts, 4);
-        assert_eq!(loaded.lockdown_breaches, 2);
-        let _ = std::fs::remove_file(file_path);
-    }
+}
+
+#[test]
+fn test_save_and_load_lockdown_mode() {
+    let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+    game.mode = GameMode::Lockdown;
+    game.reset();
+    game.lockdown_warnings.clear();
+    game.lockdown_sealed.clear();
+    game.lockdown_warnings
+        .insert(Point { x: 12, y: 9 }, 6);
+    game.lockdown_sealed.insert(Point { x: 18, y: 9 }, 18);
+    game.lockdown_sectors = 3;
+    game.lockdown_locks = 16;
+    game.lockdown_lifts = 4;
+    game.lockdown_breaches = 2;
+    let file_path = "savegame_test_lockdown.json";
+    game.save_game_to_file(file_path);
+    let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+    let success = loaded.load_game_from_file(file_path);
+    assert!(success);
+    assert_eq!(loaded.mode, GameMode::Lockdown);
+    assert_eq!(loaded.weather, Weather::Clear);
+    assert_eq!(
+        loaded.lockdown_warnings.get(&Point { x: 12, y: 9 }),
+        Some(&6)
+    );
+    assert_eq!(
+        loaded.lockdown_sealed.get(&Point { x: 18, y: 9 }),
+        Some(&18)
+    );
+    assert_eq!(loaded.lockdown_sectors, 3);
+    assert_eq!(loaded.lockdown_locks, 16);
+    assert_eq!(loaded.lockdown_lifts, 4);
+    assert_eq!(loaded.lockdown_breaches, 2);
+    let _ = std::fs::remove_file(file_path);
 }
