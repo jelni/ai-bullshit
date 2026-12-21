@@ -4,6 +4,7 @@ use snake_game::snake::{Direction, Point, Snake};
 
 fn phase_game(width: u16, height: u16) -> Game {
     let mut game = Game::new(width, height, false, 'x', Theme::Classic, Difficulty::Normal);
+    game.rng = rand::rngs::StdRng::seed_from_u64(99);
     game.mode = GameMode::PhaseShift;
     game.reset();
     game.xp_to_next_level = u32::MAX; // keep the game in Playing state while the bot eats
@@ -260,10 +261,14 @@ fn test_phase_shift_bot_survives_the_phasing_gates() {
 
     assert!(
         game.state == GameState::Playing && game.lives > 0,
-        "Autopilot should survive the phasing gates (lives: {}, shifts: {}, score: {})",
+        "Autopilot should survive the phasing gates (lives: {}, shifts: {}, score: {}, tick: {}, death: {}, head: {:?}, solid: {})",
         game.lives,
         game.phase_shifts,
-        game.score
+        game.score,
+        game.tick_counter,
+        game.death_message,
+        game.snake.head(),
+        game.phase_solid
     );
     assert!(
         game.phase_shifts >= 10,

@@ -1,5 +1,6 @@
+use rand::SeedableRng;
 use snake_game::game::{Game, Meteor};
-use snake_game::snake::Point;
+use snake_game::snake::{Direction, Point, Snake};
 
 #[test]
 fn test_meteor_spawning_and_falling() {
@@ -135,4 +136,40 @@ fn test_meteor_destroys_obstacle() {
             }),
         "Meteor should despawn after hitting obstacle"
     );
+}
+
+#[test]
+fn test_generic_meteor_spawns_avoid_snake_columns() {
+    let mut game = Game::new(
+        20,
+        20,
+        false,
+        'x',
+        snake_game::game::Theme::Classic,
+        snake_game::game::Difficulty::Normal,
+    );
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
+    game.xp_to_next_level = u32::MAX;
+    let mut spawned = 0;
+
+    for _ in 0..200 {
+        game.snake = Snake::new(Point { x: 10, y: 10 });
+        game.snake.direction = Direction::Right;
+        game.snake.direction_queue.push_back(Direction::Right);
+        game.obstacles.clear();
+        game.meteors.clear();
+        game.state = snake_game::game::GameState::Playing;
+        let forbidden = [10, 11];
+
+        game.update();
+
+        for meteor in &game.meteors {
+            spawned += 1;
+            assert!(
+                !forbidden.contains(&meteor.position.x),
+                "generic meteor spawned in a snake column: {meteor:?}"
+            );
+        }
+    }
+    assert!(spawned > 0, "the deterministic run must exercise spawning");
 }

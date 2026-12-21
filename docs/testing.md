@@ -1,20 +1,27 @@
 # Testing
 
 The project has two test layers: unit tests inside the crate and a large integration
-suite in `tests/` (181 files).
+suite in `tests/` (182 files).
 
 ## Running
 
 ```bash
-cargo test                 # everything (default `cli` feature)
+cargo test --all-targets --no-fail-fast  # all tests and benchmark targets; reports every failure
 cargo test --test test_menu_registry
 cargo test --test test_menu_catalog
-cargo test --features wasm # wasm-related targets where applicable
-./clippy.sh                # cargo clippy -- -D warnings (pedantic + nursery are warn-level in Cargo.toml)
+cargo test --features wasm               # wasm-related targets where applicable
+cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
+./clippy.sh                              # cargo clippy -- -D warnings
+cargo bench                              # execute the Criterion benchmarks
 ```
 
-Randomness in tests uses `rand::rngs::StdRng` with fixed seeds (per AGENTS.md), which
-keeps challenge modes (Daily/Weekly/…/Eon) deterministic and reproducible.
+Randomness in tests uses `rand::rngs::StdRng` with fixed seeds (per AGENTS.md). `Game::new`
+starts isolated at seed 0 with default statistics and no implicit player-file access;
+a seed injected before `reset()` is preserved, except for the intentionally time-seeded
+challenge modes. Isolated games also disable wall-clock-driven ambient chat, preventing
+execution speed from changing RNG consumption. Scheduled-hazard tests set explicit ticks,
+directions, and hazard geometry instead of relying on favorable random spawns. The CLI and
+WASM frontends use `Game::new_with_persistence` when player state and entropy are required.
 
 ## Unit tests — `src/game/tests.rs`
 
@@ -40,6 +47,8 @@ by theme:
   trap avoidance, zone awareness, space awareness, turret/lightning/black-hole/
   phantom avoidance, dungeon crawler, capture-the-flag, turf war, …),
   `test_dynamic_avoid*.rs`, `test_is_safe_final_p*.rs`, `test_mmo*.rs`.
+  `test_bot_path_verification.rs` also pins the shared lethal border-ring rule between
+  movement and path planning, including rejection of food on the border.
 - **Power-ups & items:** `test_emp_powerup.rs`, `test_nuke_powerup.rs`,
   `test_invisibility_powerup.rs`, `test_time_freeze.rs`, `test_poison_food.rs`,
   `test_decoy.rs`, `test_mitosis.rs`, `test_artifact_*.rs` (in unit tests too).
@@ -55,5 +64,8 @@ by theme:
   `GameMode::ALL` entry exactly once, mode-to-label activation, special screen setup,
   and navigation wraparound; `test_menu_catalog.rs` covers search, pagination, and
   terminal/web filtering.
+- **Persistence isolation:** `test_persistence_isolation.rs` verifies deterministic
+  construction/reset, player-file isolation, explicit-save behavior, and independence
+  from wall-clock chat scheduling.
 
 Every mode in `GameMode` and every major system has at least one dedicated test file.

@@ -217,3 +217,40 @@ fn test_mmo_bot_avoids_unsafe_food_path() {
         "arena bot should chase its tail when the food path is unsafe"
     );
 }
+
+#[test]
+fn test_final_cell_rejects_lethal_border_ring() {
+    let game = base_game();
+
+    for cell in [p(0, 10), p(19, 10), p(10, 0), p(10, 19)] {
+        assert_eq!(
+            game.get_final_p(cell),
+            None,
+            "the non-wrapping border ring must match the lethal movement rule at {cell:?}"
+        );
+    }
+    assert_eq!(game.get_final_p(p(1, 1)), Some(p(1, 1)));
+    assert_eq!(game.get_final_p(p(18, 18)), Some(p(18, 18)));
+}
+
+#[test]
+fn test_autopilot_does_not_target_lethal_border_food() {
+    let mut game = base_game();
+    game.snake = Snake::new(p(10, 18));
+    game.snake.direction = Direction::Down;
+    set_body(&mut game.snake, &[p(10, 18), p(10, 17), p(10, 16)]);
+    game.food = p(10, 19);
+
+    let movement = game
+        .calculate_autopilot_move()
+        .expect("bot should choose an interior survival move");
+    assert_ne!(
+        movement,
+        Direction::Down,
+        "bot must not path onto food in the lethal border ring"
+    );
+    assert!(game
+        .autopilot_path
+        .iter()
+        .all(|&cell| game.get_final_p(cell).is_some()));
+}

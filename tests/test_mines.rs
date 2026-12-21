@@ -1,3 +1,4 @@
+use rand::SeedableRng;
 use snake_game::game::Game;
 use snake_game::snake::Point;
 
@@ -13,10 +14,11 @@ fn test_mine_spawning() {
     );
 
     game.mines.clear();
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
 
     // Force rng or loop until a mine spawns
     let mut spawned = false;
-    for _ in 0..10000 {
+    for _ in 0..1000 {
         let old_lives = game.lives;
         game.state = snake_game::game::GameState::Playing;
         game.update();

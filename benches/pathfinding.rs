@@ -81,6 +81,9 @@ fn bench_safety_checks(c: &mut Criterion) {
     group.bench_function("get_final_p_no_portals", |b| {
         b.iter(|| game.get_final_p(target));
     });
+    group.bench_function("get_final_p_lethal_border", |b| {
+        b.iter(|| game.get_final_p(Point { x: 39, y: 38 }));
+    });
 
     let mut portal_game = make_game(40, 40);
     portal_game.portals = Some((Point { x: 5, y: 5 }, Point { x: 35, y: 35 }));

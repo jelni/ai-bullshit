@@ -20,38 +20,47 @@ Typical commands:
 ```bash
 cargo run                 # play in the terminal (default features)
 cargo run -- --bot        # watch the autopilot
-cargo build --features wasm --target wasm32-unknown-unknown   # web build
-cargo test
+cargo test --all-targets --no-fail-fast  # complete test and benchmark-target check
 cargo test --test test_menu_registry
 cargo test --test test_menu_catalog
-cargo bench --bench menu_catalog  # menu filtering and pagination
+cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
 ./clippy.sh
+cargo bench               # run all Criterion benchmarks
+cargo bench --bench menu_catalog  # menu filtering and pagination
 ```
 
 ## Repository tooling
 
 - **`clippy.sh`**: `cargo clippy -- -D warnings` — the quality gate used by AGENTS.md.
+- **Criterion benchmarks:** `benches/` covers game updates, pathfinding, flow fields,
+  map generation, menu catalog search, snake operations, serialization, and simulation
+  logic. Benchmarks use `Game::new`, so they start from deterministic, isolated state and
+  do not read or write player files.
 - **`.gitignore`**: standard Rust ignores (`/target`, etc.).
 - **`AGENTS.md`**: agent working principles (autonomy, TDD, `StdRng` for
   determinism, entity-aware pathfinding, `./clippy.sh` verification).
 
 ## Continuous integration (`.github/workflows/`)
 
+- **`quality.yml`** — runs the complete test suite with `--all-targets --no-fail-fast`,
+  `./clippy.sh`, and the feature-minimal WASM `cargo check` on pushes and PRs to `main`.
 - **`pages.yml`** — builds the WASM game and deploys it to GitHub Pages when a PR
   targeting `main` is merged (or on manual dispatch).
 - **`check-merge-conflicts.yml`** — on PRs from the `google-labs-jules[bot]` user,
   rebases the branch onto `origin/main` and pushes conflict resolutions.
-- **`rules-auto-merge.yml`** — auto-merge bot for PRs from `google-labs-jules[bot]`:
+- **`jules-auto-merge.yml`** — auto-merge bot for PRs from `google-labs-jules[bot]`:
   waits for the `check-conflicts` job and squash-merges when it succeeds.
 
 ## Project layout
 
 ```
-src/lib.rs, main.rs, snake.rs, color.rs, ui.rs   # crate root & CLI
+src/lib.rs, main.rs, snake.rs, color.rs          # shared crate & CLI entry point
+src/ui.rs                                        # terminal UI
 src/game/                                        # engine and shared menu registry
 src/game/menu.rs                                 # menu labels, actions, search, and navigation
 src/web/                                         # WASM UI
-tests/                                           # 181 integration test files
+benches/                                         # Criterion benchmarks
+tests/                                           # 182 integration test files
 docs/                                            # this documentation
 index.html                                       # web host page
 ```

@@ -32,16 +32,24 @@ fn test_volcano_reset_spawns_vents() {
 #[test]
 fn test_volcano_eruption_every_6_ticks() {
     let mut game = volcano_game(40, 40);
+    let vent = Point { x: 20, y: 20 };
+    game.volcano_vents = vec![vent];
     game.obstacles.clear();
     game.lava_tiles.clear();
     game.snake = Snake::new(Point { x: 5, y: 5 });
     game.snake.direction = Direction::Right;
     game.food = Point { x: 35, y: 35 };
-    game.auto_pilot = true;
+    game.auto_pilot = false;
+    game.snake.direction_queue.clear();
+    game.snake.direction_queue.push_back(Direction::Right);
 
     // update() increments tick_counter first, so setting it to 6k - 1 makes the
     // next update run tick 6k, which must erupt.
     for tick in [5_u32, 11, 17, 23] {
+        game.obstacles.clear();
+        game.lava_tiles.clear();
+        game.obstacles.insert(vent);
+        game.lava_tiles.insert(vent);
         game.state = snake_game::game::GameState::Playing;
         game.tick_counter = tick;
         let eruptions_before = game.volcano_eruptions;

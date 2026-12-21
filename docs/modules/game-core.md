@@ -26,8 +26,9 @@ shockwaves, moat, etc.) documented in [entities](../entities/README.md) and
 
 Key method groups on `impl Game`:
 
-- **Construction & lifecycle:** `new(...)` (644), `reset()` (15640),
-  `shift_timers(delta)` for wall-clock–driven effects.
+- **Construction & lifecycle:** `new(...)` for deterministic isolated games and
+  `new_with_persistence(...)` for entropy-backed frontends with player state, plus
+  `reset()` and `shift_timers(delta)` for wall-clock–driven effects.
 - **Persistence:** `save_game`/`save_game_to_file`/`load_game` (1579) via `SaveState`;
   high-score files (`get_high_score_filename`, `load_high_scores_from_file`,
   `save_high_score*`); stats/ELO (`save_stats`, `update_elo`); custom levels

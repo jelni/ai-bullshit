@@ -73,6 +73,7 @@ pub struct Game {
     pub nft_selection: usize,
     pub skill_tree_selection: usize,
     pub stats: Statistics,
+    persistence_enabled: bool,
     pub start_time: Instant,
     pub death_message: String,
     pub difficulty: Difficulty,
@@ -745,13 +746,6 @@ impl Game {
                 })
         })
     }
-    #[doc = " # Panics"]
-    #[doc = ""]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Game struct naturally requires many lines for initialization"
-    )]
-    #[doc = " Panics if the board is completely full and there's no room for food."]
     #[must_use]
     pub fn new(
         width: u16,
@@ -761,7 +755,39 @@ impl Game {
         theme: Theme,
         difficulty: Difficulty,
     ) -> Self {
-        let mut rng = rand::rngs::StdRng::from_entropy();
+        Self::new_internal(width, height, wrap_mode, skin, theme, difficulty, false)
+    }
+
+    #[must_use]
+    pub fn new_with_persistence(
+        width: u16,
+        height: u16,
+        wrap_mode: bool,
+        skin: char,
+        theme: Theme,
+        difficulty: Difficulty,
+    ) -> Self {
+        Self::new_internal(width, height, wrap_mode, skin, theme, difficulty, true)
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Game struct naturally requires many lines for initialization"
+    )]
+    fn new_internal(
+        width: u16,
+        height: u16,
+        wrap_mode: bool,
+        skin: char,
+        theme: Theme,
+        difficulty: Difficulty,
+        persistence_enabled: bool,
+    ) -> Self {
+        let mut rng = if persistence_enabled {
+            rand::rngs::StdRng::from_entropy()
+        } else {
+            rand::rngs::StdRng::seed_from_u64(0)
+        };
         let start_x = width / 2;
         let start_y = height / 2;
         let snake = Snake::new(Point {
@@ -781,16 +807,21 @@ impl Game {
         let avoid_food = |p: &Point| obstacles.contains(p);
         let food = Self::get_random_empty_point(width, height, &snake, avoid_food, &mut rng, 0)
             .expect("Board cannot be full on start");
-        if std::path::Path::new("highscore.txt").exists()
-            && !std::path::Path::new("highscore_normal.txt").exists()
-        {
-            let _ = std::fs::rename("highscore.txt", "highscore_normal.txt");
-        }
         let mode = GameMode::SinglePlayer;
-        let high_scores =
-            Self::load_high_scores_from_file(&Self::get_high_score_filename(difficulty, mode));
+        let (high_scores, stats) = if persistence_enabled {
+            if std::path::Path::new("highscore.txt").exists()
+                && !std::path::Path::new("highscore_normal.txt").exists()
+            {
+                let _ = std::fs::rename("highscore.txt", "highscore_normal.txt");
+            }
+            let high_scores =
+                Self::load_high_scores_from_file(&Self::get_high_score_filename(difficulty, mode));
+            let stats = Self::load_stats();
+            (high_scores, stats)
+        } else {
+            (Vec::new(), Self::default_stats())
+        };
         let high_score = high_scores.first().map_or(0, |(_, s)| *s);
-        let stats = Self::load_stats();
         let initial_lives = if skin == '💎' {
             3 + u32::from(stats.upgrade_extra_lives) + 1
         } else {
@@ -855,6 +886,7 @@ impl Game {
             nft_selection: 0,
             skill_tree_selection: 0,
             stats,
+            persistence_enabled,
             start_time: web_time::Instant::now(),
             death_message: String::new(),
             difficulty,
@@ -1343,11 +1375,10 @@ impl Game {
     fn load_stats() -> Statistics {
         Self::load_stats_from_file("stats.json")
     }
-    fn load_stats_from_file(path: &str) -> Statistics {
-        let mut stats: Statistics = File::open(path)
-            .ok()
-            .and_then(|f| serde_json::from_reader(f.take(1024 * 1024)).ok())
-            .unwrap_or_default();
+    fn default_stats() -> Statistics {
+        Self::normalize_stats(Statistics::default())
+    }
+    fn normalize_stats(mut stats: Statistics) -> Statistics {
         if stats.unlocked_skins.is_empty() {
             stats.unlocked_skins = vec!['█', 'O', '@', '#', '*'];
         }
@@ -1355,6 +1386,13 @@ impl Game {
             stats.unlocked_themes = default_unlocked_themes();
         }
         stats
+    }
+    fn load_stats_from_file(path: &str) -> Statistics {
+        let stats: Statistics = File::open(path)
+            .ok()
+            .and_then(|f| serde_json::from_reader(f.take(1024 * 1024)).ok())
+            .unwrap_or_default();
+        Self::normalize_stats(stats)
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn atomic_write(path: &str, content: impl AsRef<[u8]>) -> io::Result<()> {
@@ -1374,7 +1412,9 @@ impl Game {
         fs::rename(tmp_path, path)
     }
     pub fn save_stats(&self) {
-        self.save_stats_to_file("stats.json");
+        if self.persistence_enabled {
+            self.save_stats_to_file("stats.json");
+        }
     }
     pub fn update_elo(&mut self, player_won: bool, draw: bool) {
         let p_elo = f64::from(self.stats.player_elo);
@@ -1408,8 +1448,10 @@ impl Game {
     pub fn save_high_score(&mut self, _name: String, _score: u32) {}
     #[cfg(not(target_arch = "wasm32"))]
     pub fn save_high_score(&mut self, name: String, score: u32) {
-        let filename = Self::get_high_score_filename(self.difficulty, self.mode);
-        self.save_high_score_to_file(&filename, name, score);
+        if self.persistence_enabled {
+            let filename = Self::get_high_score_filename(self.difficulty, self.mode);
+            self.save_high_score_to_file(&filename, name, score);
+        }
     }
     pub fn update_high_scores(&mut self) {
         self.high_scores = Self::load_high_scores_from_file(&Self::get_high_score_filename(
@@ -2942,15 +2984,13 @@ impl Game {
         } else {
             0.01
         }) && max_x > min_x {
-            let spawn_x = if asteroids {
+            let spawn_x = {
                 let allowed = self.meteor_safe_spawn_columns(min_x, max_x, false);
                 if allowed.is_empty() {
                     None
                 } else {
                     Some(allowed[self.rng.gen_range(0..allowed.len())])
                 }
-            } else {
-                Some(self.rng.gen_range(min_x..max_x))
             };
             if let Some(spawn_x) = spawn_x {
                 self.meteors.push(Meteor {
@@ -20626,11 +20666,12 @@ impl Game {
                 .as_secs()
                 / (86400 * 365_000_000);
             self.rng = rand::rngs::StdRng::seed_from_u64(eons_since_epoch);
-        } else {
+        } else if self.persistence_enabled {
             self.rng = rand::rngs::StdRng::from_entropy();
         }
         self.current_replay.clear();
-        if self.mode == GameMode::Speedrun
+        if self.persistence_enabled
+            && self.mode == GameMode::Speedrun
             && let Some(ghost) = Self::load_ghost_replay()
         {
             self.ghost_moves = ghost;
@@ -20638,7 +20679,7 @@ impl Game {
                 x: start_x,
                 y: start_y,
             }));
-        } else if self.mode != GameMode::Speedrun {
+        } else if self.mode != GameMode::Speedrun || !self.persistence_enabled {
             self.ghost_moves.clear();
             self.ghost_snake = None;
         }
@@ -21004,7 +21045,11 @@ impl Game {
         self.turret_volleys = 0;
         self.turret_jammed = 0;
         if self.mode == GameMode::CustomLevel {
-            self.obstacles = Self::load_custom_level();
+            self.obstacles = if self.persistence_enabled {
+                Self::load_custom_level()
+            } else {
+                HashSet::new()
+            };
             let body_map = self.snake.body_map.clone();
             self.obstacles.retain(|p| !body_map.contains_key(p));
         } else if self.mode == GameMode::Campaign {
@@ -27152,7 +27197,8 @@ impl Game {
         } else {
             Duration::from_millis(500)
         };
-        if self.last_chat_time.is_none_or(|t| t.elapsed() >= chat_interval)
+        if self.persistence_enabled
+            && self.last_chat_time.is_none_or(|t| t.elapsed() >= chat_interval)
             && self.rng.gen_bool(0.3)
         {
             let messages = [
@@ -32100,6 +32146,7 @@ if self.mode == GameMode::Sludge {
         let avoid = |p: &Point| {
             self.obstacles.contains(p)
                 || *p == final_head
+                || self.black_hole == Some(*p)
                 || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
                 || self.power_up.as_ref().is_some_and(|pu| *p == pu.location)
                 || self.oneway_signs.contains_key(p)
@@ -32370,8 +32417,9 @@ if self.mode == GameMode::Sludge {
         self.save_stats();
         self.check_achievements();
         #[cfg(not(target_arch = "wasm32"))]
-        if let (GameMode::Speedrun, Ok(json)) =
-            (self.mode, serde_json::to_string(&self.current_replay))
+        if self.persistence_enabled
+            && let (GameMode::Speedrun, Ok(json)) =
+                (self.mode, serde_json::to_string(&self.current_replay))
         {
             let _ = Self::atomic_write("ghost.json", json);
         }
@@ -33346,10 +33394,10 @@ if self.mode == GameMode::Sludge {
             } else {
                 0
             };
-            if p.x < margin
-                || p.x >= self.width - margin
-                || p.y < margin
-                || p.y >= self.height - margin
+            if p.x <= margin
+                || p.x >= self.width - 1 - margin
+                || p.y <= margin
+                || p.y >= self.height - 1 - margin
             {
                 None
             } else {

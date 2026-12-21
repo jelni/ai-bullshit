@@ -1,7 +1,4 @@
-mod color;
-mod game;
-mod snake;
-mod ui;
+use snake_game::{color, game, snake, ui};
 
 use std::{
     io::{self, Stdout},
@@ -98,7 +95,14 @@ fn main() -> io::Result<()> {
 )]
 fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
     let diff = args.difficulty;
-    let mut game = Game::new(args.width, args.height, args.wrap, args.skin, args.theme, diff);
+    let mut game = Game::new_with_persistence(
+        args.width,
+        args.height,
+        args.wrap,
+        args.skin,
+        args.theme,
+        diff,
+    );
 
     if args.bot {
         game.auto_pilot = true;

@@ -38,8 +38,9 @@ The `snake_game` binary (requires the `cli` feature). Responsibilities:
    broken.
 4. **Terminal setup:** enables crossterm raw mode, enters the alternate screen, and
    hides the cursor. All of this is reverted on exit, including on error paths.
-5. **Main loop (`run_game`):** constructs `Game::new(width, height, wrap, skin, theme,
-   difficulty)`, optionally enables `auto_pilot`, then loops:
+5. **Main loop (`run_game`):** imports the shared `snake_game` modules, constructs
+   `Game::new_with_persistence(width, height, wrap, skin, theme, difficulty)`, optionally
+   enables `auto_pilot`, then loops:
    - Computes a base tick rate from `Difficulty` (Easy 200 ms … GodMode 30 ms), scaled
      by the current `Planet` (Moon ×1.5, Jupiter ×0.7, etc.) and adjusted dynamically
      by session stats (food eaten, sprinting, power-ups).
@@ -52,7 +53,7 @@ The `snake_game` binary (requires the `cli` feature). Responsibilities:
 
 - **`Direction`** enum (`Up`, `Down`, `Left`, `Right`) with `is_opposite(self, other)`
   used to reject 180° turns.
-- **`Point`** struct (`x: i32`, `y: i32`) — the universal board coordinate. All board
+- **`Point`** struct (`x: u16`, `y: u16`) — the universal board coordinate. All board
   cells, entities, and hazards use `Point`.
 - **`Snake`** struct: an ordered `Vec<Point>` of body cells (head first) plus a body
   lookup map. Methods:

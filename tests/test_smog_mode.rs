@@ -4,6 +4,7 @@ use snake_game::snake::{Direction, Point, Snake};
 
 fn smog_game(width: u16, height: u16) -> Game {
     let mut game = Game::new(width, height, false, 'x', Theme::Classic, Difficulty::Normal);
+    game.rng = rand::rngs::StdRng::seed_from_u64(99);
     game.mode = GameMode::Smog;
     game.reset();
     game.xp_to_next_level = u32::MAX; // keep the game in Playing state while the bot eats

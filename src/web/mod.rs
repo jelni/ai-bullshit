@@ -68,8 +68,14 @@ pub fn run() -> Result<(), JsValue> {
 
     let ctx = canvas.get_context("2d")?.unwrap().dyn_into::<web_sys::CanvasRenderingContext2d>()?;
 
-    let game =
-        Game::new(40, 20, false, 'O', crate::game::Theme::Classic, crate::game::Difficulty::Normal);
+    let game = Game::new_with_persistence(
+        40,
+        20,
+        false,
+        'O',
+        crate::game::Theme::Classic,
+        crate::game::Difficulty::Normal,
+    );
 
     let game = Rc::new(RefCell::new(game));
     let ctx = Rc::new(RefCell::new(ctx));
