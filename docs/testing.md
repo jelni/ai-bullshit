@@ -1,7 +1,7 @@
 # Testing
 
 The project has two test layers: unit tests inside the crate and a large integration
-suite in `tests/` (161 files).
+suite in `tests/` (180 files).
 
 ## Running
 
@@ -47,5 +47,10 @@ by theme:
   `test_turf_war*.rs`, `test_zombie_mode.rs`, `test_pacman_mode.rs`,
   `test_bullet_hell.rs`, `test_dodgeball_mode.rs`, `test_miner_mode.rs`.
 - **Classes:** `test_ninja_class.rs`, `test_ranger_class.rs`.
+- **Menu registry:** `test_menu_registry.rs` checks unique labels and modes, every
+  registered mode activation, previously misrouted labels, wraparound and invalid
+  selections, scrolling-window bounds, and screen-specific action side effects.
+  WASM-only playable filtering and navigation are covered by `src/web/menu.rs` unit tests
+  under `cargo test --features wasm --lib web::menu::tests`.
 
 Every mode in `GameMode` and every major system has at least one dedicated test file.

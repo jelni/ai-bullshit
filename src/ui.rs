@@ -8,7 +8,7 @@ use crossterm::{
 };
 
 use crate::{
-    game::{Game, GameState, Weather},
+    game::{Game, GameState, MENU_ENTRIES, Weather, menu_window_start},
     snake::{Direction, Point},
 };
 use rand::{Rng, SeedableRng};
@@ -559,7 +559,6 @@ const fn get_elo_rank(elo: u32) -> &'static str {
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "Menu naturally has many entries to draw")]
 fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     let title = "SNAKE GAME";
 
@@ -579,198 +578,41 @@ fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     ))?;
     write!(stdout, "{rank_str}")?;
 
-    let menu_items = [
-        "Single Player",
-        "Secondly Challenge",
-        "Minutely Challenge",
-        "Hourly Challenge",
-        "Daily Challenge",
-        "Weekly Challenge",
-        "Monthly Challenge",
-        "Yearly Challenge",
-        "Decade Challenge",
-        "Century Challenge",
-        "Millennium Challenge",
-        "Eon Challenge",
-        "Campaign Mode",
-        "Local Multiplayer",
-        "Online Multiplayer",
-        "Tournament",
-        "Player vs Bot",
-        "Bot vs Bot",
-        "Battle Royale",
-        "Time Attack",
-        "Survival Mode",
-        "Zen Mode",
-        "Maze Mode",
-        "Cave Mode",
-        "Dungeon Mode",
-        "Speedrun Mode",
-        "Fog Of War Mode",
-        "Evolution Mode",
-        "Boss Rush Mode",
-        "Massive Multiplayer",
-        "Mirror Mode",
-        "Flood Mode",
-        "Vampire Mode",
-        "Gravity Mode",
-        "Tron Mode",
-        "Zombie Mode",
-        "Farmstead Mode",
-        "PacMan Mode",
-        "Capture The Flag Mode",
-        "Bullet Hell Mode",
-        "Snake Survivor Mode",
-        "King Of The Hill Mode",
-        "Dodgeball Mode",
-        "Dungeon Crawler Mode",
-        "Chaos Mode",
-        "Miner Mode",
-        "Turf War Mode",
-        "Asteroids Mode",
-        "Sandbox Mode",
-        "Blizzard Mode",
-        "Storm Mode",
-        "Quake Mode",
-        "Volcano Mode",
-        "Tornado Mode",
-        "Earthquake Mode",
-        "Meteor Shower Mode",
-        "Seismic Mode",
-        "Eclipse Mode",
-        "Sandstorm Mode",
-        "Bomb Tag",
-        "Acid Rain Mode",
-        "Monsoon Mode",
-        "Singularity Mode",
-        "Wildfire Mode",
-        "Event Horizon Mode",
-        "Infection",
-        "Inferno Mode",
+    let menu_y = (game.height / 2).saturating_sub(2);
+    let leaderboard_y = (game.height / 2).saturating_add(6);
+    let available_rows = if !game.high_scores.is_empty() && leaderboard_y > menu_y {
+        leaderboard_y.saturating_sub(menu_y)
+    } else {
+        game.height.saturating_sub(menu_y.saturating_add(1))
+    };
+    let visible_rows = usize::from(available_rows.clamp(1, 8));
+    let start = menu_window_start(game.menu_selection, visible_rows);
+    let end = start.saturating_add(visible_rows).min(MENU_ENTRIES.len());
+    let range_str = format!("{}-{} / {}", start + 1, end, MENU_ENTRIES.len());
+    stdout.queue(SetForegroundColor(Color::DarkGrey))?;
+    stdout.queue(cursor::MoveTo(
+        (game.width / 2).saturating_sub(u16::try_from(range_str.len()).unwrap_or(0) / 2),
+        menu_y.saturating_sub(1),
+    ))?;
+    write!(stdout, "{range_str}")?;
 
-        "Minefield Mode",
-
-        "Laser Grid",
-        "Tsunami Mode",
-        "Warp Mode",
-        "Gravity Well",
-        "Conveyor Mode",
-        "Firestorm Mode",
-        "Ice Rink",
-        "Black Hole",
-        "Ricochet Mode",
-        "Turret Battery Mode",
-        "Fortress Mode",
-        "Spike Pit Mode",
-        "Geyser Mode",
-        "Thornfield Mode",
-        "Mirage Mode",
-        "Pinball Mode",
-        "Phase Shift Mode",
-        "Trampoline Mode",
-        "Polarity Mode",
-        "Blink Mode",
-        "Crumble Mode",
-        "Lodestone Mode",
-        "Load Game",
-        "Settings",
-        "NFT Shop",
-        "Upgrades",
-        "Statistics",
-        "Achievements",
-        "Help",
-        "Play Custom Level",
-        "Level Editor",
-        "Crafting",
-        "Bounty Board",
-        "Companion Camp",
-        "Class Select",
-        "Equipment",
-        "Casino",
-        "Stock Market",
-        "Real Estate Office",
-        "Vehicle Garage",
-        "Fishing Pond",
-        "Battle Pass",
-        "Artifact Shrine",
-        "Pet Hatchery",
-        "Space Port",
-        "Faction Base",
-        "Magic Academy",
-        "Quest Log",
-        "Bestiary",
-        "Tavern",
-        "Black Market",
-        "Bank",
-        "Auction House",
-        "Gacha",
-        "Avalanche Mode",
-        "Steamroller Mode",
-        "Landslide Mode",
-        "Crossfire Mode",
-        "Quicksand Mode",
-        "Domino Mode",
-        "Magnet Mode",
-        "Gale Mode",
-        "Comet Mode",
-        "Elevator Mode",
-        "Mire Mode",
-        "Tar Pit Mode",
-        "Faultline Mode",
-        "Electro Mode",
-        "Sludge Mode",
-        "Flux Mode",
-        "Maelstrom Mode",
-        "Decay Mode",
-        "Erosion Mode",
-        "Induction Mode",
-        "Sinkhole Mode",
-        "Dipole Mode",
-        "Blight Mode",
-        "One-Way Alley",
-        "Smog Mode",
-        "Revolve Mode",
-        "Resonance Mode",
-        "Drawbridge",
-        "Lighthouse Mode",
-        "Lockgate Mode",
-        "Shockwave Mode",
-        "Moat Mode",
-        "Tether Mode",
-        "Portcullis Mode",
-        "Hourglass Mode",
-        "Searchlight Mode",
-        "Hive Mode",
-        "Sawmill Mode",
-        "Permafrost Mode",
-        "Beacon Mode",
-        "Lockdown Mode",
-        "Pendulum Mode",
-        "Clockwork Mode",
-        "Vault Mode",
-        "Pressure Plates",
-        "Roundabout Mode",
-        "Cascade Mode",
-        "Windmill Mode",
-        "Booby Traps",
-        "Hornet Nest",
-        "Quit",
-    ];
-    for (i, item) in menu_items.iter().enumerate() {
+    for (i, entry) in MENU_ENTRIES.iter().enumerate().skip(start).take(end - start) {
+        let item = entry.label;
+        let y = menu_y.saturating_add(u16::try_from(i - start).unwrap_or(0));
         if i == game.menu_selection {
             stdout.queue(SetForegroundColor(Color::Yellow))?;
             stdout.queue(cursor::MoveTo(
                 (game.width / 2)
                     .saturating_sub(u16::try_from(item.len()).unwrap_or(0) / 2)
                     .saturating_sub(2),
-                game.height / 2 - 2 + u16::try_from(i).unwrap_or(0),
+                y,
             ))?;
             write!(stdout, "> {item} <")?;
         } else {
             stdout.queue(SetForegroundColor(Color::White))?;
             stdout.queue(cursor::MoveTo(
                 (game.width / 2).saturating_sub(u16::try_from(item.len()).unwrap_or(0) / 2),
-                game.height / 2 - 2 + u16::try_from(i).unwrap_or(0),
+                y,
             ))?;
             write!(stdout, "{item}")?;
         }
@@ -5453,6 +5295,27 @@ mod tests {
 
     #[test]
     fn test_draw_menu() {
+        let game = Game::new(
+            20,
+            20,
+            false,
+            'O',
+            crate::game::Theme::Dark,
+            crate::game::Difficulty::Normal,
+        );
+
+        let mut buf = Vec::new();
+        draw_menu(&game, &mut buf).expect("Valid operation in tests");
+        let output = String::from_utf8(buf).expect("Valid operation in tests");
+
+        assert!(output.contains("SNAKE GAME"), "Menu should contain title");
+        assert!(output.contains("> Single Player <"), "Menu should indicate selection");
+        assert!(output.contains("Secondly Challenge"));
+        assert!(!output.contains("Load Game"));
+    }
+
+    #[test]
+    fn test_draw_menu_scrolls_to_the_selection() {
         let mut game = Game::new(
             20,
             20,
@@ -5461,20 +5324,23 @@ mod tests {
             crate::game::Theme::Dark,
             crate::game::Difficulty::Normal,
         );
-        game.menu_selection = 0; // "Single Player" selected
+        game.menu_selection = MENU_ENTRIES
+            .iter()
+            .position(|entry| entry.label == "Load Game")
+            .expect("Load Game should be registered");
 
         let mut buf = Vec::new();
         draw_menu(&game, &mut buf).expect("Valid operation in tests");
         let output = String::from_utf8(buf).expect("Valid operation in tests");
+        assert!(output.contains("> Load Game <"));
+        assert!(!output.contains("> Single Player <"));
 
-        // Check title
-        assert!(output.contains("SNAKE GAME"), "Menu should contain title");
-
-        // Check selection indicator
-        assert!(output.contains("> Single Player <"), "Menu should indicate selection");
-        assert!(output.contains("Load Game"), "Menu should contain other items");
-        assert!(output.contains("Statistics"), "Menu should contain Statistics item");
-        assert!(!output.contains("> Load Game <"), "Unselected items should not have brackets");
+        game.menu_selection = MENU_ENTRIES.len() - 1;
+        let mut buf = Vec::new();
+        draw_menu(&game, &mut buf).expect("Valid operation in tests");
+        let output = String::from_utf8(buf).expect("Valid operation in tests");
+        assert!(output.contains("> Quit <"));
+        assert!(output.contains("Hornet Nest"));
     }
 
     #[test]

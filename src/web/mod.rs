@@ -1,3 +1,4 @@
+pub mod menu;
 pub mod ui;
 
 use crate::game::{Game, GameState};
@@ -43,61 +44,7 @@ pub fn run() -> Result<(), JsValue> {
         let game = game.clone();
         let closure = Closure::<dyn FnMut(_)>::new(move |event: web_sys::KeyboardEvent| {
             let mut game = game.borrow_mut();
-            match event.key().as_str() {
-                "w" | "W" => {
-                    game.handle_input(Direction::Up, 1);
-                },
-                "s" | "S" => {
-                    game.handle_input(Direction::Down, 1);
-                },
-                "a" | "A" => {
-                    game.handle_input(Direction::Left, 1);
-                },
-                "d" | "D" => {
-                    game.handle_input(Direction::Right, 1);
-                },
-                "ArrowUp" => {
-                    game.handle_input(Direction::Up, 2);
-                },
-                "ArrowDown" => {
-                    game.handle_input(Direction::Down, 2);
-                },
-                "ArrowLeft" => {
-                    game.handle_input(Direction::Left, 2);
-                },
-                "ArrowRight" => {
-                    game.handle_input(Direction::Right, 2);
-                },
-                "Enter" => {
-                    game.shoot_laser(2);
-                },
-                " " => {
-                    if game.state == GameState::Menu {
-                        game.state = GameState::Playing;
-                    } else if game.state == GameState::Playing {
-                        game.shoot_laser(1);
-                    }
-                },
-                "t" | "T" => {
-                    game.auto_pilot = !game.auto_pilot;
-                    if game.auto_pilot {
-                        game.used_bot_this_session = true;
-                    }
-                },
-                "r" | "R" => {
-                    if game.state == GameState::GameOver {
-                        game.reset();
-                    }
-                },
-                "p" | "P" => {
-                    if game.state == GameState::Playing {
-                        game.state = GameState::Paused;
-                    } else if game.state == GameState::Paused {
-                        game.state = GameState::Playing;
-                    }
-                },
-                _ => {},
-            }
+            handle_key(&mut game, &event.key());
         });
         doc.borrow()
             .add_event_listener_with_callback("keydown", closure.as_ref().unchecked_ref())?;
@@ -130,6 +77,71 @@ pub fn run() -> Result<(), JsValue> {
     request_animation_frame(g.borrow().as_ref().unwrap());
 
     Ok(())
+}
+
+fn handle_key(game: &mut Game, key: &str) {
+    match key {
+        "w" | "W" | "ArrowUp" if game.state == GameState::Menu => {
+            menu::select_previous_playable_menu_entry(game);
+        },
+        "s" | "S" | "ArrowDown" if game.state == GameState::Menu => {
+            menu::select_next_playable_menu_entry(game);
+        },
+        " " | "Enter" if game.state == GameState::Menu => {
+            game.activate_menu_selection();
+        },
+        "w" | "W" => {
+            game.handle_input(Direction::Up, 1);
+        },
+        "s" | "S" => {
+            game.handle_input(Direction::Down, 1);
+        },
+        "a" | "A" => {
+            game.handle_input(Direction::Left, 1);
+        },
+        "d" | "D" => {
+            game.handle_input(Direction::Right, 1);
+        },
+        "ArrowUp" => {
+            game.handle_input(Direction::Up, 2);
+        },
+        "ArrowDown" => {
+            game.handle_input(Direction::Down, 2);
+        },
+        "ArrowLeft" => {
+            game.handle_input(Direction::Left, 2);
+        },
+        "ArrowRight" => {
+            game.handle_input(Direction::Right, 2);
+        },
+        "Enter" => {
+            game.shoot_laser(2);
+        },
+        " " => {
+            if game.state == GameState::Playing {
+                game.shoot_laser(1);
+            }
+        },
+        "t" | "T" => {
+            game.auto_pilot = !game.auto_pilot;
+            if game.auto_pilot {
+                game.used_bot_this_session = true;
+            }
+        },
+        "r" | "R" => {
+            if game.state == GameState::GameOver {
+                game.reset();
+            }
+        },
+        "p" | "P" => {
+            if game.state == GameState::Playing {
+                game.state = GameState::Paused;
+            } else if game.state == GameState::Paused {
+                game.state = GameState::Playing;
+            }
+        },
+        _ => {},
+    }
 }
 
 fn request_animation_frame(f: &Closure<dyn FnMut(f64)>) {

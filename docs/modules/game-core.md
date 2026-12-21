@@ -69,6 +69,16 @@ family: Blizzard … Moat). Each mode's rules are documented in
 [mechanics](../mechanics/README.md) and verified by the per-mode files in
 [tests/](../../tests/).
 
+## `src/game/menu.rs`
+
+`MENU_ENTRIES` is the shared main-menu registry: every visible label maps to a
+`MenuAction` for starting a mode, loading a save, opening a screen, editing a level,
+fishing, or quitting. `Game` methods activate the selected entry and navigate with
+wraparound, while the shared window calculation gives both renderers bounded scrolling.
+WASM-specific playable filtering and navigation live in `src/web/menu.rs`. This keeps
+labels and actions synchronized across terminal and WASM frontends.
+See `tests/test_menu_registry.rs` and `benches/menu_registry.rs`.
+
 ## `src/game/difficulty.rs`
 
 `pub enum Difficulty` (`Easy`, `Normal`, `Hard`, `Insane`, `GodMode`) with

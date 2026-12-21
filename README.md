@@ -14,6 +14,9 @@ Our sensible business model:
 2. Sell exclusive "Power-Up NFT" skins and premium terminal themes.
 3. Profit.
 
+## 🧭 Shared Menu Registry
+The terminal and browser menus now share `MENU_ENTRIES` in `src/game/menu.rs`, so each visible label has exactly one tested action. Both frontends use bounded scrolling to keep their entries visible and selectable, with wraparound navigation and identical playable-mode activation behavior; the browser excludes terminal-only shop and settings actions. The registry replaces the old numeric dispatch table and fixes misrouted modes such as Event Horizon, Ice Rink, Lockdown, Pendulum, and Windmill. See `tests/test_menu_registry.rs` and `benches/menu_registry.rs` for coverage and performance checks.
+
 ## 🌀 Portals Feature
 We have recently added a dynamic "Portals" mechanic! Occasionally, a pair of connected portals will spawn on the map. Entering one portal instantly teleports the snake to the other.
 

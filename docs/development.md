@@ -13,15 +13,16 @@ Build, tooling, and CI reference for the repository.
 - **Lint config:** clippy `pedantic` and `nursery` set to `warn`, `allow_attributes`
   `warn`; `clippy.sh` escalates them with `-D warnings`.
 - **Formatting:** `rustfmt.toml` (see file for the exact style knobs).
-- **Dev-dependency:** `fastrand` for tests.
+- **Dev-dependencies:** `fastrand` for tests and `criterion` for benchmarks.
 
 Typical commands:
 
 ```bash
 cargo run                 # play in the terminal (default features)
 cargo run -- --bot        # watch the autopilot
-cargo build --features wasm --target wasm32-unknown-unknown   # web build
+cargo build --no-default-features --features wasm --target wasm32-unknown-unknown   # web build
 cargo test
+cargo bench --bench menu_registry
 ./clippy.sh
 ```
 
@@ -45,9 +46,9 @@ cargo test
 
 ```
 src/lib.rs, main.rs, snake.rs, color.rs, ui.rs   # crate root & CLI
-src/game/                                        # engine (see docs/modules/)
+src/game/                                        # engine + shared menu registry (see docs/modules/)
 src/web/                                         # WASM UI
-tests/                                           # 161 integration test files
+tests/                                           # 180 integration test files
 docs/                                            # this documentation
 index.html                                       # web host page
 ```

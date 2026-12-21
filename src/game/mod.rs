@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
 use std::{
     collections::HashSet,
-    fs::{self, File},
+    fs::File,
     io::{self, Read, Write},
 };
 use web_time::{Duration, Instant};
@@ -34,6 +34,7 @@ pub mod history_state;
 pub mod in_game_upgrade;
 pub mod laser;
 pub mod map_as_pairs;
+pub mod menu;
 pub mod meteor;
 pub mod misc;
 pub mod particle;
@@ -75,6 +76,7 @@ pub use goblin::*;
 pub use history_state::*;
 pub use in_game_upgrade::*;
 pub use laser::*;
+pub use menu::*;
 pub use meteor::*;
 pub use misc::*;
 pub use particle::*;

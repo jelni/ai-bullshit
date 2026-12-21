@@ -20,7 +20,12 @@ use super::{
     InGameUpgrade, Instant, LandslideRock, Laser, MatchOutcome, Meteor, Particle, Planet, Point,
     PowerUp,
     PowerUpType, Read, Resource, Rng, SaveState, SawBlade, SeedableRng, Snake, Statistics, Theme, Tournament,
-    Turret, Weather, Write, beep, default_unlocked_themes, fs, io,
+    Turret, Weather, beep, default_unlocked_themes,
+};
+#[cfg(not(target_arch = "wasm32"))]
+use std::{
+    fs,
+    io::{self, Write},
 };
 use serde::{Deserialize, Serialize};
 
@@ -20205,13 +20210,10 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
             | GameMode::Sawmill
-| GameMode::Sawmill
             | GameMode::Permafrost | GameMode::Clockwork
             | GameMode::Beacon
-            | GameMode::Permafrost
             | GameMode::Vault
             | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
-            | GameMode::PressurePlates
             | GameMode::Cascade
             | GameMode::Windmill
             | GameMode::HornetNest => {                self.snake = Snake::new(Point {
@@ -22532,13 +22534,10 @@ impl Game {
             | GameMode::Hive
             | GameMode::Searchlight
             | GameMode::Sawmill
-| GameMode::Sawmill
             | GameMode::Permafrost | GameMode::Clockwork
             | GameMode::Beacon
-            | GameMode::Permafrost
             | GameMode::Vault
             | GameMode::PressurePlates | GameMode::Lockdown             | GameMode::Roundabout
-            | GameMode::PressurePlates
             | GameMode::Cascade
             | GameMode::Windmill
             | GameMode::HornetNest => {                self.snake = Snake::new(Point {

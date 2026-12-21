@@ -1,7 +1,51 @@
-use crate::game::{Game, GameState};
+use crate::game::{Game, GameState, menu_window_start_for_len};
+use crate::web::menu::playable_menu_entries;
 use web_sys::CanvasRenderingContext2d;
 
 use rand::{Rng, SeedableRng};
+
+fn draw_menu(game: &Game, ctx: &CanvasRenderingContext2d, cell_size: f64) {
+    let center_x = (f64::from(game.width) * cell_size) / 2.0;
+    let visible_rows = 9;
+    let entries = playable_menu_entries();
+    let selected_position = entries
+        .iter()
+        .position(|(index, _)| *index == game.menu_selection)
+        .unwrap_or(0);
+    let start = menu_window_start_for_len(selected_position, visible_rows, entries.len());
+    let end = start.saturating_add(visible_rows).min(entries.len());
+
+    ctx.set_text_align("center");
+    ctx.set_font("16px 'Courier New', Courier, monospace");
+    ctx.set_fill_style_str("#00FF00");
+    let _ = ctx.fill_text("SNAKE GAME", center_x, 24.0);
+
+    ctx.set_font("12px 'Courier New', Courier, monospace");
+    ctx.set_fill_style_str("#888888");
+    let range = format!("{}-{} / {}", start + 1, end, entries.len());
+    let _ = ctx.fill_text(&range, center_x, 44.0);
+
+    ctx.set_font("14px 'Courier New', Courier, monospace");
+    for (offset, (index, entry)) in entries.iter().skip(start).take(end - start).enumerate() {
+        let selected = *index == game.menu_selection;
+        let label = if selected {
+            format!("> {} <", entry.label)
+        } else {
+            entry.label.to_string()
+        };
+        ctx.set_fill_style_str(if selected { "#FFFF00" } else { "#FFFFFF" });
+        let y = f64::from(u32::try_from(offset).unwrap_or(0)).mul_add(22.0, 70.0);
+        let _ = ctx.fill_text(&label, center_x, y);
+    }
+
+    ctx.set_font("11px 'Courier New', Courier, monospace");
+    ctx.set_fill_style_str("#888888");
+    let _ = ctx.fill_text(
+        "W/S or arrows: Select | Space/Enter: Start | T: Bot",
+        center_x,
+        f64::from(game.height).mul_add(cell_size, -8.0),
+    );
+}
 
 #[expect(clippy::too_many_lines)]
 /// Draws the game to the given canvas context.
@@ -31,6 +75,11 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     // Clear canvas
     ctx.set_fill_style_str("#000000");
     ctx.fill_rect(0.0, 0.0, f64::from(game.width) * cell_size, f64::from(game.height) * cell_size);
+
+    if game.state == GameState::Menu {
+        draw_menu(game, ctx, cell_size);
+        return;
+    }
 
     if game.mode == crate::game::GameMode::TurfWar {
         for (pt, &id) in &game.painted_tiles {
@@ -798,6 +847,13 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(plate.x) * cell_size,
                     f64::from(plate.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw the hornet nest and hornets (Hornet Nest mode)
     if game.mode == crate::game::GameMode::HornetNest {
         if let Some(h) = game.hornet_hive
@@ -2744,11 +2800,6 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     let center_y = (f64::from(game.height) * cell_size) / 2.0;
 
     match game.state {
-        GameState::Menu => {
-            let _ = ctx.fill_text("--- MENU ---", center_x, center_y - 20.0);
-            let _ = ctx.fill_text("Press Space to Play", center_x, center_y);
-            let _ = ctx.fill_text("Press 't' for Bot Mode", center_x, center_y + 20.0);
-        },
         GameState::Paused => {
             let _ = ctx.fill_text("--- PAUSED ---", center_x, center_y - 10.0);
             let _ = ctx.fill_text("Press 'p' to Resume", center_x, center_y + 10.0);

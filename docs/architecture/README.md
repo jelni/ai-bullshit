@@ -16,6 +16,19 @@ content data. Tests are cataloged in [Testing](../testing.md); build/CI tooling 
 - **UI & Rendering:** `src/ui.rs` manages drawing elements on the terminal via the `crossterm` crate.
 - **Wall handling:** `calculate_final_heads`/`get_final_p` treat out-of-bounds cells as lethal walls (or wrap them when `wrap_mode` is on); in Ricochet mode a player wall hit is instead reflected by `ricochet_bounce` (see [Ricochet Mode](../mechanics/README.md#ricochet-mode)).
 
+## Shared Menu Registry
+
+`src/game/menu.rs` is the single source of truth for the main menu. `MENU_ENTRIES`
+pairs each visible label with a `MenuAction`, while `Game::activate_menu_selection`,
+`select_next_menu_entry`, and `select_previous_menu_entry` implement activation and
+wraparound independently of the frontend. The terminal and WASM renderers share the
+same window calculation to keep the selection inside a bounded scrolling window; WASM
+uses the helpers in `src/web/menu.rs` to exclude terminal-only shop/settings actions.
+This removes the former numeric dispatch table, whose labels and actions had drifted apart,
+and lets new entries be added in one place. `tests/test_menu_registry.rs` verifies
+unique labels/modes, every mode activation, navigation, window bounds, and state-action
+side effects; `benches/menu_registry.rs` covers the shared menu path.
+
 ## Autopilot Safety Pipeline
 
 The autopilot (`Game::calculate_autopilot_move`, `calculate_p2_autopilot_move`, and the arena-bot branch of `handle_autopilot_moves` in `src/game/game_struct.rs`, which covers the arena bots of MassiveMultiplayer, Tron, Zombie, King of the Hill, and Turf War) decides every bot move through a layered pipeline. In `GameMode::Tournament` both match entrants (the player snake and `player2`) are driven by this same pipeline, including the Hunter AI layer, so tournament matches are full verified-safe bot duels.

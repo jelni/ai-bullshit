@@ -17,15 +17,25 @@ replaces with a `<canvas>`.
   40x20-cell canvas (15 px per cell) inside `#game-container`, constructs a
   `Game::new(40, 20, false, 'O', Theme::Classic, Difficulty::Normal)`, and wraps game,
   canvas context, and document in `Rc<RefCell<_>>` for the closures.
-- **Keyboard input:** a `keydown` listener maps `WASD`/arrow keys to
-  `game.handle_input(Direction, player)` (arrows drive player 2).
+- **Keyboard input:** in the menu, W/S or the up/down arrows navigate the shared registry
+  and Space/Enter calls `game.activate_menu_selection()`. During play, the listener maps
+  `WASD`/arrow keys to `game.handle_input(Direction, player)` (arrows drive player 2).
 - **`request_animation_frame`**: drives the loop; each frame advances the game with
   `game.update()` on a fixed tick and renders via `web::ui::draw`.
+
+## `src/web/menu.rs` — playable menu policy
+
+Filters `MENU_ENTRIES` down to playable modes and provides wraparound navigation that
+skips terminal-only actions. Its unit test covers filtered navigation and window bounds;
+run it with `cargo test --features wasm --lib web::menu::tests`.
 
 ## `src/web/ui.rs` — canvas renderer
 
 **`pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d)`** — draws the whole game
 state onto the 2D canvas: board cells, snake(s), food, entities, hazards, and overlays,
-using theme colors. This is the web counterpart of the terminal renderer in
-[`src/ui.rs`](ui/README.md); both read the same `Game` state, so gameplay is identical
-across builds.
+using theme colors. The menu state renders a nine-row scrolling view of the playable
+entries from `MENU_ENTRIES` and returns before board rendering. Terminal-only shop and
+settings actions are excluded through `playable_menu_entries`. This is the web counterpart
+of the terminal renderer in [`src/ui.rs`](ui/README.md); both read the same `Game` state
+and shared menu registry, so gameplay and playable-mode activation are identical across
+builds.
