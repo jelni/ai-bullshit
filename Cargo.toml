@@ -68,3 +68,7 @@ harness = false
 [[bench]]
 name = "simulation_logic"
 harness = false
+
+[[bench]]
+name = "menu_catalog"
+harness = false

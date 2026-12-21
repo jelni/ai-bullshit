@@ -18,9 +18,7 @@ dispatches on `game.state` to the current screen. Style comes from `src/color.rs
   (the big per-cell renderer for every entity/hazard type), `draw_status`,
   `draw_base_status`, `draw_powerup_status`, `draw_overlays`, `draw_countdown`.
 - **Menus:** `draw_menu` (main menu), `draw_settings`, `draw_help`,
-  `draw_enter_name`, `draw_confirm_quit`, `draw_chat`. The main menu renders the
-  shared `game::menu::MENU_ENTRIES` catalog rather than maintaining a separate
-  label list.
+  `draw_enter_name`, `draw_confirm_quit`, `draw_chat`.
 - **Meta screens:** `draw_achievements`, `draw_stats`, `draw_nft_shop`,
   `draw_skill_tree`, `draw_level_up`, `draw_level_editor`, `draw_bounty_board`,
   `draw_crafting`, `draw_merchant_shop`, `draw_companion_camp`, `draw_class_select`,
@@ -30,3 +28,23 @@ dispatches on `game.state` to the current screen. Style comes from `src/color.rs
   `draw_vehicle_garage`, `draw_stock_market`, `draw_casino`.
 
 Input handling (raw-mode keyboard events) lives in `src/main.rs`'s `run_game` loop.
+
+## Searchable main menu
+
+`src/game/menu.rs` is the single source of truth for the main menu's 173 entries: 141
+playable modes and 32 utility actions. `MenuEntry` (`MenuItem` as the search-oriented
+alias) couples each label to its `MenuAction` and search aliases, so rendering and
+activation cannot drift into separate lists. `MENU_ITEMS` and `MENU_ENTRIES` reference
+the same registry. `filtered_menu_items` performs case-insensitive label/alias
+matching, while `menu_page`
+keeps the selected absolute index visible within a bounded page.
+
+The terminal maps crossterm keys to `MenuInput` and calls `Game::handle_menu_input`;
+`draw_menu` renders at most twelve rows plus query, controls, and match-count lines.
+Use `/` to search, arrows/WASD to navigate, Backspace to edit, Escape to clear, and
+Enter/Space to activate. Utility screens retain the current filter when returning to
+the menu; starting a game or loading a save resets the catalog selection.
+
+The web UI uses the same input model with `playable_only = true`, excluding terminal
+utility screens. Its canvas overlay shows eight playable results at a time. Menu search
+state is session-only and is not written to `SaveState` or `HistoryState`.

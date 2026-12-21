@@ -559,61 +559,96 @@ const fn get_elo_rank(elo: u32) -> &'static str {
     }
 }
 
+fn write_menu_line<W: Write>(
+    game: &Game,
+    stdout: &mut W,
+    row: u16,
+    text: &str,
+    color: Color,
+) -> io::Result<()> {
+    let truncated: String = text.chars().take(usize::from(game.width)).collect();
+    let text_width = u16::try_from(truncated.chars().count()).unwrap_or(game.width);
+    stdout.queue(SetForegroundColor(color))?;
+    stdout.queue(cursor::MoveTo(
+        game.width.saturating_sub(text_width) / 2,
+        row,
+    ))?;
+    write!(stdout, "{truncated}")
+}
+
 fn draw_menu<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
-    let title = "SNAKE GAME";
+    let page_size = usize::from(game.height.saturating_sub(6)).clamp(3, 12);
+    let page = game.menu_page(false, page_size);
 
-    stdout.queue(SetForegroundColor(Color::Green))?;
-    stdout.queue(cursor::MoveTo(
-        (game.width / 2).saturating_sub(u16::try_from(title.len()).unwrap_or(0) / 2),
-        game.height / 2 - 5,
-    ))?;
-    write!(stdout, "{title}")?;
+    write_menu_line(game, stdout, 0, "SNAKE GAME", Color::Green)?;
+    let rank = format!(
+        "Rank: {} ({}) | Best: {}",
+        get_elo_rank(game.stats.player_elo),
+        game.stats.player_elo,
+        game.high_score
+    );
+    write_menu_line(game, stdout, 1, &rank, Color::Cyan)?;
 
-    let rank_str =
-        format!("Rank: {} ({})", get_elo_rank(game.stats.player_elo), game.stats.player_elo);
-    stdout.queue(SetForegroundColor(Color::Cyan))?;
-    stdout.queue(cursor::MoveTo(
-        (game.width / 2).saturating_sub(u16::try_from(rank_str.len()).unwrap_or(0) / 2),
-        game.height / 2 - 4,
-    ))?;
-    write!(stdout, "{rank_str}")?;
+    let search = if game.menu_search_active {
+        format!("Search: {}_", game.menu_query)
+    } else if game.menu_query.is_empty() {
+        "/: search | Arrows/WASD: navigate | Enter: select".to_string()
+    } else {
+        format!("Filter: {} (/ to edit)", game.menu_query)
+    };
+    let search_color = if game.menu_search_active {
+        Color::Yellow
+    } else {
+        Color::DarkGrey
+    };
+    write_menu_line(game, stdout, 2, &search, search_color)?;
 
-    for (i, entry) in crate::game::menu::MENU_ENTRIES.iter().enumerate() {
-        let item = entry.label;
-        if i == game.menu_selection {
-            stdout.queue(SetForegroundColor(Color::Yellow))?;
-            stdout.queue(cursor::MoveTo(
-                (game.width / 2)
-                    .saturating_sub(u16::try_from(item.len()).unwrap_or(0) / 2)
-                    .saturating_sub(2),
-                game.height / 2 - 2 + u16::try_from(i).unwrap_or(0),
-            ))?;
-            write!(stdout, "> {item} <")?;
-        } else {
-            stdout.queue(SetForegroundColor(Color::White))?;
-            stdout.queue(cursor::MoveTo(
-                (game.width / 2).saturating_sub(u16::try_from(item.len()).unwrap_or(0) / 2),
-                game.height / 2 - 2 + u16::try_from(i).unwrap_or(0),
-            ))?;
-            write!(stdout, "{item}")?;
+    if page.items.is_empty() {
+        write_menu_line(game, stdout, 4, "No matching entries", Color::Red)?;
+    } else {
+        for (offset, item) in page.items.iter().enumerate() {
+            let absolute_index = page.start + offset;
+            let selected = absolute_index == page.selected;
+            let label = if selected {
+                format!("> {} <", item.label)
+            } else {
+                format!("  {}", item.label)
+            };
+            let color = if selected { Color::Yellow } else { Color::White };
+            let row = 4 + u16::try_from(offset).unwrap_or(0);
+            write_menu_line(game, stdout, row, &label, color)?;
         }
     }
 
-    // Draw Leaderboard
-    let scores = &game.high_scores;
-    if !scores.is_empty() {
-        stdout.queue(SetForegroundColor(Color::Yellow))?;
-        stdout.queue(cursor::MoveTo((game.width / 2).saturating_sub(10), game.height / 2 + 6))?;
-        write!(stdout, "Top Scores:")?;
-        for (i, (name, score)) in scores.iter().enumerate().take(5) {
-            let hs_str = format!("{}. {} - {}", i + 1, name, score);
-            stdout.queue(cursor::MoveTo(
-                (game.width / 2).saturating_sub(10),
-                game.height / 2 + 7 + u16::try_from(i).unwrap_or(0),
-            ))?;
-            write!(stdout, "{hs_str}")?;
-        }
-    }
+    let controls = if game.menu_search_active {
+        "Type to filter | Enter: select | Esc: clear"
+    } else {
+        "/: search | Enter: select | Q: quit"
+    };
+    write_menu_line(
+        game,
+        stdout,
+        game.height.saturating_sub(2),
+        controls,
+        Color::White,
+    )?;
+    let status = if page.total == 0 {
+        "0 matches".to_string()
+    } else {
+        format!(
+            "{}-{} of {} matches",
+            page.start + 1,
+            page.end(),
+            page.total
+        )
+    };
+    write_menu_line(
+        game,
+        stdout,
+        game.height.saturating_sub(1),
+        &status,
+        Color::DarkGrey,
+    )?;
     Ok(())
 }
 
@@ -724,7 +759,9 @@ fn draw_help<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "Arrow Keys / WASD: Move Snake",
         "P: Pause / Resume",
         "S: Save Game (in Pause)",
-        "Space/Enter: Load Game (in Menu)",
+        "/: Search Menu (Type to Filter)",
+        "Arrows/WASD: Navigate Menu",
+        "Backspace/Esc: Edit/Clear Search",
         "Q: Quit / Back to Menu",
         "Space/Enter: Select/Start",
         "Space/Enter: Shoot Laser (P1/P2 in-game)",
@@ -5276,7 +5313,7 @@ mod tests {
 
     #[test]
     fn test_draw_menu() {
-        let mut game = Game::new(
+        let game = Game::new(
             20,
             20,
             false,
@@ -5284,20 +5321,60 @@ mod tests {
             crate::game::Theme::Dark,
             crate::game::Difficulty::Normal,
         );
-        game.menu_selection = 0; // "Single Player" selected
 
         let mut buf = Vec::new();
         draw_menu(&game, &mut buf).expect("Valid operation in tests");
         let output = String::from_utf8(buf).expect("Valid operation in tests");
 
-        // Check title
         assert!(output.contains("SNAKE GAME"), "Menu should contain title");
-
-        // Check selection indicator
         assert!(output.contains("> Single Player <"), "Menu should indicate selection");
-        assert!(output.contains("Load Game"), "Menu should contain other items");
-        assert!(output.contains("Statistics"), "Menu should contain Statistics item");
+        assert!(output.contains("Secondly Challenge"), "Menu should show the first page");
+        assert!(!output.contains("Load Game"), "Off-screen entries should not be drawn");
         assert!(!output.contains("> Load Game <"), "Unselected items should not have brackets");
+    }
+
+    #[test]
+    fn test_draw_menu_filters_entries() {
+        let mut game = Game::new(
+            40,
+            20,
+            false,
+            'O',
+            crate::game::Theme::Dark,
+            crate::game::Difficulty::Normal,
+        );
+        game.menu_query = "hornet".to_string();
+        game.menu_search_active = true;
+
+        let mut buf = Vec::new();
+        draw_menu(&game, &mut buf).expect("Valid operation in tests");
+        let output = String::from_utf8(buf).expect("Valid operation in tests");
+
+        assert!(output.contains("Search: hornet_"));
+        assert!(output.contains("> Hornet Nest <"));
+        assert!(output.contains("1-1 of 1 matches"));
+        assert!(!output.contains("Single Player"));
+    }
+
+    #[test]
+    fn test_draw_menu_scrolls_to_the_selection() {
+        let mut game = Game::new(
+            40,
+            20,
+            false,
+            'O',
+            crate::game::Theme::Dark,
+            crate::game::Difficulty::Normal,
+        );
+        game.menu_selection = crate::game::MENU_ITEMS.len() - 1;
+
+        let mut buf = Vec::new();
+        draw_menu(&game, &mut buf).expect("Valid operation in tests");
+        let output = String::from_utf8(buf).expect("Valid operation in tests");
+
+        assert!(output.contains("> Quit <"));
+        assert!(output.contains("162-173 of 173 matches"));
+        assert!(!output.contains("Single Player"));
     }
 
     #[test]

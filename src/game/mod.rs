@@ -76,6 +76,7 @@ pub use goblin::*;
 pub use history_state::*;
 pub use in_game_upgrade::*;
 pub use laser::*;
+pub use menu::*;
 pub use meteor::*;
 pub use misc::*;
 pub use particle::*;

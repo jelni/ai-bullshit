@@ -2,6 +2,18 @@
 
 Welcome to our terminal-based **Snake Game**! It’s simple to explain and easy to understand: you control a snake, eat food to grow, avoid obstacles, and survive as long as possible.
 
+## 🔎 Searchable Mode Catalog
+
+The main menu uses one shared, data-driven catalog for all **141 game modes** and the utility screens, keeping labels, aliases, selection order, and actions synchronized in the terminal and web UIs.
+
+- **Arrow keys / WASD:** move through the filtered results with wraparound.
+- **`/`:** start or edit a search; type a label or alias such as `hornet`, `koth`, `multiplayer`, or `hazard`.
+- **Backspace:** edit the query; **Escape:** clear the query and return to the full catalog.
+- **Enter / Space:** start the selected mode or open the selected utility screen.
+- **T (web):** toggle autopilot without leaving the menu.
+
+The terminal displays a bounded, scrollable page instead of drawing entries off-screen. The web menu offers the same search and pagination for playable modes. Catalog coverage, filtering, navigation, activation, and rendering are covered by unit and integration tests; filtering and pagination performance can be measured with `cargo bench --bench menu_catalog`.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 
@@ -9,7 +21,7 @@ We envision a future where this terminal Snake game evolves into the ultimate e-
 Unlike other generic snake clones, our game features an **Autopilot / Bot Mode** powered by an advanced **A* Search Pathfinding Algorithm**. This ensures we have a long-term monopoly effect on automated snake navigation and provides an unparalleled strategic depth.
 
 ## 🧭 Data-Driven Main Menu
-The main menu now has one shared registry in `src/game/menu.rs`. Its entries define the visible label, action, and screen-setup behavior used by both the terminal renderer and input handler, so every mode is reachable and labels cannot drift away from their actions. Navigation wraps through the complete catalog in both directions, and `tests/test_menu_registry.rs` verifies every mode mapping plus the special screens and boundary cases.
+The main menu has one shared registry in `src/game/menu.rs`. Its entries define the visible label, action, aliases, and screen-setup behavior used by the terminal renderer, input handler, and web UI. `tests/test_menu_registry.rs` verifies every mode mapping and special screen, while `tests/test_menu_catalog.rs` covers search, pagination, and cross-frontend activation.
 
 ## 📈 Business Model
 Our sensible business model:

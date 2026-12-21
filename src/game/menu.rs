@@ -6,68 +6,77 @@ pub enum MenuAction {
     Start(GameMode),
     LoadGame,
     Open(GameState),
+    OpenResetSelection(GameState),
     LevelEditor,
     Fishing,
     Quit,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub struct MenuEntry {
     pub label: &'static str,
     pub action: MenuAction,
-    reset_selection: bool,
+    pub keywords: &'static str,
 }
 
 impl MenuEntry {
-    const fn new(label: &'static str, action: MenuAction) -> Self {
-        Self {
-            label,
-            action,
-            reset_selection: false,
-        }
+    #[must_use]
+    pub fn matches(&self, normalized_query: &str) -> bool {
+        normalized_query.is_empty()
+            || self.label.to_lowercase().contains(normalized_query)
+            || self.keywords.to_lowercase().contains(normalized_query)
     }
 
-    const fn fresh(label: &'static str, action: MenuAction) -> Self {
-        Self {
-            label,
-            action,
-            reset_selection: true,
-        }
+    #[must_use]
+    pub const fn is_playable(&self) -> bool {
+        matches!(self.action, MenuAction::Start(_))
     }
 }
 
 const fn mode(label: &'static str, mode: GameMode) -> MenuEntry {
-    MenuEntry::new(label, MenuAction::Start(mode))
+    MenuEntry {
+        label,
+        action: MenuAction::Start(mode),
+        keywords: "game mode",
+    }
 }
 
-const fn screen(label: &'static str, state: GameState) -> MenuEntry {
-    MenuEntry::new(label, MenuAction::Open(state))
+const fn alias(label: &'static str, mode: GameMode, keywords: &'static str) -> MenuEntry {
+    MenuEntry {
+        label,
+        action: MenuAction::Start(mode),
+        keywords,
+    }
 }
 
-const fn fresh_screen(label: &'static str, state: GameState) -> MenuEntry {
-    MenuEntry::fresh(label, MenuAction::Open(state))
+const fn utility(label: &'static str, action: MenuAction, keywords: &'static str) -> MenuEntry {
+    MenuEntry {
+        label,
+        action,
+        keywords,
+    }
 }
 
-pub const MENU_ENTRIES: &[MenuEntry] = &[
+pub const MENU_ITEMS: &[MenuEntry] = &[
     mode("Single Player", GameMode::SinglePlayer),
-    mode("Secondly Challenge", GameMode::SecondlyChallenge),
-    mode("Minutely Challenge", GameMode::MinutelyChallenge),
-    mode("Hourly Challenge", GameMode::HourlyChallenge),
-    mode("Daily Challenge", GameMode::DailyChallenge),
-    mode("Weekly Challenge", GameMode::WeeklyChallenge),
-    mode("Monthly Challenge", GameMode::MonthlyChallenge),
-    mode("Yearly Challenge", GameMode::YearlyChallenge),
-    mode("Decade Challenge", GameMode::DecadeChallenge),
-    mode("Century Challenge", GameMode::CenturyChallenge),
-    mode("Millennium Challenge", GameMode::MillenniumChallenge),
-    mode("Eon Challenge", GameMode::EonChallenge),
+    alias("Secondly Challenge", GameMode::SecondlyChallenge, "challenge timed one second"),
+    alias("Minutely Challenge", GameMode::MinutelyChallenge, "challenge timed one minute"),
+    alias("Hourly Challenge", GameMode::HourlyChallenge, "challenge timed one hour"),
+    alias("Daily Challenge", GameMode::DailyChallenge, "challenge timed daily"),
+    alias("Weekly Challenge", GameMode::WeeklyChallenge, "challenge timed weekly"),
+    alias("Monthly Challenge", GameMode::MonthlyChallenge, "challenge timed monthly"),
+    alias("Yearly Challenge", GameMode::YearlyChallenge, "challenge timed yearly"),
+    alias("Decade Challenge", GameMode::DecadeChallenge, "challenge timed decade"),
+    alias("Century Challenge", GameMode::CenturyChallenge, "challenge timed century"),
+    alias("Millennium Challenge", GameMode::MillenniumChallenge, "challenge timed millennium"),
+    alias("Eon Challenge", GameMode::EonChallenge, "challenge timed eon"),
     mode("Campaign Mode", GameMode::Campaign),
-    mode("Local Multiplayer", GameMode::LocalMultiplayer),
-    mode("Online Multiplayer", GameMode::OnlineMultiplayer),
+    alias("Local Multiplayer", GameMode::LocalMultiplayer, "multiplayer local versus"),
+    alias("Online Multiplayer", GameMode::OnlineMultiplayer, "multiplayer online versus"),
     mode("Tournament", GameMode::Tournament),
-    mode("Player vs Bot", GameMode::PlayerVsBot),
-    mode("Bot vs Bot", GameMode::BotVsBot),
-    mode("Battle Royale", GameMode::BattleRoyale),
+    alias("Player vs Bot", GameMode::PlayerVsBot, "multiplayer bot pve"),
+    alias("Bot vs Bot", GameMode::BotVsBot, "multiplayer bot autopilot"),
+    alias("Battle Royale", GameMode::BattleRoyale, "multiplayer arena survival zone"),
     mode("Time Attack", GameMode::TimeAttack),
     mode("Survival Mode", GameMode::Survival),
     mode("Zen Mode", GameMode::Zen),
@@ -75,160 +84,214 @@ pub const MENU_ENTRIES: &[MenuEntry] = &[
     mode("Cave Mode", GameMode::Cave),
     mode("Dungeon Mode", GameMode::Dungeon),
     mode("Speedrun Mode", GameMode::Speedrun),
-    mode("Fog Of War Mode", GameMode::FogOfWar),
+    alias("Fog Of War Mode", GameMode::FogOfWar, "visibility dark hazard"),
     mode("Evolution Mode", GameMode::Evolution),
-    mode("Boss Rush Mode", GameMode::BossRush),
-    mode("Massive Multiplayer", GameMode::MassiveMultiplayer),
+    alias("Boss Rush Mode", GameMode::BossRush, "boss combat campaign"),
+    alias("Massive Multiplayer", GameMode::MassiveMultiplayer, "mmo multiplayer bots arena"),
     mode("Mirror Mode", GameMode::Mirror),
-    mode("Flood Mode", GameMode::Flood),
-    mode("Vampire Mode", GameMode::Vampire),
+    alias("Flood Mode", GameMode::Flood, "water weather hazard"),
+    mode("Vampire", GameMode::Vampire),
     mode("Gravity Mode", GameMode::Gravity),
-    mode("Tron Mode", GameMode::Tron),
-    mode("Zombie Mode", GameMode::Zombie),
+    alias("Tron Mode", GameMode::Tron, "multiplayer trail arena"),
+    alias("Zombie Mode", GameMode::Zombie, "multiplayer infection arena"),
     mode("Farmstead Mode", GameMode::Farmstead),
-    mode("PacMan Mode", GameMode::PacMan),
-    mode("Capture The Flag Mode", GameMode::CaptureTheFlag),
-    mode("Bullet Hell Mode", GameMode::BulletHell),
+    alias("PacMan Mode", GameMode::PacMan, "pac-man arcade"),
+    alias("Capture The Flag Mode", GameMode::CaptureTheFlag, "ctf multiplayer arena"),
+    alias("Bullet Hell Mode", GameMode::BulletHell, "laser projectile hazard"),
     mode("Snake Survivor Mode", GameMode::SnakeSurvivor),
-    mode("King Of The Hill Mode", GameMode::KingOfTheHill),
-    mode("Dodgeball Mode", GameMode::Dodgeball),
+    alias("King Of The Hill Mode", GameMode::KingOfTheHill, "koth multiplayer arena zone"),
+    mode("Dodgeball", GameMode::Dodgeball),
     mode("Dungeon Crawler Mode", GameMode::DungeonCrawler),
     mode("Chaos Mode", GameMode::Chaos),
     mode("Miner Mode", GameMode::Miner),
-    mode("Turf War Mode", GameMode::TurfWar),
-    mode("Asteroids Mode", GameMode::Asteroids),
+    alias("Turf War Mode", GameMode::TurfWar, "multiplayer arena painting territory"),
+    alias("Asteroids Mode", GameMode::Asteroids, "meteor space hazard"),
     mode("Sandbox Mode", GameMode::Sandbox),
-    mode("Blizzard Mode", GameMode::Blizzard),
-    mode("Storm Mode", GameMode::Storm),
-    mode("Quake Mode", GameMode::Quake),
-    mode("Volcano Mode", GameMode::Volcano),
-    mode("Tornado Mode", GameMode::Tornado),
-    mode("Earthquake Mode", GameMode::Earthquake),
-    mode("Meteor Shower Mode", GameMode::MeteorShower),
-    mode("Seismic Mode", GameMode::Seismic),
-    mode("Eclipse Mode", GameMode::Eclipse),
-    mode("Sandstorm Mode", GameMode::Sandstorm),
-    mode("Bomb Tag", GameMode::BombTag),
-    mode("Acid Rain Mode", GameMode::AcidRain),
-    mode("Monsoon Mode", GameMode::Monsoon),
-    mode("Singularity Mode", GameMode::Singularity),
-    mode("Wildfire Mode", GameMode::Wildfire),
-    mode("Event Horizon Mode", GameMode::EventHorizon),
-    mode("Infection", GameMode::Infection),
-    mode("Inferno Mode", GameMode::Inferno),
-    mode("Minefield Mode", GameMode::Minefield),
-    mode("Laser Grid", GameMode::LaserGrid),
-    mode("Tsunami Mode", GameMode::Tsunami),
-    mode("Warp Mode", GameMode::Warp),
-    mode("Gravity Well", GameMode::GravityWell),
-    mode("Conveyor Mode", GameMode::Conveyor),
-    mode("Firestorm Mode", GameMode::Firestorm),
-    mode("Ice Rink", GameMode::IceRink),
-    mode("Black Hole", GameMode::BlackHole),
-    mode("Ricochet Mode", GameMode::Ricochet),
-    mode("Turret Battery Mode", GameMode::TurretBattery),
+    alias("Blizzard Mode", GameMode::Blizzard, "snow weather hazard"),
+    alias("Storm Mode", GameMode::Storm, "lightning weather hazard"),
+    alias("Quake Mode", GameMode::Quake, "earthquake weather hazard"),
+    alias("Volcano Mode", GameMode::Volcano, "lava weather hazard"),
+    alias("Tornado Mode", GameMode::Tornado, "wind weather hazard"),
+    alias("Earthquake Mode", GameMode::Earthquake, "quake weather hazard"),
+    alias("Meteor Shower Mode", GameMode::MeteorShower, "asteroid space hazard"),
+    alias("Seismic Mode", GameMode::Seismic, "earthquake weather hazard"),
+    alias("Eclipse Mode", GameMode::Eclipse, "dark visibility weather hazard"),
+    alias("Sandstorm Mode", GameMode::Sandstorm, "sand weather hazard"),
+    alias("Bomb Tag", GameMode::BombTag, "multiplayer arena bomb tag"),
+    alias("Acid Rain Mode", GameMode::AcidRain, "rain weather hazard"),
+    alias("Monsoon Mode", GameMode::Monsoon, "rain water weather hazard"),
+    alias("Singularity Mode", GameMode::Singularity, "black hole gravity hazard"),
+    alias("Wildfire Mode", GameMode::Wildfire, "fire weather hazard"),
+    alias("Event Horizon Mode", GameMode::EventHorizon, "black hole gravity hazard"),
+    alias("Infection", GameMode::Infection, "zombie contagion multiplayer arena"),
+    alias("Inferno Mode", GameMode::Inferno, "fire weather hazard"),
+    alias("Minefield Mode", GameMode::Minefield, "mines hazard"),
+    alias("Laser Grid", GameMode::LaserGrid, "laser beam hazard"),
+    alias("Tsunami Mode", GameMode::Tsunami, "water wave weather hazard"),
+    alias("Warp Mode", GameMode::Warp, "portal teleport hazard"),
+    alias("Gravity Well", GameMode::GravityWell, "black hole gravity hazard"),
+    alias("Conveyor Mode", GameMode::Conveyor, "belt factory hazard"),
+    alias("Firestorm Mode", GameMode::Firestorm, "fire weather hazard"),
+    alias("Ice Rink", GameMode::IceRink, "ice slippery hazard"),
+    alias("Black Hole", GameMode::BlackHole, "singularity gravity hazard"),
+    alias("Ricochet Mode", GameMode::Ricochet, "bounce wall hazard"),
+    alias("Turret Battery Mode", GameMode::TurretBattery, "turret laser hazard"),
     mode("Fortress Mode", GameMode::Fortress),
-    mode("Spike Pit Mode", GameMode::SpikePit),
-    mode("Geyser Mode", GameMode::Geyser),
-    mode("Thornfield Mode", GameMode::Thornfield),
+    alias("Spike Pit Mode", GameMode::SpikePit, "spikes trap hazard"),
+    alias("Geyser Mode", GameMode::Geyser, "water steam hazard"),
+    alias("Thornfield Mode", GameMode::Thornfield, "thorn trap hazard"),
     mode("Mirage Mode", GameMode::Mirage),
-    mode("Pinball Mode", GameMode::Pinball),
-    mode("Phase Shift Mode", GameMode::PhaseShift),
-    mode("Trampoline Mode", GameMode::Trampoline),
-    mode("Polarity Mode", GameMode::Polarity),
-    mode("Blink Mode", GameMode::Blink),
-    mode("Crumble Mode", GameMode::Crumble),
-    mode("Lodestone Mode", GameMode::Lodestone),
-    MenuEntry::new("Load Game", MenuAction::LoadGame),
-    screen("Settings", GameState::Settings),
-    screen("NFT Shop", GameState::NftShop),
-    screen("Upgrades", GameState::SkillTree),
-    screen("Statistics", GameState::Stats),
-    screen("Achievements", GameState::Achievements),
-    screen("Help", GameState::Help),
-    mode("Play Custom Level", GameMode::CustomLevel),
-    MenuEntry::new("Level Editor", MenuAction::LevelEditor),
-    fresh_screen("Crafting", GameState::Crafting),
-    fresh_screen("Bounty Board", GameState::BountyBoard),
-    fresh_screen("Companion Camp", GameState::CompanionCamp),
-    fresh_screen("Class Select", GameState::ClassSelect),
-    fresh_screen("Equipment", GameState::Equipment),
-    fresh_screen("Casino", GameState::Casino),
-    fresh_screen("Stock Market", GameState::StockMarket),
-    fresh_screen("Real Estate Office", GameState::RealEstate),
-    fresh_screen("Vehicle Garage", GameState::VehicleGarage),
-    MenuEntry::fresh("Fishing Pond", MenuAction::Fishing),
-    fresh_screen("Battle Pass", GameState::BattlePass),
-    screen("Artifact Shrine", GameState::ArtifactShrine),
-    fresh_screen("Pet Hatchery", GameState::Hatchery),
-    fresh_screen("Space Port", GameState::SpacePort),
-    fresh_screen("Faction Base", GameState::FactionBase),
-    fresh_screen("Magic Academy", GameState::MagicAcademy),
-    screen("Quest Log", GameState::QuestLog),
-    fresh_screen("Bestiary", GameState::Bestiary),
-    fresh_screen("Tavern", GameState::Tavern),
-    fresh_screen("Black Market", GameState::BlackMarket),
-    fresh_screen("Bank", GameState::Bank),
-    fresh_screen("Auction House", GameState::AuctionHouse),
-    fresh_screen("Gacha", GameState::Gacha),
-    mode("Avalanche Mode", GameMode::Avalanche),
-    mode("Steamroller Mode", GameMode::Steamroller),
-    mode("Landslide Mode", GameMode::Landslide),
-    mode("Crossfire Mode", GameMode::Crossfire),
-    mode("Quicksand Mode", GameMode::Quicksand),
-    mode("Domino Mode", GameMode::Domino),
-    mode("Magnet Mode", GameMode::Magnet),
-    mode("Gale Mode", GameMode::Gale),
-    mode("Comet Mode", GameMode::Comet),
-    mode("Elevator Mode", GameMode::Elevator),
-    mode("Mire Mode", GameMode::Mire),
-    mode("Tar Pit Mode", GameMode::TarPit),
-    mode("Faultline Mode", GameMode::Faultline),
-    mode("Electro Mode", GameMode::Electro),
-    mode("Sludge Mode", GameMode::Sludge),
-    mode("Flux Mode", GameMode::Flux),
-    mode("Maelstrom Mode", GameMode::Maelstrom),
-    mode("Decay Mode", GameMode::Decay),
-    mode("Erosion Mode", GameMode::Erosion),
-    mode("Induction Mode", GameMode::Induction),
-    mode("Sinkhole Mode", GameMode::Sinkhole),
-    mode("Dipole Mode", GameMode::Dipole),
-    mode("Blight Mode", GameMode::Blight),
-    mode("One-Way Alley", GameMode::OneWay),
-    mode("Smog Mode", GameMode::Smog),
-    mode("Revolve Mode", GameMode::Revolve),
-    mode("Resonance Mode", GameMode::Resonance),
-    mode("Drawbridge", GameMode::Drawbridge),
-    mode("Lighthouse Mode", GameMode::Lighthouse),
-    mode("Lockgate Mode", GameMode::Lockgate),
-    mode("Shockwave Mode", GameMode::Shockwave),
-    mode("Moat Mode", GameMode::Moat),
-    mode("Tether Mode", GameMode::Tether),
-    mode("Portcullis Mode", GameMode::Portcullis),
-    mode("Hourglass Mode", GameMode::Hourglass),
-    mode("Searchlight Mode", GameMode::Searchlight),
-    mode("Hive Mode", GameMode::Hive),
-    mode("Sawmill Mode", GameMode::Sawmill),
-    mode("Permafrost Mode", GameMode::Permafrost),
-    mode("Beacon Mode", GameMode::Beacon),
-    mode("Lockdown Mode", GameMode::Lockdown),
-    mode("Pendulum Mode", GameMode::Pendulum),
-    mode("Clockwork Mode", GameMode::Clockwork),
-    mode("Vault Mode", GameMode::Vault),
-    mode("Pressure Plates", GameMode::PressurePlates),
-    mode("Roundabout Mode", GameMode::Roundabout),
-    mode("Cascade Mode", GameMode::Cascade),
-    mode("Windmill Mode", GameMode::Windmill),
-    mode("Booby Traps", GameMode::BoobyTrap),
-    mode("Hornet Nest", GameMode::HornetNest),
-    MenuEntry::new("Quit", MenuAction::Quit),
+    mode("Pinball", GameMode::Pinball),
+    alias("Phase Shift Mode", GameMode::PhaseShift, "phase gate hazard"),
+    alias("Trampoline Mode", GameMode::Trampoline, "bounce launch hazard"),
+    alias("Polarity Mode", GameMode::Polarity, "magnet polarity hazard"),
+    alias("Blink Mode", GameMode::Blink, "teleport hazard"),
+    alias("Crumble Mode", GameMode::Crumble, "falling floor hazard"),
+    alias("Lodestone Mode", GameMode::Lodestone, "magnet gravity hazard"),
+    utility("Load Game", MenuAction::LoadGame, "save load continue utility"),
+    utility("Settings", MenuAction::Open(GameState::Settings), "options utility"),
+    utility("NFT Shop", MenuAction::Open(GameState::NftShop), "shop utility"),
+    utility("Upgrades", MenuAction::Open(GameState::SkillTree), "skill tree progression utility"),
+    utility("Statistics", MenuAction::Open(GameState::Stats), "stats utility"),
+    utility("Achievements", MenuAction::Open(GameState::Achievements), "progress utility"),
+    utility("Help", MenuAction::Open(GameState::Help), "controls instructions utility"),
+    alias("Play Custom Level", GameMode::CustomLevel, "custom level editor game mode"),
+    utility("Level Editor", MenuAction::LevelEditor, "custom map editor utility"),
+    utility("Crafting", MenuAction::OpenResetSelection(GameState::Crafting), "items utility"),
+    utility(
+        "Bounty Board",
+        MenuAction::OpenResetSelection(GameState::BountyBoard),
+        "quests utility",
+    ),
+    utility(
+        "Companion Camp",
+        MenuAction::OpenResetSelection(GameState::CompanionCamp),
+        "pet utility",
+    ),
+    utility(
+        "Class Select",
+        MenuAction::OpenResetSelection(GameState::ClassSelect),
+        "class hero utility",
+    ),
+    utility("Equipment", MenuAction::OpenResetSelection(GameState::Equipment), "inventory utility"),
+    utility("Casino", MenuAction::OpenResetSelection(GameState::Casino), "gacha coins utility"),
+    utility(
+        "Stock Market",
+        MenuAction::OpenResetSelection(GameState::StockMarket),
+        "stocks utility",
+    ),
+    utility(
+        "Real Estate Office",
+        MenuAction::OpenResetSelection(GameState::RealEstate),
+        "property utility",
+    ),
+    utility(
+        "Vehicle Garage",
+        MenuAction::OpenResetSelection(GameState::VehicleGarage),
+        "vehicle utility",
+    ),
+    utility("Fishing Pond", MenuAction::Fishing, "fish minigame utility"),
+    utility(
+        "Battle Pass",
+        MenuAction::OpenResetSelection(GameState::BattlePass),
+        "progress rewards utility",
+    ),
+    utility("Artifact Shrine", MenuAction::Open(GameState::ArtifactShrine), "artifact utility"),
+    utility(
+        "Pet Hatchery",
+        MenuAction::OpenResetSelection(GameState::Hatchery),
+        "egg companion utility",
+    ),
+    utility(
+        "Space Port",
+        MenuAction::OpenResetSelection(GameState::SpacePort),
+        "planet travel utility",
+    ),
+    utility(
+        "Faction Base",
+        MenuAction::OpenResetSelection(GameState::FactionBase),
+        "faction utility",
+    ),
+    utility(
+        "Magic Academy",
+        MenuAction::OpenResetSelection(GameState::MagicAcademy),
+        "spells utility",
+    ),
+    utility("Quest Log", MenuAction::Open(GameState::QuestLog), "quests utility"),
+    utility(
+        "Bestiary",
+        MenuAction::OpenResetSelection(GameState::Bestiary),
+        "boss monsters utility",
+    ),
+    utility("Tavern", MenuAction::OpenResetSelection(GameState::Tavern), "barkeep dice utility"),
+    utility("Black Market", MenuAction::OpenResetSelection(GameState::BlackMarket), "shop utility"),
+    utility("Bank", MenuAction::OpenResetSelection(GameState::Bank), "coins savings utility"),
+    utility(
+        "Auction House",
+        MenuAction::OpenResetSelection(GameState::AuctionHouse),
+        "market utility",
+    ),
+    utility("Gacha", MenuAction::OpenResetSelection(GameState::Gacha), "casino random utility"),
+    alias("Avalanche Mode", GameMode::Avalanche, "snow boulder hazard"),
+    alias("Steamroller Mode", GameMode::Steamroller, "wall crusher hazard"),
+    alias("Landslide Mode", GameMode::Landslide, "rock falling hazard"),
+    alias("Crossfire Mode", GameMode::Crossfire, "laser beam hazard"),
+    alias("Quicksand Mode", GameMode::Quicksand, "sand trap hazard"),
+    alias("Domino Mode", GameMode::Domino, "falling chain hazard"),
+    alias("Magnet Mode", GameMode::Magnet, "magnetic hazard"),
+    alias("Gale Mode", GameMode::Gale, "wind weather hazard"),
+    alias("Comet Mode", GameMode::Comet, "fire space hazard"),
+    alias("Elevator Mode", GameMode::Elevator, "vertical transport hazard"),
+    alias("Mire Mode", GameMode::Mire, "swamp tar hazard"),
+    alias("Tar Pit Mode", GameMode::TarPit, "tar trap hazard"),
+    alias("Faultline Mode", GameMode::Faultline, "earthquake floor hazard"),
+    alias("Electro Mode", GameMode::Electro, "electric magnet hazard"),
+    alias("Sludge Mode", GameMode::Sludge, "tar poison hazard"),
+    alias("Flux Mode", GameMode::Flux, "magnet polarity hazard"),
+    alias("Maelstrom Mode", GameMode::Maelstrom, "whirlpool water gravity hazard"),
+    alias("Decay Mode", GameMode::Decay, "crumbling floor hazard"),
+    alias("Erosion Mode", GameMode::Erosion, "crumbling floor hazard"),
+    alias("Induction Mode", GameMode::Induction, "magnet polarity hazard"),
+    alias("Sinkhole Mode", GameMode::Sinkhole, "falling floor hazard"),
+    alias("Dipole Mode", GameMode::Dipole, "magnet polarity hazard"),
+    alias("Blight Mode", GameMode::Blight, "infection poison hazard"),
+    alias("One-Way Alley", GameMode::OneWay, "oneway signs maze hazard"),
+    alias("Smog Mode", GameMode::Smog, "cloud poison weather hazard"),
+    alias("Revolve Mode", GameMode::Revolve, "rotating walls hazard"),
+    alias("Resonance Mode", GameMode::Resonance, "pulse ring hazard"),
+    alias("Drawbridge", GameMode::Drawbridge, "gate bridge puzzle hazard"),
+    alias("Lighthouse Mode", GameMode::Lighthouse, "beam light hazard"),
+    alias("Lockgate Mode", GameMode::Lockgate, "gate lock puzzle hazard"),
+    alias("Shockwave Mode", GameMode::Shockwave, "ring blast hazard"),
+    alias("Moat Mode", GameMode::Moat, "water bridge castle hazard"),
+    alias("Tether Mode", GameMode::Tether, "leash rope hazard"),
+    alias("Portcullis Mode", GameMode::Portcullis, "gate castle hazard"),
+    alias("Hourglass Mode", GameMode::Hourglass, "closing walls time hazard"),
+    alias("Searchlight Mode", GameMode::Searchlight, "beam light hazard"),
+    alias("Hive Mode", GameMode::Hive, "bee swarm hazard"),
+    alias("Sawmill Mode", GameMode::Sawmill, "saw blade hazard"),
+    alias("Permafrost Mode", GameMode::Permafrost, "ice frost weather hazard"),
+    alias("Beacon Mode", GameMode::Beacon, "beam light hazard"),
+    alias("Lockdown Mode", GameMode::Lockdown, "quarantine sector hazard"),
+    alias("Pendulum Mode", GameMode::Pendulum, "swinging blade hazard"),
+    alias("Clockwork Mode", GameMode::Clockwork, "gear rotating blade hazard"),
+    alias("Vault Mode", GameMode::Vault, "door key puzzle hazard"),
+    alias("Pressure Plates", GameMode::PressurePlates, "plate trap hazard"),
+    alias("Roundabout Mode", GameMode::Roundabout, "ring road oneway hazard"),
+    alias("Cascade Mode", GameMode::Cascade, "flood water weather hazard"),
+    alias("Windmill Mode", GameMode::Windmill, "rotating blade hazard"),
+    alias("Booby Traps", GameMode::BoobyTrap, "bomb trap hazard"),
+    alias("Hornet Nest", GameMode::HornetNest, "hornet bee swarm hazard"),
+    utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
-pub const MENU_ENTRY_COUNT: usize = MENU_ENTRIES.len();
+pub type MenuItem = MenuEntry;
+pub const MENU_ENTRIES: &[MenuEntry] = MENU_ITEMS;
+pub const MENU_ENTRY_COUNT: usize = MENU_ITEMS.len();
 
 #[must_use]
-pub fn menu_entry(index: usize) -> Option<&'static MenuEntry> {
-    MENU_ENTRIES.get(index)
+pub fn menu_entry(index: usize) -> Option<&'static MenuItem> {
+    MENU_ITEMS.get(index)
 }
 
 #[must_use]
@@ -256,38 +319,333 @@ pub fn activate(game: &mut Game, index: usize) -> bool {
     let Some(entry) = menu_entry(index) else {
         return false;
     };
-    match entry.action {
-        MenuAction::Start(mode) => {
-            game.mode = mode;
-            game.reset();
-        },
-        MenuAction::LoadGame => {
-            let _ = game.load_game();
-        },
-        MenuAction::Open(state) => {
-            game.state = state;
-            if entry.reset_selection {
-                game.settings_selection = 0;
-            }
-        },
-        MenuAction::LevelEditor => {
-            game.state = GameState::LevelEditor;
-            game.editor_cursor = Some(Point {
-                x: game.width / 2,
-                y: game.height / 2,
-            });
-            game.obstacles.clear();
-        },
-        MenuAction::Fishing => {
-            game.state = GameState::Fishing;
-            game.settings_selection = 0;
-            game.is_fishing = false;
-            game.fishing_progress = 0;
-        },
-        MenuAction::Quit => {
-            game.previous_state = Some(GameState::Menu);
-            game.state = GameState::ConfirmQuit;
-        },
-    }
+    game.activate_menu_action(entry.action);
     true
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuInput {
+    Up,
+    Down,
+    Activate,
+    Search,
+    Backspace,
+    Escape,
+    Character(char),
+    Quit,
+}
+
+#[derive(Clone, Debug)]
+pub struct MenuPage {
+    pub items: Vec<&'static MenuItem>,
+    pub start: usize,
+    pub selected: usize,
+    pub total: usize,
+}
+
+impl MenuPage {
+    #[must_use]
+    pub const fn end(&self) -> usize {
+        self.start + self.items.len()
+    }
+}
+
+#[must_use]
+pub fn filtered_menu_items(query: &str, playable_only: bool) -> Vec<&'static MenuItem> {
+    let normalized_query = query.trim().to_lowercase();
+    MENU_ENTRIES
+        .iter()
+        .filter(|item| (!playable_only || item.is_playable()) && item.matches(&normalized_query))
+        .collect()
+}
+
+#[must_use]
+pub fn menu_page(query: &str, selection: usize, playable_only: bool, page_size: usize) -> MenuPage {
+    let all_items = filtered_menu_items(query, playable_only);
+    let total = all_items.len();
+    if total == 0 {
+        return MenuPage {
+            items: Vec::new(),
+            start: 0,
+            selected: 0,
+            total,
+        };
+    }
+
+    let page_size = page_size.max(1);
+    let selected = selection.min(total - 1);
+    let start = selected.saturating_sub(page_size / 2).min(total.saturating_sub(page_size));
+    let end = start.saturating_add(page_size).min(total);
+    MenuPage {
+        items: all_items[start..end].to_vec(),
+        start,
+        selected,
+        total,
+    }
+}
+
+impl Game {
+    #[must_use]
+    pub fn menu_page(&self, playable_only: bool, page_size: usize) -> MenuPage {
+        menu_page(&self.menu_query, self.menu_selection, playable_only, page_size)
+    }
+
+    #[must_use]
+    pub fn selected_menu_item(&self, playable_only: bool) -> Option<&'static MenuItem> {
+        let items = filtered_menu_items(&self.menu_query, playable_only);
+        if items.is_empty() {
+            None
+        } else {
+            items.get(self.menu_selection.min(items.len() - 1)).copied()
+        }
+    }
+
+    #[must_use]
+    pub fn handle_menu_input(
+        &mut self,
+        input: MenuInput,
+        playable_only: bool,
+    ) -> Option<MenuAction> {
+        match input {
+            MenuInput::Up => self.move_menu_selection(true, playable_only),
+            MenuInput::Down => self.move_menu_selection(false, playable_only),
+            MenuInput::Activate => {
+                let action = self.selected_menu_item(playable_only).map(|item| item.action);
+                if action.is_some() {
+                    self.menu_search_active = false;
+                }
+                return action;
+            },
+            MenuInput::Search => self.menu_search_active = true,
+            MenuInput::Backspace => {
+                if self.menu_search_active {
+                    self.menu_query.pop();
+                } else {
+                    self.menu_query.clear();
+                }
+                self.menu_selection = 0;
+            },
+            MenuInput::Escape => {
+                self.menu_search_active = false;
+                self.menu_query.clear();
+                self.menu_selection = 0;
+            },
+            MenuInput::Character('/') if !self.menu_search_active => {
+                self.menu_search_active = true;
+            },
+            MenuInput::Character(character) if self.menu_search_active => {
+                self.menu_query.push(character);
+                self.menu_selection = 0;
+            },
+            MenuInput::Quit if !self.menu_search_active => return Some(MenuAction::Quit),
+            MenuInput::Character(_) | MenuInput::Quit => {},
+        }
+        None
+    }
+
+    pub fn activate_menu_action(&mut self, action: MenuAction) {
+        match action {
+            MenuAction::Start(mode) => {
+                self.mode = mode;
+                self.reset();
+            },
+            MenuAction::LoadGame => {
+                let _ = self.load_game();
+            },
+            MenuAction::Open(state) => self.state = state,
+            MenuAction::OpenResetSelection(state) => {
+                self.state = state;
+                self.settings_selection = 0;
+            },
+            MenuAction::LevelEditor => {
+                self.state = GameState::LevelEditor;
+                self.editor_cursor = Some(Point {
+                    x: self.width / 2,
+                    y: self.height / 2,
+                });
+                self.obstacles.clear();
+            },
+            MenuAction::Fishing => {
+                self.state = GameState::Fishing;
+                self.settings_selection = 0;
+                self.is_fishing = false;
+                self.fishing_progress = 0;
+            },
+            MenuAction::Quit => {
+                self.previous_state = Some(GameState::Menu);
+                self.state = GameState::ConfirmQuit;
+            },
+        }
+        self.menu_search_active = false;
+        if matches!(action, MenuAction::Start(_) | MenuAction::LoadGame) {
+            self.menu_query.clear();
+            self.menu_selection = 0;
+        }
+    }
+
+    fn move_menu_selection(&mut self, backwards: bool, playable_only: bool) {
+        let item_count = filtered_menu_items(&self.menu_query, playable_only).len();
+        if item_count == 0 {
+            self.menu_selection = 0;
+        } else if backwards {
+            self.menu_selection = if self.menu_selection == 0 || self.menu_selection >= item_count {
+                item_count - 1
+            } else {
+                self.menu_selection - 1
+            };
+        } else {
+            self.menu_selection = if self.menu_selection >= item_count - 1 {
+                0
+            } else {
+                self.menu_selection + 1
+            };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+    use crate::game::{Difficulty, Theme};
+
+    fn action_for(label: &str) -> MenuAction {
+        MENU_ITEMS.iter().find(|item| item.label == label).expect("catalog entry").action
+    }
+
+    fn game() -> Game {
+        Game::new(40, 20, false, 'O', Theme::Classic, Difficulty::Normal)
+    }
+
+    fn type_query(game: &mut Game, query: &str) {
+        let _ = game.handle_menu_input(MenuInput::Search, false);
+        for character in query.chars() {
+            let _ = game.handle_menu_input(MenuInput::Character(character), false);
+        }
+    }
+
+    #[test]
+    fn catalog_covers_every_entry_and_mode_exactly_once() {
+        assert_eq!(MENU_ITEMS.len(), 173);
+        assert_eq!(filtered_menu_items("", true).len(), 141);
+
+        let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();
+        assert_eq!(labels.len(), MENU_ITEMS.len());
+
+        let mut modes = Vec::new();
+        for item in MENU_ITEMS.iter().filter(|item| item.is_playable()) {
+            let MenuAction::Start(mode) = item.action else {
+                unreachable!();
+            };
+            assert!(!modes.contains(&mode), "duplicate mode: {mode:?}");
+            modes.push(mode);
+        }
+    }
+
+    #[test]
+    fn search_matches_labels_and_aliases_case_insensitively() {
+        let hornet = filtered_menu_items("hOrNeT", false);
+        assert_eq!(hornet.len(), 1);
+        assert_eq!(hornet[0].label, "Hornet Nest");
+        assert_eq!(filtered_menu_items("koth", false)[0].label, "King Of The Hill Mode");
+        assert_eq!(filtered_menu_items("mmo", false)[0].label, "Massive Multiplayer");
+        assert!(filtered_menu_items("no such menu entry", false).is_empty());
+    }
+
+    #[test]
+    fn playable_catalog_excludes_utilities() {
+        let items = filtered_menu_items("", true);
+        assert!(items.iter().all(|item| item.is_playable()));
+        assert!(items.iter().any(|item| item.label == "Gravity Well"));
+        assert!(items.iter().any(|item| item.label == "Play Custom Level"));
+        assert!(!items.iter().any(|item| item.label == "Load Game"));
+        assert!(!items.iter().any(|item| item.label == "Quit"));
+    }
+
+    #[test]
+    fn pages_stay_bounded_at_both_ends() {
+        let first = menu_page("", 0, false, 12);
+        assert_eq!(first.start, 0);
+        assert_eq!(first.selected, 0);
+        assert_eq!(first.items.len(), 12);
+
+        let last = menu_page("", usize::MAX, false, 12);
+        assert_eq!(last.selected, MENU_ITEMS.len() - 1);
+        assert_eq!(last.end(), MENU_ITEMS.len());
+        assert!(last.start <= last.selected && last.selected < last.end());
+
+        let empty = menu_page("no such menu entry", 50, false, 12);
+        assert_eq!(empty.total, 0);
+        assert!(empty.items.is_empty());
+        assert_eq!(empty.end(), 0);
+    }
+
+    #[test]
+    fn search_input_filters_and_escape_clears() {
+        let mut game = game();
+        type_query(&mut game, "hornet");
+        assert!(game.menu_search_active);
+        assert_eq!(game.menu_query, "hornet");
+        assert_eq!(game.menu_page(false, 12).total, 1);
+        assert_eq!(
+            game.handle_menu_input(MenuInput::Activate, false),
+            Some(MenuAction::Start(GameMode::HornetNest))
+        );
+
+        let _ = game.handle_menu_input(MenuInput::Escape, false);
+        assert!(!game.menu_search_active);
+        assert_eq!(game.menu_query, "");
+        assert_eq!(game.menu_selection, 0);
+        assert_eq!(game.menu_page(false, 12).total, MENU_ITEMS.len());
+    }
+
+    #[test]
+    fn navigation_wraps_within_filtered_results() {
+        let mut game = game();
+        let _ = game.handle_menu_input(MenuInput::Up, false);
+        assert_eq!(game.menu_selection, MENU_ITEMS.len() - 1);
+        let _ = game.handle_menu_input(MenuInput::Down, false);
+        assert_eq!(game.menu_selection, 0);
+
+        type_query(&mut game, "hornet");
+        let _ = game.handle_menu_input(MenuInput::Down, false);
+        assert_eq!(game.menu_selection, 0);
+        let _ = game.handle_menu_input(MenuInput::Backspace, false);
+        assert_eq!(game.menu_query, "horne");
+        assert_eq!(game.menu_selection, 0);
+    }
+
+    #[test]
+    fn catalog_repairs_shifted_mode_mappings() {
+        let expected = [
+            ("Event Horizon Mode", GameMode::EventHorizon),
+            ("Infection", GameMode::Infection),
+            ("Gravity Well", GameMode::GravityWell),
+            ("Conveyor Mode", GameMode::Conveyor),
+            ("Ice Rink", GameMode::IceRink),
+            ("Black Hole", GameMode::BlackHole),
+            ("Turret Battery Mode", GameMode::TurretBattery),
+            ("Lockdown Mode", GameMode::Lockdown),
+            ("Pendulum Mode", GameMode::Pendulum),
+            ("Clockwork Mode", GameMode::Clockwork),
+            ("Hornet Nest", GameMode::HornetNest),
+        ];
+        for (label, mode) in expected {
+            assert_eq!(action_for(label), MenuAction::Start(mode), "{label}");
+        }
+    }
+
+    #[test]
+    fn web_activation_uses_the_same_catalog() {
+        let mut game = game();
+        type_query(&mut game, "gravity well");
+        let action = game.handle_menu_input(MenuInput::Activate, true);
+        assert_eq!(action, Some(MenuAction::Start(GameMode::GravityWell)));
+        game.activate_menu_action(action.expect("selected mode"));
+        assert_eq!(game.mode, GameMode::GravityWell);
+        assert_eq!(game.state, GameState::Playing);
+        assert_eq!(game.menu_query, "");
+        assert!(!game.menu_search_active);
+    }
 }

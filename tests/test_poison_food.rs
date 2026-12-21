@@ -12,6 +12,7 @@ fn test_poison_food_collision() {
         snake_game::game::Theme::Classic,
         snake_game::game::Difficulty::Normal,
     );
+    game.stats.equipped_class = None;
 
     // Set up the snake
     game.snake = Snake::new(Point {
@@ -88,6 +89,7 @@ fn test_bot_avoids_poison_food() {
         snake_game::game::Theme::Classic,
         snake_game::game::Difficulty::Normal,
     );
+    game.stats.equipped_class = None;
 
     // Set up snake
     game.snake = Snake::new(Point {

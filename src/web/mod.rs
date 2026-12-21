@@ -1,10 +1,47 @@
 pub mod ui;
 
-use crate::game::{Game, GameState};
+use crate::game::{Game, GameState, MenuInput};
 use crate::snake::Direction;
 use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
+
+fn handle_menu_key(event: &web_sys::KeyboardEvent, game: &mut Game) {
+    let key = event.key();
+    if !game.menu_search_active && matches!(key.as_str(), "t" | "T") {
+        game.auto_pilot = !game.auto_pilot;
+        if game.auto_pilot {
+            game.used_bot_this_session = true;
+        }
+        event.prevent_default();
+        return;
+    }
+
+    let input = match key.as_str() {
+        "ArrowUp" => Some(MenuInput::Up),
+        "ArrowDown" => Some(MenuInput::Down),
+        "w" | "W" if !game.menu_search_active => Some(MenuInput::Up),
+        "s" | "S" if !game.menu_search_active => Some(MenuInput::Down),
+        "Enter" => Some(MenuInput::Activate),
+        " " if game.menu_search_active => Some(MenuInput::Character(' ')),
+        " " => Some(MenuInput::Activate),
+        "/" if game.menu_search_active => Some(MenuInput::Character('/')),
+        "/" => Some(MenuInput::Search),
+        "Backspace" => Some(MenuInput::Backspace),
+        "Escape" => Some(MenuInput::Escape),
+        _ if game.menu_search_active && key.chars().count() == 1 => {
+            key.chars().next().map(MenuInput::Character)
+        },
+        _ => None,
+    };
+
+    if let Some(input) = input {
+        event.prevent_default();
+        if let Some(action) = game.handle_menu_input(input, true) {
+            game.activate_menu_action(action);
+        }
+    }
+}
 
 #[wasm_bindgen(start)]
 #[expect(clippy::missing_panics_doc, clippy::missing_errors_doc)]
@@ -43,6 +80,10 @@ pub fn run() -> Result<(), JsValue> {
         let game = game.clone();
         let closure = Closure::<dyn FnMut(_)>::new(move |event: web_sys::KeyboardEvent| {
             let mut game = game.borrow_mut();
+            if game.state == GameState::Menu {
+                handle_menu_key(&event, &mut game);
+                return;
+            }
             match event.key().as_str() {
                 "w" | "W" => {
                     game.handle_input(Direction::Up, 1);
@@ -72,9 +113,7 @@ pub fn run() -> Result<(), JsValue> {
                     game.shoot_laser(2);
                 },
                 " " => {
-                    if game.state == GameState::Menu {
-                        game.state = GameState::Playing;
-                    } else if game.state == GameState::Playing {
+                    if game.state == GameState::Playing {
                         game.shoot_laser(1);
                     }
                 },

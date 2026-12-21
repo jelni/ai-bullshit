@@ -231,6 +231,7 @@ fn test_steamroller_resets_at_tick_200() {
     }
     assert!(!game.press_cells.is_empty());
     assert!(game.press_pos > 1);
+    let roller_cells: Vec<Point> = game.press_cells.iter().copied().collect();
     let moves_before = game.press_moves;
 
     // Tick 200 of the 250-tick cycle sends the roller home.
@@ -243,8 +244,11 @@ fn test_steamroller_resets_at_tick_200() {
     assert_eq!(game.press_pos, 1);
     assert_eq!(game.press_dir, 1);
     assert!(game.press_moves >= moves_before, "the move counter keeps counting through a reset");
-    for cell in &game.obstacles {
-        assert_ne!(cell.x, 1, "no roller column may remain at home after reset");
+    for cell in roller_cells {
+        assert!(
+            !game.obstacles.contains(&cell),
+            "roller cell {cell:?} must be cleared after reset"
+        );
     }
 }
 

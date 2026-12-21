@@ -1376,7 +1376,6 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
-    #[test]
     fn test_save_and_load_lighthouse_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Lighthouse;
@@ -2210,6 +2209,7 @@ mod tests {
             crate::game::Theme::Classic,
             crate::game::Difficulty::Normal,
         );
+        game.stats.equipped_class = None;
         game.state = GameState::Playing;
         game.weather = Weather::Storm;
         game.rng = rand::rngs::StdRng::seed_from_u64(42);

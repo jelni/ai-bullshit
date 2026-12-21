@@ -3,6 +3,73 @@ use web_sys::CanvasRenderingContext2d;
 
 use rand::{Rng, SeedableRng};
 
+fn draw_menu_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64) {
+    let canvas_width = f64::from(game.width) * 15.0;
+    let canvas_height = f64::from(game.height) * 15.0;
+    ctx.set_fill_style_str("#000000");
+    ctx.fill_rect(0.0, 0.0, canvas_width, canvas_height);
+    ctx.set_text_align("center");
+
+    ctx.set_fill_style_str("#00FF00");
+    ctx.set_font("bold 20px 'Courier New', Courier, monospace");
+    let _ = ctx.fill_text("SNAKE GAME", center_x, 24.0);
+
+    let search = if game.menu_search_active {
+        format!("Search: {}_", game.menu_query)
+    } else if game.menu_query.is_empty() {
+        "/: search | Arrows/WASD: navigate | Enter: start".to_string()
+    } else {
+        format!("Filter: {} (/ to edit)", game.menu_query)
+    };
+    let search: String = search.chars().take(52).collect();
+    ctx.set_fill_style_str(if game.menu_search_active {
+        "#FFFF00"
+    } else {
+        "#AAAAAA"
+    });
+    ctx.set_font("14px 'Courier New', Courier, monospace");
+    let _ = ctx.fill_text(&search, center_x, 46.0);
+
+    let page = game.menu_page(true, 8);
+    ctx.set_font("16px 'Courier New', Courier, monospace");
+    if page.items.is_empty() {
+        ctx.set_fill_style_str("#FF0000");
+        let _ = ctx.fill_text("No matching modes", center_x, 74.0);
+    } else {
+        for (offset, item) in page.items.iter().enumerate() {
+            let selected = page.start + offset == page.selected;
+            let label = if selected {
+                format!("> {} <", item.label)
+            } else {
+                item.label.to_string()
+            };
+            ctx.set_fill_style_str(if selected {
+                "#FFFF00"
+            } else {
+                "#FFFFFF"
+            });
+            let y = 74.0 + f64::from(u32::try_from(offset).unwrap_or(0)) * 22.0;
+            let _ = ctx.fill_text(&label, center_x, y);
+        }
+    }
+
+    let status = if page.total == 0 {
+        "0 modes".to_string()
+    } else {
+        format!("{}-{} of {} modes", page.start + 1, page.end(), page.total)
+    };
+    ctx.set_fill_style_str("#AAAAAA");
+    ctx.set_font("13px 'Courier New', Courier, monospace");
+    let _ = ctx.fill_text(&status, center_x, canvas_height - 48.0);
+    let controls = if game.menu_search_active {
+        "Type to filter | Enter: start | Esc: clear"
+    } else {
+        "/: search | Enter/Space: start"
+    };
+    let _ = ctx.fill_text(controls, center_x, canvas_height - 28.0);
+    let _ = ctx.fill_text("T: toggle bot", center_x, canvas_height - 8.0);
+}
+
 #[expect(clippy::too_many_lines)]
 /// Draws the game to the given canvas context.
 ///
@@ -798,6 +865,13 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(plate.x) * cell_size,
                     f64::from(plate.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw the hornet nest and hornets (Hornet Nest mode)
     if game.mode == crate::game::GameMode::HornetNest {
         if let Some(h) = game.hornet_hive
@@ -2744,11 +2818,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     let center_y = (f64::from(game.height) * cell_size) / 2.0;
 
     match game.state {
-        GameState::Menu => {
-            let _ = ctx.fill_text("--- MENU ---", center_x, center_y - 20.0);
-            let _ = ctx.fill_text("Press Space to Play", center_x, center_y);
-            let _ = ctx.fill_text("Press 't' for Bot Mode", center_x, center_y + 20.0);
-        },
+        GameState::Menu => draw_menu_overlay(game, ctx, center_x),
         GameState::Paused => {
             let _ = ctx.fill_text("--- PAUSED ---", center_x, center_y - 10.0);
             let _ = ctx.fill_text("Press 'p' to Resume", center_x, center_y + 10.0);

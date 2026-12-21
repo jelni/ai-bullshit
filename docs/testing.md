@@ -1,13 +1,14 @@
 # Testing
 
 The project has two test layers: unit tests inside the crate and a large integration
-suite in `tests/` (180 files).
+suite in `tests/` (181 files).
 
 ## Running
 
 ```bash
 cargo test                 # everything (default `cli` feature)
 cargo test --test test_menu_registry
+cargo test --test test_menu_catalog
 cargo test --features wasm # wasm-related targets where applicable
 ./clippy.sh                # cargo clippy -- -D warnings (pedantic + nursery are warn-level in Cargo.toml)
 ```
@@ -42,13 +43,16 @@ by theme:
 - **Power-ups & items:** `test_emp_powerup.rs`, `test_nuke_powerup.rs`,
   `test_invisibility_powerup.rs`, `test_time_freeze.rs`, `test_poison_food.rs`,
   `test_decoy.rs`, `test_mitosis.rs`, `test_artifact_*.rs` (in unit tests too).
-- **Meta systems:** `test_tournament_mode.rs`, `test_elo_integration.rs`,
-  `test_battle_pass.rs`, `test_stock_market.rs`, `test_save_integrity.rs`,
+- **Meta systems:** `test_menu_catalog.rs` (public catalog search, pagination,
+  activation, and terminal/web filtering), `test_tournament_mode.rs`,
+  `test_elo_integration.rs`, `test_battle_pass.rs`, `test_stock_market.rs`,
+  `test_save_integrity.rs`,
   `test_ghost_replay.rs`, `test_king_of_the_hill.rs`, `test_capture_the_flag.rs`,
   `test_turf_war*.rs`, `test_zombie_mode.rs`, `test_pacman_mode.rs`,
   `test_bullet_hell.rs`, `test_dodgeball_mode.rs`, `test_miner_mode.rs`.
 - **Classes:** `test_ninja_class.rs`, `test_ranger_class.rs`.
 - **Menu infrastructure:** `test_menu_registry.rs` checks catalog uniqueness, every
-  mode-to-label activation, special screen setup, and navigation wraparound.
+  mode-to-label activation, special screen setup, and navigation wraparound;
+  `test_menu_catalog.rs` covers search, pagination, and terminal/web filtering.
 
 Every mode in `GameMode` and every major system has at least one dedicated test file.

@@ -63,19 +63,25 @@ Key method groups on `impl Game`:
 
 ## `src/game/game_mode.rs`
 
-`pub enum GameMode` — all ~100 game modes (SinglePlayer, Campaign, Tournament,
+`pub enum GameMode` — all 141 game modes (SinglePlayer, Campaign, Tournament,
 challenge modes from DailyChallenge to EonChallenge, and the large hazard-mode
-family: Blizzard … Moat). Each mode's rules are documented in
+family: Blizzard … HornetNest). Each mode's rules are documented in
 [mechanics](../mechanics/README.md) and verified by the per-mode files in
 [tests/](../../tests/).
 
 ## `src/game/menu.rs`
 
-The shared main-menu catalog and activation API. `MENU_ENTRIES` pairs labels with
-`MenuAction` values, `activate` applies the selected action to `Game`, and the
-selection helpers implement wraparound navigation. The terminal input handler and
-renderer both use this module; `tests/test_menu_registry.rs` covers the complete
-mode catalog and special screen behavior.
+The shared main-menu catalog and input model. `MENU_ITEMS` contains one entry for
+every `GameMode` plus the terminal utility actions; `MENU_ENTRIES` references the
+same registry, and `MenuItem` is an alias for `MenuEntry`. `MenuAction` centralizes mode
+startup, loading, screen navigation, editor/fishing initialization, and quit
+confirmation. `activate`, `menu_entry`, `next_selection`, and `previous_selection`
+preserve the original registry API. `MenuInput`, `Game::handle_menu_input`, and
+`Game::activate_menu_action` are used by both front ends, while
+`filtered_menu_items` and `menu_page` implement search and bounded scrolling.
+Unit tests enforce catalog uniqueness and regression-check mode mappings;
+`tests/test_menu_registry.rs` verifies every registration and special screen, and
+`tests/test_menu_catalog.rs` exercises search, pagination, and cross-frontend use.
 
 ## `src/game/difficulty.rs`
 

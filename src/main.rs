@@ -15,7 +15,7 @@ use crossterm::{
     execute,
     terminal::{self},
 };
-use game::{Game, GameState};
+use game::{Game, GameState, MenuInput};
 use snake::Direction;
 
 #[derive(Parser, Debug, Clone)]
@@ -353,21 +353,47 @@ fn handle_boss_key(game: &Game, stdout: &mut Stdout) {
 }
 
 fn handle_menu_input(code: KeyCode, game: &mut Game) -> bool {
-    match code {
-        KeyCode::Char('q' | 'Q') => {
-            game.previous_state = Some(GameState::Menu);
-            game.state = GameState::ConfirmQuit;
-        },
-        KeyCode::Char(' ') | KeyCode::Enter => {
-            let _ = game::menu::activate(game, game.menu_selection);
-        },
-        KeyCode::Up | KeyCode::Char('w' | 'W') => {
+    let input = match code {
+        KeyCode::Up if game.menu_query.is_empty() => {
             game.menu_selection = game::menu::previous_selection(game.menu_selection);
+            None
         },
-        KeyCode::Down | KeyCode::Char('s' | 'S') => {
+        KeyCode::Up => Some(MenuInput::Up),
+        KeyCode::Down if game.menu_query.is_empty() => {
             game.menu_selection = game::menu::next_selection(game.menu_selection);
+            None
         },
-        _ => {},
+        KeyCode::Down => Some(MenuInput::Down),
+        KeyCode::Char('w' | 'W') if !game.menu_search_active && game.menu_query.is_empty() => {
+            game.menu_selection = game::menu::previous_selection(game.menu_selection);
+            None
+        },
+        KeyCode::Char('w' | 'W') if !game.menu_search_active => Some(MenuInput::Up),
+        KeyCode::Char('s' | 'S') if !game.menu_search_active && game.menu_query.is_empty() => {
+            game.menu_selection = game::menu::next_selection(game.menu_selection);
+            None
+        },
+        KeyCode::Char('s' | 'S') if !game.menu_search_active => Some(MenuInput::Down),
+        KeyCode::Char(' ') if game.menu_search_active => Some(MenuInput::Character(' ')),
+        KeyCode::Char(' ') | KeyCode::Enter
+            if !game.menu_search_active && game.menu_query.is_empty() =>
+        {
+            let _ = game::menu::activate(game, game.menu_selection);
+            None
+        },
+        KeyCode::Char(' ') | KeyCode::Enter => Some(MenuInput::Activate),
+        KeyCode::Char('/') if game.menu_search_active => Some(MenuInput::Character('/')),
+        KeyCode::Char('/') => Some(MenuInput::Search),
+        KeyCode::Backspace => Some(MenuInput::Backspace),
+        KeyCode::Esc => Some(MenuInput::Escape),
+        KeyCode::Char('q' | 'Q') if !game.menu_search_active => Some(MenuInput::Quit),
+        KeyCode::Char(character) => Some(MenuInput::Character(character)),
+        _ => None,
+    };
+    if let Some(input) = input
+        && let Some(action) = game.handle_menu_input(input, false)
+    {
+        game.activate_menu_action(action);
     }
     true
 }

@@ -23,6 +23,8 @@ cargo run -- --bot        # watch the autopilot
 cargo build --features wasm --target wasm32-unknown-unknown   # web build
 cargo test
 cargo test --test test_menu_registry
+cargo test --test test_menu_catalog
+cargo bench --bench menu_catalog  # menu filtering and pagination
 ./clippy.sh
 ```
 
@@ -47,9 +49,9 @@ cargo test --test test_menu_registry
 ```
 src/lib.rs, main.rs, snake.rs, color.rs, ui.rs   # crate root & CLI
 src/game/                                        # engine and shared menu registry
-src/game/menu.rs                                 # menu labels, actions, and navigation
+src/game/menu.rs                                 # menu labels, actions, search, and navigation
 src/web/                                         # WASM UI
-tests/                                           # 180 integration test files
+tests/                                           # 181 integration test files
 docs/                                            # this documentation
 index.html                                       # web host page
 ```

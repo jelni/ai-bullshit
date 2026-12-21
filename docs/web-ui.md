@@ -17,8 +17,11 @@ replaces with a `<canvas>`.
   40x20-cell canvas (15 px per cell) inside `#game-container`, constructs a
   `Game::new(40, 20, false, 'O', Theme::Classic, Difficulty::Normal)`, and wraps game,
   canvas context, and document in `Rc<RefCell<_>>` for the closures.
-- **Keyboard input:** a `keydown` listener maps `WASD`/arrow keys to
-  `game.handle_input(Direction, player)` (arrows drive player 2).
+- **Keyboard input:** during play, a `keydown` listener maps `WASD`/arrow keys to
+  `game.handle_input(Direction, player)` (arrows drive player 2). In the menu,
+  `handle_menu_key` instead drives the shared searchable catalog: `/` searches,
+  arrows/WASD navigate, Enter/Space starts the selected mode, Backspace edits,
+  Escape clears, and `T` toggles autopilot.
 - **`request_animation_frame`**: drives the loop; each frame advances the game with
   `game.update()` on a fixed tick and renders via `web::ui::draw`.
 
@@ -28,4 +31,5 @@ replaces with a `<canvas>`.
 state onto the 2D canvas: board cells, snake(s), food, entities, hazards, and overlays,
 using theme colors. This is the web counterpart of the terminal renderer in
 [`src/ui.rs`](ui/README.md); both read the same `Game` state, so gameplay is identical
-across builds.
+across builds. `draw_menu_overlay` renders the shared playable-mode catalog as a
+searchable eight-row canvas page with selection, match counts, and control hints.

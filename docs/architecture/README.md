@@ -13,6 +13,7 @@ content data. Tests are cataloged in [Testing](../testing.md); build/CI tooling 
 - **Entry Point:** `src/main.rs` initializes the game state, parses CLI arguments (such as `--bot` or `--spectator`), and runs the main event loop.
 - **Library Root:** `src/lib.rs` exports all internal modules.
 - **Game Engine:** `src/game/` handles all logic related to state progression, scoring, pathfinding, and interactions.
+- **Menu Catalog:** `src/game/menu.rs` provides the shared 173-entry label/action catalog, case-insensitive search, bounded pagination, and front-end-independent menu input/activation used by both terminal and web UIs.
 - **UI & Rendering:** `src/ui.rs` manages drawing elements on the terminal via the `crossterm` crate.
 - **Wall handling:** `calculate_final_heads`/`get_final_p` treat out-of-bounds cells as lethal walls (or wrap them when `wrap_mode` is on); in Ricochet mode a player wall hit is instead reflected by `ricochet_bounce` (see [Ricochet Mode](../mechanics/README.md#ricochet-mode)).
 
@@ -42,7 +43,7 @@ In **Faultline mode** (`GameMode::Faultline`) the collapsing floor needs no pred
 
 ## Main-Menu Registry
 
-`src/game/menu.rs` is the single source of truth for the terminal main menu. `MENU_ENTRIES` associates each visible label with a `MenuAction`, including game-mode startup, screen navigation, load/quit behavior, and the setup required by the level editor and fishing screens. `activate` applies an entry to `Game`, while `next_selection` and `previous_selection` provide bounded wraparound navigation. Both `src/main.rs` and `src/ui.rs` consume this registry, eliminating independent label and input mappings. The public registry is covered by `tests/test_menu_registry.rs`, including activation of every mode entry.
+`src/game/menu.rs` is the single source of truth for both front ends. `MENU_ITEMS` and its compatibility name `MENU_ENTRIES` associate every visible label with a `MenuAction`, aliases, and screen-setup behavior. `activate` applies an entry to `Game`, while the selection helpers preserve wraparound navigation. `MenuInput`, `Game::handle_menu_input`, `filtered_menu_items`, and `menu_page` add shared search and bounded pagination to the terminal and web UIs. `tests/test_menu_registry.rs` covers every mode registration and special screen; `tests/test_menu_catalog.rs` covers search, pagination, and cross-frontend activation.
 
 ## Persistence / Save Format
 

@@ -150,6 +150,10 @@ fn test_sludge_fairness_over_many_ticks() {
     game.auto_pilot = false;
     game.food = Point { x: 25, y: 25 };
     pin_ambient_spawners(&mut game);
+    let initial_sludge: Vec<Point> = game.sludge_tiles.drain().collect();
+    for tile in initial_sludge {
+        game.obstacles.remove(&tile);
+    }
     let lives_before = game.lives;
 
     // Park the snake at (8, 15) heading right before every scheduled sink, so
