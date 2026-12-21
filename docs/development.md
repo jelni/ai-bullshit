@@ -22,6 +22,9 @@ cargo run                 # play in the terminal (default features)
 cargo run -- --bot        # watch the autopilot
 cargo build --features wasm --target wasm32-unknown-unknown   # web build
 cargo test
+cargo test --no-default-features --features wasm --lib web::tests
+cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
+wasm-pack build --target web --out-dir pkg -- --no-default-features --features wasm
 ./clippy.sh
 ```
 
@@ -36,6 +39,8 @@ cargo test
 
 - **`pages.yml`** — builds the WASM game and deploys it to GitHub Pages when a PR
   targeting `main` is merged (or on manual dispatch).
+- **`webassembly.yml`** — runs browser input tests and builds the WASM package on pull
+  requests, pushes to `main`, and manual dispatches.
 - **`check-merge-conflicts.yml`** — on PRs from the `google-labs-jules[bot]` user,
   rebases the branch onto `origin/main` and pushes conflict resolutions.
 - **`rules-auto-merge.yml`** — auto-merge bot for PRs from `google-labs-jules[bot]`:

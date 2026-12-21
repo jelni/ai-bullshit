@@ -8,11 +8,19 @@ suite in `tests/` (161 files).
 ```bash
 cargo test                 # everything (default `cli` feature)
 cargo test --features wasm # wasm-related targets where applicable
+cargo test --no-default-features --features wasm --lib web::tests
 ./clippy.sh                # cargo clippy -- -D warnings (pedantic + nursery are warn-level in Cargo.toml)
 ```
 
 Randomness in tests uses `rand::rngs::StdRng` with fixed seeds (per AGENTS.md), which
 keeps challenge modes (Daily/Weekly/…/Eon) deterministic and reproducible.
+
+## Browser input tests — `src/web/mod.rs`
+
+Run `cargo test --no-default-features --features wasm --lib web::tests` to exercise the
+shared keyboard/touch action layer without a browser DOM. The WebAssembly workflow also
+builds the real `wasm32-unknown-unknown` package, covering the renderer and `web-sys`
+integration that native tests cannot execute.
 
 ## Unit tests — `src/game/tests.rs`
 

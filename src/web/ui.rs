@@ -798,6 +798,13 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(plate.x) * cell_size,
                     f64::from(plate.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw the hornet nest and hornets (Hornet Nest mode)
     if game.mode == crate::game::GameMode::HornetNest {
         if let Some(h) = game.hornet_hive

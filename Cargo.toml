@@ -23,7 +23,7 @@ libc = { version = "0.2.186", optional = true }
 getrandom = { version = "0.2.16", features = ["js"], optional = true }
 wasm-bindgen = { version = "0.2.121", optional = true }
 console_error_panic_hook = { version = "0.1.7", optional = true }
-web-sys = { version = "0.3.98", features = ["Window", "Document", "HtmlElement", "Element", "Node", "Performance", "KeyboardEvent", "HtmlCanvasElement", "CanvasRenderingContext2d", "EventTarget"], optional = true }
+web-sys = { version = "0.3.98", features = ["Window", "Document", "HtmlElement", "Element", "Node", "Performance", "Event", "KeyboardEvent", "HtmlCanvasElement", "CanvasRenderingContext2d", "EventTarget"], optional = true }
 wasm-bindgen-futures = { version = "0.4.71", optional = true }
 web-time = "1.1.0"
 

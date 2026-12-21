@@ -5,52 +5,153 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Snake Game Engine</title>
     <style>
+        * {
+            box-sizing: border-box;
+        }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             line-height: 1.6;
             color: #ccc;
             max-width: 800px;
+            min-height: 100vh;
             margin: 0 auto;
-            padding: 2rem;
+            padding: clamp(1rem, 4vw, 2rem);
             background-color: #111;
         }
-        h1, h2, h3 {
+        h1 {
             color: #fff;
+            margin-bottom: 0.25rem;
         }
-        #game-container {
-            font-family: 'Courier New', Courier, monospace;
-            white-space: pre;
-            font-size: 14px;
-            line-height: 14px;
-            text-align: left;
-            margin: 20px auto;
-            border: 1px solid #333;
-            background-color: #000;
-            padding: 10px;
-            display: inline-block;
+        .header {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+        .header p {
+            margin-top: 0;
         }
         .container-wrapper {
             text-align: center;
         }
-        .header {
+        #game-container {
+            width: min(100%, 620px);
+            margin: 0 auto;
+            border: 1px solid #333;
+            background-color: #000;
+            padding: 10px;
+            font-family: "Courier New", Courier, monospace;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 2 / 1;
+            image-rendering: pixelated;
+        }
+        #touch-controls {
+            width: min(100%, 620px);
+            margin: 1rem auto 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .direction-controls {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(3.25rem, 4.5rem));
+            grid-template-rows: repeat(2, 3.25rem);
+            gap: 0.5rem;
+            justify-content: center;
+        }
+        .action-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-top: 0.75rem;
+        }
+        button {
+            min-width: 4.5rem;
+            min-height: 3.25rem;
+            padding: 0.65rem 0.9rem;
+            border: 1px solid #555;
+            border-radius: 0.5rem;
+            color: #fff;
+            background: #242424;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        button:hover {
+            background: #333;
+        }
+        button:active {
+            background: #444;
+            transform: translateY(1px);
+        }
+        button:focus-visible {
+            outline: 3px solid #70c1ff;
+            outline-offset: 2px;
+        }
+        .control-up {
+            grid-column: 2;
+        }
+        .control-left {
+            grid-column: 1;
+            grid-row: 2;
+        }
+        .control-down {
+            grid-column: 2;
+            grid-row: 2;
+        }
+        .control-right {
+            grid-column: 3;
+            grid-row: 2;
+        }
+        .help {
+            max-width: 620px;
+            margin: 1rem auto 0;
+            color: #999;
+            font-size: 0.9rem;
             text-align: center;
-            margin-bottom: 2rem;
+        }
+        @media (max-width: 480px) {
+            .action-controls button {
+                flex: 1 1 calc(50% - 0.5rem);
+            }
         }
     </style>
 </head>
 <body>
-    <div class="header">
+    <header class="header">
         <h1>Snake Game Engine</h1>
         <p>The ultimate e-sports platform, now in your browser.</p>
-    </div>
+    </header>
 
-    <div class="container-wrapper">
-        <div id="game-container">Loading WASM engine...</div>
-    </div>
+    <main>
+        <div class="container-wrapper">
+            <div id="game-container" role="status">Loading WASM engine...</div>
+        </div>
 
-    <p style="text-align: center; color: #888; font-size: 0.9em;">
-        Controls: W,A,S,D or Arrow Keys to move. Space to start/pause. T to toggle Bot Mode.
-    </p>
+        <div id="touch-controls">
+            <div class="direction-controls" role="group" aria-label="Direction controls">
+                <button id="control-up" class="control-up" type="button" aria-label="Move up">↑</button>
+                <button id="control-left" class="control-left" type="button" aria-label="Move left">←</button>
+                <button id="control-down" class="control-down" type="button" aria-label="Move down">↓</button>
+                <button id="control-right" class="control-right" type="button" aria-label="Move right">→</button>
+            </div>
+            <div class="action-controls" role="group" aria-label="Game actions">
+                <button id="control-start" type="button">Start / Pause</button>
+                <button id="control-laser" type="button">Laser</button>
+                <button id="control-bot" type="button">Toggle Bot</button>
+                <button id="control-restart" type="button">Restart</button>
+            </div>
+        </div>
+
+        <p class="help">
+            Keyboard: WASD moves Player 1, arrow keys move Player 2, Space starts or fires,
+            P pauses, T toggles Bot Mode, and R restarts. On touch devices, use the on-screen controls.
+        </p>
+    </main>
 
     <script type="module">
         import init from './pkg/snake_game.js';
@@ -58,10 +159,9 @@
         async function run() {
             try {
                 await init();
-                console.log("WASM loaded and game started");
-            } catch (e) {
-                console.error("Failed to load WASM:", e);
-                document.getElementById('game-container').innerText = "Error loading game: " + e;
+            } catch (error) {
+                console.error("Failed to load WASM:", error);
+                document.getElementById('game-container').textContent = `Error loading game: ${error}`;
             }
         }
         run();
