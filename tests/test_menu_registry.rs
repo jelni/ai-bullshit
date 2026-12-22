@@ -131,7 +131,7 @@ fn special_entries_preserve_screen_specific_setup() {
     assert!(!game.is_fishing);
     assert_eq!(game.fishing_progress, 0);
 
-    assert!(activate(&mut game, 177));
+    assert!(activate(&mut game, 178));
     assert_eq!(game.previous_state, Some(GameState::Menu));
     assert_eq!(game.state, GameState::ConfirmQuit);
     assert!(!activate(&mut game, MENU_ENTRIES.len()));

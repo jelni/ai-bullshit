@@ -162,4 +162,5 @@ define_game_modes! {
     LocustSwarm,
     Hailstorm,
     Greenhouse,
+    Crusher,
 }

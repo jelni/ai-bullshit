@@ -719,6 +719,22 @@ pub struct SaveState {
     #[serde(default)]
     pub hail_sweeps: u32,
     #[serde(default)]
+    pub crusher_horizontal: bool,
+    #[serde(default)]
+    pub crusher_depth: u32,
+    #[serde(default)]
+    pub crusher_walls: HashSet<Point>,
+    #[serde(default)]
+    pub crusher_warnings: HashSet<Point>,
+    #[serde(default)]
+    pub crusher_slams: u32,
+    #[serde(default)]
+    pub crusher_retracts: u32,
+    #[serde(default)]
+    pub crusher_jams: u32,
+    #[serde(default)]
+    pub crusher_jam: u32,
+    #[serde(default)]
     pub lava_tiles: HashSet<Point>,
     #[serde(default)]
     pub volcano_vents: Vec<Point>,

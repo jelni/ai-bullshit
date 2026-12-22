@@ -530,6 +530,14 @@ pub struct Game {
     pub vine_grows: u32,
     pub vine_overgrowths: u32,
     pub vine_calms: u32,
+    pub crusher_horizontal: bool,
+    pub crusher_depth: u32,
+    pub crusher_walls: HashSet<Point>,
+    pub crusher_warnings: HashSet<Point>,
+    pub crusher_slams: u32,
+    pub crusher_retracts: u32,
+    pub crusher_jams: u32,
+    pub crusher_jam: u32,
 
     pub turret_volleys: u32,
     pub turret_jammed: u32,
@@ -1352,6 +1360,14 @@ impl Game {
             hornet_drifts: 0,
             hornet_smokes: 0,
             hornet_calms: 0,
+            crusher_horizontal: true,
+            crusher_depth: 0,
+            crusher_walls: HashSet::new(),
+            crusher_warnings: HashSet::new(),
+            crusher_slams: 0,
+            crusher_retracts: 0,
+            crusher_jams: 0,
+            crusher_jam: 0,
             rat_nest: None,
             rats: HashSet::new(),
             rat_spawns: 0,
@@ -1683,6 +1699,14 @@ impl Game {
             hornet_drifts: self.hornet_drifts,
             hornet_smokes: self.hornet_smokes,
             hornet_calms: self.hornet_calms,
+            crusher_horizontal: self.crusher_horizontal,
+            crusher_depth: self.crusher_depth,
+            crusher_walls: self.crusher_walls.clone(),
+            crusher_warnings: self.crusher_warnings.clone(),
+            crusher_slams: self.crusher_slams,
+            crusher_retracts: self.crusher_retracts,
+            crusher_jams: self.crusher_jams,
+            crusher_jam: self.crusher_jam,
             spider: self.spider,
             web_tiles: self.web_tiles.clone(),
             spider_drifts: self.spider_drifts,
@@ -2250,6 +2274,14 @@ impl Game {
                 self.cascade_warnings = state.cascade_warnings;
                 self.cascade_fronts = state.cascade_fronts;
                 self.cascade_douses = state.cascade_douses;
+                self.crusher_horizontal = state.crusher_horizontal;
+                self.crusher_depth = state.crusher_depth;
+                self.crusher_walls = state.crusher_walls;
+                self.crusher_warnings = state.crusher_warnings;
+                self.crusher_slams = state.crusher_slams;
+                self.crusher_retracts = state.crusher_retracts;
+                self.crusher_jams = state.crusher_jams;
+                self.crusher_jam = state.crusher_jam;
                 self.hail_tiles = state.hail_tiles;
                 self.hail_warnings = state.hail_warnings;
                 self.hail_volleys = state.hail_volleys;
@@ -5134,6 +5166,251 @@ impl Game {
         }
     }
 
+    /// Max crusher wall depth per side in `GameMode::Crusher`: the board stays
+    /// playable because the slam stops 4 lines short of the middle on its axis.
+    fn crusher_max_depth(&self) -> u32 {
+        let axis_len = if self.crusher_horizontal {
+            self.width
+        } else {
+            self.height
+        };
+        u32::from(axis_len / 2).saturating_sub(4).max(1)
+    }
+    // Whether a cell is blocked for a crusher wall: never on a snake's head or body,
+    // on the cell any snake is about to enter this tick, or on any entity or hazard,
+    // so a slam can never crush anyone cheaply.
+    fn crusher_cell_blocked(
+        &self,
+        p: Point,
+        p1_next: Point,
+        p2_next: Option<Point>,
+        bot_next: &[Point],
+    ) -> bool {
+        p == p1_next
+            || p2_next == Some(p)
+            || bot_next.contains(&p)
+            || p == self.snake.head()
+            || self.player2.as_ref().is_some_and(|p2| p2.head() == p)
+            || self.bots.iter().any(|b| b.head() == p)
+            || self.obstacles.contains(&p)
+            || self.crusher_walls.contains(&p)
+            || self.crusher_warnings.contains(&p)
+            || self.mines.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lightning_column.is_some_and(|col| p.x == col)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.xp_gems.contains(&p)
+            || self.painted_tiles.contains_key(&p)
+            || self.equipment_boxes.contains(&p)
+            || self.crops.iter().any(|c| c.position == p)
+            || self.eggs_on_board.contains_key(&p)
+            || self.koth_zone == Some(p)
+            || self.p1_flag == Some(p)
+            || self.p2_flag == Some(p)
+            || self.resources.contains_key(&p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.snow_tiles.contains(&p)
+            || self.sand_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.rubble_tiles.contains(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.ash_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.ice_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.fortress_walls.contains(&p)
+            || self.geyser_jets.contains_key(&p)
+            || self.geyser_vents.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.tramp_pads.contains(&p)
+            || self.phase_gates.contains(&p)
+            || self.mirage_foods.contains_key(&p)
+            || self.quicksand.contains(&p)
+            || self.domino_tiles.contains(&p)
+            || self.polarity_poles.contains(&p)
+            || self.blink_pads.contains(&p)
+            || self.crossfire_target == Some((p.x, p.y))
+            || self.magnet_poles.contains_key(&p)
+            || self.crumble_tiles.contains(&p)
+    }
+    // The cells of one crusher wall line at depth `d`: a full column pair (left/right
+    // walls) or row pair (top/bottom walls) within the safe-zone margin, skipping
+    // cells that are blocked for fairness.
+    fn crusher_line_cells(
+        &self,
+        depth: u32,
+        p1_next: Point,
+        p2_next: Option<Point>,
+        bot_next: &[Point],
+    ) -> Vec<Point> {
+        let margin = self.safe_zone_margin;
+        let d = u16::try_from(depth).unwrap_or(u16::MAX);
+        let cells = if self.crusher_horizontal {
+            let mut cells = Vec::new();
+            for x in [d, self.width.saturating_sub(1 + d)] {
+                for y in margin + 1..self.height.saturating_sub(margin + 1) {
+                    cells.push(Point { x, y });
+                }
+            }
+            cells
+        } else {
+            let mut cells = Vec::new();
+            for y in [d, self.height.saturating_sub(1 + d)] {
+                for x in margin + 1..self.width.saturating_sub(margin + 1) {
+                    cells.push(Point { x, y });
+                }
+            }
+            cells
+        };
+        cells
+            .into_iter()
+            .filter(|p| {
+                p.x > 0
+                    && p.x < self.width - 1
+                    && p.y > 0
+                    && p.y < self.height - 1
+                    && !self.crusher_cell_blocked(*p, p1_next, p2_next, bot_next)
+            })
+            .collect()
+    }
+    fn manage_crusher(&mut self) {
+        if self.mode != GameMode::Crusher {
+            return;
+        }
+        // The skies stay clear in Crusher mode so the walls stay visible
+        self.weather = Weather::Clear;
+        // Structural walls: re-insert every tracked wall each tick so an external
+        // obstacle removal (e.g. a Bomb) cannot punch a hole in a closed wall
+        for p in &self.crusher_walls {
+            self.obstacles.insert(*p);
+        }
+        // Periodic retract: at tick 200 of every 250-tick cycle the crusher opens up
+        if self.tick_counter == Self::CRUSHER_RESET_TICK {
+            if !self.crusher_walls.is_empty() {
+                let retracted: Vec<Point> = self.crusher_walls.drain().collect();
+                for p in &retracted {
+                    self.obstacles.remove(p);
+                }
+                self.crusher_depth = 0;
+                self.crusher_warnings.clear();
+                self.crusher_retracts += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The crusher retracts!".to_string(),
+                    crate::color::Color::DarkRed,
+                );
+            }
+            return;
+        }
+        // Jam countdown: while jammed the crusher neither telegraphs nor slams
+        if self.crusher_jam > 0 {
+            self.crusher_jam -= 1;
+            return;
+        }
+        // The player's and player 2's direction queues are popped before the manage_* calls,
+        // so their current direction is the one they will move in this tick; the bots are
+        // popped afterwards, so for them the queued direction is the cell they are about to enter.
+        let p1_next = Self::calculate_next_head_dir(self.snake.head(), self.snake.direction);
+        let p2_next = self
+            .player2
+            .as_ref()
+            .map(|p2| Self::calculate_next_head_dir(p2.head(), p2.direction));
+        let bot_next: Vec<Point> = self
+            .bots
+            .iter()
+            .map(|b| {
+                let d = b.direction_queue.front().copied().unwrap_or(b.direction);
+                Self::calculate_next_head_dir(b.head(), d)
+            })
+            .collect();
+        // Telegraph: CRUSHER_TELEGRAPH_TICKS before a slam the threatened wall lines show
+        if self.tick_counter % Self::CRUSHER_PERIOD
+            == Self::CRUSHER_TELEGRAPH_TICKS % Self::CRUSHER_PERIOD
+        {
+            self.crusher_warnings.clear();
+            let next_depth = self.crusher_depth + 1;
+            if next_depth <= self.crusher_max_depth() {
+                for cell in
+                    self.crusher_line_cells(next_depth, p1_next, p2_next, &bot_next)
+                {
+                    self.crusher_warnings.insert(cell);
+                }
+            }
+            return;
+        }
+        // Scheduled slam: every CRUSHER_PERIOD-th tick the telegraphed lines close one
+        // more step inward (re-checked for fairness at slam time, so a snake that moved
+        // onto a warning line is spared)
+        if !self.tick_counter.is_multiple_of(Self::CRUSHER_PERIOD) {
+            return;
+        }
+        let next_depth = self.crusher_depth + 1;
+        if next_depth > self.crusher_max_depth() {
+            return;
+        }
+        self.crusher_slams += 1;
+        let warnings: Vec<Point> = self.crusher_warnings.drain().collect();
+        let mut crushed = 0u32;
+        for cell in warnings {
+            if self.crusher_cell_blocked(cell, p1_next, p2_next, &bot_next) {
+                continue;
+            }
+            self.crusher_walls.insert(cell);
+            self.obstacles.insert(cell);
+            crushed += 1;
+        }
+        if crushed > 0 {
+            self.crusher_depth = next_depth;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The crusher slams shut! (+{crushed})"),
+                crate::color::Color::DarkRed,
+            );
+        }
+    }
+    fn spawn_crusher_walls(&mut self) {
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        self.crusher_horizontal = self.rng.gen_bool(0.5);
+        self.crusher_depth = 0;
+        self.crusher_walls.clear();
+        self.crusher_warnings.clear();
+        let p1_next = Self::calculate_next_head_dir(self.snake.head(), self.snake.direction);
+        for _ in 0..Self::CRUSHER_SEED_DEPTH {
+            self.crusher_depth += 1;
+            for cell in self.crusher_line_cells(self.crusher_depth, p1_next, None, &[]) {
+                if cell.x.abs_diff(spawn_x).saturating_add(cell.y.abs_diff(spawn_y))
+                    < Self::CRUSHER_SPAWN_MIN_DIST
+                {
+                    continue;
+                }
+                self.crusher_walls.insert(cell);
+                self.obstacles.insert(cell);
+            }
+        }
+    }
     fn hail_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / Self::HAIL_MAX_DIVISOR).max(8)
     }
@@ -21768,7 +22045,8 @@ impl Game {
             | GameMode::RatNest
             | GameMode::LocustSwarm
             | GameMode::Hailstorm
-            | GameMode::Greenhouse => {                self.snake = Snake::new(Point {
+            | GameMode::Greenhouse
+            | GameMode::Crusher => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -21952,6 +22230,7 @@ impl Game {
             || self.mode == GameMode::LocustSwarm
             || self.mode == GameMode::Hailstorm
             || self.mode == GameMode::Greenhouse
+            || self.mode == GameMode::Crusher
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -22101,6 +22380,7 @@ impl Game {
         || self.mode == GameMode::LocustSwarm
         || self.mode == GameMode::Hailstorm
         || self.mode == GameMode::Greenhouse
+        || self.mode == GameMode::Crusher
         {
             &self.snake
         } else {
@@ -22497,6 +22777,13 @@ impl Game {
         self.cascade_warnings.clear();
         self.cascade_fronts = 0;
         self.cascade_douses = 0;
+        self.crusher_walls.clear();
+        self.crusher_warnings.clear();
+        self.crusher_depth = 0;
+        self.crusher_slams = 0;
+        self.crusher_retracts = 0;
+        self.crusher_jams = 0;
+        self.crusher_jam = 0;
         self.hail_tiles.clear();
         self.hail_warnings.clear();
         self.hail_volleys = 0;
@@ -23352,6 +23639,9 @@ impl Game {
         if self.mode == GameMode::Cascade {
             self.spawn_cascade_fronts();
         }
+        if self.mode == GameMode::Crusher {
+            self.spawn_crusher_walls();
+        }
         if self.mode == GameMode::Hailstorm {
             self.spawn_initial_hail();
         }
@@ -23686,6 +23976,10 @@ impl Game {
         if self.mode == GameMode::Cascade {
             // A permanent downpour in Cascade mode; rain never hides the board
             self.weather = Weather::Rain;
+        }
+        if self.mode == GameMode::Crusher {
+            // The skies stay clear in Crusher mode so the walls stay visible
+            self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Hailstorm {
             // A permanent hailstorm in Hailstorm mode; the snowy skies never break
@@ -24179,7 +24473,8 @@ impl Game {
             | GameMode::RatNest
             | GameMode::LocustSwarm
             | GameMode::Hailstorm
-            | GameMode::Greenhouse => {                self.snake = Snake::new(Point {
+            | GameMode::Greenhouse
+            | GameMode::Crusher => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -24978,6 +25273,14 @@ impl Game {
             self.cascade_warnings = state.cascade_warnings;
             self.cascade_fronts = state.cascade_fronts;
             self.cascade_douses = state.cascade_douses;
+            self.crusher_horizontal = state.crusher_horizontal;
+            self.crusher_depth = state.crusher_depth;
+            self.crusher_walls = state.crusher_walls;
+            self.crusher_warnings = state.crusher_warnings;
+            self.crusher_slams = state.crusher_slams;
+            self.crusher_retracts = state.crusher_retracts;
+            self.crusher_jams = state.crusher_jams;
+            self.crusher_jam = state.crusher_jam;
             self.hail_tiles = state.hail_tiles;
             self.hail_warnings = state.hail_warnings;
             self.hail_volleys = state.hail_volleys;
@@ -25412,6 +25715,14 @@ impl Game {
             hornet_drifts: self.hornet_drifts,
             hornet_smokes: self.hornet_smokes,
             hornet_calms: self.hornet_calms,
+            crusher_horizontal: self.crusher_horizontal,
+            crusher_depth: self.crusher_depth,
+            crusher_walls: self.crusher_walls.clone(),
+            crusher_warnings: self.crusher_warnings.clone(),
+            crusher_slams: self.crusher_slams,
+            crusher_retracts: self.crusher_retracts,
+            crusher_jams: self.crusher_jams,
+            crusher_jam: self.crusher_jam,
             spider: self.spider,
             web_tiles: self.web_tiles.clone(),
             spider_drifts: self.spider_drifts,
@@ -28652,6 +28963,7 @@ impl Game {
             && self.mode != GameMode::LocustSwarm
             && self.mode != GameMode::Hailstorm
             && self.mode != GameMode::Greenhouse
+            && self.mode != GameMode::Crusher
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -29688,6 +30000,7 @@ impl Game {
         self.manage_crumble();
         self.manage_sinkhole();
         self.manage_cascade();
+        self.manage_crusher();
         self.manage_hailstorm();
 
         self.manage_landslide();
@@ -31360,6 +31673,7 @@ impl Game {
             || self.mode == GameMode::LocustSwarm
             || self.mode == GameMode::Hailstorm
             || self.mode == GameMode::Greenhouse
+            || self.mode == GameMode::Crusher
             {
                 self.handle_death("You Died!");
             } else {
@@ -32656,6 +32970,18 @@ if self.mode == GameMode::Steamroller {
                     crate::color::Color::Blue,
                 );
             }
+        }
+        if self.mode == GameMode::Crusher {
+            // Eating food jams the crusher: no slams while the jam counts down
+            self.crusher_jam = Self::CRUSHER_JAM_TICKS;
+            self.crusher_jams += 1;
+            self.crusher_warnings.clear();
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Jammed the crusher!".to_string(),
+                crate::color::Color::DarkRed,
+            );
         }
         if self.mode == GameMode::Hailstorm {
             // Eating food sweeps the hail around the eaten cell
@@ -35613,6 +35939,12 @@ if self.mode == GameMode::Sludge {
             if self.mode == GameMode::Cascade && self.cascade_warnings.contains(&final_p) {
                 return false;
             }
+            // In Crusher mode the telegraphed wall lines are treated as walls
+            // too (closed walls are already in `obstacles`), so the bot never
+            // plans onto ground that is about to slam shut.
+            if self.mode == GameMode::Crusher && self.crusher_warnings.contains(&final_p) {
+                return false;
+            }
             // In Hailstorm mode the telegraphed hail targets are treated as walls
             // too (landed hail is already in `obstacles`), so the bot never
             // plans onto ground that is about to be struck.
@@ -36720,6 +37052,18 @@ if self.mode == GameMode::Sludge {
     pub const CASCADE_SEED_FRONTS: usize = 1;
     /// Divisor for the max flooded cells on the board at once in `GameMode::Cascade` (1/8 of the board)
     pub const CASCADE_MAX_DIVISOR: usize = 8;
+    /// Ticks between scheduled crusher slams in Crusher mode
+    pub const CRUSHER_PERIOD: u32 = 12;
+    /// Ticks a crusher slam telegraphs its wall lines before closing in Crusher mode
+    pub const CRUSHER_TELEGRAPH_TICKS: u32 = 6;
+    /// Tick of every 250-tick cycle when the crusher fully retracts in Crusher mode
+    pub const CRUSHER_RESET_TICK: u32 = 200;
+    /// Ticks the crusher stays jammed (no slams) after eating food in Crusher mode
+    pub const CRUSHER_JAM_TICKS: u32 = 12;
+    /// Wall lines per side seeded at reset in `GameMode::Crusher`
+    pub const CRUSHER_SEED_DEPTH: u32 = 1;
+    /// Minimum Manhattan distance of seeded crusher walls from the spawn in `GameMode::Crusher`
+    pub const CRUSHER_SPAWN_MIN_DIST: u16 = 5;
     /// Ticks between scheduled hail volleys in Hailstorm mode
     pub const HAIL_PERIOD: u32 = 12;
     /// Ticks a hail volley telegraphs its target cells before striking in Hailstorm mode
@@ -38316,6 +38660,11 @@ if self.mode == GameMode::Sludge {
             // Telegraphed squall lines will flood within the horizon, so treat
             // them as blocked in the trap flood fill (water is in `obstacles`).
             blocked.extend(self.cascade_warnings.iter().copied());
+        }
+        if self.mode == GameMode::Crusher {
+            // Telegraphed wall lines will slam shut within the horizon, so treat
+            // them as blocked in the trap flood fill (walls are in `obstacles`).
+            blocked.extend(self.crusher_warnings.iter().copied());
         }
         if self.mode == GameMode::Hailstorm {
             // Telegraphed hail targets will strike within the horizon, so treat

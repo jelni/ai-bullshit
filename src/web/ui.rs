@@ -1682,6 +1682,38 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw crusher telegraph lines and closed walls (Crusher mode)
+    if game.mode == crate::game::GameMode::Crusher {
+        ctx.set_fill_style_str("#B8860B"); // Dark goldenrod telegraph lines
+        for warn in &game.crusher_warnings {
+            if warn.x < game.width
+                && warn.y < game.height
+                && is_visible(f64::from(warn.x), f64::from(warn.y))
+            {
+                ctx.fill_rect(
+                    f64::from(warn.x) * cell_size,
+                    f64::from(warn.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#8B0000"); // Dark red closed walls
+        for wall in &game.crusher_walls {
+            if wall.x < game.width
+                && wall.y < game.height
+                && is_visible(f64::from(wall.x), f64::from(wall.y))
+            {
+                ctx.fill_rect(
+                    f64::from(wall.x) * cell_size,
+                    f64::from(wall.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw hailstorm telegraphs and landed hailstones (Hailstorm mode)
     if game.mode == crate::game::GameMode::Hailstorm {
         ctx.set_fill_style_str("#FFD700"); // Gold hail telegraphs
@@ -1739,6 +1771,38 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(water.x) * cell_size,
                     f64::from(water.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
+    // Draw crusher telegraph lines and closed walls (Crusher mode)
+    if game.mode == crate::game::GameMode::Crusher {
+        ctx.set_fill_style_str("#B8860B"); // Dark goldenrod telegraph lines
+        for warn in &game.crusher_warnings {
+            if warn.x < game.width
+                && warn.y < game.height
+                && is_visible(f64::from(warn.x), f64::from(warn.y))
+            {
+                ctx.fill_rect(
+                    f64::from(warn.x) * cell_size,
+                    f64::from(warn.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#8B0000"); // Dark red closed walls
+        for wall in &game.crusher_walls {
+            if wall.x < game.width
+                && wall.y < game.height
+                && is_visible(f64::from(wall.x), f64::from(wall.y))
+            {
+                ctx.fill_rect(
+                    f64::from(wall.x) * cell_size,
+                    f64::from(wall.y) * cell_size,
                     cell_size,
                     cell_size,
                 );

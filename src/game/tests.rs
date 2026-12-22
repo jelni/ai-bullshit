@@ -1068,6 +1068,41 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_crusher_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Crusher;
+        game.reset();
+        game.crusher_horizontal = false;
+        game.crusher_depth = 3;
+        game.crusher_walls.clear();
+        game.crusher_walls.insert(Point { x: 12, y: 9 });
+        game.crusher_walls.insert(Point { x: 13, y: 9 });
+        game.crusher_warnings.clear();
+        game.crusher_warnings.insert(Point { x: 20, y: 20 });
+        game.crusher_slams = 5;
+        game.crusher_retracts = 2;
+        game.crusher_jams = 1;
+        game.crusher_jam = 7;
+        let file_path = "savegame_test_crusher.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Crusher);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(!loaded.crusher_horizontal);
+        assert_eq!(loaded.crusher_depth, 3);
+        assert!(loaded.crusher_walls.contains(&Point { x: 12, y: 9 }));
+        assert!(loaded.crusher_walls.contains(&Point { x: 13, y: 9 }));
+        assert_eq!(loaded.crusher_walls.len(), 2);
+        assert!(loaded.crusher_warnings.contains(&Point { x: 20, y: 20 }));
+        assert_eq!(loaded.crusher_slams, 5);
+        assert_eq!(loaded.crusher_retracts, 2);
+        assert_eq!(loaded.crusher_jams, 1);
+        assert_eq!(loaded.crusher_jam, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_locust_swarm_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::LocustSwarm;
