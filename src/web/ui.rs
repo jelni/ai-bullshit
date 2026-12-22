@@ -934,6 +934,37 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the rat nest and rats (Rat Nest mode)
+    if game.mode == crate::game::GameMode::RatNest {
+        if let Some(n) = game.rat_nest
+            && n.x < game.width
+            && n.y < game.height
+            && is_visible(f64::from(n.x), f64::from(n.y))
+        {
+            ctx.set_fill_style_str("#444444");
+            ctx.fill_rect(
+                f64::from(n.x) * cell_size,
+                f64::from(n.y) * cell_size,
+                cell_size,
+                cell_size,
+            );
+        }
+        ctx.set_fill_style_str("#666666");
+        for p in &game.rats {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw booby traps (Booby Traps mode): yellow unarmed, red while armed
     if game.mode == crate::game::GameMode::BoobyTrap {
         for p in &game.booby_tiles {

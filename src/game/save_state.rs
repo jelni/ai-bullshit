@@ -274,6 +274,17 @@ pub struct SaveState {
     pub web_dissolves: u32,
     #[serde(default)]
     pub web_burns: u32,
+    pub rat_nest: Option<Point>,
+    #[serde(default)]
+    pub rats: HashSet<Point>,
+    #[serde(default)]
+    pub rat_spawns: u32,
+    #[serde(default)]
+    pub rat_scampers: u32,
+    #[serde(default)]
+    pub rat_feasts: u32,
+    #[serde(default)]
+    pub rat_calms: u32,
     #[serde(default)]
     pub searchlight: Option<Point>,
     #[serde(default = "default_gale_dir")]

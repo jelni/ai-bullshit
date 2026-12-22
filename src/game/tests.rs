@@ -1038,6 +1038,36 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_rat_nest_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::RatNest;
+        game.reset();
+        game.rat_nest = Some(Point { x: 5, y: 5 });
+        game.rats.clear();
+        game.rats.insert(Point { x: 12, y: 9 });
+        game.rats.insert(Point { x: 13, y: 9 });
+        game.rat_spawns = 3;
+        game.rat_scampers = 11;
+        game.rat_feasts = 2;
+        game.rat_calms = 1;
+        let file_path = "savegame_test_rat_nest.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::RatNest);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.rat_nest, Some(Point { x: 5, y: 5 }));
+        assert!(loaded.rats.contains(&Point { x: 12, y: 9 }));
+        assert!(loaded.rats.contains(&Point { x: 13, y: 9 }));
+        assert_eq!(loaded.rats.len(), 2);
+        assert_eq!(loaded.rat_spawns, 3);
+        assert_eq!(loaded.rat_scampers, 11);
+        assert_eq!(loaded.rat_feasts, 2);
+        assert_eq!(loaded.rat_calms, 1);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_windmill_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Windmill;

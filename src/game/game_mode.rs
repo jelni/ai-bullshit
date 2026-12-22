@@ -158,4 +158,5 @@ define_game_modes! {
     BoobyTrap,
     HornetNest,
     SpiderWeb,
+    RatNest,
 }

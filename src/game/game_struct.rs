@@ -507,6 +507,12 @@ pub struct Game {
     pub web_shuffles: u32,
     pub web_dissolves: u32,
     pub web_burns: u32,
+    pub rat_nest: Option<Point>,
+    pub rats: HashSet<Point>,
+    pub rat_spawns: u32,
+    pub rat_scampers: u32,
+    pub rat_feasts: u32,
+    pub rat_calms: u32,
 
     pub turret_volleys: u32,
     pub turret_jammed: u32,
@@ -1324,6 +1330,12 @@ impl Game {
             hornet_drifts: 0,
             hornet_smokes: 0,
             hornet_calms: 0,
+            rat_nest: None,
+            rats: HashSet::new(),
+            rat_spawns: 0,
+            rat_scampers: 0,
+            rat_feasts: 0,
+            rat_calms: 0,
             spider: None,
             web_tiles: HashSet::new(),
             spider_drifts: 0,
@@ -1644,6 +1656,12 @@ impl Game {
             web_shuffles: self.web_shuffles,
             web_dissolves: self.web_dissolves,
             web_burns: self.web_burns,
+            rat_nest: self.rat_nest,
+            rats: self.rats.clone(),
+            rat_spawns: self.rat_spawns,
+            rat_scampers: self.rat_scampers,
+            rat_feasts: self.rat_feasts,
+            rat_calms: self.rat_calms,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -2135,6 +2153,12 @@ impl Game {
                 self.web_shuffles = state.web_shuffles;
                 self.web_dissolves = state.web_dissolves;
                 self.web_burns = state.web_burns;
+                self.rat_nest = state.rat_nest;
+                self.rats = state.rats;
+                self.rat_spawns = state.rat_spawns;
+                self.rat_scampers = state.rat_scampers;
+                self.rat_feasts = state.rat_feasts;
+                self.rat_calms = state.rat_calms;
                 self.booby_tiles = state.booby_tiles;
                 self.booby_armed = state.booby_armed;
                 self.booby_shuffles = state.booby_shuffles;
@@ -10959,6 +10983,317 @@ impl Game {
             }
         }
     }
+    fn rat_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 150).clamp(6, 12)
+    }
+    fn initial_rat_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 300).clamp(2, 4)
+    }
+    // A rat or the nest cell itself is lethal on entry (like the hornet swarm);
+    // the engine treats an entry as a wall hit via move_entry_allows, kills a
+    // snake whose final head lands on one, and the autopilot treats both as
+    // hard walls.
+    fn rat_blocks(&self, p: Point) -> bool {
+        self.mode == GameMode::RatNest && (self.rats.contains(&p) || self.rat_nest == Some(p))
+    }
+    fn rat_heads(&self) -> Vec<Point> {
+        std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect()
+    }
+    // A cell is fair for the nest or a rat only if it is in bounds within the
+    // safe-zone margin and free of every snake (bodies and the cells they are
+    // about to enter), every entity, and every hazard tile.
+    fn rat_cell_fair(&self, p: Point, min_head_dist: u16) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lodestone == Some(p)
+            || self.maelstrom == Some(p)
+            || self.rat_nest == Some(p)
+            || self.rats.contains(&p)
+            || self.hornet_hive == Some(p)
+            || self.hornets.contains(&p)
+            || self.spider == Some(p)
+            || self.web_tiles.contains(&p)
+            || self.hive_bees.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || self.singularity_next_heads().contains(&p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.comets.iter().any(|c| c.position == p)
+            || self.boulders.iter().any(|b| b.position == p)
+            || self.xp_gems.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.quicksand.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.saw_blades.iter().any(|s| s.position == p)
+        {
+            return false;
+        }
+        if min_head_dist > 0 {
+            for h in self.rat_heads() {
+                if p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < min_head_dist {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+    fn rat_random_fair_cell(&mut self, min_head_dist: u16) -> Option<Point> {
+        let margin = self.safe_zone_margin;
+        let min_x = 1 + margin;
+        let max_x = (self.width - 1).saturating_sub(margin).max(min_x + 1);
+        let min_y = 1 + margin;
+        let max_y = (self.height - 1).saturating_sub(margin).max(min_y + 1);
+        if min_x >= max_x || min_y >= max_y {
+            return None;
+        }
+        for _ in 0..64 {
+            let p = Point {
+                x: self.rng.gen_range(min_x..max_x),
+                y: self.rng.gen_range(min_y..max_y),
+            };
+            if self.rat_cell_fair(p, min_head_dist) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn spawn_rat_nest_fair(&mut self) {
+        // Fairness: the nest never spawns on a snake, on any entity or hazard,
+        // on an obstacle, or within 6 cells (Manhattan) of the spawn point.
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        for _ in 0..64 {
+            if let Some(p) = self.rat_random_fair_cell(5)
+                && p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) >= 6
+            {
+                self.rat_nest = Some(p);
+                self.spawn_particles(
+                    f32::from(p.x),
+                    f32::from(p.y),
+                    20,
+                    crate::color::Color::DarkGrey,
+                    'N',
+                );
+                return;
+            }
+        }
+    }
+    fn spawn_initial_rats(&mut self) {
+        self.rats.clear();
+        self.rat_spawns = 0;
+        self.rat_scampers = 0;
+        self.rat_feasts = 0;
+        self.rat_calms = 0;
+        for _ in 0..self.initial_rat_count() {
+            // Fairness: an initial rat never spawns within 4 cells of a head
+            if let Some(p) = self.rat_random_fair_cell(4) {
+                self.rats.insert(p);
+            }
+        }
+    }
+    fn manage_rat_nest(&mut self) {
+        if self.mode != GameMode::RatNest {
+            return;
+        }
+        // The skies stay clear in Rat Nest so the swarm is always visible
+        self.weather = Weather::Clear;
+        // The nest reforms if it was lost (e.g. after a respawn)
+        if self.rat_nest.is_none() {
+            self.spawn_rat_nest_fair();
+        }
+        // Rats under fresh obstacles (e.g. a meteor crash) are scrapped
+        self.rats.retain(|p| !self.obstacles.contains(p));
+        // Periodic calm: at tick 200 of every 250-tick cycle the swarm retreats
+        if self.tick_counter == 200 && !self.rats.is_empty() {
+            let cleared = self.rats.len();
+            self.rats.clear();
+            self.rat_calms += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The nest calms down! ({cleared})"),
+                crate::color::Color::Yellow,
+            );
+        }
+        // Scheduled spawn: every RAT_SPAWN_PERIOD-th tick the nest pushes out
+        // one more rat (up to the cap), preferring the cells around the nest.
+        // Fairness: a new rat never spawns on a snake, on the cell any snake
+        // is about to enter, on any entity or hazard, or within 3 cells of a head.
+        if self.tick_counter.is_multiple_of(Self::RAT_SPAWN_PERIOD)
+            && self.rats.len() < self.rat_cap()
+        {
+            let mut placed = false;
+            if let Some(n) = self.rat_nest {
+                let mut candidates: Vec<Point> = Vec::new();
+                for dx in -1_i32..=1 {
+                    for dy in -1_i32..=1 {
+                        if dx == 0 && dy == 0 {
+                            continue;
+                        }
+                        let x = i32::from(n.x) + dx;
+                        let y = i32::from(n.y) + dy;
+                        if x >= 0
+                            && y >= 0
+                            && x < i32::from(self.width)
+                            && y < i32::from(self.height)
+                        {
+                            candidates.push(Point {
+                                x: u16::try_from(x).unwrap_or(0),
+                                y: u16::try_from(y).unwrap_or(0),
+                            });
+                        }
+                    }
+                }
+                for i in (1..candidates.len()).rev() {
+                    let j = self.rng.gen_range(0..=i);
+                    candidates.swap(i, j);
+                }
+                for p in candidates {
+                    if self.rat_cell_fair(p, 3) {
+                        self.rats.insert(p);
+                        placed = true;
+                        break;
+                    }
+                }
+            }
+            if !placed && let Some(p) = self.rat_random_fair_cell(3) {
+                self.rats.insert(p);
+                placed = true;
+            }
+            if placed {
+                self.rat_spawns += 1;
+                if let Some(n) = self.rat_nest {
+                    self.spawn_floating_text(
+                        f32::from(n.x),
+                        f32::from(n.y),
+                        "A rat scurries out!".to_string(),
+                        crate::color::Color::DarkGrey,
+                    );
+                }
+            }
+        }
+        // Scheduled scamper: every RAT_SCAMPER_PERIOD-th tick every rat sneaks
+        // one cell away from the nearest snake head. Fairness: a rat never
+        // scampers onto a snake (its body or the cell any snake is about to
+        // enter) or onto any entity, obstacle, or another rat, so the swarm
+        // is dangerous but never cheap - a snake only dies by walking into it.
+        if self.tick_counter.is_multiple_of(Self::RAT_SCAMPER_PERIOD) {
+            let heads = self.rat_heads();
+            let mut rats: Vec<Point> = self.rats.iter().copied().collect();
+            for i in (1..rats.len()).rev() {
+                let j = self.rng.gen_range(0..=i);
+                rats.swap(i, j);
+            }
+            for r in rats {
+                let target = heads
+                    .iter()
+                    .min_by_key(|hh| r.x.abs_diff(hh.x).saturating_add(r.y.abs_diff(hh.y)))
+                    .copied()
+                    .unwrap_or(r);
+                let mut dirs = [
+                    Direction::Up,
+                    Direction::Down,
+                    Direction::Left,
+                    Direction::Right,
+                ];
+                for i in (1..dirs.len()).rev() {
+                    let j = self.rng.gen_range(0..=i);
+                    dirs.swap(i, j);
+                }
+                // Prefer the scamper directions that maximize distance from the target head
+                dirs.sort_by_key(|d| {
+                    let n = Self::calculate_next_head_dir(r, *d);
+                    u16::MAX
+                        .saturating_sub(n.x.abs_diff(target.x))
+                        .saturating_add(u16::MAX.saturating_sub(n.y.abs_diff(target.y)))
+                });
+                for d in dirs {
+                    let next = Self::calculate_next_head_dir(r, d);
+                    if self.rat_cell_fair(next, 0) {
+                        self.rats.remove(&r);
+                        self.rats.insert(next);
+                        self.rat_scampers += 1;
+                        break;
+                    }
+                }
+            }
+        }
+        // Scheduled feast: every RAT_FEAST_PERIOD-th tick a rat within reach of
+        // the food steals it and the food respawns on a fair empty cell.
+        if self.tick_counter.is_multiple_of(Self::RAT_FEAST_PERIOD) {
+            let food = self.food;
+            let hungry = self
+                .rats
+                .iter()
+                .any(|r| r.x.abs_diff(food.x).saturating_add(r.y.abs_diff(food.y)) <= 2);
+            if hungry {
+                let avoid = |p: &Point| {
+                    self.obstacles.contains(p)
+                        || self.snake.body_map.contains_key(p)
+                        || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                        || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                        || self.rats.contains(p)
+                        || self.rat_nest == Some(*p)
+                        || self.hornets.contains(p)
+                        || self.hornet_hive == Some(*p)
+                        || self.web_tiles.contains(p)
+                        || self.spider == Some(*p)
+                        || self.mines.contains(p)
+                        || self.black_hole == Some(*p)
+                        || self.tornado == Some(*p)
+                };
+                if let Some(new_food) = Self::get_random_empty_point(
+                    self.width,
+                    self.height,
+                    &self.snake,
+                    avoid,
+                    &mut self.rng,
+                    self.safe_zone_margin,
+                ) {
+                    self.food = new_food;
+                    self.rat_feasts += 1;
+                    self.spawn_floating_text(
+                        f32::from(food.x),
+                        f32::from(food.y),
+                        "A rat stole the food!".to_string(),
+                        crate::color::Color::DarkGrey,
+                    );
+                }
+            }
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -12569,6 +12904,7 @@ impl Game {
             && self.roundabout_allows(from, to)
             && !self.hornet_blocks(to)
             && !self.web_blocks(to)
+            && !self.rat_blocks(to)
     }
     fn manage_tether(&mut self) {
         if self.mode != GameMode::Tether {
@@ -20587,7 +20923,8 @@ impl Game {
             | GameMode::Cascade
             | GameMode::Windmill
             | GameMode::HornetNest
-            | GameMode::SpiderWeb => {                self.snake = Snake::new(Point {
+            | GameMode::SpiderWeb
+            | GameMode::RatNest => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -20767,6 +21104,7 @@ impl Game {
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::HornetNest
             || self.mode == GameMode::SpiderWeb
+            || self.mode == GameMode::RatNest
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -20912,6 +21250,7 @@ impl Game {
         || self.mode == GameMode::Roundabout
         || self.mode == GameMode::HornetNest
         || self.mode == GameMode::SpiderWeb
+        || self.mode == GameMode::RatNest
         {
             &self.snake
         } else {
@@ -21189,6 +21528,12 @@ impl Game {
         self.web_shuffles = 0;
         self.web_dissolves = 0;
         self.web_burns = 0;
+        self.rat_nest = None;
+        self.rats.clear();
+        self.rat_spawns = 0;
+        self.rat_scampers = 0;
+        self.rat_feasts = 0;
+        self.rat_calms = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -22060,6 +22405,10 @@ impl Game {
             self.spawn_spider_fair();
             self.spawn_initial_webs();
         }
+        if self.mode == GameMode::RatNest {
+            self.spawn_rat_nest_fair();
+            self.spawn_initial_rats();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -22420,6 +22769,10 @@ impl Game {
         }
         if self.mode == GameMode::SpiderWeb {
             // The skies stay clear in Spider Web so the spider and webs are visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::RatNest {
+            // The skies stay clear in Rat Nest so the swarm is always visible
             self.weather = Weather::Clear;
         }
 
@@ -22934,7 +23287,8 @@ impl Game {
             | GameMode::Cascade
             | GameMode::Windmill
             | GameMode::HornetNest
-            | GameMode::SpiderWeb => {                self.snake = Snake::new(Point {
+            | GameMode::SpiderWeb
+            | GameMode::RatNest => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -23687,6 +24041,12 @@ impl Game {
             self.web_shuffles = state.web_shuffles;
             self.web_dissolves = state.web_dissolves;
             self.web_burns = state.web_burns;
+            self.rat_nest = state.rat_nest;
+            self.rats = state.rats;
+            self.rat_spawns = state.rat_spawns;
+            self.rat_scampers = state.rat_scampers;
+            self.rat_feasts = state.rat_feasts;
+            self.rat_calms = state.rat_calms;
             self.booby_tiles = state.booby_tiles;
             self.booby_armed = state.booby_armed;
             self.booby_shuffles = state.booby_shuffles;
@@ -24151,6 +24511,12 @@ impl Game {
             web_shuffles: self.web_shuffles,
             web_dissolves: self.web_dissolves,
             web_burns: self.web_burns,
+            rat_nest: self.rat_nest,
+            rats: self.rats.clone(),
+            rat_spawns: self.rat_spawns,
+            rat_scampers: self.rat_scampers,
+            rat_feasts: self.rat_feasts,
+            rat_calms: self.rat_calms,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -25478,6 +25844,8 @@ impl Game {
                     } else if self.hornet_blocks(final_p) {
                         can_move = false;
                     } else if self.web_blocks(final_p) {
+                        can_move = false;
+                    } else if self.rat_blocks(final_p) {
                         can_move = false;
                     } else if self.poison_food.is_some_and(|(pf, _)| pf == final_p) {
                         can_move = false;
@@ -27355,6 +27723,7 @@ impl Game {
             && self.mode != GameMode::Roundabout
             && self.mode != GameMode::HornetNest
             && self.mode != GameMode::SpiderWeb
+            && self.mode != GameMode::RatNest
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -28355,6 +28724,7 @@ impl Game {
         self.manage_oneway();
         self.manage_hornet_nest();
         self.manage_spider_web();
+        self.manage_rat_nest();
         self.manage_booby();
         self.manage_windmill();
         self.manage_roundabout();
@@ -29294,6 +29664,8 @@ impl Game {
         let hit_hornet2 = final_head2_opt.is_some_and(|fh2| self.hornet_blocks(fh2));
         let hit_web1 = self.web_blocks(final_head1);
         let hit_web2 = final_head2_opt.is_some_and(|fh2| self.web_blocks(fh2));
+        let hit_rat1 = self.rat_blocks(final_head1);
+        let hit_rat2 = final_head2_opt.is_some_and(|fh2| self.rat_blocks(fh2));
         let mut hit_meteor1 = false;
         let mut hit_meteor2 = false;
         for meteor in &self.meteors {
@@ -29532,6 +29904,28 @@ impl Game {
                 );
             }
         }
+        if hit_rat1 && !is_invincible {
+            p1_dead = true;
+            self.spawn_particles(
+                f32::from(final_head1.x),
+                f32::from(final_head1.y),
+                30,
+                crate::color::Color::DarkGrey,
+                'r',
+            );
+        }
+        if hit_rat2 && !is_invincible {
+            p2_dead = true;
+            if let Some(fh2) = final_head2_opt {
+                self.spawn_particles(
+                    f32::from(fh2.x),
+                    f32::from(fh2.y),
+                    30,
+                    crate::color::Color::DarkGrey,
+                    'r',
+                );
+            }
+        }
         for mine in exploded_mines {
             self.mines.remove(&mine);
             self.spawn_particles(
@@ -29751,6 +30145,10 @@ impl Game {
                 continue;
             }
             if self.web_blocks(*final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
+            if self.rat_blocks(*final_head) {
                 bots_to_remove.insert(*i);
                 continue;
             }
@@ -30027,6 +30425,7 @@ impl Game {
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::HornetNest
             || self.mode == GameMode::SpiderWeb
+            || self.mode == GameMode::RatNest
             {
                 self.handle_death("You Died!");
             } else {
@@ -32591,6 +32990,8 @@ if self.mode == GameMode::Sludge {
                 || self.hornet_hive == Some(*p)
                 || self.web_tiles.contains(p)
                 || self.spider == Some(*p)
+                || self.rats.contains(p)
+                || self.rat_nest == Some(*p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -34291,6 +34692,26 @@ if self.mode == GameMode::Sludge {
                     }
                 }
             }
+            if self.mode == GameMode::RatNest {
+                if self.rats.contains(&final_p) || self.rat_nest == Some(final_p) {
+                    return false;
+                }
+                // A scampering rat flees one cell per scamper: reject any cell a
+                // rat could reach by the arrival step, so the bot never waits
+                // inside the swarm's reach.
+                let t = self.tick_counter;
+                let scampers = (t + u32::from(steps)) / Self::RAT_SCAMPER_PERIOD
+                    - t / Self::RAT_SCAMPER_PERIOD;
+                if scampers > 0 {
+                    for r in &self.rats {
+                        let dist = u32::from(final_p.x.abs_diff(r.x))
+                            + u32::from(final_p.y.abs_diff(r.y));
+                        if dist <= scampers {
+                            return false;
+                        }
+                    }
+                }
+            }
             for meteor in &self.meteors {
                 if meteor.vx == 0 {
                     if meteor.position == final_p
@@ -34886,6 +35307,11 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            if self.mode == GameMode::RatNest
+                && (self.rats.contains(&final_p) || self.rat_nest == Some(final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -35194,6 +35620,12 @@ if self.mode == GameMode::Sludge {
     pub const WEB_SPIN_BURST: usize = 3;
     /// Webs are capped at this percentage of the board in `GameMode::SpiderWeb`.
     pub const WEB_CAP_PERCENT: u32 = 10;
+    /// Ticks between scheduled rat spawns in `GameMode::RatNest`.
+    pub const RAT_SPAWN_PERIOD: u32 = 12;
+    /// Ticks between scheduled rat scampers in `GameMode::RatNest`.
+    pub const RAT_SCAMPER_PERIOD: u32 = 6;
+    /// Ticks between scheduled rat feasts in `GameMode::RatNest`.
+    pub const RAT_FEAST_PERIOD: u32 = 8;
     /// Ticks between scheduled comet launches in Comet mode
     pub const COMET_PERIOD: u32 = 18;
     /// Maximum concurrent comets streaking across the board in Comet mode
@@ -36825,6 +37257,14 @@ if self.mode == GameMode::Sludge {
             blocked.extend(self.web_tiles.iter().copied());
             if let Some(sp) = self.spider {
                 blocked.insert(sp);
+            }
+        }
+        if self.mode == GameMode::RatNest {
+            // Rats and the nest are lethal on entry: treat them as blocked in
+            // the trap flood fill.
+            blocked.extend(self.rats.iter().copied());
+            if let Some(n) = self.rat_nest {
+                blocked.insert(n);
             }
         }
         if self.mode == GameMode::Roundabout {
