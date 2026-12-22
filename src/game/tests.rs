@@ -1006,6 +1006,40 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_tumbleweed_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Tumbleweed;
+        game.reset();
+        game.tumbleweeds.clear();
+        game.tumbleweeds.insert(Point { x: 12, y: 9 }, Direction::Right);
+        game.tumbleweeds.insert(Point { x: 13, y: 9 }, Direction::Down);
+        game.tumbleweed_spawns = 3;
+        game.tumbleweed_rolls = 11;
+        game.tumbleweed_bags = 2;
+        game.tumbleweed_calms = 1;
+        let file_path = "savegame_test_tumbleweed.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Tumbleweed);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.tumbleweeds.len(), 2);
+        assert_eq!(
+            loaded.tumbleweeds.get(&Point { x: 12, y: 9 }),
+            Some(&Direction::Right)
+        );
+        assert_eq!(
+            loaded.tumbleweeds.get(&Point { x: 13, y: 9 }),
+            Some(&Direction::Down)
+        );
+        assert_eq!(loaded.tumbleweed_spawns, 3);
+        assert_eq!(loaded.tumbleweed_rolls, 11);
+        assert_eq!(loaded.tumbleweed_bags, 2);
+        assert_eq!(loaded.tumbleweed_calms, 1);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_siren_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Siren;

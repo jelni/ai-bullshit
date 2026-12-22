@@ -260,6 +260,16 @@ pub struct SaveState {
     pub hornet_smokes: u32,
     #[serde(default)]
     pub hornet_calms: u32,
+    #[serde(default, with = "super::map_as_pairs")]
+    pub tumbleweeds: std::collections::HashMap<Point, Direction>,
+    #[serde(default)]
+    pub tumbleweed_spawns: u32,
+    #[serde(default)]
+    pub tumbleweed_rolls: u32,
+    #[serde(default)]
+    pub tumbleweed_bags: u32,
+    #[serde(default)]
+    pub tumbleweed_calms: u32,
     #[serde(default)]
     pub spider: Option<Point>,
     #[serde(default)]

@@ -164,4 +164,5 @@ define_game_modes! {
     Greenhouse,
     Crusher,
     Siren,
+    Tumbleweed,
 }

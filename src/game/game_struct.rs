@@ -505,6 +505,11 @@ pub struct Game {
     pub hornet_drifts: u32,
     pub hornet_smokes: u32,
     pub hornet_calms: u32,
+    pub tumbleweeds: std::collections::HashMap<Point, Direction>,
+    pub tumbleweed_spawns: u32,
+    pub tumbleweed_rolls: u32,
+    pub tumbleweed_bags: u32,
+    pub tumbleweed_calms: u32,
     pub spider: Option<Point>,
     pub web_tiles: HashSet<Point>,
     pub spider_drifts: u32,
@@ -1368,6 +1373,11 @@ impl Game {
             hornet_drifts: 0,
             hornet_smokes: 0,
             hornet_calms: 0,
+            tumbleweeds: std::collections::HashMap::new(),
+            tumbleweed_spawns: 0,
+            tumbleweed_rolls: 0,
+            tumbleweed_bags: 0,
+            tumbleweed_calms: 0,
             crusher_horizontal: true,
             crusher_depth: 0,
             crusher_walls: HashSet::new(),
@@ -1715,6 +1725,11 @@ impl Game {
             hornet_drifts: self.hornet_drifts,
             hornet_smokes: self.hornet_smokes,
             hornet_calms: self.hornet_calms,
+            tumbleweeds: self.tumbleweeds.clone(),
+            tumbleweed_spawns: self.tumbleweed_spawns,
+            tumbleweed_rolls: self.tumbleweed_rolls,
+            tumbleweed_bags: self.tumbleweed_bags,
+            tumbleweed_calms: self.tumbleweed_calms,
             crusher_horizontal: self.crusher_horizontal,
             crusher_depth: self.crusher_depth,
             crusher_walls: self.crusher_walls.clone(),
@@ -2245,6 +2260,11 @@ impl Game {
                 self.hornet_drifts = state.hornet_drifts;
                 self.hornet_smokes = state.hornet_smokes;
                 self.hornet_calms = state.hornet_calms;
+                self.tumbleweeds = state.tumbleweeds;
+                self.tumbleweed_spawns = state.tumbleweed_spawns;
+                self.tumbleweed_rolls = state.tumbleweed_rolls;
+                self.tumbleweed_bags = state.tumbleweed_bags;
+                self.tumbleweed_calms = state.tumbleweed_calms;
                 self.spider = state.spider;
                 self.web_tiles = state.web_tiles;
                 self.spider_drifts = state.spider_drifts;
@@ -12676,6 +12696,146 @@ impl Game {
             self.relocate_siren_fair();
         }
     }
+    fn tumbleweed_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 200).clamp(4, 8)
+    }
+    fn initial_tumbleweed_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    // A tumbleweed is lethal on entry (like the tornado vortex); the engine
+    // treats an entry as a wall hit via move_entry_allows, kills a snake whose
+    // final head lands on one, and the autopilot treats it as a hard wall.
+    fn tumbleweed_blocks(&self, p: Point) -> bool {
+        self.mode == GameMode::Tumbleweed && self.tumbleweeds.contains_key(&p)
+    }
+    // A cell is fair for a tumbleweed only if it is in bounds within the
+    // safe-zone margin and free of every snake (bodies and the cells they are
+    // about to enter), every entity, every hazard tile, and every other
+    // tumbleweed. The shared hornet fairness check already covers snakes,
+    // next-heads, entities, and hazard tiles (the hornet sets are empty in
+    // Tumbleweed mode), so it is reused here.
+    fn tumbleweed_cell_fair(&self, p: Point, min_head_dist: u16) -> bool {
+        self.hornet_cell_fair(p, min_head_dist) && !self.tumbleweeds.contains_key(&p)
+    }
+    fn tumbleweed_random_fair_cell(&mut self, min_head_dist: u16) -> Option<Point> {
+        let margin = self.safe_zone_margin;
+        let min_x = 1 + margin;
+        let max_x = (self.width - 1).saturating_sub(margin).max(min_x + 1);
+        let min_y = 1 + margin;
+        let max_y = (self.height - 1).saturating_sub(margin).max(min_y + 1);
+        if min_x >= max_x || min_y >= max_y {
+            return None;
+        }
+        for _ in 0..64 {
+            let p = Point {
+                x: self.rng.gen_range(min_x..max_x),
+                y: self.rng.gen_range(min_y..max_y),
+            };
+            if self.tumbleweed_cell_fair(p, min_head_dist) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn tumbleweed_random_dir(&mut self) -> Direction {
+        match self.rng.gen_range(0..4) {
+            0 => Direction::Up,
+            1 => Direction::Down,
+            2 => Direction::Left,
+            _ => Direction::Right,
+        }
+    }
+    fn spawn_initial_tumbleweeds(&mut self) {
+        self.tumbleweeds.clear();
+        self.tumbleweed_spawns = 0;
+        self.tumbleweed_rolls = 0;
+        self.tumbleweed_bags = 0;
+        self.tumbleweed_calms = 0;
+        for _ in 0..self.initial_tumbleweed_count() {
+            // Fairness: an initial tumbleweed never spawns within 4 cells of a head
+            if let Some(p) = self.tumbleweed_random_fair_cell(4) {
+                let dir = self.tumbleweed_random_dir();
+                self.tumbleweeds.insert(p, dir);
+            }
+        }
+    }
+    fn manage_tumbleweed(&mut self) {
+        if self.mode != GameMode::Tumbleweed {
+            return;
+        }
+        // The skies stay clear in Tumbleweed mode so the weeds stay visible
+        self.weather = Weather::Clear;
+        // Tumbleweeds under fresh obstacles (e.g. a meteor crash) are scrapped
+        self.tumbleweeds.retain(|p, _| !self.obstacles.contains(p));
+        // Periodic calm: at tick 200 of every 250-tick cycle the weeds scatter
+        if self.tick_counter == 200 && !self.tumbleweeds.is_empty() {
+            let cleared = self.tumbleweeds.len();
+            self.tumbleweeds.clear();
+            self.tumbleweed_calms += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The wind dies down! ({cleared})"),
+                crate::color::Color::Yellow,
+            );
+        }
+        // Scheduled spawn: every TUMBLEWEED_SPAWN_PERIOD-th tick a new
+        // tumbleweed sprouts on a fair cell (up to the cap), rolling in a
+        // random direction. Fairness: it never spawns on a snake, on the cell
+        // any snake is about to enter, on any entity or hazard, on an
+        // obstacle, on another tumbleweed, or within 3 cells of a head.
+        if self.tick_counter.is_multiple_of(Self::TUMBLEWEED_SPAWN_PERIOD)
+            && self.tumbleweeds.len() < self.tumbleweed_cap()
+            && let Some(p) = self.tumbleweed_random_fair_cell(3)
+        {
+            let dir = self.tumbleweed_random_dir();
+            self.tumbleweeds.insert(p, dir);
+            self.tumbleweed_spawns += 1;
+            self.spawn_floating_text(
+                f32::from(p.x),
+                f32::from(p.y),
+                "A tumbleweed sprouts!".to_string(),
+                crate::color::Color::DarkYellow,
+            );
+        }
+        // Scheduled roll: every TUMBLEWEED_ROLL_PERIOD-th tick every tumbleweed
+        // rolls one cell in its direction; when the way ahead is blocked (wall,
+        // obstacle, entity, snake, or the cell any snake is about to enter) it
+        // bounces and rolls the other way instead. Fairness: a tumbleweed never
+        // rolls onto a snake (its body or the cell any snake is about to
+        // enter) or onto any entity, obstacle, or another tumbleweed, so the
+        // weeds are dangerous but never cheap - a snake only dies by walking
+        // into one.
+        if self.tick_counter.is_multiple_of(Self::TUMBLEWEED_ROLL_PERIOD) {
+            let mut weeds: Vec<(Point, Direction)> =
+                self.tumbleweeds.iter().map(|(p, d)| (*p, *d)).collect();
+            for i in (1..weeds.len()).rev() {
+                let j = self.rng.gen_range(0..=i);
+                weeds.swap(i, j);
+            }
+            for (p, d) in weeds {
+                let mut dir = d;
+                let mut next = Self::calculate_next_head_dir(p, dir);
+                if !self.tumbleweed_cell_fair(next, 0) {
+                    // Bounce: roll the other way if that cell is fair
+                    dir = match dir {
+                        Direction::Up => Direction::Down,
+                        Direction::Down => Direction::Up,
+                        Direction::Left => Direction::Right,
+                        Direction::Right => Direction::Left,
+                    };
+                    next = Self::calculate_next_head_dir(p, dir);
+                    if !self.tumbleweed_cell_fair(next, 0) {
+                        continue;
+                    }
+                }
+                self.tumbleweeds.remove(&p);
+                self.tumbleweeds.insert(next, dir);
+                self.tumbleweed_rolls += 1;
+            }
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -14287,6 +14447,7 @@ impl Game {
             && !self.hornet_blocks(to)
             && !self.web_blocks(to)
             && !self.rat_blocks(to)
+            && !self.tumbleweed_blocks(to)
     }
     fn manage_tether(&mut self) {
         if self.mode != GameMode::Tether {
@@ -22311,7 +22472,8 @@ impl Game {
             | GameMode::Hailstorm
             | GameMode::Greenhouse
             | GameMode::Crusher
-            | GameMode::Siren => {                self.snake = Snake::new(Point {
+            | GameMode::Siren
+            | GameMode::Tumbleweed => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -22497,6 +22659,7 @@ impl Game {
             || self.mode == GameMode::Greenhouse
             || self.mode == GameMode::Crusher
             || self.mode == GameMode::Siren
+            || self.mode == GameMode::Tumbleweed
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -22648,6 +22811,7 @@ impl Game {
         || self.mode == GameMode::Greenhouse
         || self.mode == GameMode::Crusher
         || self.mode == GameMode::Siren
+        || self.mode == GameMode::Tumbleweed
         {
             &self.snake
         } else {
@@ -22918,6 +23082,11 @@ impl Game {
         self.hornet_drifts = 0;
         self.hornet_smokes = 0;
         self.hornet_calms = 0;
+        self.tumbleweeds.clear();
+        self.tumbleweed_spawns = 0;
+        self.tumbleweed_rolls = 0;
+        self.tumbleweed_bags = 0;
+        self.tumbleweed_calms = 0;
         self.spider = None;
         self.web_tiles.clear();
         self.spider_drifts = 0;
@@ -23835,6 +24004,9 @@ impl Game {
             self.spawn_hornet_hive_fair();
             self.spawn_initial_hornets();
         }
+        if self.mode == GameMode::Tumbleweed {
+            self.spawn_initial_tumbleweeds();
+        }
         if self.mode == GameMode::Siren {
             self.spawn_siren_fair();
         }
@@ -24211,6 +24383,10 @@ impl Game {
         }
         if self.mode == GameMode::HornetNest {
             // The skies stay clear in Hornet Nest so the swarm is always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Tumbleweed {
+            // The skies stay clear in Tumbleweed mode so the weeds are always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::Siren {
@@ -24759,7 +24935,8 @@ impl Game {
             | GameMode::Hailstorm
             | GameMode::Greenhouse
             | GameMode::Crusher
-            | GameMode::Siren => {                self.snake = Snake::new(Point {
+            | GameMode::Siren
+            | GameMode::Tumbleweed => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -25505,6 +25682,11 @@ impl Game {
             self.hornet_drifts = state.hornet_drifts;
             self.hornet_smokes = state.hornet_smokes;
             self.hornet_calms = state.hornet_calms;
+            self.tumbleweeds = state.tumbleweeds;
+            self.tumbleweed_spawns = state.tumbleweed_spawns;
+            self.tumbleweed_rolls = state.tumbleweed_rolls;
+            self.tumbleweed_bags = state.tumbleweed_bags;
+            self.tumbleweed_calms = state.tumbleweed_calms;
             self.spider = state.spider;
             self.web_tiles = state.web_tiles;
             self.spider_drifts = state.spider_drifts;
@@ -26008,6 +26190,11 @@ impl Game {
             hornet_drifts: self.hornet_drifts,
             hornet_smokes: self.hornet_smokes,
             hornet_calms: self.hornet_calms,
+            tumbleweeds: self.tumbleweeds.clone(),
+            tumbleweed_spawns: self.tumbleweed_spawns,
+            tumbleweed_rolls: self.tumbleweed_rolls,
+            tumbleweed_bags: self.tumbleweed_bags,
+            tumbleweed_calms: self.tumbleweed_calms,
             crusher_horizontal: self.crusher_horizontal,
             crusher_depth: self.crusher_depth,
             crusher_walls: self.crusher_walls.clone(),
@@ -27383,6 +27570,8 @@ impl Game {
                     } else if self.web_blocks(final_p) {
                         can_move = false;
                     } else if self.rat_blocks(final_p) {
+                        can_move = false;
+                    } else if self.tumbleweed_blocks(final_p) {
                         can_move = false;
                     } else if self.poison_food.is_some_and(|(pf, _)| pf == final_p) {
                         can_move = false;
@@ -29266,6 +29455,7 @@ impl Game {
             && self.mode != GameMode::Greenhouse
             && self.mode != GameMode::Crusher
             && self.mode != GameMode::Siren
+            && self.mode != GameMode::Tumbleweed
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -30265,6 +30455,7 @@ impl Game {
         self.manage_flux();
         self.manage_oneway();
         self.manage_hornet_nest();
+        self.manage_tumbleweed();
         self.manage_spider_web();
         self.manage_rat_nest();
         self.manage_locust_swarm();
@@ -31244,6 +31435,8 @@ impl Game {
             final_head2_opt.is_some_and(|fh2| self.tornado.is_some_and(|t| fh2 == t));
         let hit_hornet1 = self.hornet_blocks(final_head1);
         let hit_hornet2 = final_head2_opt.is_some_and(|fh2| self.hornet_blocks(fh2));
+        let hit_tumbleweed1 = self.tumbleweed_blocks(final_head1);
+        let hit_tumbleweed2 = final_head2_opt.is_some_and(|fh2| self.tumbleweed_blocks(fh2));
         let hit_web1 = self.web_blocks(final_head1);
         let hit_web2 = final_head2_opt.is_some_and(|fh2| self.web_blocks(fh2));
         let hit_rat1 = self.rat_blocks(final_head1);
@@ -31452,6 +31645,16 @@ impl Game {
                 'h',
             );
         }
+        if hit_tumbleweed1 && !is_invincible {
+            p1_dead = true;
+            self.spawn_particles(
+                f32::from(final_head1.x),
+                f32::from(final_head1.y),
+                30,
+                crate::color::Color::DarkYellow,
+                '&',
+            );
+        }
         if hit_hornet2 && !is_invincible {
             p2_dead = true;
             if let Some(fh2) = final_head2_opt {
@@ -31461,6 +31664,18 @@ impl Game {
                     30,
                     crate::color::Color::Yellow,
                     'h',
+                );
+            }
+        }
+        if hit_tumbleweed2 && !is_invincible {
+            p2_dead = true;
+            if let Some(fh2) = final_head2_opt {
+                self.spawn_particles(
+                    f32::from(fh2.x),
+                    f32::from(fh2.y),
+                    30,
+                    crate::color::Color::DarkYellow,
+                    '&',
                 );
             }
         }
@@ -31731,6 +31946,10 @@ impl Game {
                 continue;
             }
             if self.rat_blocks(*final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
+            if self.tumbleweed_blocks(*final_head) {
                 bots_to_remove.insert(*i);
                 continue;
             }
@@ -32013,6 +32232,7 @@ impl Game {
             || self.mode == GameMode::Greenhouse
             || self.mode == GameMode::Crusher
             || self.mode == GameMode::Siren
+            || self.mode == GameMode::Tumbleweed
             {
                 self.handle_death("You Died!");
             } else {
@@ -33736,6 +33956,29 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::Tumbleweed {
+            // Eating food bags the nearest tumbleweed within reach
+            let bagged = self
+                .tumbleweeds
+                .keys()
+                .filter(|p| {
+                    p.x.abs_diff(final_head.x).saturating_add(p.y.abs_diff(final_head.y)) <= 4
+                })
+                .min_by_key(|p| {
+                    p.x.abs_diff(final_head.x).saturating_add(p.y.abs_diff(final_head.y))
+                })
+                .copied();
+            if let Some(p) = bagged {
+                self.tumbleweeds.remove(&p);
+                self.tumbleweed_bags += 1;
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    "Bagged a tumbleweed!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+        }
         if self.mode == GameMode::Siren {
             // Eating food stops your ears with wax: the siren's song cannot
             // lure you while the wax lasts
@@ -34669,6 +34912,7 @@ if self.mode == GameMode::Sludge {
                 || self.locusts.contains(p)
                 || self.vine_cells.contains(p)
                 || self.vine_sprouts.contains(p)
+                || self.tumbleweeds.contains_key(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -36409,6 +36653,26 @@ if self.mode == GameMode::Sludge {
                     }
                 }
             }
+            if self.mode == GameMode::Tumbleweed {
+                if self.tumbleweeds.contains_key(&final_p) {
+                    return false;
+                }
+                // A rolling tumbleweed covers one cell per roll: reject any cell
+                // a tumbleweed could reach by the arrival step (conservative
+                // Manhattan reach, which also covers bouncing paths).
+                let t = self.tick_counter;
+                let rolls = (t + u32::from(steps)) / Self::TUMBLEWEED_ROLL_PERIOD
+                    - t / Self::TUMBLEWEED_ROLL_PERIOD;
+                if rolls > 0 {
+                    for w in self.tumbleweeds.keys() {
+                        let dist = u32::from(final_p.x.abs_diff(w.x))
+                            + u32::from(final_p.y.abs_diff(w.y));
+                        if dist <= rolls {
+                            return false;
+                        }
+                    }
+                }
+            }
             for meteor in &self.meteors {
                 if meteor.vx == 0 {
                     if meteor.position == final_p
@@ -37009,6 +37273,9 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            if self.mode == GameMode::Tumbleweed && self.tumbleweeds.contains_key(&final_p) {
+                return false;
+            }
         }
         true
     }
@@ -37307,6 +37574,10 @@ if self.mode == GameMode::Sludge {
     pub const HORNET_SPAWN_PERIOD: u32 = 12;
     /// Ticks between scheduled hornet drifts in `GameMode::HornetNest`.
     pub const HORNET_DRIFT_PERIOD: u32 = 6;
+    /// Ticks between scheduled tumbleweed sprouts in `GameMode::Tumbleweed`.
+    pub const TUMBLEWEED_SPAWN_PERIOD: u32 = 12;
+    /// Ticks between scheduled tumbleweed rolls in `GameMode::Tumbleweed`.
+    pub const TUMBLEWEED_ROLL_PERIOD: u32 = 6;
     /// Ticks between the start of consecutive siren songs in Siren Song mode
     pub const SIREN_SONG_PERIOD: u32 = 36;
     /// Ticks a single siren song lasts in Siren Song mode
@@ -38989,6 +39260,11 @@ if self.mode == GameMode::Sludge {
             if let Some(h) = self.hornet_hive {
                 blocked.insert(h);
             }
+        }
+        if self.mode == GameMode::Tumbleweed {
+            // Tumbleweeds are lethal on entry: treat them as blocked in the
+            // trap flood fill.
+            blocked.extend(self.tumbleweeds.keys().copied());
         }
         if self.mode == GameMode::SpiderWeb {
             // Webs and the spider are lethal on entry: treat them as blocked in
