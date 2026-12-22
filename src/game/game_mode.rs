@@ -165,4 +165,5 @@ define_game_modes! {
     Crusher,
     Siren,
     Tumbleweed,
+    Overgrowth,
 }

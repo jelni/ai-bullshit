@@ -1102,6 +1102,37 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_overgrowth_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Overgrowth;
+        game.reset();
+        game.vine_tiles.clear();
+        game.vine_tiles.insert(Point { x: 8, y: 6 });
+        game.vine_tiles.insert(Point { x: 9, y: 6 });
+        game.overgrowth_seeds.clear();
+        game.overgrowth_seeds.push(Point { x: 8, y: 6 });
+        game.overgrowth_spreads = 5;
+        game.overgrowth_sprouts = 2;
+        game.overgrowth_prunes = 3;
+        game.overgrowth_withers = 1;
+        let file_path = "savegame_test_overgrowth.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Overgrowth);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.vine_tiles.contains(&Point { x: 8, y: 6 }));
+        assert!(loaded.vine_tiles.contains(&Point { x: 9, y: 6 }));
+        assert_eq!(loaded.vine_tiles.len(), 2);
+        assert_eq!(loaded.overgrowth_seeds, vec![Point { x: 8, y: 6 }]);
+        assert_eq!(loaded.overgrowth_spreads, 5);
+        assert_eq!(loaded.overgrowth_sprouts, 2);
+        assert_eq!(loaded.overgrowth_prunes, 3);
+        assert_eq!(loaded.overgrowth_withers, 1);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_rat_nest_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::RatNest;

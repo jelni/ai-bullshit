@@ -400,6 +400,12 @@ pub struct Game {
     pub lockdown_locks: u32,
     pub lockdown_lifts: u32,
     pub lockdown_breaches: u32,
+    pub vine_tiles: HashSet<Point>,
+    pub overgrowth_seeds: Vec<Point>,
+    pub overgrowth_spreads: u32,
+    pub overgrowth_sprouts: u32,
+    pub overgrowth_prunes: u32,
+    pub overgrowth_withers: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1278,6 +1284,12 @@ impl Game {
             lockdown_locks: 0,
             lockdown_lifts: 0,
             lockdown_breaches: 0,
+            vine_tiles: HashSet::new(),
+            overgrowth_seeds: Vec::new(),
+            overgrowth_spreads: 0,
+            overgrowth_sprouts: 0,
+            overgrowth_prunes: 0,
+            overgrowth_withers: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1908,6 +1920,12 @@ impl Game {
             vine_grows: self.vine_grows,
             vine_overgrowths: self.vine_overgrowths,
             vine_calms: self.vine_calms,
+            vine_tiles: self.vine_tiles.clone(),
+            overgrowth_seeds: self.overgrowth_seeds.clone(),
+            overgrowth_spreads: self.overgrowth_spreads,
+            overgrowth_sprouts: self.overgrowth_sprouts,
+            overgrowth_prunes: self.overgrowth_prunes,
+            overgrowth_withers: self.overgrowth_withers,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2443,6 +2461,12 @@ impl Game {
                 self.vine_grows = state.vine_grows;
                 self.vine_overgrowths = state.vine_overgrowths;
                 self.vine_calms = state.vine_calms;
+                self.vine_tiles = state.vine_tiles;
+                self.overgrowth_seeds = state.overgrowth_seeds;
+                self.overgrowth_spreads = state.overgrowth_spreads;
+                self.overgrowth_sprouts = state.overgrowth_sprouts;
+                self.overgrowth_prunes = state.overgrowth_prunes;
+                self.overgrowth_withers = state.overgrowth_withers;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -10655,6 +10679,227 @@ impl Game {
                     f32::from(head.y),
                     "Sector quarantined!".to_string(),
                     crate::color::Color::DarkYellow,
+                );
+            }
+        }
+    }
+    fn overgrowth_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) * Self::OVERGROWTH_MAX_PCT / 100).max(8)
+    }
+    // A cell is fair for a vine only if it is in bounds within the safe-zone
+    // margin and free of every snake (body and the cell any snake is about to
+    // enter) and every entity or hazard, so overgrowth can never swallow anyone
+    // cheaply.
+    fn overgrowth_cell_fair(&self, p: Point, next_heads: &[Point]) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || self.mines.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.maelstrom == Some(p)
+            || self.lightning_column.is_some_and(|col| p.x == col)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.xp_gems.contains(&p)
+            || self.painted_tiles.contains_key(&p)
+            || self.equipment_boxes.contains(&p)
+            || self.crops.iter().any(|c| c.position == p)
+            || self.eggs_on_board.contains_key(&p)
+            || self.koth_zone == Some(p)
+            || self.p1_flag == Some(p)
+            || self.p2_flag == Some(p)
+            || self.resources.contains_key(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || self.vine_tiles.contains(&p)
+            || self.snow_tiles.contains(&p)
+            || self.sand_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.rubble_tiles.contains(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.ash_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.ice_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.fortress_walls.contains(&p)
+            || self.geyser_jets.contains_key(&p)
+            || self.geyser_vents.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.tramp_pads.contains(&p)
+            || self.phase_gates.contains(&p)
+            || self.mirage_foods.contains_key(&p)
+            || self.quicksand.contains(&p)
+            || self.domino_tiles.contains(&p)
+            || self.polarity_poles.contains(&p)
+            || self.blink_pads.contains(&p)
+            || self.crossfire_target == Some((p.x, p.y))
+            || self.magnet_poles.contains_key(&p)
+            || self.crumble_tiles.contains(&p)
+            || self.sinkholes.contains(&p)
+            || self.sinkhole_warnings.contains(&p)
+            || self.blight_tiles.contains(&p)
+            || self.oneway_signs.contains_key(&p)
+            || self.spike_tiles.contains_key(&p)
+            || self.lockdown_warnings.contains_key(&p)
+            || self.lockdown_sealed.contains_key(&p)
+            || self.hornets.contains(&p)
+        {
+            return false;
+        }
+        true
+    }
+    // A random fair cell at least `min_spawn_dist` (Manhattan) from the spawn anchor.
+    fn overgrowth_random_fair_cell(&mut self, min_spawn_dist: u16) -> Option<Point> {
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let next_heads = self.singularity_next_heads();
+        for _ in 0..24 {
+            let p = Point {
+                x: self.rng.gen_range(0..self.width),
+                y: self.rng.gen_range(0..self.height),
+            };
+            if p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < min_spawn_dist {
+                continue;
+            }
+            if self.overgrowth_cell_fair(p, &next_heads) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn spawn_overgrowth(&mut self) {
+        self.vine_tiles.clear();
+        self.overgrowth_seeds.clear();
+        self.overgrowth_spreads = 0;
+        self.overgrowth_sprouts = 0;
+        self.overgrowth_prunes = 0;
+        self.overgrowth_withers = 0;
+        // Seed two vine patches at least 6 cells (Manhattan) from the spawn
+        for _ in 0..Self::OVERGROWTH_SEED_COUNT {
+            if let Some(p) = self.overgrowth_random_fair_cell(6) {
+                self.vine_tiles.insert(p);
+                self.obstacles.insert(p);
+                self.overgrowth_seeds.push(p);
+            }
+        }
+    }
+    fn manage_overgrowth(&mut self) {
+        if self.mode != GameMode::Overgrowth {
+            return;
+        }
+        // The skies stay clear so the vines are always visible
+        self.weather = Weather::Clear;
+        // Self-heal: if something else cleared obstacles (e.g. a Bomb), drop stale vine records
+        self.vine_tiles.retain(|p| self.obstacles.contains(p));
+        // Seasonal wither: at tick 200 of every 250-tick cycle winter clears the board
+        if self.tick_counter % 250 == 200 {
+            let withered: Vec<Point> = self.vine_tiles.drain().collect();
+            for p in &withered {
+                self.obstacles.remove(p);
+            }
+            self.overgrowth_seeds.retain(|p| self.vine_tiles.contains(p));
+            if !withered.is_empty() {
+                self.overgrowth_withers += u32::try_from(withered.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The vines wither!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+            return;
+        }
+        // The player's and player 2's direction queues are popped before the manage_* calls,
+        // so their current direction is the one they will move in this tick; the bots are
+        // popped afterwards, so for them the queued direction is the cell they are about to enter.
+        let next_heads = self.singularity_next_heads();
+        // Scheduled growth: every OVERGROWTH_PERIOD-th tick the vines spread from
+        // their frontier onto up to OVERGROWTH_SPREAD_CELLS fair neighboring cells,
+        // capped at OVERGROWTH_MAX_PCT of the board
+        if self.tick_counter.is_multiple_of(Self::OVERGROWTH_PERIOD) {
+            let cap = self.overgrowth_cap();
+            let mut frontier: Vec<Point> = Vec::new();
+            for vine in &self.vine_tiles {
+                for d in [
+                    Direction::Up,
+                    Direction::Down,
+                    Direction::Left,
+                    Direction::Right,
+                ] {
+                    let np = Self::calculate_next_head_dir(*vine, d);
+                    if np.x < self.width
+                        && np.y < self.height
+                        && self.overgrowth_cell_fair(np, &next_heads)
+                    {
+                        frontier.push(np);
+                    }
+                }
+            }
+            for i in (1..frontier.len()).rev() {
+                let j = self.rng.gen_range(0..=i);
+                frontier.swap(i, j);
+            }
+            let mut spread = 0u32;
+            for p in frontier {
+                if spread >= Self::OVERGROWTH_SPREAD_CELLS {
+                    break;
+                }
+                if self.vine_tiles.len() >= cap {
+                    break;
+                }
+                if self.vine_tiles.insert(p) {
+                    self.obstacles.insert(p);
+                    spread += 1;
+                }
+            }
+            if spread > 0 {
+                self.overgrowth_spreads += spread;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The vines spread! (+{spread})"),
+                    crate::color::Color::Green,
+                );
+            }
+            // Occasionally a fresh weed sprouts on a random fair cell
+            if self.vine_tiles.len() < cap
+                && let Some(p) = self.overgrowth_random_fair_cell(0)
+                && self.vine_tiles.insert(p)
+            {
+                self.obstacles.insert(p);
+                self.overgrowth_seeds.push(p);
+                self.overgrowth_sprouts += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "A weed sprouts!".to_string(),
+                    crate::color::Color::DarkGreen,
                 );
             }
         }
@@ -22473,7 +22718,8 @@ impl Game {
             | GameMode::Greenhouse
             | GameMode::Crusher
             | GameMode::Siren
-            | GameMode::Tumbleweed => {                self.snake = Snake::new(Point {
+            | GameMode::Tumbleweed
+            | GameMode::Overgrowth => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -22660,6 +22906,7 @@ impl Game {
             || self.mode == GameMode::Crusher
             || self.mode == GameMode::Siren
             || self.mode == GameMode::Tumbleweed
+            || self.mode == GameMode::Overgrowth
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -22812,6 +23059,7 @@ impl Game {
         || self.mode == GameMode::Crusher
         || self.mode == GameMode::Siren
         || self.mode == GameMode::Tumbleweed
+        || self.mode == GameMode::Overgrowth
         {
             &self.snake
         } else {
@@ -23122,6 +23370,12 @@ impl Game {
         self.siren_sleeps = 0;
         self.siren_relocs = 0;
         self.siren_waxes = 0;
+        self.vine_tiles.clear();
+        self.overgrowth_seeds.clear();
+        self.overgrowth_spreads = 0;
+        self.overgrowth_sprouts = 0;
+        self.overgrowth_prunes = 0;
+        self.overgrowth_withers = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -24021,6 +24275,9 @@ impl Game {
         if self.mode == GameMode::LocustSwarm {
             self.spawn_initial_locusts();
         }
+        if self.mode == GameMode::Overgrowth {
+            self.spawn_overgrowth();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -24407,6 +24664,10 @@ impl Game {
         }
         if self.mode == GameMode::Greenhouse {
             // The skies stay clear in Greenhouse mode so the vines are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Overgrowth {
+            // The skies stay clear in Overgrowth mode so the vines are always visible
             self.weather = Weather::Clear;
         }
 
@@ -24936,7 +25197,8 @@ impl Game {
             | GameMode::Greenhouse
             | GameMode::Crusher
             | GameMode::Siren
-            | GameMode::Tumbleweed => {                self.snake = Snake::new(Point {
+            | GameMode::Tumbleweed
+            | GameMode::Overgrowth => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -25865,6 +26127,12 @@ impl Game {
             self.vine_grows = state.vine_grows;
             self.vine_overgrowths = state.vine_overgrowths;
             self.vine_calms = state.vine_calms;
+            self.vine_tiles = state.vine_tiles;
+            self.overgrowth_seeds = state.overgrowth_seeds;
+            self.overgrowth_spreads = state.overgrowth_spreads;
+            self.overgrowth_sprouts = state.overgrowth_sprouts;
+            self.overgrowth_prunes = state.overgrowth_prunes;
+            self.overgrowth_withers = state.overgrowth_withers;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -26373,6 +26641,12 @@ impl Game {
             vine_grows: self.vine_grows,
             vine_overgrowths: self.vine_overgrowths,
             vine_calms: self.vine_calms,
+            vine_tiles: self.vine_tiles.clone(),
+            overgrowth_seeds: self.overgrowth_seeds.clone(),
+            overgrowth_spreads: self.overgrowth_spreads,
+            overgrowth_sprouts: self.overgrowth_sprouts,
+            overgrowth_prunes: self.overgrowth_prunes,
+            overgrowth_withers: self.overgrowth_withers,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -29456,6 +29730,7 @@ impl Game {
             && self.mode != GameMode::Crusher
             && self.mode != GameMode::Siren
             && self.mode != GameMode::Tumbleweed
+            && self.mode != GameMode::Overgrowth
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -30483,6 +30758,7 @@ impl Game {
         self.manage_saws();
         self.manage_plates();
         self.manage_lockdown();
+        self.manage_overgrowth();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -32233,6 +32509,7 @@ impl Game {
             || self.mode == GameMode::Crusher
             || self.mode == GameMode::Siren
             || self.mode == GameMode::Tumbleweed
+            || self.mode == GameMode::Overgrowth
             {
                 self.handle_death("You Died!");
             } else {
@@ -34031,6 +34308,32 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::Overgrowth {
+            // Eating food prunes the vines around the eaten cell
+            let mut pruned = 0u32;
+            for dir in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                let np = Self::calculate_next_head_dir(final_head, dir);
+                if self.vine_tiles.remove(&np) {
+                    self.obstacles.remove(&np);
+                    self.overgrowth_seeds.retain(|s| *s != np);
+                    pruned += 1;
+                }
+            }
+            if pruned > 0 {
+                self.overgrowth_prunes += pruned;
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    format!("Pruned {pruned} vine(s)!"),
+                    crate::color::Color::Green,
+                );
+            }
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -34913,6 +35216,7 @@ if self.mode == GameMode::Sludge {
                 || self.vine_cells.contains(p)
                 || self.vine_sprouts.contains(p)
                 || self.tumbleweeds.contains_key(p)
+                || self.vine_tiles.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -37276,6 +37580,11 @@ if self.mode == GameMode::Sludge {
             if self.mode == GameMode::Tumbleweed && self.tumbleweeds.contains_key(&final_p) {
                 return false;
             }
+            // In Overgrowth mode the vines are obstacles, so the bot never plans
+            // onto them (they are already rejected via `obstacles` above).
+            if self.mode == GameMode::Overgrowth && self.vine_tiles.contains(&final_p) {
+                return false;
+            }
         }
         true
     }
@@ -37804,6 +38113,14 @@ if self.mode == GameMode::Sludge {
     pub const GREENHOUSE_GROW_TICKS: u32 = 8;
     /// Cap on grown+telegraphed vine cells in Greenhouse mode, as a percentage of the board
     pub const GREENHOUSE_MAX_PCT: usize = 10;
+    /// Ticks between scheduled vine growths in Overgrowth mode
+    pub const OVERGROWTH_PERIOD: u32 = 6;
+    /// Fair neighboring cells each scheduled growth can overtake in Overgrowth mode
+    pub const OVERGROWTH_SPREAD_CELLS: u32 = 3;
+    /// Vine patches seeded at the start of an Overgrowth match
+    pub const OVERGROWTH_SEED_COUNT: usize = 2;
+    /// Cap on vine cells in Overgrowth mode, as a percentage of the board
+    pub const OVERGROWTH_MAX_PCT: usize = 12;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -39281,6 +39598,11 @@ if self.mode == GameMode::Sludge {
             if let Some(n) = self.rat_nest {
                 blocked.insert(n);
             }
+        }
+        if self.mode == GameMode::Overgrowth {
+            // Vines are lethal on entry (they are already in `obstacles`, but
+            // block them here too so the trap flood fill stays conservative).
+            blocked.extend(self.vine_tiles.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

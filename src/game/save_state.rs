@@ -367,6 +367,18 @@ pub struct SaveState {
     #[serde(default)]
     pub lockdown_breaches: u32,
     #[serde(default)]
+    pub vine_tiles: HashSet<Point>,
+    #[serde(default)]
+    pub overgrowth_seeds: Vec<Point>,
+    #[serde(default)]
+    pub overgrowth_spreads: u32,
+    #[serde(default)]
+    pub overgrowth_sprouts: u32,
+    #[serde(default)]
+    pub overgrowth_prunes: u32,
+    #[serde(default)]
+    pub overgrowth_withers: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

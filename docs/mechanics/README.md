@@ -1353,3 +1353,16 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Weeds: <count> | Sprouts: <count> | Rolls: <count> | Bags: <count> | Calms: <count>` (`tumbleweed_str`).
 - **Persistence:** `tumbleweeds`, `tumbleweed_spawns`, `tumbleweed_rolls`, `tumbleweed_bags`, and `tumbleweed_calms` are stored in `SaveState` (via `map_as_pairs` for the map) and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_tumbleweed_mode.rs](../../tests/test_tumbleweed_mode.rs) and the save/load unit test `test_save_and_load_tumbleweed_mode` in `src/game/tests.rs`.
+## Overgrowth Mode
+
+`GameMode::Overgrowth` (menu entry "Overgrowth Mode", entry 180 in the main menu) is a survival mode played against a creeping vine overgrowth. The weather is pinned to `Weather::Clear` so the vines stay visible.
+
+- **Seeds:** on reset `spawn_overgrowth` seeds `OVERGROWTH_SEED_COUNT` (2) vine patches (`vine_tiles: HashSet<Point>` plus `overgrowth_seeds: Vec<Point>`) on fair cells at least 6 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, or the food. Each seed vine is mirrored into `obstacles`, renders as a green `%` (terminal) / green cell (web); non-vine seeds render as a dark-green `*` / dark-green cell.
+- **Vines are lethal:** vine cells live in `obstacles`, so entering one is a wall hit that kills, exactly like any obstacle.
+- **Scheduled growth:** every `OVERGROWTH_PERIOD` (6) ticks `manage_overgrowth` grows the frontier onto up to `OVERGROWTH_SPREAD_CELLS` (3) fair neighboring cells (`overgrowth_spreads`, "The vines spread! (+N)") and sprouts one fresh weed on a random fair cell (`overgrowth_sprouts`, "A weed sprouts!"), capped at `OVERGROWTH_MAX_PCT` (12%) of the board. Fairness (`overgrowth_cell_fair`): a vine never grows onto a snake body, the cell any snake is about to enter (`singularity_next_heads`), any entity, an obstacle, or another hazard tile — so the overgrowth is dangerous but never cheap. Vines under fresh obstacles are scrapped each tick (self-heal `retain`).
+- **Winter:** at tick 200 of every 250-tick cycle every vine withers away (`overgrowth_withers`, "The vines wither!") and leaves `obstacles`.
+- **Prune:** eating food prunes the vines orthogonally adjacent to the eaten cell (`overgrowth_prunes`, "Pruned N vine(s)!"), removing them from `obstacles` and `overgrowth_seeds`.
+- **Autopilot:** vines are hard obstacles in the A* search, `path_is_safe`, and `is_safe_final_p` (which additionally rejects `vine_tiles` explicitly), and `trap_blocked_cells` blocks every vine in the trap-avoidance flood fill, so the bot routes around the overgrowth natively.
+- **Status bar:** `Vines: <count> | Spreads: <count> | Sprouts: <count> | Prunes: <count> | Withers: <count>` (`overgrowth_str`).
+- **Persistence:** `vine_tiles`, `overgrowth_seeds`, and all counters are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
+- **Tests:** see [tests/test_overgrowth_mode.rs](../../tests/test_overgrowth_mode.rs) and the save/load unit test `test_save_and_load_overgrowth_mode` in `src/game/tests.rs`.
