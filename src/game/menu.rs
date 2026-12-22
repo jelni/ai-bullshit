@@ -288,6 +288,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Hailstorm Mode", GameMode::Hailstorm, "hailstorm hail ice weather hazard"),
     alias("Greenhouse Mode", GameMode::Greenhouse, "overgrowth vine hazard"),
     alias("Crusher Mode", GameMode::Crusher, "crusher press vise walls hazard"),
+    alias("Siren Song", GameMode::Siren, "siren lure song hazard"),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -534,8 +535,8 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 179);
-        assert_eq!(GameMode::ALL.len(), 147);
+        assert_eq!(MENU_ITEMS.len(), 180);
+        assert_eq!(GameMode::ALL.len(), 148);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();

@@ -903,6 +903,22 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the siren perch (Siren Song mode)
+    if game.mode == crate::game::GameMode::Siren
+        && let Some(s) = game.siren
+        && s.x < game.width
+        && s.y < game.height
+        && is_visible(f64::from(s.x), f64::from(s.y))
+    {
+        ctx.set_fill_style_str("#FF00FF");
+        ctx.fill_rect(
+            f64::from(s.x) * cell_size,
+            f64::from(s.y) * cell_size,
+            cell_size,
+            cell_size,
+        );
+    }
+
     // Draw the spider and its webs (Spider Web mode)
     if game.mode == crate::game::GameMode::SpiderWeb {
         if let Some(sp) = game.spider

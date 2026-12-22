@@ -538,6 +538,14 @@ pub struct Game {
     pub crusher_retracts: u32,
     pub crusher_jams: u32,
     pub crusher_jam: u32,
+    pub siren: Option<Point>,
+    pub siren_song: u32,
+    pub siren_wax: u32,
+    pub siren_pulls: u32,
+    pub siren_songs: u32,
+    pub siren_sleeps: u32,
+    pub siren_relocs: u32,
+    pub siren_waxes: u32,
 
     pub turret_volleys: u32,
     pub turret_jammed: u32,
@@ -1393,6 +1401,14 @@ impl Game {
             vine_grows: 0,
             vine_overgrowths: 0,
             vine_calms: 0,
+            siren: None,
+            siren_song: 0,
+            siren_wax: 0,
+            siren_pulls: 0,
+            siren_songs: 0,
+            siren_sleeps: 0,
+            siren_relocs: 0,
+            siren_waxes: 0,
             sinkholes: HashSet::new(),
             sinkhole_warnings: HashSet::new(),
             sinkhole_collapses: 0,
@@ -1726,6 +1742,14 @@ impl Game {
             locust_devours: self.locust_devours,
             locust_scatters: self.locust_scatters,
             locust_calms: self.locust_calms,
+            siren: self.siren,
+            siren_song: self.siren_song,
+            siren_wax: self.siren_wax,
+            siren_pulls: self.siren_pulls,
+            siren_songs: self.siren_songs,
+            siren_sleeps: self.siren_sleeps,
+            siren_relocs: self.siren_relocs,
+            siren_waxes: self.siren_waxes,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -2240,6 +2264,14 @@ impl Game {
                 self.locust_devours = state.locust_devours;
                 self.locust_scatters = state.locust_scatters;
                 self.locust_calms = state.locust_calms;
+                self.siren = state.siren;
+                self.siren_song = state.siren_song;
+                self.siren_wax = state.siren_wax;
+                self.siren_pulls = state.siren_pulls;
+                self.siren_songs = state.siren_songs;
+                self.siren_sleeps = state.siren_sleeps;
+                self.siren_relocs = state.siren_relocs;
+                self.siren_waxes = state.siren_waxes;
                 self.booby_tiles = state.booby_tiles;
                 self.booby_armed = state.booby_armed;
                 self.booby_shuffles = state.booby_shuffles;
@@ -12412,6 +12444,238 @@ impl Game {
             }
         }
     }
+    // A cell is fair for the siren perch only if it is in bounds within the
+    // safe-zone margin and free of every snake (bodies and the cells they are
+    // about to enter), every entity, and every hazard tile.
+    fn siren_cell_fair(&self, p: Point, min_head_dist: u16) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lodestone == Some(p)
+            || self.maelstrom == Some(p)
+            || self.siren == Some(p)
+            || self.hornet_hive == Some(p)
+            || self.hornets.contains(&p)
+            || self.hive_bees.contains(&p)
+            || self.spider == Some(p)
+            || self.web_tiles.contains(&p)
+            || self.rat_nest == Some(p)
+            || self.rats.contains(&p)
+            || self.locusts.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || self.singularity_next_heads().contains(&p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.comets.iter().any(|c| c.position == p)
+            || self.boulders.iter().any(|b| b.position == p)
+            || self.xp_gems.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.quicksand.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.saw_blades.iter().any(|s| s.position == p)
+        {
+            return false;
+        }
+        if min_head_dist > 0 {
+            for h in self.hornet_heads() {
+                if p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < min_head_dist {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+    fn siren_random_fair_cell(&mut self, min_head_dist: u16) -> Option<Point> {
+        let margin = self.safe_zone_margin;
+        let min_x = 1 + margin;
+        let max_x = (self.width - 1).saturating_sub(margin).max(min_x + 1);
+        let min_y = 1 + margin;
+        let max_y = (self.height - 1).saturating_sub(margin).max(min_y + 1);
+        if min_x >= max_x || min_y >= max_y {
+            return None;
+        }
+        for _ in 0..64 {
+            let p = Point {
+                x: self.rng.gen_range(min_x..max_x),
+                y: self.rng.gen_range(min_y..max_y),
+            };
+            if self.siren_cell_fair(p, min_head_dist) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn spawn_siren_fair(&mut self) {
+        // Fairness: the perch never spawns on a snake, on any entity or hazard,
+        // on an obstacle, or within 6 cells (Manhattan) of the spawn point. The
+        // perch is mirrored into `obstacles`, so entering it kills like a wall.
+        if let Some(old) = self.siren.take() {
+            self.obstacles.remove(&old);
+        }
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        for _ in 0..64 {
+            if let Some(p) = self.siren_random_fair_cell(5)
+                && p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) >= 6
+            {
+                self.siren = Some(p);
+                self.obstacles.insert(p);
+                self.spawn_particles(
+                    f32::from(p.x),
+                    f32::from(p.y),
+                    20,
+                    crate::color::Color::Magenta,
+                    'S',
+                );
+                return;
+            }
+        }
+    }
+    fn relocate_siren_fair(&mut self) {
+        // Fairness: the relocated perch is never on a snake, on the cell any
+        // snake is about to enter, on any entity or hazard, or within 4 cells
+        // (Manhattan) of any snake head.
+        if let Some(old) = self.siren.take() {
+            self.obstacles.remove(&old);
+        }
+        if let Some(p) = self.siren_random_fair_cell(4) {
+            self.siren = Some(p);
+            self.obstacles.insert(p);
+            self.siren_relocs += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The siren relocates!".to_string(),
+                crate::color::Color::Magenta,
+            );
+        }
+    }
+    fn siren_tug(&self, head: Point) -> Option<Point> {
+        // While the siren sings (and the snake wears no earwax), every
+        // SIREN_PULL_PERIOD-th tick her song lures the head one cell closer to
+        // the perch along the dominant axis. Fairness: the destination must
+        // pass `singularity_cell_free` (never out of bounds, onto a snake
+        // body, the cell any snake is about to enter, or any entity/hazard),
+        // otherwise the pull fizzles - a song can never directly kill.
+        if self.mode != GameMode::Siren
+            || self.siren_song == 0
+            || self.siren_wax > 0
+            || !self.tick_counter.is_multiple_of(Self::SIREN_PULL_PERIOD)
+        {
+            return None;
+        }
+        let s = self.siren?;
+        let dx = i32::from(s.x) - i32::from(head.x);
+        let dy = i32::from(s.y) - i32::from(head.y);
+        if dx == 0 && dy == 0 {
+            return None;
+        }
+        let step_x = if dx > 0 {
+            head.x.saturating_add(1)
+        } else {
+            head.x.saturating_sub(1)
+        };
+        let step_y = if dy > 0 {
+            head.y.saturating_add(1)
+        } else {
+            head.y.saturating_sub(1)
+        };
+        let mut candidates = Vec::new();
+        if dx.abs() >= dy.abs() {
+            candidates.push(Point { x: step_x, y: head.y });
+            if dy != 0 {
+                candidates.push(Point { x: head.x, y: step_y });
+            }
+        } else {
+            candidates.push(Point { x: head.x, y: step_y });
+            if dx != 0 {
+                candidates.push(Point { x: step_x, y: head.y });
+            }
+        }
+        candidates
+            .into_iter()
+            .find(|dest| self.singularity_cell_free(*dest))
+    }
+    fn manage_siren(&mut self) {
+        if self.mode != GameMode::Siren {
+            return;
+        }
+        // The skies stay clear in Siren Song so the perch is always visible
+        self.weather = Weather::Clear;
+        // Keep the obstacle mirror exact: the perch is a hard wall
+        if let Some(s) = self.siren {
+            self.obstacles.insert(s);
+        }
+        // The perch reforms if it was lost (e.g. after a respawn)
+        if self.siren.is_none() {
+            self.spawn_siren_fair();
+        }
+        // Earwax counts down once per tick
+        if self.siren_wax > 0 {
+            self.siren_wax -= 1;
+        }
+        // At tick 200 of every 250-tick cycle the siren falls asleep mid-song
+        if self.tick_counter % 250 == 200 && self.siren_song > 0 {
+            self.siren_song = 0;
+            self.siren_sleeps += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "The siren sleeps!".to_string(),
+                crate::color::Color::Magenta,
+            );
+        }
+        // A new song starts every SIREN_SONG_PERIOD-th tick
+        if self.tick_counter.is_multiple_of(Self::SIREN_SONG_PERIOD) && self.siren_song == 0 {
+            self.siren_song = Self::SIREN_SONG_TICKS;
+            self.siren_songs += 1;
+            if let Some(s) = self.siren {
+                self.spawn_floating_text(
+                    f32::from(s.x),
+                    f32::from(s.y),
+                    "The siren sings!".to_string(),
+                    crate::color::Color::Magenta,
+                );
+            }
+        }
+        if self.siren_song > 0 {
+            self.siren_song -= 1;
+        }
+        // Scheduled relocation: every SIREN_RELOC_PERIOD-th tick the siren
+        // moves to a fresh fair perch
+        if self.tick_counter.is_multiple_of(Self::SIREN_RELOC_PERIOD) {
+            self.relocate_siren_fair();
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -22046,7 +22310,8 @@ impl Game {
             | GameMode::LocustSwarm
             | GameMode::Hailstorm
             | GameMode::Greenhouse
-            | GameMode::Crusher => {                self.snake = Snake::new(Point {
+            | GameMode::Crusher
+            | GameMode::Siren => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -22231,6 +22496,7 @@ impl Game {
             || self.mode == GameMode::Hailstorm
             || self.mode == GameMode::Greenhouse
             || self.mode == GameMode::Crusher
+            || self.mode == GameMode::Siren
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -22381,6 +22647,7 @@ impl Game {
         || self.mode == GameMode::Hailstorm
         || self.mode == GameMode::Greenhouse
         || self.mode == GameMode::Crusher
+        || self.mode == GameMode::Siren
         {
             &self.snake
         } else {
@@ -22676,6 +22943,16 @@ impl Game {
         self.vine_grows = 0;
         self.vine_overgrowths = 0;
         self.vine_calms = 0;
+        if let Some(s) = self.siren.take() {
+            self.obstacles.remove(&s);
+        }
+        self.siren_song = 0;
+        self.siren_wax = 0;
+        self.siren_pulls = 0;
+        self.siren_songs = 0;
+        self.siren_sleeps = 0;
+        self.siren_relocs = 0;
+        self.siren_waxes = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -23558,6 +23835,9 @@ impl Game {
             self.spawn_hornet_hive_fair();
             self.spawn_initial_hornets();
         }
+        if self.mode == GameMode::Siren {
+            self.spawn_siren_fair();
+        }
         if self.mode == GameMode::SpiderWeb {
             self.spawn_spider_fair();
             self.spawn_initial_webs();
@@ -23931,6 +24211,10 @@ impl Game {
         }
         if self.mode == GameMode::HornetNest {
             // The skies stay clear in Hornet Nest so the swarm is always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Siren {
+            // The skies stay clear in Siren Song so the perch is always visible
             self.weather = Weather::Clear;
         }
         if self.mode == GameMode::SpiderWeb {
@@ -24474,7 +24758,8 @@ impl Game {
             | GameMode::LocustSwarm
             | GameMode::Hailstorm
             | GameMode::Greenhouse
-            | GameMode::Crusher => {                self.snake = Snake::new(Point {
+            | GameMode::Crusher
+            | GameMode::Siren => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -25239,6 +25524,14 @@ impl Game {
             self.locust_devours = state.locust_devours;
             self.locust_scatters = state.locust_scatters;
             self.locust_calms = state.locust_calms;
+            self.siren = state.siren;
+            self.siren_song = state.siren_song;
+            self.siren_wax = state.siren_wax;
+            self.siren_pulls = state.siren_pulls;
+            self.siren_songs = state.siren_songs;
+            self.siren_sleeps = state.siren_sleeps;
+            self.siren_relocs = state.siren_relocs;
+            self.siren_waxes = state.siren_waxes;
             self.booby_tiles = state.booby_tiles;
             self.booby_armed = state.booby_armed;
             self.booby_shuffles = state.booby_shuffles;
@@ -25742,6 +26035,14 @@ impl Game {
             locust_devours: self.locust_devours,
             locust_scatters: self.locust_scatters,
             locust_calms: self.locust_calms,
+            siren: self.siren,
+            siren_song: self.siren_song,
+            siren_wax: self.siren_wax,
+            siren_pulls: self.siren_pulls,
+            siren_songs: self.siren_songs,
+            siren_sleeps: self.siren_sleeps,
+            siren_relocs: self.siren_relocs,
+            siren_waxes: self.siren_waxes,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -28964,6 +29265,7 @@ impl Game {
             && self.mode != GameMode::Hailstorm
             && self.mode != GameMode::Greenhouse
             && self.mode != GameMode::Crusher
+            && self.mode != GameMode::Siren
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -29966,6 +30268,7 @@ impl Game {
         self.manage_spider_web();
         self.manage_rat_nest();
         self.manage_locust_swarm();
+        self.manage_siren();
         self.manage_booby();
         self.manage_greenhouse();
         self.manage_windmill();
@@ -30209,6 +30512,17 @@ impl Game {
             } else if let Some(shoved) = self.shock_shove(final_head) {
                 self.shock_shoves += 1;
                 shoved
+            } else {
+                final_head
+            };
+            // In Siren Song a singing siren lures the head one cell closer to
+            // her perch (the pull fizzles unless the destination is fair, so
+            // a song can never kill)
+            let final_head = if hit_wall {
+                final_head
+            } else if let Some(lured) = self.siren_tug(final_head) {
+                self.siren_pulls += 1;
+                lured
             } else {
                 final_head
             };
@@ -30493,6 +30807,30 @@ impl Game {
             {
                 final_head2_opt = Some(shoved);
                 self.shock_shoves += 1;
+            }
+        }
+        // In Siren Song a singing siren lures the head one cell closer to her
+        // perch; the pull only happens onto a fair cell, so it can never kill
+        if self.mode == GameMode::Siren {
+            if !hit_wall1
+                && let Some(lured) = self.siren_tug(final_head1)
+            {
+                final_head1 = lured;
+                self.siren_pulls += 1;
+                let head1 = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head1.x),
+                    f32::from(head1.y),
+                    "Lured!".to_string(),
+                    crate::color::Color::Magenta,
+                );
+            }
+            if !hit_wall2
+                && let Some(fh2) = final_head2_opt
+                && let Some(lured) = self.siren_tug(fh2)
+            {
+                final_head2_opt = Some(lured);
+                self.siren_pulls += 1;
             }
         }
         // In Ricochet mode walls bounce the snake back instead of killing it
@@ -31674,6 +32012,7 @@ impl Game {
             || self.mode == GameMode::Hailstorm
             || self.mode == GameMode::Greenhouse
             || self.mode == GameMode::Crusher
+            || self.mode == GameMode::Siren
             {
                 self.handle_death("You Died!");
             } else {
@@ -33395,6 +33734,18 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 format!("Smoked out {cleared} hornet(s)!"),
                 crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::Siren {
+            // Eating food stops your ears with wax: the siren's song cannot
+            // lure you while the wax lasts
+            self.siren_wax = Self::SIREN_WAX_TICKS;
+            self.siren_waxes += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Earplugs!".to_string(),
+                crate::color::Color::Magenta,
             );
         }
         if self.mode == GameMode::LocustSwarm && !self.locusts.is_empty() {
@@ -36956,6 +37307,16 @@ if self.mode == GameMode::Sludge {
     pub const HORNET_SPAWN_PERIOD: u32 = 12;
     /// Ticks between scheduled hornet drifts in `GameMode::HornetNest`.
     pub const HORNET_DRIFT_PERIOD: u32 = 6;
+    /// Ticks between the start of consecutive siren songs in Siren Song mode
+    pub const SIREN_SONG_PERIOD: u32 = 36;
+    /// Ticks a single siren song lasts in Siren Song mode
+    pub const SIREN_SONG_TICKS: u32 = 12;
+    /// Ticks between lure pulls while the siren sings in Siren Song mode
+    pub const SIREN_PULL_PERIOD: u32 = 3;
+    /// Ticks of earwax immunity granted by eating food in Siren Song mode
+    pub const SIREN_WAX_TICKS: u32 = 12;
+    /// Ticks between scheduled siren relocations in Siren Song mode
+    pub const SIREN_RELOC_PERIOD: u32 = 48;
     /// Ticks between scheduled spider drifts in `GameMode::SpiderWeb`.
     pub const SPIDER_DRIFT_PERIOD: u32 = 6;
     /// Ticks between scheduled web spins in `GameMode::SpiderWeb`.

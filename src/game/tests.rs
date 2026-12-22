@@ -1006,6 +1006,36 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_siren_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Siren;
+        game.reset();
+        game.siren = Some(Point { x: 5, y: 5 });
+        game.siren_song = 7;
+        game.siren_wax = 3;
+        game.siren_pulls = 11;
+        game.siren_songs = 2;
+        game.siren_sleeps = 1;
+        game.siren_relocs = 4;
+        game.siren_waxes = 5;
+        let file_path = "savegame_test_siren.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Siren);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.siren, Some(Point { x: 5, y: 5 }));
+        assert_eq!(loaded.siren_song, 7);
+        assert_eq!(loaded.siren_wax, 3);
+        assert_eq!(loaded.siren_pulls, 11);
+        assert_eq!(loaded.siren_songs, 2);
+        assert_eq!(loaded.siren_sleeps, 1);
+        assert_eq!(loaded.siren_relocs, 4);
+        assert_eq!(loaded.siren_waxes, 5);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_spider_web_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::SpiderWeb;

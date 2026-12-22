@@ -309,6 +309,22 @@ pub struct SaveState {
     #[serde(default)]
     pub locust_calms: u32,
     #[serde(default)]
+    pub siren: Option<Point>,
+    #[serde(default)]
+    pub siren_song: u32,
+    #[serde(default)]
+    pub siren_wax: u32,
+    #[serde(default)]
+    pub siren_pulls: u32,
+    #[serde(default)]
+    pub siren_songs: u32,
+    #[serde(default)]
+    pub siren_sleeps: u32,
+    #[serde(default)]
+    pub siren_relocs: u32,
+    #[serde(default)]
+    pub siren_waxes: u32,
+    #[serde(default)]
     pub searchlight: Option<Point>,
     #[serde(default = "default_gale_dir")]
     pub searchlight_dir: Direction,

@@ -163,4 +163,5 @@ define_game_modes! {
     Hailstorm,
     Greenhouse,
     Crusher,
+    Siren,
 }
