@@ -161,4 +161,5 @@ define_game_modes! {
     RatNest,
     LocustSwarm,
     Hailstorm,
+    Greenhouse,
 }

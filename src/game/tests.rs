@@ -3457,4 +3457,37 @@ fn test_save_and_load_lockdown_mode() {
     assert_eq!(loaded.lockdown_lifts, 4);
     assert_eq!(loaded.lockdown_breaches, 2);
     let _ = std::fs::remove_file(file_path);
-}
+    }
+
+    #[test]
+    fn test_save_and_load_greenhouse_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Greenhouse;
+        game.reset();
+        game.vine_cells.clear();
+        game.vine_sprouts.clear();
+        game.vine_cells.insert(Point { x: 5, y: 5 });
+        game.vine_cells.insert(Point { x: 22, y: 8 });
+        game.vine_sprouts.insert(Point { x: 6, y: 5 });
+        game.vine_seeds = 3;
+        game.vine_grows = 7;
+        game.vine_overgrowths = 2;
+        game.vine_calms = 1;
+        let file_path = "savegame_test_greenhouse.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Greenhouse);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.vine_cells.contains(&Point { x: 5, y: 5 }));
+        assert!(loaded.vine_cells.contains(&Point { x: 22, y: 8 }));
+        assert_eq!(loaded.vine_cells.len(), 2);
+        assert!(loaded.vine_sprouts.contains(&Point { x: 6, y: 5 }));
+        assert_eq!(loaded.vine_sprouts.len(), 1);
+        assert_eq!(loaded.vine_seeds, 3);
+        assert_eq!(loaded.vine_grows, 7);
+        assert_eq!(loaded.vine_overgrowths, 2);
+        assert_eq!(loaded.vine_calms, 1);
+        let _ = std::fs::remove_file(file_path);
+    }

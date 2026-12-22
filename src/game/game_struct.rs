@@ -524,6 +524,12 @@ pub struct Game {
     pub locust_devours: u32,
     pub locust_scatters: u32,
     pub locust_calms: u32,
+    pub vine_cells: HashSet<Point>,
+    pub vine_sprouts: HashSet<Point>,
+    pub vine_seeds: u32,
+    pub vine_grows: u32,
+    pub vine_overgrowths: u32,
+    pub vine_calms: u32,
 
     pub turret_volleys: u32,
     pub turret_jammed: u32,
@@ -1365,6 +1371,12 @@ impl Game {
             web_shuffles: 0,
             web_dissolves: 0,
             web_burns: 0,
+            vine_cells: HashSet::new(),
+            vine_sprouts: HashSet::new(),
+            vine_seeds: 0,
+            vine_grows: 0,
+            vine_overgrowths: 0,
+            vine_calms: 0,
             sinkholes: HashSet::new(),
             sinkhole_warnings: HashSet::new(),
             sinkhole_collapses: 0,
@@ -1827,6 +1839,12 @@ impl Game {
             lockdown_locks: self.lockdown_locks,
             lockdown_lifts: self.lockdown_lifts,
             lockdown_breaches: self.lockdown_breaches,
+            vine_cells: self.vine_cells.clone(),
+            vine_sprouts: self.vine_sprouts.clone(),
+            vine_seeds: self.vine_seeds,
+            vine_grows: self.vine_grows,
+            vine_overgrowths: self.vine_overgrowths,
+            vine_calms: self.vine_calms,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2335,6 +2353,12 @@ impl Game {
                 self.lockdown_locks = state.lockdown_locks;
                 self.lockdown_lifts = state.lockdown_lifts;
                 self.lockdown_breaches = state.lockdown_breaches;
+                self.vine_cells = state.vine_cells;
+                self.vine_sprouts = state.vine_sprouts;
+                self.vine_seeds = state.vine_seeds;
+                self.vine_grows = state.vine_grows;
+                self.vine_overgrowths = state.vine_overgrowths;
+                self.vine_calms = state.vine_calms;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -9900,6 +9924,273 @@ impl Game {
             }
         }
         None
+    }
+    fn greenhouse_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) * Self::GREENHOUSE_MAX_PCT / 100)
+            .max(12)
+    }
+    // A cell is fair for overgrowth only if it is in bounds within the
+    // safe-zone margin and free of every snake (body and the cell any snake
+    // is about to enter) and every entity or hazard, so vines can never
+    // swallow anyone cheaply.
+    fn greenhouse_cell_fair(&self, p: Point, next_heads: &[Point]) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || self.mines.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lightning_column.is_some_and(|col| p.x == col)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.xp_gems.contains(&p)
+            || self.painted_tiles.contains_key(&p)
+            || self.equipment_boxes.contains(&p)
+            || self.crops.iter().any(|c| c.position == p)
+            || self.eggs_on_board.contains_key(&p)
+            || self.koth_zone == Some(p)
+            || self.p1_flag == Some(p)
+            || self.p2_flag == Some(p)
+            || self.resources.contains_key(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || next_heads.contains(&p)
+            || self.vine_cells.contains(&p)
+            || self.vine_sprouts.contains(&p)
+            || self.snow_tiles.contains(&p)
+            || self.sand_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.rubble_tiles.contains(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.ash_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.ice_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.fortress_walls.contains(&p)
+            || self.geyser_jets.contains_key(&p)
+            || self.geyser_vents.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.tramp_pads.contains(&p)
+            || self.phase_gates.contains(&p)
+            || self.mirage_foods.contains_key(&p)
+            || self.quicksand.contains(&p)
+            || self.domino_tiles.contains(&p)
+            || self.polarity_poles.contains(&p)
+            || self.blink_pads.contains(&p)
+            || self.crossfire_target == Some((p.x, p.y))
+            || self.magnet_poles.contains_key(&p)
+            || self.crumble_tiles.contains(&p)
+            || self.sinkholes.contains(&p)
+            || self.sinkhole_warnings.contains(&p)
+            || self.blight_tiles.contains(&p)
+            || self.oneway_signs.contains_key(&p)
+            || self.spike_tiles.contains_key(&p)
+        {
+            return false;
+        }
+        true
+    }
+    // Pick one fair vine seed at least `min_spawn_dist` (Manhattan) from the
+    // spawn anchor and at least 3 cells (Chebyshev) from every existing vine.
+    fn greenhouse_seed_cell(&mut self, next_heads: &[Point], min_spawn_dist: u16) -> Option<Point> {
+        let margin = self.safe_zone_margin;
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let max_x = self.width.saturating_sub(2 + margin);
+        let max_y = self.height.saturating_sub(2 + margin);
+        if max_x <= 1 + margin || max_y <= 1 + margin {
+            return None;
+        }
+        for _ in 0..12 {
+            let x = self.rng.gen_range(1 + margin..=max_x);
+            let y = self.rng.gen_range(1 + margin..=max_y);
+            let p = Point { x, y };
+            if p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) < min_spawn_dist {
+                continue;
+            }
+            if self
+                .vine_cells
+                .iter()
+                .any(|v| v.x.abs_diff(p.x).max(v.y.abs_diff(p.y)) < 3)
+            {
+                continue;
+            }
+            if self.greenhouse_cell_fair(p, next_heads) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn spawn_greenhouse(&mut self) {
+        for p in std::mem::take(&mut self.vine_cells) {
+            self.obstacles.remove(&p);
+        }
+        self.vine_sprouts.clear();
+        self.vine_seeds = 0;
+        self.vine_grows = 0;
+        self.vine_overgrowths = 0;
+        self.vine_calms = 0;
+        // Seed GREENHOUSE_SEEDS vine patches, each at least 5 cells (Manhattan)
+        // from the spawn and 3 cells (Chebyshev) from every other patch
+        let next_heads = self.singularity_next_heads();
+        for _ in 0..Self::GREENHOUSE_SEEDS {
+            if let Some(p) = self.greenhouse_seed_cell(&next_heads, 5) {
+                self.vine_cells.insert(p);
+                self.obstacles.insert(p);
+                self.vine_seeds += 1;
+            }
+        }
+        // Telegraph the first ring of sprouts around the seeds
+        self.telegraph_greenhouse_sprouts(&next_heads);
+    }
+    // The frontier: every fair orthogonal neighbor of the grown vines that
+    // is not already a vine or a telegraphed sprout.
+    fn greenhouse_frontier(&self, next_heads: &[Point]) -> Vec<Point> {
+        let mut out = Vec::new();
+        for v in &self.vine_cells {
+            for d in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                let p = Self::calculate_next_head_dir(*v, d);
+                if self.vine_cells.contains(&p) || self.vine_sprouts.contains(&p) {
+                    continue;
+                }
+                if self.greenhouse_cell_fair(p, next_heads) {
+                    out.push(p);
+                }
+            }
+        }
+        out
+    }
+    fn telegraph_greenhouse_sprouts(&mut self, next_heads: &[Point]) {
+        let cap = self.greenhouse_cap();
+        let frontier = self.greenhouse_frontier(next_heads);
+        for p in frontier {
+            if self.vine_cells.len() + self.vine_sprouts.len() >= cap {
+                break;
+            }
+            self.vine_sprouts.insert(p);
+        }
+    }
+    // One growth step: every telegraphed sprout that is still fair becomes a
+    // lethal vine (mirrored into `obstacles`), then a fresh ring of sprouts is
+    // telegraphed around the new frontier. Sprouts that lost fairness (a
+    // snake wandered onto them) wither instead of growing, so overgrowth can
+    // never land on a snake or on the cell any snake is about to enter.
+    fn grow_vines(&mut self, next_heads: &[Point]) -> usize {
+        let cap = self.greenhouse_cap();
+        let sprouts: Vec<Point> = self.vine_sprouts.drain().collect();
+        let mut grown = 0usize;
+        for p in sprouts {
+            if self.vine_cells.len() >= cap {
+                break;
+            }
+            if self.greenhouse_cell_fair(p, next_heads) {
+                self.vine_cells.insert(p);
+                self.obstacles.insert(p);
+                grown += 1;
+            }
+        }
+        self.telegraph_greenhouse_sprouts(next_heads);
+        grown
+    }
+    fn manage_greenhouse(&mut self) {
+        if self.mode != GameMode::Greenhouse {
+            return;
+        }
+        // The skies stay clear so the vines are always visible
+        self.weather = Weather::Clear;
+        // Self-heal: if something else cleared obstacles (e.g. a Bomb), drop
+        // stale vine records and sprouts that now sit on an obstacle
+        self.vine_cells.retain(|p| self.obstacles.contains(p));
+        self.vine_sprouts.retain(|p| !self.obstacles.contains(p));
+        // Periodic pruning: at tick 200 of every 250-tick cycle the vines are
+        // cut back to nothing and one fresh patch is seeded
+        if self.tick_counter % 250 == 200 {
+            let had = !self.vine_cells.is_empty() || !self.vine_sprouts.is_empty();
+            for p in std::mem::take(&mut self.vine_cells) {
+                self.obstacles.remove(&p);
+            }
+            self.vine_sprouts.clear();
+            let next_heads = self.singularity_next_heads();
+            if let Some(p) = self.greenhouse_seed_cell(&next_heads, 5) {
+                self.vine_cells.insert(p);
+                self.obstacles.insert(p);
+                self.vine_seeds += 1;
+            }
+            self.telegraph_greenhouse_sprouts(&next_heads);
+            if had {
+                self.vine_calms += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The vines are pruned!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // The player's and player 2's direction queues are popped before the manage_* calls,
+        // so their current direction is the one they will move in this tick; the bots are
+        // popped afterwards, so for them the queued direction is the cell they are about to enter.
+        let p1_next = Self::calculate_next_head_dir(self.snake.head(), self.snake.direction);
+        let p2_next = self
+            .player2
+            .as_ref()
+            .map(|p2| Self::calculate_next_head_dir(p2.head(), p2.direction));
+        let bot_next: Vec<Point> = self
+            .bots
+            .iter()
+            .map(|b| {
+                let d = b.direction_queue.front().copied().unwrap_or(b.direction);
+                Self::calculate_next_head_dir(b.head(), d)
+            })
+            .collect();
+        let mut next_heads = vec![p1_next];
+        if let Some(p2n) = p2_next {
+            next_heads.push(p2n);
+        }
+        next_heads.extend_from_slice(&bot_next);
+        // Scheduled overgrowth: every GREENHOUSE_GROW_TICKS-th tick the telegraphed
+        // sprouts become lethal vines and a fresh ring is telegraphed
+        if self.tick_counter.is_multiple_of(Self::GREENHOUSE_GROW_TICKS) {
+            let grown = self.grow_vines(&next_heads);
+            if grown > 0 {
+                self.vine_grows += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The vines spread! (+{grown})"),
+                    crate::color::Color::Green,
+                );
+            }
+        }
     }
     fn spawn_lockdown_sectors(&mut self) {
         self.lockdown_warnings.clear();
@@ -21476,7 +21767,8 @@ impl Game {
             | GameMode::SpiderWeb
             | GameMode::RatNest
             | GameMode::LocustSwarm
-            | GameMode::Hailstorm => {                self.snake = Snake::new(Point {
+            | GameMode::Hailstorm
+            | GameMode::Greenhouse => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -21659,6 +21951,7 @@ impl Game {
             || self.mode == GameMode::RatNest
             || self.mode == GameMode::LocustSwarm
             || self.mode == GameMode::Hailstorm
+            || self.mode == GameMode::Greenhouse
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -21807,6 +22100,7 @@ impl Game {
         || self.mode == GameMode::RatNest
         || self.mode == GameMode::LocustSwarm
         || self.mode == GameMode::Hailstorm
+        || self.mode == GameMode::Greenhouse
         {
             &self.snake
         } else {
@@ -22096,6 +22390,12 @@ impl Game {
         self.locust_devours = 0;
         self.locust_scatters = 0;
         self.locust_calms = 0;
+        self.vine_cells.clear();
+        self.vine_sprouts.clear();
+        self.vine_seeds = 0;
+        self.vine_grows = 0;
+        self.vine_overgrowths = 0;
+        self.vine_calms = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -22964,6 +23264,9 @@ impl Game {
         }
         if self.mode == GameMode::Lockdown {
             self.spawn_lockdown_sectors();        }
+        if self.mode == GameMode::Greenhouse {
+            self.spawn_greenhouse();
+        }
         if self.mode == GameMode::HornetNest {
             self.spawn_hornet_hive_fair();
             self.spawn_initial_hornets();
@@ -23350,6 +23653,10 @@ impl Game {
         }
         if self.mode == GameMode::LocustSwarm {
             // The skies stay clear in Locust Swarm so the swarm is always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Greenhouse {
+            // The skies stay clear in Greenhouse mode so the vines are always visible
             self.weather = Weather::Clear;
         }
 
@@ -23871,7 +24178,8 @@ impl Game {
             | GameMode::SpiderWeb
             | GameMode::RatNest
             | GameMode::LocustSwarm
-            | GameMode::Hailstorm => {                self.snake = Snake::new(Point {
+            | GameMode::Hailstorm
+            | GameMode::Greenhouse => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -24773,6 +25081,12 @@ impl Game {
             self.lockdown_locks = state.lockdown_locks;
             self.lockdown_lifts = state.lockdown_lifts;
             self.lockdown_breaches = state.lockdown_breaches;
+            self.vine_cells = state.vine_cells;
+            self.vine_sprouts = state.vine_sprouts;
+            self.vine_seeds = state.vine_seeds;
+            self.vine_grows = state.vine_grows;
+            self.vine_overgrowths = state.vine_overgrowths;
+            self.vine_calms = state.vine_calms;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -25254,6 +25568,12 @@ impl Game {
             lockdown_locks: self.lockdown_locks,
             lockdown_lifts: self.lockdown_lifts,
             lockdown_breaches: self.lockdown_breaches,
+            vine_cells: self.vine_cells.clone(),
+            vine_sprouts: self.vine_sprouts.clone(),
+            vine_seeds: self.vine_seeds,
+            vine_grows: self.vine_grows,
+            vine_overgrowths: self.vine_overgrowths,
+            vine_calms: self.vine_calms,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -28331,6 +28651,7 @@ impl Game {
             && self.mode != GameMode::RatNest
             && self.mode != GameMode::LocustSwarm
             && self.mode != GameMode::Hailstorm
+            && self.mode != GameMode::Greenhouse
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -29334,6 +29655,7 @@ impl Game {
         self.manage_rat_nest();
         self.manage_locust_swarm();
         self.manage_booby();
+        self.manage_greenhouse();
         self.manage_windmill();
         self.manage_roundabout();
         self.manage_vault();
@@ -31037,6 +31359,7 @@ impl Game {
             || self.mode == GameMode::RatNest
             || self.mode == GameMode::LocustSwarm
             || self.mode == GameMode::Hailstorm
+            || self.mode == GameMode::Greenhouse
             {
                 self.handle_death("You Died!");
             } else {
@@ -33008,6 +33331,26 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::Greenhouse {
+            // Eating food waters the greenhouse: the vines overgrow immediately,
+            // converting every telegraphed sprout and pushing out a fresh ring
+            let next_heads = self.singularity_next_heads();
+            let before = self.vine_cells.len();
+            self.grow_vines(&next_heads);
+            self.grow_vines(&next_heads);
+            if self.vine_cells.len() > before {
+                self.vine_overgrowths += 1;
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    format!(
+                        "Overgrowth! (+{} vines)",
+                        self.vine_cells.len() - before
+                    ),
+                    crate::color::Color::Green,
+                );
+            }
+        }
         if self.mode == GameMode::BoobyTrap && !self.booby_armed.is_empty() {
             // Eating food disarms the armed trap nearest the eaten cell
             let key = self
@@ -33647,6 +33990,8 @@ if self.mode == GameMode::Sludge {
                 || self.rats.contains(p)
                 || self.rat_nest == Some(*p)
                 || self.locusts.contains(p)
+                || self.vine_cells.contains(p)
+                || self.vine_sprouts.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -35254,6 +35599,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // In Greenhouse mode the grown vines are obstacles, and the
+            // telegraphed sprouts are treated as walls too, so the bot never
+            // plans onto a cell that is about to overgrow.
+            if self.mode == GameMode::Greenhouse
+                && (self.vine_cells.contains(&final_p) || self.vine_sprouts.contains(&final_p))
+            {
+                return false;
+            }
             // In Cascade mode the telegraphed squall lines are treated as walls
             // too (flooded water is already in `obstacles`), so the bot never
             // plans onto ground that is about to flood.
@@ -36469,6 +36822,12 @@ if self.mode == GameMode::Sludge {
     pub const LOCKDOWN_SECTOR_H: u16 = 4;
     /// Cap on warned+sealed cells in Lockdown mode, as a percentage of the board
     pub const LOCKDOWN_MAX_PCT: usize = 12;
+    /// Vine patches seeded at reset in Greenhouse mode
+    pub const GREENHOUSE_SEEDS: u32 = 3;
+    /// Ticks between scheduled overgrowth steps in Greenhouse mode
+    pub const GREENHOUSE_GROW_TICKS: u32 = 8;
+    /// Cap on grown+telegraphed vine cells in Greenhouse mode, as a percentage of the board
+    pub const GREENHOUSE_MAX_PCT: usize = 10;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -38027,6 +38386,13 @@ if self.mode == GameMode::Sludge {
             // `obstacles`, but the warnings are not).
             blocked.extend(self.lockdown_warnings.keys().copied());
             blocked.extend(self.lockdown_sealed.keys().copied());        }
+        if self.mode == GameMode::Greenhouse {
+            // Conservatively treat every grown vine and telegraphed sprout as
+            // blocked in the trap flood fill (grown vines are already in
+            // `obstacles`, but the sprouts are not).
+            blocked.extend(self.vine_cells.iter().copied());
+            blocked.extend(self.vine_sprouts.iter().copied());
+        }
         blocked.extend(self.mines.iter().copied());
         for t in &self.turrets {
             blocked.insert(t.position);

@@ -285,6 +285,17 @@ pub struct SaveState {
     pub rat_feasts: u32,
     #[serde(default)]
     pub rat_calms: u32,
+    pub vine_cells: HashSet<Point>,
+    #[serde(default)]
+    pub vine_sprouts: HashSet<Point>,
+    #[serde(default)]
+    pub vine_seeds: u32,
+    #[serde(default)]
+    pub vine_grows: u32,
+    #[serde(default)]
+    pub vine_overgrowths: u32,
+    #[serde(default)]
+    pub vine_calms: u32,
     #[serde(default)]
     pub locusts: HashSet<Point>,
     #[serde(default)]
