@@ -1270,3 +1270,17 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Rats: <count> | Spawns: <count> | Scampers: <count> | Feasts: <count> | Calms: <count>` (`rat_str`).
 - **Persistence:** `rat_nest`, `rats`, `rat_spawns`, `rat_scampers`, `rat_feasts`, and `rat_calms` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
 - **Tests:** see [tests/test_rat_nest_mode.rs](../../tests/test_rat_nest_mode.rs) and the save/load unit test `test_save_and_load_rat_nest_mode` in `src/game/tests.rs`.
+
+## Locust Swarm
+
+`GameMode::LocustSwarm` (menu entry "Locust Swarm", entry 174 in the main menu) is a survival mode played against a roaming locust cloud that **denies food instead of lives**. The weather is pinned to `Weather::Clear` so the swarm stays visible.
+
+- **Locusts:** `locusts: HashSet<Point>` starts with `clamp(width*height/300, 2, 4)` locusts on fair cells at least 4 cells from every head (`spawn_initial_locusts`) and renders as a green `l` (terminal) / green cell (web). Locusts are **never lethal**: walking onto one is harmless; `locust_cell_occupied` is only used for spawn/drift fairness.
+- **Scheduled spawn:** every `LOCUST_SPAWN_PERIOD` (12) ticks `manage_locust_swarm` crawls one more locust in from a fair rim cell (`locust_spawns += 1`, "A locust swarms in!", up to `clamp(width*height/150, 6, 12)`). Fairness: a new locust never spawns on a snake, on the cell any snake is about to enter, on any entity or hazard tile, on another locust, or within 2 cells of any head.
+- **Scheduled drift:** every `LOCUST_DRIFT_PERIOD` (6) ticks every locust creeps one cell closer to the nearest food among the main, bonus, and poison food (`locust_drifts += 1` per moved locust). Fairness (`locust_cell_fair`): a locust never drifts onto a snake body, the cell any snake is about to enter (`singularity_next_heads`), any entity, an obstacle, or another locust. Locusts under fresh obstacles are scrapped each tick.
+- **Devour:** each tick any locust sharing a cell with food — main, bonus, or poison — devours it (`locust_devours += 1`, "The swarm devours the food!"). A devoured main food immediately respawns via `get_random_empty_point` on a fair cell that never lands on a locust, and the normal eat-food respawn also avoids locust cells.
+- **Calm:** at tick 200 of every 250-tick cycle the whole swarm disperses (`locust_calms += 1`, "The swarm calms down! (N)").
+- **Scatter:** eating food startles the cloud: the whole swarm scatters off the board at once (`locust_scatters += N`, "Swarm scattered! (N)").
+- **Status bar:** `Locusts: <count> | Spawns: <count> | Drifts: <count> | Devours: <count> | Scatters: <count> | Calms: <count>` (`locust_str`).
+- **Persistence:** `locusts`, `locust_spawns`, `locust_drifts`, `locust_devours`, `locust_scatters`, and `locust_calms` are stored in `SaveState` and `HistoryState` (so save/load and time-rewind stay consistent).
+- **Tests:** see [tests/test_locust_swarm_mode.rs](../../tests/test_locust_swarm_mode.rs) and the save/load unit test `test_save_and_load_locust_swarm_mode` in `src/game/tests.rs`.

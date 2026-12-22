@@ -513,6 +513,12 @@ pub struct Game {
     pub rat_scampers: u32,
     pub rat_feasts: u32,
     pub rat_calms: u32,
+    pub locusts: HashSet<Point>,
+    pub locust_spawns: u32,
+    pub locust_drifts: u32,
+    pub locust_devours: u32,
+    pub locust_scatters: u32,
+    pub locust_calms: u32,
 
     pub turret_volleys: u32,
     pub turret_jammed: u32,
@@ -1336,6 +1342,12 @@ impl Game {
             rat_scampers: 0,
             rat_feasts: 0,
             rat_calms: 0,
+            locusts: HashSet::new(),
+            locust_spawns: 0,
+            locust_drifts: 0,
+            locust_devours: 0,
+            locust_scatters: 0,
+            locust_calms: 0,
             spider: None,
             web_tiles: HashSet::new(),
             spider_drifts: 0,
@@ -1662,6 +1674,12 @@ impl Game {
             rat_scampers: self.rat_scampers,
             rat_feasts: self.rat_feasts,
             rat_calms: self.rat_calms,
+            locusts: self.locusts.clone(),
+            locust_spawns: self.locust_spawns,
+            locust_drifts: self.locust_drifts,
+            locust_devours: self.locust_devours,
+            locust_scatters: self.locust_scatters,
+            locust_calms: self.locust_calms,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -2159,6 +2177,12 @@ impl Game {
                 self.rat_scampers = state.rat_scampers;
                 self.rat_feasts = state.rat_feasts;
                 self.rat_calms = state.rat_calms;
+                self.locusts = state.locusts;
+                self.locust_spawns = state.locust_spawns;
+                self.locust_drifts = state.locust_drifts;
+                self.locust_devours = state.locust_devours;
+                self.locust_scatters = state.locust_scatters;
+                self.locust_calms = state.locust_calms;
                 self.booby_tiles = state.booby_tiles;
                 self.booby_armed = state.booby_armed;
                 self.booby_shuffles = state.booby_shuffles;
@@ -11291,6 +11315,292 @@ impl Game {
                         crate::color::Color::DarkGrey,
                     );
                 }
+            }
+        }
+    }
+    fn locust_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 150).clamp(6, 12)
+    }
+    fn initial_locust_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 300).clamp(2, 4)
+    }
+    // Locusts are a food-denial hazard, not a lethal one: a locust never blocks
+    // or kills a snake, it only devours whatever food shares its cell.
+    fn locust_cell_occupied(&self, p: Point) -> bool {
+        self.obstacles.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lodestone == Some(p)
+            || self.maelstrom == Some(p)
+            || self.hornet_hive == Some(p)
+            || self.hornets.contains(&p)
+            || self.locusts.contains(&p)
+            || self.hive_bees.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || self.singularity_next_heads().contains(&p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.comets.iter().any(|c| c.position == p)
+            || self.boulders.iter().any(|b| b.position == p)
+            || self.xp_gems.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.quicksand.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.saw_blades.iter().any(|s| s.position == p)
+    }
+    fn locust_heads(&self) -> Vec<Point> {
+        std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect()
+    }
+    // A cell is fair for a locust only if it is free of every snake (bodies and
+    // the cells they are about to enter), every entity, and every hazard tile.
+    fn locust_cell_fair(&self, p: Point, min_head_dist: u16) -> bool {
+        if p.x == 0 || p.y == 0 || p.x >= self.width - 1 || p.y >= self.height - 1 {
+            return false;
+        }
+        if self.locust_cell_occupied(p) {
+            return false;
+        }
+        if min_head_dist > 0 {
+            for h in self.locust_heads() {
+                if p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < min_head_dist {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+    fn locust_random_fair_cell(&mut self, min_head_dist: u16) -> Option<Point> {
+        for _ in 0..64 {
+            let p = Point {
+                x: self.rng.gen_range(1..self.width - 1),
+                y: self.rng.gen_range(1..self.height - 1),
+            };
+            if self.locust_cell_fair(p, min_head_dist) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    // Scheduled spawns crawl in from the rim: one border-adjacent cell that is
+    // fair (never on a snake, an entity, an obstacle, or another locust, and
+    // at least 2 cells from every head).
+    fn locust_random_rim_cell(&mut self) -> Option<Point> {
+        let w = self.width;
+        let h = self.height;
+        if w < 4 || h < 4 {
+            return None;
+        }
+        for _ in 0..64 {
+            let p = match self.rng.gen_range(0..4) {
+                0 => Point {
+                    x: self.rng.gen_range(1..w - 1),
+                    y: 1,
+                },
+                1 => Point {
+                    x: self.rng.gen_range(1..w - 1),
+                    y: h - 2,
+                },
+                2 => Point {
+                    x: 1,
+                    y: self.rng.gen_range(1..h - 1),
+                },
+                _ => Point {
+                    x: w - 2,
+                    y: self.rng.gen_range(1..h - 1),
+                },
+            };
+            if self.locust_cell_fair(p, 2) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn spawn_initial_locusts(&mut self) {
+        self.locusts.clear();
+        self.locust_spawns = 0;
+        self.locust_drifts = 0;
+        self.locust_devours = 0;
+        self.locust_scatters = 0;
+        self.locust_calms = 0;
+        for _ in 0..self.initial_locust_count() {
+            // Fairness: an initial locust never spawns within 4 cells of a head
+            if let Some(p) = self.locust_random_fair_cell(4) {
+                self.locusts.insert(p);
+            }
+        }
+    }
+    fn locust_food_targets(&self) -> Vec<Point> {
+        let mut targets = vec![self.food];
+        if let Some((bp, _)) = self.bonus_food {
+            targets.push(bp);
+        }
+        if let Some((pp, _)) = self.poison_food {
+            targets.push(pp);
+        }
+        targets
+    }
+    fn manage_locust_swarm(&mut self) {
+        if self.mode != GameMode::LocustSwarm {
+            return;
+        }
+        // The skies stay clear in Locust Swarm so the cloud is always visible
+        self.weather = Weather::Clear;
+        // Locusts under fresh obstacles (e.g. a meteor crash) are crushed
+        self.locusts.retain(|p| !self.obstacles.contains(p));
+        // Periodic calm: at tick 200 of every 250-tick cycle the swarm disperses
+        if self.tick_counter == 200 && !self.locusts.is_empty() {
+            let cleared = self.locusts.len();
+            self.locusts.clear();
+            self.locust_calms += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The swarm calms down! ({cleared})"),
+                crate::color::Color::Green,
+            );
+        }
+        // Scheduled spawn: every LOCUST_SPAWN_PERIOD-th tick one more locust
+        // crawls in from the rim (up to the cap). Fairness: a new locust never
+        // spawns on a snake, on the cell any snake is about to enter, on any
+        // entity or hazard, or within 2 cells of a head.
+        if self.tick_counter.is_multiple_of(Self::LOCUST_SPAWN_PERIOD)
+            && self.locusts.len() < self.locust_cap()
+            && let Some(p) = self.locust_random_rim_cell()
+        {
+            self.locusts.insert(p);
+            self.locust_spawns += 1;
+            self.spawn_floating_text(
+                f32::from(p.x),
+                f32::from(p.y),
+                "A locust swarms in!".to_string(),
+                crate::color::Color::Green,
+            );
+        }
+        // Scheduled drift: every LOCUST_DRIFT_PERIOD-th tick every locust creeps
+        // one cell closer to the nearest food. Fairness: a locust never drifts
+        // onto a snake (its body or the cell any snake is about to enter) or
+        // onto any entity, obstacle, or another locust.
+        if self.tick_counter.is_multiple_of(Self::LOCUST_DRIFT_PERIOD) {
+            let targets = self.locust_food_targets();
+            let mut locusts: Vec<Point> = self.locusts.iter().copied().collect();
+            for i in (1..locusts.len()).rev() {
+                let j = self.rng.gen_range(0..=i);
+                locusts.swap(i, j);
+            }
+            for l in locusts {
+                let target = targets
+                    .iter()
+                    .min_by_key(|t| l.x.abs_diff(t.x).saturating_add(l.y.abs_diff(t.y)))
+                    .copied()
+                    .unwrap_or(l);
+                let mut dirs = [
+                    Direction::Up,
+                    Direction::Down,
+                    Direction::Left,
+                    Direction::Right,
+                ];
+                for i in (1..dirs.len()).rev() {
+                    let j = self.rng.gen_range(0..=i);
+                    dirs.swap(i, j);
+                }
+                // Prefer the drift directions that close in on the nearest food
+                dirs.sort_by_key(|d| {
+                    let n = Self::calculate_next_head_dir(l, *d);
+                    n.x.abs_diff(target.x).saturating_add(n.y.abs_diff(target.y))
+                });
+                for d in dirs {
+                    let next = Self::calculate_next_head_dir(l, d);
+                    if self.locust_cell_fair(next, 0) {
+                        self.locusts.remove(&l);
+                        self.locusts.insert(next);
+                        self.locust_drifts += 1;
+                        break;
+                    }
+                }
+            }
+        }
+        // Devour: any locust sharing a cell with food eats it. The main food is
+        // replaced on a fair cell so the mode never runs out of food entirely.
+        let mut devoured_main = false;
+        let devour_cells: Vec<Point> = self.locusts.iter().copied().collect();
+        for l in devour_cells {
+            if l == self.food {
+                devoured_main = true;
+                self.locust_devours += 1;
+                self.spawn_floating_text(
+                    f32::from(l.x),
+                    f32::from(l.y),
+                    "The swarm devours the food!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+            if self.bonus_food.is_some_and(|(bp, _)| bp == l) {
+                self.bonus_food = None;
+                self.locust_devours += 1;
+                self.spawn_floating_text(
+                    f32::from(l.x),
+                    f32::from(l.y),
+                    "The swarm devours the bonus food!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+            if self.poison_food.is_some_and(|(pp, _)| pp == l) {
+                self.poison_food = None;
+                self.locust_devours += 1;
+                self.spawn_floating_text(
+                    f32::from(l.x),
+                    f32::from(l.y),
+                    "The swarm devours the poison food!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+        }
+        if devoured_main {
+            let avoid = |p: &Point| {
+                self.obstacles.contains(p)
+                    || self.snake.body_map.contains_key(p)
+                    || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(p))
+                    || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                    || self.locusts.contains(p)
+                    || self.bonus_food.is_some_and(|(bp, _)| *p == bp)
+                    || self.poison_food.is_some_and(|(pp, _)| *p == pp)
+                    || self.power_up.as_ref().is_some_and(|pu| pu.location == *p)
+                    || self.mines.contains(p)
+                    || self.black_hole == Some(*p)
+                    || self.tornado == Some(*p)
+            };
+            if let Some(new_food) = Self::get_random_empty_point(
+                self.width,
+                self.height,
+                &self.snake,
+                avoid,
+                &mut self.rng,
+                self.safe_zone_margin,
+            ) {
+                self.food = new_food;
             }
         }
     }
@@ -20924,7 +21234,8 @@ impl Game {
             | GameMode::Windmill
             | GameMode::HornetNest
             | GameMode::SpiderWeb
-            | GameMode::RatNest => {                self.snake = Snake::new(Point {
+            | GameMode::RatNest
+            | GameMode::LocustSwarm => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -21105,6 +21416,7 @@ impl Game {
             || self.mode == GameMode::HornetNest
             || self.mode == GameMode::SpiderWeb
             || self.mode == GameMode::RatNest
+            || self.mode == GameMode::LocustSwarm
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -21251,6 +21563,7 @@ impl Game {
         || self.mode == GameMode::HornetNest
         || self.mode == GameMode::SpiderWeb
         || self.mode == GameMode::RatNest
+        || self.mode == GameMode::LocustSwarm
         {
             &self.snake
         } else {
@@ -21534,6 +21847,12 @@ impl Game {
         self.rat_scampers = 0;
         self.rat_feasts = 0;
         self.rat_calms = 0;
+        self.locusts.clear();
+        self.locust_spawns = 0;
+        self.locust_drifts = 0;
+        self.locust_devours = 0;
+        self.locust_scatters = 0;
+        self.locust_calms = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -22409,6 +22728,9 @@ impl Game {
             self.spawn_rat_nest_fair();
             self.spawn_initial_rats();
         }
+        if self.mode == GameMode::LocustSwarm {
+            self.spawn_initial_locusts();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -22773,6 +23095,10 @@ impl Game {
         }
         if self.mode == GameMode::RatNest {
             // The skies stay clear in Rat Nest so the swarm is always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::LocustSwarm {
+            // The skies stay clear in Locust Swarm so the swarm is always visible
             self.weather = Weather::Clear;
         }
 
@@ -23288,7 +23614,8 @@ impl Game {
             | GameMode::Windmill
             | GameMode::HornetNest
             | GameMode::SpiderWeb
-            | GameMode::RatNest => {                self.snake = Snake::new(Point {
+            | GameMode::RatNest
+            | GameMode::LocustSwarm => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -24047,6 +24374,12 @@ impl Game {
             self.rat_scampers = state.rat_scampers;
             self.rat_feasts = state.rat_feasts;
             self.rat_calms = state.rat_calms;
+            self.locusts = state.locusts;
+            self.locust_spawns = state.locust_spawns;
+            self.locust_drifts = state.locust_drifts;
+            self.locust_devours = state.locust_devours;
+            self.locust_scatters = state.locust_scatters;
+            self.locust_calms = state.locust_calms;
             self.booby_tiles = state.booby_tiles;
             self.booby_armed = state.booby_armed;
             self.booby_shuffles = state.booby_shuffles;
@@ -24517,6 +24850,12 @@ impl Game {
             rat_scampers: self.rat_scampers,
             rat_feasts: self.rat_feasts,
             rat_calms: self.rat_calms,
+            locusts: self.locusts.clone(),
+            locust_spawns: self.locust_spawns,
+            locust_drifts: self.locust_drifts,
+            locust_devours: self.locust_devours,
+            locust_scatters: self.locust_scatters,
+            locust_calms: self.locust_calms,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -27724,6 +28063,7 @@ impl Game {
             && self.mode != GameMode::HornetNest
             && self.mode != GameMode::SpiderWeb
             && self.mode != GameMode::RatNest
+            && self.mode != GameMode::LocustSwarm
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -28725,6 +29065,7 @@ impl Game {
         self.manage_hornet_nest();
         self.manage_spider_web();
         self.manage_rat_nest();
+        self.manage_locust_swarm();
         self.manage_booby();
         self.manage_windmill();
         self.manage_roundabout();
@@ -30426,6 +30767,7 @@ impl Game {
             || self.mode == GameMode::HornetNest
             || self.mode == GameMode::SpiderWeb
             || self.mode == GameMode::RatNest
+            || self.mode == GameMode::LocustSwarm
             {
                 self.handle_death("You Died!");
             } else {
@@ -32106,6 +32448,18 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::LocustSwarm && !self.locusts.is_empty() {
+            // Eating food startles the swarm: the whole cloud scatters off the board
+            let scattered = u32::try_from(self.locusts.len()).unwrap_or(u32::MAX);
+            self.locusts.clear();
+            self.locust_scatters += scattered;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                format!("Swarm scattered! ({scattered})"),
+                crate::color::Color::Green,
+            );
+        }
         if self.mode == GameMode::SpiderWeb {
             // Eating food burns the webs around the eaten cell
             let mut burned = 0u32;
@@ -32992,6 +33346,7 @@ if self.mode == GameMode::Sludge {
                 || self.spider == Some(*p)
                 || self.rats.contains(p)
                 || self.rat_nest == Some(*p)
+                || self.locusts.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -35626,6 +35981,10 @@ if self.mode == GameMode::Sludge {
     pub const RAT_SCAMPER_PERIOD: u32 = 6;
     /// Ticks between scheduled rat feasts in `GameMode::RatNest`.
     pub const RAT_FEAST_PERIOD: u32 = 8;
+    /// Ticks between scheduled locust spawns in `GameMode::LocustSwarm`.
+    pub const LOCUST_SPAWN_PERIOD: u32 = 12;
+    /// Ticks between scheduled locust drifts in `GameMode::LocustSwarm`.
+    pub const LOCUST_DRIFT_PERIOD: u32 = 6;
     /// Ticks between scheduled comet launches in Comet mode
     pub const COMET_PERIOD: u32 = 18;
     /// Maximum concurrent comets streaking across the board in Comet mode

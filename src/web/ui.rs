@@ -965,6 +965,24 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the locust swarm (Locust Swarm mode)
+    if game.mode == crate::game::GameMode::LocustSwarm {
+        ctx.set_fill_style_str("#00FF00");
+        for p in &game.locusts {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw booby traps (Booby Traps mode): yellow unarmed, red while armed
     if game.mode == crate::game::GameMode::BoobyTrap {
         for p in &game.booby_tiles {

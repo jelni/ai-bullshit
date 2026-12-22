@@ -1068,6 +1068,36 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_locust_swarm_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::LocustSwarm;
+        game.reset();
+        game.locusts.clear();
+        game.locusts.insert(Point { x: 12, y: 9 });
+        game.locusts.insert(Point { x: 13, y: 9 });
+        game.locust_spawns = 3;
+        game.locust_drifts = 11;
+        game.locust_devours = 2;
+        game.locust_scatters = 1;
+        game.locust_calms = 1;
+        let file_path = "savegame_test_locust_swarm.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::LocustSwarm);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert!(loaded.locusts.contains(&Point { x: 12, y: 9 }));
+        assert!(loaded.locusts.contains(&Point { x: 13, y: 9 }));
+        assert_eq!(loaded.locusts.len(), 2);
+        assert_eq!(loaded.locust_spawns, 3);
+        assert_eq!(loaded.locust_drifts, 11);
+        assert_eq!(loaded.locust_devours, 2);
+        assert_eq!(loaded.locust_scatters, 1);
+        assert_eq!(loaded.locust_calms, 1);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_windmill_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Windmill;

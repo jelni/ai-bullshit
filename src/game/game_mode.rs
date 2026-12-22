@@ -159,4 +159,5 @@ define_game_modes! {
     HornetNest,
     SpiderWeb,
     RatNest,
+    LocustSwarm,
 }

@@ -35,6 +35,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("storm", GameMode::Storm),
         ("conveyor", GameMode::Conveyor),
         ("hornet_nest", GameMode::HornetNest),
+        ("locust_swarm", GameMode::LocustSwarm),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

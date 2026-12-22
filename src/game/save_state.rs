@@ -286,6 +286,18 @@ pub struct SaveState {
     #[serde(default)]
     pub rat_calms: u32,
     #[serde(default)]
+    pub locusts: HashSet<Point>,
+    #[serde(default)]
+    pub locust_spawns: u32,
+    #[serde(default)]
+    pub locust_drifts: u32,
+    #[serde(default)]
+    pub locust_devours: u32,
+    #[serde(default)]
+    pub locust_scatters: u32,
+    #[serde(default)]
+    pub locust_calms: u32,
+    #[serde(default)]
     pub searchlight: Option<Point>,
     #[serde(default = "default_gale_dir")]
     pub searchlight_dir: Direction,

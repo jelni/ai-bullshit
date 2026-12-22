@@ -284,6 +284,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Hornet Nest", GameMode::HornetNest, "hornet bee swarm hazard"),
     alias("Spider Web", GameMode::SpiderWeb, "spider web snare hazard"),
     alias("Rat Nest", GameMode::RatNest, "rat sewer swarm hazard"),
+    alias("Locust Swarm", GameMode::LocustSwarm, "locust food devour swarm hazard"),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -530,8 +531,8 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 175);
-        assert_eq!(GameMode::ALL.len(), 143);
+        assert_eq!(MENU_ITEMS.len(), 176);
+        assert_eq!(GameMode::ALL.len(), 144);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();
@@ -556,6 +557,9 @@ mod tests {
         let hornet = filtered_menu_items("hOrNeT", false);
         assert_eq!(hornet.len(), 1);
         assert_eq!(hornet[0].label, "Hornet Nest");
+        let locust = filtered_menu_items("lOcUsT", false);
+        assert_eq!(locust.len(), 1);
+        assert_eq!(locust[0].label, "Locust Swarm");
         assert_eq!(filtered_menu_items("koth", false)[0].label, "King Of The Hill Mode");
         assert_eq!(filtered_menu_items("mmo", false)[0].label, "Massive Multiplayer");
         assert!(filtered_menu_items("no such menu entry", false).is_empty());
@@ -638,6 +642,7 @@ mod tests {
             ("Pendulum Mode", GameMode::Pendulum),
             ("Clockwork Mode", GameMode::Clockwork),
             ("Hornet Nest", GameMode::HornetNest),
+            ("Locust Swarm", GameMode::LocustSwarm),
         ];
         for (label, mode) in expected {
             assert_eq!(action_for(label), MenuAction::Start(mode), "{label}");
