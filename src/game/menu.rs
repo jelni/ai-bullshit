@@ -285,6 +285,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Spider Web", GameMode::SpiderWeb, "spider web snare hazard"),
     alias("Rat Nest", GameMode::RatNest, "rat sewer swarm hazard"),
     alias("Locust Swarm", GameMode::LocustSwarm, "locust food devour swarm hazard"),
+    alias("Hailstorm Mode", GameMode::Hailstorm, "hailstorm hail ice weather hazard"),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -531,8 +532,8 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 176);
-        assert_eq!(GameMode::ALL.len(), 144);
+        assert_eq!(MENU_ITEMS.len(), 177);
+        assert_eq!(GameMode::ALL.len(), 145);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();

@@ -43,6 +43,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("chaos", GameMode::Chaos),
         ("pacman", GameMode::PacMan),
         ("dungeon_crawler", GameMode::DungeonCrawler),
+        ("hailstorm", GameMode::Hailstorm),
     ];
     let mut group = c.benchmark_group("game_update/mode");
     for (name, mode) in modes {

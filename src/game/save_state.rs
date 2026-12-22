@@ -697,6 +697,16 @@ pub struct SaveState {
     pub cascade_fronts: u32,
     #[serde(default)]
     pub cascade_douses: u32,
+    #[serde(default, with = "super::map_as_pairs")]
+    pub hail_tiles: std::collections::HashMap<Point, u32>,
+    #[serde(default)]
+    pub hail_warnings: HashSet<Point>,
+    #[serde(default)]
+    pub hail_volleys: u32,
+    #[serde(default)]
+    pub hail_strikes: u32,
+    #[serde(default)]
+    pub hail_sweeps: u32,
     #[serde(default)]
     pub lava_tiles: HashSet<Point>,
     #[serde(default)]

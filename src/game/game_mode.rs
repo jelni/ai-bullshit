@@ -160,4 +160,5 @@ define_game_modes! {
     SpiderWeb,
     RatNest,
     LocustSwarm,
+    Hailstorm,
 }

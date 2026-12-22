@@ -1329,6 +1329,32 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_hailstorm_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Hailstorm;
+        game.reset();
+        game.hail_tiles.clear();
+        game.hail_tiles.insert(Point { x: 12, y: 9 }, 11);
+        game.hail_warnings.clear();
+        game.hail_warnings.insert(Point { x: 20, y: 20 });
+        game.hail_volleys = 42;
+        game.hail_strikes = 100;
+        game.hail_sweeps = 7;
+        let file_path = "savegame_test_hailstorm.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Hailstorm);
+        assert_eq!(loaded.weather, Weather::Snow);
+        assert_eq!(loaded.hail_tiles.get(&Point { x: 12, y: 9 }), Some(&11));
+        assert!(loaded.hail_warnings.contains(&Point { x: 20, y: 20 }));
+        assert_eq!(loaded.hail_volleys, 42);
+        assert_eq!(loaded.hail_strikes, 100);
+        assert_eq!(loaded.hail_sweeps, 7);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_tether_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Tether;

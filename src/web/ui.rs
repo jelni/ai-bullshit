@@ -1682,6 +1682,38 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw hailstorm telegraphs and landed hailstones (Hailstorm mode)
+    if game.mode == crate::game::GameMode::Hailstorm {
+        ctx.set_fill_style_str("#FFD700"); // Gold hail telegraphs
+        for target in &game.hail_warnings {
+            if target.x < game.width
+                && target.y < game.height
+                && is_visible(f64::from(target.x), f64::from(target.y))
+            {
+                ctx.fill_rect(
+                    f64::from(target.x) * cell_size,
+                    f64::from(target.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#FFFFFF"); // White hailstones
+        for hail in game.hail_tiles.keys() {
+            if hail.x < game.width
+                && hail.y < game.height
+                && is_visible(f64::from(hail.x), f64::from(hail.y))
+            {
+                ctx.fill_rect(
+                    f64::from(hail.x) * cell_size,
+                    f64::from(hail.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw cascade squall warnings and flood water (Cascade mode)
     if game.mode == crate::game::GameMode::Cascade {
         ctx.set_fill_style_str("#00BFFF"); // Deep sky blue squall warnings
@@ -1707,6 +1739,38 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 ctx.fill_rect(
                     f64::from(water.x) * cell_size,
                     f64::from(water.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
+    // Draw hailstorm telegraphs and landed hailstones (Hailstorm mode)
+    if game.mode == crate::game::GameMode::Hailstorm {
+        ctx.set_fill_style_str("#FFD700"); // Gold hail telegraphs
+        for target in &game.hail_warnings {
+            if target.x < game.width
+                && target.y < game.height
+                && is_visible(f64::from(target.x), f64::from(target.y))
+            {
+                ctx.fill_rect(
+                    f64::from(target.x) * cell_size,
+                    f64::from(target.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#FFFFFF"); // White hailstones
+        for hail in game.hail_tiles.keys() {
+            if hail.x < game.width
+                && hail.y < game.height
+                && is_visible(f64::from(hail.x), f64::from(hail.y))
+            {
+                ctx.fill_rect(
+                    f64::from(hail.x) * cell_size,
+                    f64::from(hail.y) * cell_size,
                     cell_size,
                     cell_size,
                 );

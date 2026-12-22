@@ -297,6 +297,11 @@ pub struct Game {
     pub cascade_warnings: HashSet<Point>,
     pub cascade_fronts: u32,
     pub cascade_douses: u32,
+    pub hail_tiles: std::collections::HashMap<Point, u32>,
+    pub hail_warnings: HashSet<Point>,
+    pub hail_volleys: u32,
+    pub hail_strikes: u32,
+    pub hail_sweeps: u32,
     pub hive_bees: Vec<Point>,
     pub hive_moves: u32,
     pub hive_swarms: u32,
@@ -1143,6 +1148,11 @@ impl Game {
             cascade_warnings: HashSet::new(),
             cascade_fronts: 0,
             cascade_douses: 0,
+            hail_tiles: std::collections::HashMap::new(),
+            hail_warnings: HashSet::new(),
+            hail_volleys: 0,
+            hail_strikes: 0,
+            hail_sweeps: 0,
             hive_bees: Vec::new(),
             hive_moves: 0,
             hive_swarms: 0,
@@ -1714,6 +1724,11 @@ impl Game {
             cascade_warnings: self.cascade_warnings.clone(),
             cascade_fronts: self.cascade_fronts,
             cascade_douses: self.cascade_douses,
+            hail_tiles: self.hail_tiles.clone(),
+            hail_warnings: self.hail_warnings.clone(),
+            hail_volleys: self.hail_volleys,
+            hail_strikes: self.hail_strikes,
+            hail_sweeps: self.hail_sweeps,
             hive_bees: self.hive_bees.clone(),
             hive_moves: self.hive_moves,
             hive_swarms: self.hive_swarms,
@@ -2217,6 +2232,11 @@ impl Game {
                 self.cascade_warnings = state.cascade_warnings;
                 self.cascade_fronts = state.cascade_fronts;
                 self.cascade_douses = state.cascade_douses;
+                self.hail_tiles = state.hail_tiles;
+                self.hail_warnings = state.hail_warnings;
+                self.hail_volleys = state.hail_volleys;
+                self.hail_strikes = state.hail_strikes;
+                self.hail_sweeps = state.hail_sweeps;
                 self.hive_bees = state.hive_bees;
                 self.hive_moves = state.hive_moves;
                 self.hive_swarms = state.hive_swarms;
@@ -5087,6 +5107,226 @@ impl Game {
                 self.cascade_water.insert(cell, Self::CASCADE_WATER_TICKS);
                 self.obstacles.insert(cell);
             }
+        }
+    }
+
+    fn hail_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / Self::HAIL_MAX_DIVISOR).max(8)
+    }
+    // Whether a cell is blocked for a hail strike: never on a snake's head or body,
+    // on the cell any snake is about to enter this tick, or on any entity or hazard,
+    // so a hailstone can never land on anyone cheaply.
+    fn hail_cell_blocked(
+        &self,
+        p: Point,
+        p1_next: Point,
+        p2_next: Option<Point>,
+        bot_next: &[Point],
+    ) -> bool {
+        p == p1_next
+            || p2_next == Some(p)
+            || bot_next.contains(&p)
+            || p == self.snake.head()
+            || self.player2.as_ref().is_some_and(|p2| p2.head() == p)
+            || self.bots.iter().any(|b| b.head() == p)
+            || self.obstacles.contains(&p)
+            || self.hail_tiles.contains_key(&p)
+            || self.hail_warnings.contains(&p)
+            || self.mines.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lightning_column.is_some_and(|col| p.x == col)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.xp_gems.contains(&p)
+            || self.painted_tiles.contains_key(&p)
+            || self.equipment_boxes.contains(&p)
+            || self.crops.iter().any(|c| c.position == p)
+            || self.eggs_on_board.contains_key(&p)
+            || self.koth_zone == Some(p)
+            || self.p1_flag == Some(p)
+            || self.p2_flag == Some(p)
+            || self.resources.contains_key(&p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.snow_tiles.contains(&p)
+            || self.sand_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.rubble_tiles.contains(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.ash_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.belt_tiles.contains_key(&p)
+            || self.ice_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.fortress_walls.contains(&p)
+            || self.geyser_jets.contains_key(&p)
+            || self.geyser_vents.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.pinball_bumpers.contains(&p)
+            || self.tramp_pads.contains(&p)
+            || self.phase_gates.contains(&p)
+            || self.mirage_foods.contains_key(&p)
+            || self.quicksand.contains(&p)
+            || self.domino_tiles.contains(&p)
+            || self.polarity_poles.contains(&p)
+            || self.blink_pads.contains(&p)
+            || self.crossfire_target == Some((p.x, p.y))
+            || self.magnet_poles.contains_key(&p)
+            || self.crumble_tiles.contains(&p)
+            || self.hornets.contains(&p)
+            || self.hornet_hive == Some(p)
+    }
+    // A random fair cell for a hail target, inside the safe-zone margin; None if
+    // no fair cell is found within the attempt budget.
+    fn hail_random_fair_cell(
+        &mut self,
+        p1_next: Point,
+        p2_next: Option<Point>,
+        bot_next: &[Point],
+    ) -> Option<Point> {
+        let margin = self.safe_zone_margin;
+        for _ in 0..64 {
+            let p = Point {
+                x: self.rng.gen_range(margin + 1..self.width.saturating_sub(margin + 1)),
+                y: self.rng.gen_range(margin + 1..self.height.saturating_sub(margin + 1)),
+            };
+            if !self.hail_cell_blocked(p, p1_next, p2_next, bot_next) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn manage_hailstorm(&mut self) {
+        if self.mode != GameMode::Hailstorm {
+            return;
+        }
+        // A permanent hailstorm: the snowy skies never break in Hailstorm mode
+        self.weather = Weather::Snow;
+        // Self-heal: if something else cleared obstacles (e.g. a Bomb), drop stale hail records
+        self.hail_tiles.retain(|p, _| self.obstacles.contains(p));
+        // Periodic melt: at tick 200 of every 250-tick cycle the whole storm thaws out
+        if self.tick_counter == 200 {
+            let melted: Vec<Point> = self.hail_tiles.drain().map(|(p, _)| p).collect();
+            if !melted.is_empty() {
+                for p in &melted {
+                    self.obstacles.remove(p);
+                }
+                self.hail_warnings.clear();
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The hail melts away!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+            return;
+        }
+        // Melting: hailstones crumble one tick at a time once their timer runs out
+        let melted: Vec<Point> = self
+            .hail_tiles
+            .iter()
+            .filter(|(_, t)| **t <= 1)
+            .map(|(p, _)| *p)
+            .collect();
+        for p in &melted {
+            self.hail_tiles.remove(p);
+            self.obstacles.remove(p);
+        }
+        for t in self.hail_tiles.values_mut() {
+            *t = t.saturating_sub(1);
+        }
+        // The player's and player 2's direction queues are popped before the manage_* calls,
+        // so their current direction is the one they will move in this tick; the bots are
+        // popped afterwards, so for them the queued direction is the cell they are about to enter.
+        let p1_next = Self::calculate_next_head_dir(self.snake.head(), self.snake.direction);
+        let p2_next = self
+            .player2
+            .as_ref()
+            .map(|p2| Self::calculate_next_head_dir(p2.head(), p2.direction));
+        let bot_next: Vec<Point> = self
+            .bots
+            .iter()
+            .map(|b| {
+                let d = b.direction_queue.front().copied().unwrap_or(b.direction);
+                Self::calculate_next_head_dir(b.head(), d)
+            })
+            .collect();
+        // Telegraph: HAIL_TELEGRAPH_TICKS before a volley the targeted cells show as
+        // hail markers so players can see exactly where the hailstones will crash
+        if self.tick_counter % Self::HAIL_PERIOD == Self::HAIL_TELEGRAPH_TICKS % Self::HAIL_PERIOD {
+            self.hail_warnings.clear();
+            for _ in 0..Self::HAIL_VOLLEY_SIZE {
+                if self.hail_tiles.len() + self.hail_warnings.len() >= self.hail_cap() {
+                    break;
+                }
+                if let Some(cell) = self.hail_random_fair_cell(p1_next, p2_next, &bot_next) {
+                    self.hail_warnings.insert(cell);
+                }
+            }
+            return;
+        }
+        // Scheduled volley: every HAIL_PERIOD-th tick the telegraphed hailstones crash
+        // down (re-checked for fairness at strike time, so a snake that moved onto a
+        // warning is spared)
+        if !self.tick_counter.is_multiple_of(Self::HAIL_PERIOD) {
+            return;
+        }
+        self.hail_volleys += 1;
+        let warnings: Vec<Point> = self.hail_warnings.drain().collect();
+        let mut landed = 0u32;
+        for cell in warnings {
+            if self.hail_cell_blocked(cell, p1_next, p2_next, &bot_next) {
+                continue;
+            }
+            if self.hail_tiles.len() >= self.hail_cap() {
+                break;
+            }
+            self.hail_tiles.insert(cell, Self::HAIL_TTL);
+            self.obstacles.insert(cell);
+            landed += 1;
+        }
+        if landed > 0 {
+            self.hail_strikes += landed;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("Hailstorm! (+{landed})"),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn spawn_initial_hail(&mut self) {
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        let p1_next = Self::calculate_next_head_dir(self.snake.head(), self.snake.direction);
+        for _ in 0..Self::HAIL_VOLLEY_SIZE {
+            if self.hail_tiles.len() >= self.hail_cap() {
+                break;
+            }
+            let Some(cell) = self.hail_random_fair_cell(p1_next, None, &[]) else {
+                break;
+            };
+            if cell.x.abs_diff(spawn_x).saturating_add(cell.y.abs_diff(spawn_y)) < 5 {
+                continue;
+            }
+            self.hail_tiles.insert(cell, Self::HAIL_TTL);
+            self.obstacles.insert(cell);
         }
     }
     fn mirage_snake_next_cells(&self) -> (Point, Option<Point>, Vec<Point>) {
@@ -21235,7 +21475,8 @@ impl Game {
             | GameMode::HornetNest
             | GameMode::SpiderWeb
             | GameMode::RatNest
-            | GameMode::LocustSwarm => {                self.snake = Snake::new(Point {
+            | GameMode::LocustSwarm
+            | GameMode::Hailstorm => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -21417,6 +21658,7 @@ impl Game {
             || self.mode == GameMode::SpiderWeb
             || self.mode == GameMode::RatNest
             || self.mode == GameMode::LocustSwarm
+            || self.mode == GameMode::Hailstorm
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -21564,6 +21806,7 @@ impl Game {
         || self.mode == GameMode::SpiderWeb
         || self.mode == GameMode::RatNest
         || self.mode == GameMode::LocustSwarm
+        || self.mode == GameMode::Hailstorm
         {
             &self.snake
         } else {
@@ -21954,6 +22197,11 @@ impl Game {
         self.cascade_warnings.clear();
         self.cascade_fronts = 0;
         self.cascade_douses = 0;
+        self.hail_tiles.clear();
+        self.hail_warnings.clear();
+        self.hail_volleys = 0;
+        self.hail_strikes = 0;
+        self.hail_sweeps = 0;
         self.boulders.clear();
         self.avalanche_rolls = 0;
 
@@ -22801,6 +23049,9 @@ impl Game {
         if self.mode == GameMode::Cascade {
             self.spawn_cascade_fronts();
         }
+        if self.mode == GameMode::Hailstorm {
+            self.spawn_initial_hail();
+        }
         self.bonus_food = None;
         self.poison_food = None;
         if self.skin == '🚀' {
@@ -23128,6 +23379,10 @@ impl Game {
         if self.mode == GameMode::Cascade {
             // A permanent downpour in Cascade mode; rain never hides the board
             self.weather = Weather::Rain;
+        }
+        if self.mode == GameMode::Hailstorm {
+            // A permanent hailstorm in Hailstorm mode; the snowy skies never break
+            self.weather = Weather::Snow;
         }
         self.lightning_column = None;
         self.meteor_strike_column = None;
@@ -23615,7 +23870,8 @@ impl Game {
             | GameMode::HornetNest
             | GameMode::SpiderWeb
             | GameMode::RatNest
-            | GameMode::LocustSwarm => {                self.snake = Snake::new(Point {
+            | GameMode::LocustSwarm
+            | GameMode::Hailstorm => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -24414,6 +24670,11 @@ impl Game {
             self.cascade_warnings = state.cascade_warnings;
             self.cascade_fronts = state.cascade_fronts;
             self.cascade_douses = state.cascade_douses;
+            self.hail_tiles = state.hail_tiles;
+            self.hail_warnings = state.hail_warnings;
+            self.hail_volleys = state.hail_volleys;
+            self.hail_strikes = state.hail_strikes;
+            self.hail_sweeps = state.hail_sweeps;
             self.hive_bees = state.hive_bees;
             self.hive_moves = state.hive_moves;
             self.hive_swarms = state.hive_swarms;
@@ -24890,6 +25151,11 @@ impl Game {
             cascade_warnings: self.cascade_warnings.clone(),
             cascade_fronts: self.cascade_fronts,
             cascade_douses: self.cascade_douses,
+            hail_tiles: self.hail_tiles.clone(),
+            hail_warnings: self.hail_warnings.clone(),
+            hail_volleys: self.hail_volleys,
+            hail_strikes: self.hail_strikes,
+            hail_sweeps: self.hail_sweeps,
             hive_bees: self.hive_bees.clone(),
             hive_moves: self.hive_moves,
             hive_swarms: self.hive_swarms,
@@ -28064,6 +28330,7 @@ impl Game {
             && self.mode != GameMode::SpiderWeb
             && self.mode != GameMode::RatNest
             && self.mode != GameMode::LocustSwarm
+            && self.mode != GameMode::Hailstorm
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -29099,6 +29366,7 @@ impl Game {
         self.manage_crumble();
         self.manage_sinkhole();
         self.manage_cascade();
+        self.manage_hailstorm();
 
         self.manage_landslide();
         self.manage_comet();
@@ -30768,6 +31036,7 @@ impl Game {
             || self.mode == GameMode::SpiderWeb
             || self.mode == GameMode::RatNest
             || self.mode == GameMode::LocustSwarm
+            || self.mode == GameMode::Hailstorm
             {
                 self.handle_death("You Died!");
             } else {
@@ -31202,6 +31471,10 @@ impl Game {
         // Keep the cascade water/obstacle mirror exact even if something else cleared obstacles mid-tick
         if self.mode == GameMode::Cascade {
             self.cascade_water.retain(|p, _| self.obstacles.contains(p));
+        }
+        // Keep the hail/obstacle mirror exact even if something else cleared obstacles mid-tick
+        if self.mode == GameMode::Hailstorm {
+            self.hail_tiles.retain(|p, _| self.obstacles.contains(p));
         }
     }
     fn check_body_collisions(
@@ -32058,6 +32331,33 @@ if self.mode == GameMode::Steamroller {
                     f32::from(final_head.y),
                     format!("Doused {doused} flood cell(s)!"),
                     crate::color::Color::Blue,
+                );
+            }
+        }
+        if self.mode == GameMode::Hailstorm {
+            // Eating food sweeps the hail around the eaten cell
+            let mut swept = 0u32;
+            for dir in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                let np = Self::calculate_next_head_dir(final_head, dir);
+                if self.hail_tiles.remove(&np).is_some() {
+                    self.obstacles.remove(&np);
+                    swept += 1;
+                } else if self.hail_warnings.remove(&np) {
+                    swept += 1;
+                }
+            }
+            if swept > 0 {
+                self.hail_sweeps += swept;
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    format!("Swept {swept} hail!"),
+                    crate::color::Color::White,
                 );
             }
         }
@@ -34960,6 +35260,12 @@ if self.mode == GameMode::Sludge {
             if self.mode == GameMode::Cascade && self.cascade_warnings.contains(&final_p) {
                 return false;
             }
+            // In Hailstorm mode the telegraphed hail targets are treated as walls
+            // too (landed hail is already in `obstacles`), so the bot never
+            // plans onto ground that is about to be struck.
+            if self.mode == GameMode::Hailstorm && self.hail_warnings.contains(&final_p) {
+                return false;
+            }
             if self.poison_food.is_some_and(|(pp, _)| pp == final_p) {
                 return false;
             }
@@ -36061,6 +36367,16 @@ if self.mode == GameMode::Sludge {
     pub const CASCADE_SEED_FRONTS: usize = 1;
     /// Divisor for the max flooded cells on the board at once in `GameMode::Cascade` (1/8 of the board)
     pub const CASCADE_MAX_DIVISOR: usize = 8;
+    /// Ticks between scheduled hail volleys in Hailstorm mode
+    pub const HAIL_PERIOD: u32 = 12;
+    /// Ticks a hail volley telegraphs its target cells before striking in Hailstorm mode
+    pub const HAIL_TELEGRAPH_TICKS: u32 = 6;
+    /// Ticks a landed hailstone stays lethal on the ground in Hailstorm mode
+    pub const HAIL_TTL: u32 = 12;
+    /// Target cells telegraphed per hail volley in Hailstorm mode
+    pub const HAIL_VOLLEY_SIZE: usize = 3;
+    /// Divisor for the max hail cells on the board at once in `GameMode::Hailstorm` (1/10 of the board)
+    pub const HAIL_MAX_DIVISOR: usize = 10;
     /// Ticks between scheduled bee stalks in Hive mode
     pub const HIVE_PERIOD: u32 = 6;
     /// Ticks between scheduled hive swells in Hive mode
@@ -37641,6 +37957,11 @@ if self.mode == GameMode::Sludge {
             // Telegraphed squall lines will flood within the horizon, so treat
             // them as blocked in the trap flood fill (water is in `obstacles`).
             blocked.extend(self.cascade_warnings.iter().copied());
+        }
+        if self.mode == GameMode::Hailstorm {
+            // Telegraphed hail targets will strike within the horizon, so treat
+            // them as blocked in the trap flood fill (landed hail is in `obstacles`).
+            blocked.extend(self.hail_warnings.iter().copied());
         }
         if self.mode == GameMode::Searchlight {
             // The tower and the active beam ray are blocked in the trap flood fill
