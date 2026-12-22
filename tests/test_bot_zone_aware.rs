@@ -215,11 +215,17 @@ fn test_reachable_space_counts_only_cells_inside_zone() {
 
 #[test]
 fn test_autopilot_survives_in_battle_royale_without_leaving_the_zone() {
-    let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
-    game.mode = GameMode::BattleRoyale;
+    let mut game = base_game(30, 30);
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
     game.reset();
     game.auto_pilot = true;
     game.obstacles.clear();
+    game.bosses.clear();
+    game.lasers.clear();
+    game.mines.clear();
+    game.meteors.clear();
+    game.black_hole = None;
+    game.lightning_column = None;
     game.safe_zone_margin = 3;
     game.player2 = None;
     game.merchant = None;
@@ -227,7 +233,6 @@ fn test_autopilot_survives_in_battle_royale_without_leaving_the_zone() {
     game.portals = None;
     game.xp_to_next_level = u32::MAX;
     game.state = GameState::Playing;
-    game.rng = rand::rngs::StdRng::seed_from_u64(42);
 
     let mut ticks = 0;
     let mut deaths = 0;
@@ -252,12 +257,17 @@ fn test_autopilot_survives_in_battle_royale_without_leaving_the_zone() {
                 game.safe_zone_margin
             );
         } else {
+            if game.lives == 0 {
+                break;
+            }
             // A merchant/goblin shop or similar may pause the game; resume.
             game.state = GameState::Playing;
         }
     }
     assert!(
         ticks == 150 && deaths == 0,
-        "the zone-aware autopilot should survive 150 ticks on an empty board (tick {ticks}, deaths {deaths})"
+        "the zone-aware autopilot should survive 150 ticks on an empty board (tick {ticks}, deaths {deaths}, lives {}, playing {})",
+        game.lives,
+        game.state == GameState::Playing
     );
 }

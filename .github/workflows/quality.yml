@@ -37,5 +37,10 @@ jobs:
       - name: Run Clippy
         run: ./clippy.sh
 
+      - name: Compile all targets and benchmarks
+        run: |
+          cargo check --all-targets
+          cargo bench --no-run
+
       - name: Check WASM build
         run: cargo check --no-default-features --features wasm --target wasm32-unknown-unknown

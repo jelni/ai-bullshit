@@ -5,6 +5,7 @@ use snake_game::snake::{Direction, Point, Snake};
 fn pinball_game(width: u16, height: u16) -> Game {
     let mut game = Game::new(width, height, false, 'x', Theme::Classic, Difficulty::Normal);
     game.mode = GameMode::Pinball;
+    game.rng = rand::rngs::StdRng::seed_from_u64(0);
     game.reset();
     game.xp_to_next_level = u32::MAX; // keep the game in Playing state while the bot eats
     game
@@ -115,6 +116,9 @@ fn test_pinball_fairness_over_many_ticks() {
     game.rng = rand::rngs::StdRng::seed_from_u64(7);
     game.auto_pilot = false;
     game.food = Point { x: 25, y: 25 };
+    for bumper in game.pinball_bumpers.drain() {
+        game.obstacles.remove(&bumper);
+    }
     let lives_before = game.lives;
 
     // Deterministic: park the snake at (8, 15) heading right before every
@@ -127,17 +131,27 @@ fn test_pinball_fairness_over_many_ticks() {
         game.snake.direction_queue.clear();
         game.snake.direction_queue.push_back(Direction::Right);
         game.tick_counter = 6 * k - 1;
+        let pre_bumpers = game.pinball_bumpers.clone();
+        let pre_body: Vec<Point> = game.snake.body.iter().copied().collect();
         game.update();
-        assert!(
-            !game.pinball_bumpers.contains(&next),
-            "shuffle {} placed a bumper on the cell the snake was about to enter ({next:?})",
-            k
-        );
-        for seg in &game.snake.body {
+        let new_bumpers: Vec<Point> = game
+            .pinball_bumpers
+            .difference(&pre_bumpers)
+            .copied()
+            .collect();
+        assert!(!new_bumpers.is_empty(), "shuffle {k} must place a bumper");
+        for bumper in new_bumpers {
+            assert_ne!(
+                bumper, next,
+                "shuffle {k} placed a bumper on the cell the snake was about to enter"
+            );
             assert!(
-                !game.pinball_bumpers.contains(seg),
-                "shuffle {} placed a bumper on the snake's body at {seg:?}",
-                k
+                !pre_body.contains(&bumper),
+                "shuffle {k} placed a bumper on the snake's previous body at {bumper:?}"
+            );
+            assert!(
+                !game.snake.body_map.contains_key(&bumper),
+                "shuffle {k} placed a bumper on the snake's current body at {bumper:?}"
             );
         }
     }

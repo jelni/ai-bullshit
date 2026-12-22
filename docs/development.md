@@ -25,6 +25,7 @@ cargo test --test test_menu_registry
 cargo test --test test_menu_catalog
 cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
 ./clippy.sh
+cargo bench --no-run      # compile every Criterion benchmark
 cargo bench               # run all Criterion benchmarks
 cargo bench --bench menu_catalog  # menu filtering and pagination
 ```
@@ -32,9 +33,9 @@ cargo bench --bench menu_catalog  # menu filtering and pagination
 ## Repository tooling
 
 - **`clippy.sh`**: `cargo clippy -- -D warnings` — the quality gate used by AGENTS.md.
-- **Criterion benchmarks:** `benches/` covers game updates, pathfinding, flow fields,
-  map generation, menu catalog search, snake operations, serialization, and simulation
-  logic. Benchmarks use `Game::new`, so they start from deterministic, isolated state and
+- **Criterion benchmarks:** `benches/` covers isolated game construction, game updates,
+  pathfinding, flow fields, map generation, menu catalog search, snake operations,
+  serialization, and simulation logic. Benchmarks use `Game::new`, so they start from deterministic, isolated state and
   do not read or write player files.
 - **`.gitignore`**: standard Rust ignores (`/target`, etc.).
 - **`AGENTS.md`**: agent working principles (autonomy, TDD, `StdRng` for
@@ -43,7 +44,8 @@ cargo bench --bench menu_catalog  # menu filtering and pagination
 ## Continuous integration (`.github/workflows/`)
 
 - **`quality.yml`** — runs the complete test suite with `--all-targets --no-fail-fast`,
-  `./clippy.sh`, and the feature-minimal WASM `cargo check` on pushes and PRs to `main`.
+  `./clippy.sh`, all-target and benchmark compilation, and the feature-minimal WASM
+  `cargo check` on pushes and PRs to `main`.
 - **`pages.yml`** — builds the WASM game and deploys it to GitHub Pages when a PR
   targeting `main` is merged (or on manual dispatch).
 - **`check-merge-conflicts.yml`** — on PRs from the `google-labs-jules[bot]` user,

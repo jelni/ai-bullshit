@@ -2648,25 +2648,21 @@ mod tests {
             direction: crate::snake::Direction::Right,
             player: 1,
         });
-        game.state = GameState::Playing;
-        game.snake = crate::snake::Snake::new(Point {
-            x: 1,
-            y: 1,
+        game.bosses.push(Boss {
+            position: Point { x: 15, y: 15 },
+            health: 10,
+            max_health: 10,
+            move_timer: 1,
+            shoot_timer: 1,
+            kind: BossType::Shooter,
+            state_timer: 0,
         });
+        game.state = GameState::Playing;
+        game.snake = crate::snake::Snake::new(Point { x: 1, y: 1 });
+        game.snake.direction = crate::snake::Direction::Right;
+        game.snake.direction_queue.push_back(crate::snake::Direction::Right);
+        game.food = Point { x: 18, y: 18 };
         game.update();
-        // Add an extra update call to allow laser to move and hit goblin
-        game.update();
-        game.update();
-        for _ in 0..15 {
-            game.update();
-            if game.goblin.is_none() {
-                break;
-            }
-            game.goblin.as_mut().unwrap().position = Point {
-                x: 10,
-                y: 10,
-            };
-        }
         assert!(game.goblin.is_none(), "Goblin should be hit by laser and despawned");
         assert!(game.score >= initial_score + 500, "Should get score for shooting goblin");
     }

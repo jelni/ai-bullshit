@@ -20,8 +20,10 @@ use super::{
     InGameUpgrade, Instant, LandslideRock, Laser, MatchOutcome, Meteor, Particle, Planet, Point,
     PowerUp,
     PowerUpType, Read, Resource, Rng, SaveState, SawBlade, SeedableRng, Snake, Statistics, Theme, Tournament,
-    Turret, Weather, Write, beep, default_unlocked_themes, fs, io,
+    Turret, Weather, beep, default_unlocked_themes,
 };
+#[cfg(not(target_arch = "wasm32"))]
+use super::{fs, io, Write};
 use serde::{Deserialize, Serialize};
 
 /// Magnetic dipole polarity of a Dipole-mode tile: `Attract` pulls an adjacent

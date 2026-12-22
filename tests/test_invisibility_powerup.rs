@@ -1,3 +1,4 @@
+use rand::SeedableRng;
 use snake_game::game::{Difficulty, Game, GameMode, PowerUp, PowerUpType, Theme};
 use snake_game::snake::{Direction, Point, Snake};
 use snake_game::*;
@@ -7,6 +8,8 @@ use web_time::SystemTime;
 fn test_invisibility_powerup_zombie_ignores_player() {
     let mut game = Game::new(20, 20, false, 'x', Theme::Classic, Difficulty::Normal);
     game.mode = GameMode::Zombie;
+    game.obstacles.clear();
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
 
     // Place snake
     game.snake = Snake::new(Point {
@@ -65,6 +68,6 @@ fn test_invisibility_powerup_zombie_ignores_player() {
             "Bot should target food (Right/Down)"
         );
     } else {
-        // Fallback for some reason?
+        panic!("Bot should queue a move toward food");
     }
 }

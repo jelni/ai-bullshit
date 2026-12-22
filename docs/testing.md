@@ -12,6 +12,7 @@ cargo test --test test_menu_catalog
 cargo test --features wasm               # wasm-related targets where applicable
 cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
 ./clippy.sh                              # cargo clippy -- -D warnings
+cargo bench --no-run                     # compile every Criterion benchmark
 cargo bench                              # execute the Criterion benchmarks
 ```
 

@@ -24,13 +24,12 @@ getrandom = { version = "0.2.16", features = ["js"], optional = true }
 wasm-bindgen = { version = "0.2.121", optional = true }
 console_error_panic_hook = { version = "0.1.7", optional = true }
 web-sys = { version = "0.3.98", features = ["Window", "Document", "HtmlElement", "Element", "Node", "Performance", "KeyboardEvent", "HtmlCanvasElement", "CanvasRenderingContext2d", "EventTarget"], optional = true }
-wasm-bindgen-futures = { version = "0.4.71", optional = true }
 web-time = "1.1.0"
 
 [features]
 default = ["cli"]
 cli = ["crossterm", "clap", "libc"]
-wasm = ["getrandom/js", "wasm-bindgen", "console_error_panic_hook", "web-sys", "wasm-bindgen-futures"]
+wasm = ["getrandom/js", "wasm-bindgen", "console_error_panic_hook", "web-sys"]
 
 [lints.clippy]
 pedantic = "warn"
@@ -40,6 +39,10 @@ allow_attributes = "warn"
 [dev-dependencies]
 fastrand = "2.4.1"
 criterion = "0.7"
+
+[[bench]]
+name = "game_construction"
+harness = false
 
 [[bench]]
 name = "game_update"

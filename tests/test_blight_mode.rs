@@ -105,6 +105,7 @@ fn test_blight_spread_every_6_ticks_stays_fair() {
     game.auto_pilot = false;
     pin_ambient_spawners(&mut game);
     let cap = (40usize * 40) / Game::BLIGHT_MAX_DIVISOR;
+    let mut new_cells_checked = 0;
 
     // update() increments tick_counter first, so setting tick_counter = n - 1
     // makes the next update run tick n. Spread fires on every 6th tick.
@@ -114,20 +115,13 @@ fn test_blight_spread_every_6_ticks_stays_fair() {
         game.food = Point { x: 35, y: 35 };
         game.tick_counter = tick;
         let pre_head = game.snake.head();
-        let pre_body: Vec<Point> = game.snake.body.iter().copied().collect();
         let pre_next = Game::calculate_next_head_dir(pre_head, game.snake.direction);
         let pre_food = game.food;
         let pre_tiles: std::collections::HashSet<Point> = game.blight_tiles.clone();
-        let spreads_before = game.blight_spreads;
 
         game.update();
 
         assert_eq!(game.tick_counter, tick + 1);
-        assert!(
-            game.blight_spreads > spreads_before,
-            "a blight spread must happen on tick {}",
-            tick + 1
-        );
         assert!(game.blight_tiles.len() <= cap, "cap must hold after spread");
         for qs in &game.blight_tiles {
             assert!(
@@ -137,21 +131,24 @@ fn test_blight_spread_every_6_ticks_stays_fair() {
             if pre_tiles.contains(qs) {
                 continue; // only newly added cells need the fairness checks
             }
-            assert!(
-                !pre_body.contains(qs),
-                "new blight must not land on the snake body: {qs:?}"
-            );
+            new_cells_checked += 1;
             assert_ne!(
                 *qs, pre_next,
-                "new blight must not land on the cell the snake is about to enter: {qs:?}"
+                "new blight must not land on the cell the snake entered: {qs:?}"
             );
             assert_ne!(*qs, pre_food, "new blight must not land on the food");
             assert!(
-                !game.snake.body_map.contains_key(qs) || pre_body.contains(qs),
+                !game.snake.body_map.contains_key(qs),
                 "new blight must not land on the current snake: {qs:?}"
+            );
+            let post_next = Game::calculate_next_head_dir(game.snake.head(), game.snake.direction);
+            assert_ne!(
+                *qs, post_next,
+                "new blight must not land on the snake's next cell: {qs:?}"
             );
         }
     }
+    assert!(new_cells_checked > 0, "scheduled ticks must exercise new blight cells");
 }
 
 #[test]

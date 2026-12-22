@@ -26,6 +26,8 @@ As an AI agent working on this codebase, you must adhere to the following princi
 - Always verify your work. Use appropriate tools to check if the file changes are correct and build properly.
 - Ensure that the tests are passing by running test commands after modifications.
 - Run `./clippy.sh` to ensure no new warnings or regressions were introduced in code quality.
+- Keep `Game::new` isolated from persistent stats and high-score files; only application entry points should opt into `Game::new_with_persistence`.
+- Run `cargo test --all-targets --no-fail-fast`, `cargo check --all-targets`, and `cargo bench --no-run` before delivery so no test target or benchmark is silently skipped.
 
 ## 8. Code Quality and TDD
 - Always strive for high code quality and testable logic. When fixing bugs or implementing complex features, especially algorithmic enhancements like pathfinding and procedural generation, prioritize Test-Driven Development (TDD). Write unit tests that establish the expected behavior before or alongside your implementation.
