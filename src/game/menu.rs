@@ -282,6 +282,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Windmill Mode", GameMode::Windmill, "rotating blade hazard"),
     alias("Booby Traps", GameMode::BoobyTrap, "bomb trap hazard"),
     alias("Hornet Nest", GameMode::HornetNest, "hornet bee swarm hazard"),
+    alias("Spider Web", GameMode::SpiderWeb, "spider web snare hazard"),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -528,8 +529,8 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 173);
-        assert_eq!(GameMode::ALL.len(), 141);
+        assert_eq!(MENU_ITEMS.len(), 174);
+        assert_eq!(GameMode::ALL.len(), 142);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();

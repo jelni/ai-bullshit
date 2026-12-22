@@ -157,4 +157,5 @@ define_game_modes! {
     Windmill,
     BoobyTrap,
     HornetNest,
+    SpiderWeb,
 }

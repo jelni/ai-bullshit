@@ -500,6 +500,13 @@ pub struct Game {
     pub hornet_drifts: u32,
     pub hornet_smokes: u32,
     pub hornet_calms: u32,
+    pub spider: Option<Point>,
+    pub web_tiles: HashSet<Point>,
+    pub spider_drifts: u32,
+    pub web_spins: u32,
+    pub web_shuffles: u32,
+    pub web_dissolves: u32,
+    pub web_burns: u32,
 
     pub turret_volleys: u32,
     pub turret_jammed: u32,
@@ -1317,6 +1324,13 @@ impl Game {
             hornet_drifts: 0,
             hornet_smokes: 0,
             hornet_calms: 0,
+            spider: None,
+            web_tiles: HashSet::new(),
+            spider_drifts: 0,
+            web_spins: 0,
+            web_shuffles: 0,
+            web_dissolves: 0,
+            web_burns: 0,
             sinkholes: HashSet::new(),
             sinkhole_warnings: HashSet::new(),
             sinkhole_collapses: 0,
@@ -1623,6 +1637,13 @@ impl Game {
             hornet_drifts: self.hornet_drifts,
             hornet_smokes: self.hornet_smokes,
             hornet_calms: self.hornet_calms,
+            spider: self.spider,
+            web_tiles: self.web_tiles.clone(),
+            spider_drifts: self.spider_drifts,
+            web_spins: self.web_spins,
+            web_shuffles: self.web_shuffles,
+            web_dissolves: self.web_dissolves,
+            web_burns: self.web_burns,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -2107,6 +2128,13 @@ impl Game {
                 self.hornet_drifts = state.hornet_drifts;
                 self.hornet_smokes = state.hornet_smokes;
                 self.hornet_calms = state.hornet_calms;
+                self.spider = state.spider;
+                self.web_tiles = state.web_tiles;
+                self.spider_drifts = state.spider_drifts;
+                self.web_spins = state.web_spins;
+                self.web_shuffles = state.web_shuffles;
+                self.web_dissolves = state.web_dissolves;
+                self.web_burns = state.web_burns;
                 self.booby_tiles = state.booby_tiles;
                 self.booby_armed = state.booby_armed;
                 self.booby_shuffles = state.booby_shuffles;
@@ -10638,6 +10666,299 @@ impl Game {
             }
         }
     }
+    fn web_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) * Self::WEB_CAP_PERCENT as usize
+            / 100)
+            .clamp(8, 30)
+    }
+    fn initial_web_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 150).clamp(3, 6)
+    }
+    // The spider or a web tile is lethal on entry (like the tornado vortex);
+    // the engine treats an entry as a wall hit via move_entry_allows, kills a
+    // snake whose final head lands on one, and the autopilot treats both as
+    // hard walls.
+    fn web_blocks(&self, p: Point) -> bool {
+        self.mode == GameMode::SpiderWeb
+            && (self.web_tiles.contains(&p) || self.spider == Some(p))
+    }
+    fn spider_heads(&self) -> Vec<Point> {
+        std::iter::once(self.snake.head())
+            .chain(self.player2.as_ref().map(Snake::head))
+            .chain(self.bots.iter().map(Snake::head))
+            .collect()
+    }
+    // A cell is fair for the spider or a web only if it is in bounds within the
+    // safe-zone margin and free of every snake (bodies and the cells they are
+    // about to enter), every entity, and every hazard tile.
+    fn web_cell_fair(&self, p: Point, min_head_dist: u16) -> bool {
+        let margin = self.safe_zone_margin;
+        if p.x <= margin
+            || p.x >= self.width - 1 - margin
+            || p.y <= margin
+            || p.y >= self.height - 1 - margin
+        {
+            return false;
+        }
+        if self.obstacles.contains(&p)
+            || p == self.food
+            || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            || self.mines.contains(&p)
+            || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            || self.black_hole == Some(p)
+            || self.tornado == Some(p)
+            || self.lodestone == Some(p)
+            || self.maelstrom == Some(p)
+            || self.hornet_hive == Some(p)
+            || self.hornets.contains(&p)
+            || self.hive_bees.contains(&p)
+            || self.spider == Some(p)
+            || self.web_tiles.contains(&p)
+            || self.snake.body_map.contains_key(&p)
+            || self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            || self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            || self.singularity_next_heads().contains(&p)
+            || self.goblin.as_ref().is_some_and(|g| g.position == p)
+            || self.bosses.iter().any(|b| b.position == p)
+            || self.companion.as_ref().is_some_and(|c| c.position == p)
+            || self.turrets.iter().any(|t| t.position == p)
+            || self.lasers.iter().any(|l| l.position == p)
+            || self.meteors.iter().any(|m| m.position == p)
+            || self.rocks.iter().any(|r| r.position == p)
+            || self.comets.iter().any(|c| c.position == p)
+            || self.boulders.iter().any(|b| b.position == p)
+            || self.xp_gems.contains(&p)
+            || self.fire_tiles.contains(&p)
+            || self.acid_puddles.contains(&p)
+            || self.puddle_tiles.contains(&p)
+            || self.lava_tiles.contains(&p)
+            || self.inferno_tiles.contains(&p)
+            || self.blaze_tiles.contains_key(&p)
+            || self.seismic_rubble.contains(&p)
+            || self.quicksand.contains(&p)
+            || self.thorn_tiles.contains(&p)
+            || self.saw_blades.iter().any(|s| s.position == p)
+        {
+            return false;
+        }
+        if min_head_dist > 0 {
+            for h in self.spider_heads() {
+                if p.x.abs_diff(h.x).saturating_add(p.y.abs_diff(h.y)) < min_head_dist {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+    fn web_random_fair_cell(&mut self, min_head_dist: u16) -> Option<Point> {
+        let margin = self.safe_zone_margin;
+        let min_x = 1 + margin;
+        let max_x = (self.width - 1).saturating_sub(margin).max(min_x + 1);
+        let min_y = 1 + margin;
+        let max_y = (self.height - 1).saturating_sub(margin).max(min_y + 1);
+        if min_x >= max_x || min_y >= max_y {
+            return None;
+        }
+        for _ in 0..64 {
+            let p = Point {
+                x: self.rng.gen_range(min_x..max_x),
+                y: self.rng.gen_range(min_y..max_y),
+            };
+            if self.web_cell_fair(p, min_head_dist) {
+                return Some(p);
+            }
+        }
+        None
+    }
+    fn spawn_spider_fair(&mut self) {
+        // Fairness: the spider never spawns on a snake, on any entity or hazard,
+        // on an obstacle, or within 6 cells (Manhattan) of the spawn point.
+        let spawn_x = self.width / 2;
+        let spawn_y = self.height / 2;
+        for _ in 0..64 {
+            if let Some(p) = self.web_random_fair_cell(5)
+                && p.x.abs_diff(spawn_x).saturating_add(p.y.abs_diff(spawn_y)) >= 6
+            {
+                self.spider = Some(p);
+                self.spawn_particles(
+                    f32::from(p.x),
+                    f32::from(p.y),
+                    20,
+                    crate::color::Color::Magenta,
+                    'S',
+                );
+                return;
+            }
+        }
+    }
+    fn spawn_initial_webs(&mut self) {
+        self.web_tiles.clear();
+        self.spider_drifts = 0;
+        self.web_spins = 0;
+        self.web_shuffles = 0;
+        self.web_dissolves = 0;
+        self.web_burns = 0;
+        for _ in 0..self.initial_web_count() {
+            // Fairness: an initial web never spawns within 4 cells of a head
+            if let Some(p) = self.web_random_fair_cell(4) {
+                self.web_tiles.insert(p);
+            }
+        }
+    }
+    fn manage_spider_web(&mut self) {
+        if self.mode != GameMode::SpiderWeb {
+            return;
+        }
+        // The skies stay clear in Spider Web so the spider and its webs are visible
+        self.weather = Weather::Clear;
+        // The spider reforms if it was lost (e.g. after a respawn)
+        if self.spider.is_none() {
+            self.spawn_spider_fair();
+        }
+        // Webs under fresh obstacles (e.g. a meteor crash) are scrapped
+        self.web_tiles.retain(|p| !self.obstacles.contains(p));
+        // Periodic dissolve: at tick 200 of every 250-tick cycle the webs melt away
+        if self.tick_counter == 200 && !self.web_tiles.is_empty() {
+            let cleared = self.web_tiles.len();
+            self.web_tiles.clear();
+            self.web_dissolves += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                format!("The webs dissolve! ({cleared})"),
+                crate::color::Color::White,
+            );
+        }
+        // Scheduled drift: every SPIDER_DRIFT_PERIOD-th tick the spider skitters
+        // one cell closer to the nearest snake head. Fairness: the spider never
+        // drifts onto a snake (its body or the cell any snake is about to enter)
+        // or onto any entity, obstacle, or web, so it is dangerous but never
+        // cheap - a snake only dies by walking into it.
+        if self.tick_counter.is_multiple_of(Self::SPIDER_DRIFT_PERIOD)
+            && let Some(sp) = self.spider
+        {
+            let heads = self.spider_heads();
+            let target = heads
+                .iter()
+                .min_by_key(|hh| sp.x.abs_diff(hh.x).saturating_add(sp.y.abs_diff(hh.y)))
+                .copied()
+                .unwrap_or(sp);
+            let mut dirs = [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ];
+            for i in (1..dirs.len()).rev() {
+                let j = self.rng.gen_range(0..=i);
+                dirs.swap(i, j);
+            }
+            // Prefer the drift directions that close in on the target head
+            dirs.sort_by_key(|d| {
+                let n = Self::calculate_next_head_dir(sp, *d);
+                n.x.abs_diff(target.x).saturating_add(n.y.abs_diff(target.y))
+            });
+            for d in dirs {
+                let next = Self::calculate_next_head_dir(sp, d);
+                if self.web_cell_fair(next, 0) {
+                    self.spider = Some(next);
+                    self.spider_drifts += 1;
+                    break;
+                }
+            }
+        }
+        // Scheduled spin: every WEB_SPIN_PERIOD-th tick the spider spins fresh
+        // webs on the cells around itself (up to the board cap). Fairness: a new
+        // web never spawns on a snake, on the cell any snake is about to enter,
+        // on any entity or hazard, on the spider, or within 3 cells of a head.
+        if self.tick_counter.is_multiple_of(Self::WEB_SPIN_PERIOD)
+            && self.web_tiles.len() < self.web_cap()
+        {
+            let mut placed = 0;
+            if let Some(sp) = self.spider {
+                let mut candidates: Vec<Point> = Vec::new();
+                for dx in -1_i32..=1 {
+                    for dy in -1_i32..=1 {
+                        if dx == 0 && dy == 0 {
+                            continue;
+                        }
+                        let x = i32::from(sp.x) + dx;
+                        let y = i32::from(sp.y) + dy;
+                        if x >= 0
+                            && y >= 0
+                            && x < i32::from(self.width)
+                            && y < i32::from(self.height)
+                        {
+                            candidates.push(Point {
+                                x: u16::try_from(x).unwrap_or(0),
+                                y: u16::try_from(y).unwrap_or(0),
+                            });
+                        }
+                    }
+                }
+                for i in (1..candidates.len()).rev() {
+                    let j = self.rng.gen_range(0..=i);
+                    candidates.swap(i, j);
+                }
+                for p in candidates {
+                    if placed >= Self::WEB_SPIN_BURST || self.web_tiles.len() >= self.web_cap() {
+                        break;
+                    }
+                    if self.web_cell_fair(p, 3) {
+                        self.web_tiles.insert(p);
+                        placed += 1;
+                    }
+                }
+            }
+            while placed < Self::WEB_SPIN_BURST && self.web_tiles.len() < self.web_cap() {
+                if let Some(p) = self.web_random_fair_cell(3) {
+                    self.web_tiles.insert(p);
+                    placed += 1;
+                } else {
+                    break;
+                }
+            }
+            if placed > 0 {
+                self.web_spins += u32::try_from(placed).unwrap_or(u32::MAX);
+                if let Some(sp) = self.spider {
+                    self.spawn_floating_text(
+                        f32::from(sp.x),
+                        f32::from(sp.y),
+                        format!("The spider spins {placed} web(s)!"),
+                        crate::color::Color::Magenta,
+                    );
+                }
+            }
+        }
+        // Scheduled shuffle: every WEB_SHUFFLE_PERIOD-th tick the whole web
+        // relocates to fresh fair cells. Fairness: a relocated web never lands on
+        // a snake, on the cell any snake is about to enter, on any entity or
+        // hazard, on the spider, or within 4 cells of a head.
+        if self.tick_counter.is_multiple_of(Self::WEB_SHUFFLE_PERIOD) && !self.web_tiles.is_empty() {
+            let old: Vec<Point> = self.web_tiles.iter().copied().collect();
+            self.web_tiles.clear();
+            let mut moved = 0;
+            for _ in old {
+                if let Some(p) = self.web_random_fair_cell(4) {
+                    self.web_tiles.insert(p);
+                    moved += 1;
+                }
+            }
+            if moved > 0 {
+                self.web_shuffles += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("The webs rearrange! ({moved})"),
+                    crate::color::Color::White,
+                );
+            }
+        }
+    }
     fn decay_cap(&self) -> usize {
         (usize::from(self.width) * usize::from(self.height) / 20).max(6)
     }
@@ -12247,6 +12568,7 @@ impl Game {
             && self.tether_allows(to)
             && self.roundabout_allows(from, to)
             && !self.hornet_blocks(to)
+            && !self.web_blocks(to)
     }
     fn manage_tether(&mut self) {
         if self.mode != GameMode::Tether {
@@ -20264,7 +20586,8 @@ impl Game {
             | GameMode::Roundabout
             | GameMode::Cascade
             | GameMode::Windmill
-            | GameMode::HornetNest => {                self.snake = Snake::new(Point {
+            | GameMode::HornetNest
+            | GameMode::SpiderWeb => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -20443,6 +20766,7 @@ impl Game {
             || self.mode == GameMode::Cascade
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::HornetNest
+            || self.mode == GameMode::SpiderWeb
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -20587,6 +20911,7 @@ impl Game {
         || self.mode == GameMode::Cascade
         || self.mode == GameMode::Roundabout
         || self.mode == GameMode::HornetNest
+        || self.mode == GameMode::SpiderWeb
         {
             &self.snake
         } else {
@@ -20857,6 +21182,13 @@ impl Game {
         self.hornet_drifts = 0;
         self.hornet_smokes = 0;
         self.hornet_calms = 0;
+        self.spider = None;
+        self.web_tiles.clear();
+        self.spider_drifts = 0;
+        self.web_spins = 0;
+        self.web_shuffles = 0;
+        self.web_dissolves = 0;
+        self.web_burns = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -21724,6 +22056,10 @@ impl Game {
             self.spawn_hornet_hive_fair();
             self.spawn_initial_hornets();
         }
+        if self.mode == GameMode::SpiderWeb {
+            self.spawn_spider_fair();
+            self.spawn_initial_webs();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -22080,6 +22416,10 @@ impl Game {
         }
         if self.mode == GameMode::HornetNest {
             // The skies stay clear in Hornet Nest so the swarm is always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::SpiderWeb {
+            // The skies stay clear in Spider Web so the spider and webs are visible
             self.weather = Weather::Clear;
         }
 
@@ -22593,7 +22933,8 @@ impl Game {
             | GameMode::Roundabout
             | GameMode::Cascade
             | GameMode::Windmill
-            | GameMode::HornetNest => {                self.snake = Snake::new(Point {
+            | GameMode::HornetNest
+            | GameMode::SpiderWeb => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -23339,6 +23680,13 @@ impl Game {
             self.hornet_drifts = state.hornet_drifts;
             self.hornet_smokes = state.hornet_smokes;
             self.hornet_calms = state.hornet_calms;
+            self.spider = state.spider;
+            self.web_tiles = state.web_tiles;
+            self.spider_drifts = state.spider_drifts;
+            self.web_spins = state.web_spins;
+            self.web_shuffles = state.web_shuffles;
+            self.web_dissolves = state.web_dissolves;
+            self.web_burns = state.web_burns;
             self.booby_tiles = state.booby_tiles;
             self.booby_armed = state.booby_armed;
             self.booby_shuffles = state.booby_shuffles;
@@ -23796,6 +24144,13 @@ impl Game {
             hornet_drifts: self.hornet_drifts,
             hornet_smokes: self.hornet_smokes,
             hornet_calms: self.hornet_calms,
+            spider: self.spider,
+            web_tiles: self.web_tiles.clone(),
+            spider_drifts: self.spider_drifts,
+            web_spins: self.web_spins,
+            web_shuffles: self.web_shuffles,
+            web_dissolves: self.web_dissolves,
+            web_burns: self.web_burns,
             booby_tiles: self.booby_tiles.clone(),
             booby_armed: self.booby_armed.clone(),
             booby_shuffles: self.booby_shuffles,
@@ -25121,6 +25476,8 @@ impl Game {
                     } else if self.tornado == Some(final_p) {
                         can_move = false;
                     } else if self.hornet_blocks(final_p) {
+                        can_move = false;
+                    } else if self.web_blocks(final_p) {
                         can_move = false;
                     } else if self.poison_food.is_some_and(|(pf, _)| pf == final_p) {
                         can_move = false;
@@ -26997,6 +27354,7 @@ impl Game {
             && self.mode != GameMode::Cascade
             && self.mode != GameMode::Roundabout
             && self.mode != GameMode::HornetNest
+            && self.mode != GameMode::SpiderWeb
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -27996,6 +28354,7 @@ impl Game {
         self.manage_flux();
         self.manage_oneway();
         self.manage_hornet_nest();
+        self.manage_spider_web();
         self.manage_booby();
         self.manage_windmill();
         self.manage_roundabout();
@@ -28933,6 +29292,8 @@ impl Game {
             final_head2_opt.is_some_and(|fh2| self.tornado.is_some_and(|t| fh2 == t));
         let hit_hornet1 = self.hornet_blocks(final_head1);
         let hit_hornet2 = final_head2_opt.is_some_and(|fh2| self.hornet_blocks(fh2));
+        let hit_web1 = self.web_blocks(final_head1);
+        let hit_web2 = final_head2_opt.is_some_and(|fh2| self.web_blocks(fh2));
         let mut hit_meteor1 = false;
         let mut hit_meteor2 = false;
         for meteor in &self.meteors {
@@ -29146,6 +29507,28 @@ impl Game {
                     30,
                     crate::color::Color::Yellow,
                     'h',
+                );
+            }
+        }
+        if hit_web1 && !is_invincible {
+            p1_dead = true;
+            self.spawn_particles(
+                f32::from(final_head1.x),
+                f32::from(final_head1.y),
+                30,
+                crate::color::Color::Magenta,
+                'S',
+            );
+        }
+        if hit_web2 && !is_invincible {
+            p2_dead = true;
+            if let Some(fh2) = final_head2_opt {
+                self.spawn_particles(
+                    f32::from(fh2.x),
+                    f32::from(fh2.y),
+                    30,
+                    crate::color::Color::Magenta,
+                    'S',
                 );
             }
         }
@@ -29364,6 +29747,10 @@ impl Game {
                 continue;
             }
             if self.hornet_blocks(*final_head) {
+                bots_to_remove.insert(*i);
+                continue;
+            }
+            if self.web_blocks(*final_head) {
                 bots_to_remove.insert(*i);
                 continue;
             }
@@ -29639,6 +30026,7 @@ impl Game {
             || self.mode == GameMode::Cascade
             || self.mode == GameMode::Roundabout
             || self.mode == GameMode::HornetNest
+            || self.mode == GameMode::SpiderWeb
             {
                 self.handle_death("You Died!");
             } else {
@@ -31319,6 +31707,34 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::SpiderWeb {
+            // Eating food burns the webs around the eaten cell
+            let mut burned = 0u32;
+            for dx in -1_i32..=1 {
+                for dy in -1_i32..=1 {
+                    let x = i32::from(final_head.x) + dx;
+                    let y = i32::from(final_head.y) + dy;
+                    if x >= 0 && y >= 0 && x < i32::from(self.width) && y < i32::from(self.height) {
+                        let p = Point {
+                            x: u16::try_from(x).unwrap_or(0),
+                            y: u16::try_from(y).unwrap_or(0),
+                        };
+                        if self.web_tiles.remove(&p) {
+                            burned += 1;
+                        }
+                    }
+                }
+            }
+            if burned > 0 {
+                self.web_burns += burned;
+                self.spawn_floating_text(
+                    f32::from(final_head.x),
+                    f32::from(final_head.y),
+                    format!("Burned {burned} web(s)!"),
+                    crate::color::Color::Magenta,
+                );
+            }
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -32173,6 +32589,8 @@ if self.mode == GameMode::Sludge {
                 || self.lockdown_sealed.contains_key(p)
                 || self.hornets.contains(p)
                 || self.hornet_hive == Some(*p)
+                || self.web_tiles.contains(p)
+                || self.spider == Some(*p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -33855,6 +34273,24 @@ if self.mode == GameMode::Sludge {
                     }
                 }
             }
+            if self.mode == GameMode::SpiderWeb {
+                if self.web_tiles.contains(&final_p) || self.spider == Some(final_p) {
+                    return false;
+                }
+                // The spider skitters one cell per drift: reject any cell it
+                // could reach by the arrival step (like the hornet drift
+                // prediction), so the bot never waits inside the spider's reach.
+                if let Some(sp) = self.spider {
+                    let t = self.tick_counter;
+                    let drifts = (t + u32::from(steps)) / Self::SPIDER_DRIFT_PERIOD
+                        - t / Self::SPIDER_DRIFT_PERIOD;
+                    let dist = u32::from(final_p.x.abs_diff(sp.x))
+                        + u32::from(final_p.y.abs_diff(sp.y));
+                    if drifts > 0 && dist <= drifts {
+                        return false;
+                    }
+                }
+            }
             for meteor in &self.meteors {
                 if meteor.vx == 0 {
                     if meteor.position == final_p
@@ -34445,6 +34881,11 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            if self.mode == GameMode::SpiderWeb
+                && (self.web_tiles.contains(&final_p) || self.spider == Some(final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -34743,6 +35184,16 @@ if self.mode == GameMode::Sludge {
     pub const HORNET_SPAWN_PERIOD: u32 = 12;
     /// Ticks between scheduled hornet drifts in `GameMode::HornetNest`.
     pub const HORNET_DRIFT_PERIOD: u32 = 6;
+    /// Ticks between scheduled spider drifts in `GameMode::SpiderWeb`.
+    pub const SPIDER_DRIFT_PERIOD: u32 = 6;
+    /// Ticks between scheduled web spins in `GameMode::SpiderWeb`.
+    pub const WEB_SPIN_PERIOD: u32 = 12;
+    /// Ticks between scheduled web shuffles in `GameMode::SpiderWeb`.
+    pub const WEB_SHUFFLE_PERIOD: u32 = 24;
+    /// Fresh web tiles spun per scheduled spin in `GameMode::SpiderWeb`.
+    pub const WEB_SPIN_BURST: usize = 3;
+    /// Webs are capped at this percentage of the board in `GameMode::SpiderWeb`.
+    pub const WEB_CAP_PERCENT: u32 = 10;
     /// Ticks between scheduled comet launches in Comet mode
     pub const COMET_PERIOD: u32 = 18;
     /// Maximum concurrent comets streaking across the board in Comet mode
@@ -36366,6 +36817,14 @@ if self.mode == GameMode::Sludge {
             blocked.extend(self.hornets.iter().copied());
             if let Some(h) = self.hornet_hive {
                 blocked.insert(h);
+            }
+        }
+        if self.mode == GameMode::SpiderWeb {
+            // Webs and the spider are lethal on entry: treat them as blocked in
+            // the trap flood fill.
+            blocked.extend(self.web_tiles.iter().copied());
+            if let Some(sp) = self.spider {
+                blocked.insert(sp);
             }
         }
         if self.mode == GameMode::Roundabout {

@@ -1006,6 +1006,38 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_spider_web_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::SpiderWeb;
+        game.reset();
+        game.spider = Some(Point { x: 5, y: 5 });
+        game.web_tiles.clear();
+        game.web_tiles.insert(Point { x: 12, y: 9 });
+        game.web_tiles.insert(Point { x: 13, y: 9 });
+        game.spider_drifts = 4;
+        game.web_spins = 6;
+        game.web_shuffles = 2;
+        game.web_dissolves = 1;
+        game.web_burns = 3;
+        let file_path = "savegame_test_spider_web.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::SpiderWeb);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(loaded.spider, Some(Point { x: 5, y: 5 }));
+        assert!(loaded.web_tiles.contains(&Point { x: 12, y: 9 }));
+        assert!(loaded.web_tiles.contains(&Point { x: 13, y: 9 }));
+        assert_eq!(loaded.web_tiles.len(), 2);
+        assert_eq!(loaded.spider_drifts, 4);
+        assert_eq!(loaded.web_spins, 6);
+        assert_eq!(loaded.web_shuffles, 2);
+        assert_eq!(loaded.web_dissolves, 1);
+        assert_eq!(loaded.web_burns, 3);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_windmill_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Windmill;

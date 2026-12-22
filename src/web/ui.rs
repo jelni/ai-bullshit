@@ -903,6 +903,37 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the spider and its webs (Spider Web mode)
+    if game.mode == crate::game::GameMode::SpiderWeb {
+        if let Some(sp) = game.spider
+            && sp.x < game.width
+            && sp.y < game.height
+            && is_visible(f64::from(sp.x), f64::from(sp.y))
+        {
+            ctx.set_fill_style_str("#FF00FF");
+            ctx.fill_rect(
+                f64::from(sp.x) * cell_size,
+                f64::from(sp.y) * cell_size,
+                cell_size,
+                cell_size,
+            );
+        }
+        ctx.set_fill_style_str("#555555");
+        for p in &game.web_tiles {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw booby traps (Booby Traps mode): yellow unarmed, red while armed
     if game.mode == crate::game::GameMode::BoobyTrap {
         for p in &game.booby_tiles {

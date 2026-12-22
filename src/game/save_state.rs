@@ -261,6 +261,20 @@ pub struct SaveState {
     #[serde(default)]
     pub hornet_calms: u32,
     #[serde(default)]
+    pub spider: Option<Point>,
+    #[serde(default)]
+    pub web_tiles: HashSet<Point>,
+    #[serde(default)]
+    pub spider_drifts: u32,
+    #[serde(default)]
+    pub web_spins: u32,
+    #[serde(default)]
+    pub web_shuffles: u32,
+    #[serde(default)]
+    pub web_dissolves: u32,
+    #[serde(default)]
+    pub web_burns: u32,
+    #[serde(default)]
     pub searchlight: Option<Point>,
     #[serde(default = "default_gale_dir")]
     pub searchlight_dir: Direction,
