@@ -2528,6 +2528,38 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw knights and their telegraphed landing cells (Knightfall mode)
+    if game.mode == crate::game::GameMode::Knightfall {
+        ctx.set_fill_style_str("#FF4500"); // Orange-red landing warning
+        for target in game.knight_targets.iter().flatten() {
+            if target.x < game.width
+                && target.y < game.height
+                && is_visible(f64::from(target.x), f64::from(target.y))
+            {
+                ctx.fill_rect(
+                    f64::from(target.x) * cell_size,
+                    f64::from(target.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str("#C0C0C0"); // Silver knight
+        for p in &game.knights {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

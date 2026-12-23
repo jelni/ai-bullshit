@@ -1133,6 +1133,46 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_knightfall_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Knightfall;
+        game.reset();
+        game.knights.clear();
+        game.knights.push(Point { x: 8, y: 6 });
+        game.knights.push(Point { x: 12, y: 9 });
+        game.knight_targets.clear();
+        game.knight_targets.push(Some(Point { x: 9, y: 8 }));
+        game.knight_targets.push(None);
+        game.knight_warnings = 4;
+        game.knight_leaps = 3;
+        game.knight_spawns = 5;
+        game.knight_stuns = 2;
+        game.knight_stunned = 9;
+        game.knight_retreats = 1;
+        let file_path = "savegame_test_knightfall.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Knightfall);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.knights,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(
+            loaded.knight_targets,
+            vec![Some(Point { x: 9, y: 8 }), None]
+        );
+        assert_eq!(loaded.knight_warnings, 4);
+        assert_eq!(loaded.knight_leaps, 3);
+        assert_eq!(loaded.knight_spawns, 5);
+        assert_eq!(loaded.knight_stuns, 2);
+        assert_eq!(loaded.knight_stunned, 9);
+        assert_eq!(loaded.knight_retreats, 1);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_rat_nest_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::RatNest;

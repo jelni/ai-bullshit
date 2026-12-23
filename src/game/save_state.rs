@@ -379,6 +379,22 @@ pub struct SaveState {
     #[serde(default)]
     pub overgrowth_withers: u32,
     #[serde(default)]
+pub knights: Vec<Point>,
+    #[serde(default)]
+    pub knight_targets: Vec<Option<Point>>,
+    #[serde(default)]
+    pub knight_warnings: u32,
+    #[serde(default)]
+    pub knight_leaps: u32,
+    #[serde(default)]
+    pub knight_spawns: u32,
+    #[serde(default)]
+    pub knight_stuns: u32,
+    #[serde(default)]
+    pub knight_stunned: u32,
+    #[serde(default)]
+    pub knight_retreats: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

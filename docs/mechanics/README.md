@@ -1366,3 +1366,18 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Vines: <count> | Spreads: <count> | Sprouts: <count> | Prunes: <count> | Withers: <count>` (`overgrowth_str`).
 - **Persistence:** `vine_tiles`, `overgrowth_seeds`, and all counters are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
 - **Tests:** see [tests/test_overgrowth_mode.rs](../../tests/test_overgrowth_mode.rs) and the save/load unit test `test_save_and_load_overgrowth_mode` in `src/game/tests.rs`.
+
+## Knightfall Mode
+
+`GameMode::Knightfall` (menu entry "Knightfall Mode", entry 181 in the main menu) is a survival mode played against chess knights that leap in L shapes. The weather is pinned to `Weather::Clear` so the knights and their warnings stay visible.
+
+- **Seeds:** on reset `spawn_knights` seeds `clamp(width*height/300, 2, 4)` knights (`knights: Vec<Point>`, rendered as a white `N` terminal / silver cell web) on fair cells at least 6 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, or the food. Each knight is mirrored into `obstacles`.
+- **Knights are lethal:** knight cells live in `obstacles`, so entering one is a wall hit that kills, exactly like any obstacle.
+- **Telegraph and leap:** every `KNIGHT_LEAP_PERIOD` (12) ticks the knights leap; `KNIGHT_WARN_OFFSET` (6) ticks into each cycle every knight first telegraphs a fair L-shaped landing cell (`knight_targets: Vec<Option<Point>>`, red `x` terminal / orange-red cell web, `knight_warnings`, "Check!"), then leaps onto it (`knight_leaps`, "Knightfall! (+N)"). Fairness (`overgrowth_cell_fair`): a landing cell is never on a snake body, the cell any snake is about to enter (`singularity_next_heads`), the food, any entity, an obstacle, another knight, or another warning — and it is re-validated at leap time, so a cell that stops being fair during the warning makes the leap fizzle instead of cheap-killing. Knights whose obstacle was cleared by something else are scrapped each tick.
+- **Reinforcements:** every `KNIGHT_SPAWN_PERIOD` (48) ticks one more knight rides in on a fair cell at least 6 cells from the spawn (`knight_spawns`, "A knight rides in!"), capped at `clamp(width*height/200, 3, 6)`.
+- **Retreat:** at tick 200 of every 250-tick cycle every knight retreats from the board (`knight_retreats`, "The knights retreat!") and leaves `obstacles`; scheduled reinforcements bring them back afterwards.
+- **Stun:** eating food stuns the knights for `KNIGHT_STUN_TICKS` (24) ticks (`knight_stunned`, `knight_stuns`, "Knights stunned!"), cancelling every telegraphed leap; while stunned they neither warn nor leap.
+- **Autopilot:** knights are hard obstacles in the A* search, `is_safe_final_p` additionally rejects knight cells and telegraphed landing cells, `trap_blocked_cells` blocks both in the trap-avoidance flood fill, and respawned food never lands on a knight or a warning, so the bot routes around the knights natively.
+- **Status bar:** `Knights: <count> | Warnings: <count> | Leaps: <count> | Spawns: <count> | Stuns: <count> | Retreats: <count>` plus `Stunned: <ticks>` while stunned (`knightfall_str`).
+- **Persistence:** `knights`, `knight_targets`, and all counters are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
+- **Tests:** see [tests/test_knightfall_mode.rs](../../tests/test_knightfall_mode.rs) (10 tests) and the save/load unit test `test_save_and_load_knightfall_mode` in `src/game/tests.rs`.

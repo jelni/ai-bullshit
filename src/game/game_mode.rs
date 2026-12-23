@@ -166,4 +166,5 @@ define_game_modes! {
     Siren,
     Tumbleweed,
     Overgrowth,
+    Knightfall,
 }

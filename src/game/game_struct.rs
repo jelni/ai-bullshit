@@ -406,6 +406,14 @@ pub struct Game {
     pub overgrowth_sprouts: u32,
     pub overgrowth_prunes: u32,
     pub overgrowth_withers: u32,
+    pub knights: Vec<Point>,
+    pub knight_targets: Vec<Option<Point>>,
+    pub knight_warnings: u32,
+    pub knight_leaps: u32,
+    pub knight_spawns: u32,
+    pub knight_stuns: u32,
+    pub knight_stunned: u32,
+    pub knight_retreats: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1290,6 +1298,14 @@ impl Game {
             overgrowth_sprouts: 0,
             overgrowth_prunes: 0,
             overgrowth_withers: 0,
+            knights: Vec::new(),
+            knight_targets: Vec::new(),
+            knight_warnings: 0,
+            knight_leaps: 0,
+            knight_spawns: 0,
+            knight_stuns: 0,
+            knight_stunned: 0,
+            knight_retreats: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1926,6 +1942,14 @@ impl Game {
             overgrowth_sprouts: self.overgrowth_sprouts,
             overgrowth_prunes: self.overgrowth_prunes,
             overgrowth_withers: self.overgrowth_withers,
+            knights: self.knights.clone(),
+            knight_targets: self.knight_targets.clone(),
+            knight_warnings: self.knight_warnings,
+            knight_leaps: self.knight_leaps,
+            knight_spawns: self.knight_spawns,
+            knight_stuns: self.knight_stuns,
+            knight_stunned: self.knight_stunned,
+            knight_retreats: self.knight_retreats,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2467,6 +2491,14 @@ impl Game {
                 self.overgrowth_sprouts = state.overgrowth_sprouts;
                 self.overgrowth_prunes = state.overgrowth_prunes;
                 self.overgrowth_withers = state.overgrowth_withers;
+                self.knights = state.knights;
+                self.knight_targets = state.knight_targets;
+                self.knight_warnings = state.knight_warnings;
+                self.knight_leaps = state.knight_leaps;
+                self.knight_spawns = state.knight_spawns;
+                self.knight_stuns = state.knight_stuns;
+                self.knight_stunned = state.knight_stunned;
+                self.knight_retreats = state.knight_retreats;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -5339,23 +5371,20 @@ impl Game {
     ) -> Vec<Point> {
         let margin = self.safe_zone_margin;
         let d = u16::try_from(depth).unwrap_or(u16::MAX);
-        let cells = if self.crusher_horizontal {
-            let mut cells = Vec::new();
+        let mut cells = Vec::new();
+        if self.crusher_horizontal {
             for x in [d, self.width.saturating_sub(1 + d)] {
                 for y in margin + 1..self.height.saturating_sub(margin + 1) {
                     cells.push(Point { x, y });
                 }
             }
-            cells
         } else {
-            let mut cells = Vec::new();
             for y in [d, self.height.saturating_sub(1 + d)] {
                 for x in margin + 1..self.width.saturating_sub(margin + 1) {
                     cells.push(Point { x, y });
                 }
             }
-            cells
-        };
+        }
         cells
             .into_iter()
             .filter(|p| {
@@ -10766,6 +10795,8 @@ impl Game {
             || self.lockdown_warnings.contains_key(&p)
             || self.lockdown_sealed.contains_key(&p)
             || self.hornets.contains(&p)
+            || self.knights.contains(&p)
+            || self.knight_targets.contains(&Some(p))
         {
             return false;
         }
@@ -10902,6 +10933,194 @@ impl Game {
                     crate::color::Color::DarkGreen,
                 );
             }
+        }
+    }
+
+    fn knight_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 300).clamp(2, 4)
+    }
+    fn knight_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 200).clamp(3, 6)
+    }
+    fn spawn_knight(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            self.knights.push(p);
+            self.knight_targets.push(None);
+            self.obstacles.insert(p);
+            self.knight_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_knights(&mut self) {
+        self.knights.clear();
+        self.knight_targets.clear();
+        self.knight_warnings = 0;
+        self.knight_leaps = 0;
+        self.knight_spawns = 0;
+        self.knight_stuns = 0;
+        self.knight_stunned = 0;
+        self.knight_retreats = 0;
+        for _ in 0..self.knight_initial_count() {
+            self.spawn_knight();
+        }
+    }
+    // The eight L-shaped destinations a chess knight can leap to.
+    fn knight_moves(from: Point) -> Vec<Point> {
+        [
+            (1, 2),
+            (2, 1),
+            (2, -1),
+            (1, -2),
+            (-1, -2),
+            (-2, -1),
+            (-2, 1),
+            (-1, 2),
+        ]
+        .into_iter()
+        .filter_map(|(dx, dy)| {
+            let x = i32::from(from.x) + dx;
+            let y = i32::from(from.y) + dy;
+            if x >= 0 && y >= 0 {
+                Some(Point {
+                    x: u16::try_from(x).ok()?,
+                    y: u16::try_from(y).ok()?,
+                })
+            } else {
+                None
+            }
+        })
+        .collect()
+    }
+    fn manage_knights(&mut self) {
+        if self.mode != GameMode::Knightfall {
+            return;
+        }
+        // The skies stay clear so the knights and their warnings stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel target list in sync and drop knights whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.knight_targets.resize(self.knights.len(), None);
+        let mut kept_knights = Vec::new();
+        let mut kept_targets = Vec::new();
+        for (knight, target) in self
+            .knights
+            .iter()
+            .copied()
+            .zip(self.knight_targets.iter().copied())
+        {
+            if self.obstacles.contains(&knight) {
+                kept_knights.push(knight);
+                kept_targets.push(target);
+            }
+        }
+        self.knights = kept_knights;
+        self.knight_targets = kept_targets;
+        // At tick 200 of every 250-tick cycle the knights retreat from the board;
+        // scheduled reinforcements bring them back afterwards.
+        if self.tick_counter % 250 == 200 {
+            let retreated: Vec<Point> = std::mem::take(&mut self.knights);
+            self.knight_targets.clear();
+            for p in &retreated {
+                self.obstacles.remove(p);
+            }
+            self.knight_stunned = 0;
+            if !retreated.is_empty() {
+                self.knight_retreats += u32::try_from(retreated.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "The knights retreat!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+            return;
+        }
+        if self.knight_stunned > 0 {
+            self.knight_stunned -= 1;
+            self.knight_targets.fill(None);
+            return;
+        }
+        let next_heads = self.singularity_next_heads();
+        // Telegraph: halfway through each leap cycle every knight marks the
+        // fair L-shaped cell it will leap to, giving snakes time to clear it.
+        if self.tick_counter % Self::KNIGHT_LEAP_PERIOD == Self::KNIGHT_WARN_OFFSET {
+            let mut warned = 0u32;
+            for i in 0..self.knights.len() {
+                self.knight_targets[i] = None;
+                let mut candidates: Vec<Point> = Self::knight_moves(self.knights[i])
+                    .into_iter()
+                    .filter(|p| {
+                        p.x < self.width
+                            && p.y < self.height
+                            && self.overgrowth_cell_fair(*p, &next_heads)
+                    })
+                    .collect();
+                if candidates.is_empty() {
+                    continue;
+                }
+                let pick = self.rng.gen_range(0..candidates.len());
+                let target = candidates.swap_remove(pick);
+                self.knight_targets[i] = Some(target);
+                warned += 1;
+            }
+            if warned > 0 {
+                self.knight_warnings += warned;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Check!".to_string(),
+                    crate::color::Color::Red,
+                );
+            }
+        }
+        // Leap: revalidate every telegraphed cell at landing time, so a knight
+        // can never land on a snake, the cell a snake is about to enter, the
+        // food, or any entity that moved into the way during the warning.
+        if self.tick_counter > 0 && self.tick_counter.is_multiple_of(Self::KNIGHT_LEAP_PERIOD) {
+            let mut leapt = 0u32;
+            for i in 0..self.knights.len() {
+                let Some(target) = self.knight_targets[i].take() else {
+                    continue;
+                };
+                if target.x >= self.width
+                    || target.y >= self.height
+                    || !self.overgrowth_cell_fair(target, &next_heads)
+                {
+                    continue;
+                }
+                let old = self.knights[i];
+                self.obstacles.remove(&old);
+                self.knights[i] = target;
+                self.obstacles.insert(target);
+                leapt += 1;
+            }
+            if leapt > 0 {
+                self.knight_leaps += leapt;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    format!("Knightfall! (+{leapt})"),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // Reinforcements ride in on schedule until the cap is reached.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::KNIGHT_SPAWN_PERIOD)
+            && self.knights.len() < self.knight_cap()
+            && self.spawn_knight()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A knight rides in!".to_string(),
+                crate::color::Color::White,
+            );
         }
     }
     fn clockwork_reach(&self) -> usize {
@@ -22719,7 +22938,8 @@ impl Game {
             | GameMode::Crusher
             | GameMode::Siren
             | GameMode::Tumbleweed
-            | GameMode::Overgrowth => {                self.snake = Snake::new(Point {
+            | GameMode::Overgrowth
+            | GameMode::Knightfall => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -22907,6 +23127,7 @@ impl Game {
             || self.mode == GameMode::Siren
             || self.mode == GameMode::Tumbleweed
             || self.mode == GameMode::Overgrowth
+            || self.mode == GameMode::Knightfall
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -23060,6 +23281,7 @@ impl Game {
         || self.mode == GameMode::Siren
         || self.mode == GameMode::Tumbleweed
         || self.mode == GameMode::Overgrowth
+        || self.mode == GameMode::Knightfall
         {
             &self.snake
         } else {
@@ -23376,6 +23598,14 @@ impl Game {
         self.overgrowth_sprouts = 0;
         self.overgrowth_prunes = 0;
         self.overgrowth_withers = 0;
+        self.knights.clear();
+        self.knight_targets.clear();
+        self.knight_warnings = 0;
+        self.knight_leaps = 0;
+        self.knight_spawns = 0;
+        self.knight_stuns = 0;
+        self.knight_stunned = 0;
+        self.knight_retreats = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -24278,6 +24508,9 @@ impl Game {
         if self.mode == GameMode::Overgrowth {
             self.spawn_overgrowth();
         }
+        if self.mode == GameMode::Knightfall {
+            self.spawn_knights();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -24668,6 +24901,10 @@ impl Game {
         }
         if self.mode == GameMode::Overgrowth {
             // The skies stay clear in Overgrowth mode so the vines are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Knightfall {
+            // The skies stay clear in Knightfall mode so the knights are always visible
             self.weather = Weather::Clear;
         }
 
@@ -25198,7 +25435,8 @@ impl Game {
             | GameMode::Crusher
             | GameMode::Siren
             | GameMode::Tumbleweed
-            | GameMode::Overgrowth => {                self.snake = Snake::new(Point {
+            | GameMode::Overgrowth
+            | GameMode::Knightfall => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -26133,6 +26371,14 @@ impl Game {
             self.overgrowth_sprouts = state.overgrowth_sprouts;
             self.overgrowth_prunes = state.overgrowth_prunes;
             self.overgrowth_withers = state.overgrowth_withers;
+            self.knights = state.knights;
+            self.knight_targets = state.knight_targets;
+            self.knight_warnings = state.knight_warnings;
+            self.knight_leaps = state.knight_leaps;
+            self.knight_spawns = state.knight_spawns;
+            self.knight_stuns = state.knight_stuns;
+            self.knight_stunned = state.knight_stunned;
+            self.knight_retreats = state.knight_retreats;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -26647,6 +26893,14 @@ impl Game {
             overgrowth_sprouts: self.overgrowth_sprouts,
             overgrowth_prunes: self.overgrowth_prunes,
             overgrowth_withers: self.overgrowth_withers,
+            knights: self.knights.clone(),
+            knight_targets: self.knight_targets.clone(),
+            knight_warnings: self.knight_warnings,
+            knight_leaps: self.knight_leaps,
+            knight_spawns: self.knight_spawns,
+            knight_stuns: self.knight_stuns,
+            knight_stunned: self.knight_stunned,
+            knight_retreats: self.knight_retreats,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -29731,6 +29985,7 @@ impl Game {
             && self.mode != GameMode::Siren
             && self.mode != GameMode::Tumbleweed
             && self.mode != GameMode::Overgrowth
+            && self.mode != GameMode::Knightfall
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -30759,6 +31014,7 @@ impl Game {
         self.manage_plates();
         self.manage_lockdown();
         self.manage_overgrowth();
+        self.manage_knights();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -32510,6 +32766,7 @@ impl Game {
             || self.mode == GameMode::Siren
             || self.mode == GameMode::Tumbleweed
             || self.mode == GameMode::Overgrowth
+            || self.mode == GameMode::Knightfall
             {
                 self.handle_death("You Died!");
             } else {
@@ -34334,6 +34591,18 @@ if self.mode == GameMode::Steamroller {
                 );
             }
         }
+        if self.mode == GameMode::Knightfall {
+            // Eating food stuns the knights and cancels every telegraphed leap
+            self.knight_stunned = Self::KNIGHT_STUN_TICKS;
+            self.knight_targets.fill(None);
+            self.knight_stuns += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Knights stunned!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -35217,6 +35486,8 @@ if self.mode == GameMode::Sludge {
                 || self.vine_sprouts.contains(p)
                 || self.tumbleweeds.contains_key(p)
                 || self.vine_tiles.contains(p)
+                || self.knights.contains(p)
+                || self.knight_targets.contains(&Some(*p))
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -37585,6 +37856,14 @@ if self.mode == GameMode::Sludge {
             if self.mode == GameMode::Overgrowth && self.vine_tiles.contains(&final_p) {
                 return false;
             }
+            // Knights are obstacles and their telegraphed landing cells are
+            // about to become obstacles, so the bot never plans onto either.
+            if self.mode == GameMode::Knightfall
+                && (self.knights.contains(&final_p)
+                    || self.knight_targets.contains(&Some(final_p)))
+            {
+                return false;
+            }
         }
         true
     }
@@ -38121,6 +38400,14 @@ if self.mode == GameMode::Sludge {
     pub const OVERGROWTH_SEED_COUNT: usize = 2;
     /// Cap on vine cells in Overgrowth mode, as a percentage of the board
     pub const OVERGROWTH_MAX_PCT: usize = 12;
+    /// Ticks between scheduled knight leaps in Knightfall mode
+    pub const KNIGHT_LEAP_PERIOD: u32 = 12;
+    /// Tick offset within the leap cycle when landing cells are telegraphed
+    pub const KNIGHT_WARN_OFFSET: u32 = 6;
+    /// Ticks between knight reinforcements in Knightfall mode
+    pub const KNIGHT_SPAWN_PERIOD: u32 = 48;
+    /// Ticks eating food stuns the knights in Knightfall mode
+    pub const KNIGHT_STUN_TICKS: u32 = 24;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -39603,6 +39890,12 @@ if self.mode == GameMode::Sludge {
             // Vines are lethal on entry (they are already in `obstacles`, but
             // block them here too so the trap flood fill stays conservative).
             blocked.extend(self.vine_tiles.iter().copied());
+        }
+        if self.mode == GameMode::Knightfall {
+            // Knights are lethal on entry and their telegraphed landing cells
+            // are about to be, so block both in the trap flood fill.
+            blocked.extend(self.knights.iter().copied());
+            blocked.extend(self.knight_targets.iter().flatten().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
