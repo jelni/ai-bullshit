@@ -169,4 +169,5 @@ define_game_modes! {
     Knightfall,
     ExpressTrain,
     Roomba,
+    Lawnmower,
 }

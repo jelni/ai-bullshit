@@ -438,6 +438,16 @@ pub struct Game {
     pub roomba_jams: u32,
     pub roomba_jammed: u32,
     pub roomba_powerdowns: u32,
+    pub mowers: Vec<Point>,
+    pub mower_dirs: Vec<Direction>,
+    pub mower_stripes: Vec<Point>,
+    pub mower_mows: u32,
+    pub mower_turns: u32,
+    pub mower_spawns: u32,
+    pub mower_shreds: u32,
+    pub mower_stalls: u32,
+    pub mower_stalled: u32,
+    pub mower_refuels: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1354,6 +1364,16 @@ impl Game {
             roomba_jams: 0,
             roomba_jammed: 0,
             roomba_powerdowns: 0,
+            mowers: Vec::new(),
+            mower_dirs: Vec::new(),
+            mower_stripes: Vec::new(),
+            mower_mows: 0,
+            mower_turns: 0,
+            mower_spawns: 0,
+            mower_shreds: 0,
+            mower_stalls: 0,
+            mower_stalled: 0,
+            mower_refuels: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2022,6 +2042,16 @@ impl Game {
             roomba_jams: self.roomba_jams,
             roomba_jammed: self.roomba_jammed,
             roomba_powerdowns: self.roomba_powerdowns,
+            mowers: self.mowers.clone(),
+            mower_dirs: self.mower_dirs.clone(),
+            mower_stripes: self.mower_stripes.clone(),
+            mower_mows: self.mower_mows,
+            mower_turns: self.mower_turns,
+            mower_spawns: self.mower_spawns,
+            mower_shreds: self.mower_shreds,
+            mower_stalls: self.mower_stalls,
+            mower_stalled: self.mower_stalled,
+            mower_refuels: self.mower_refuels,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2595,6 +2625,16 @@ impl Game {
                 self.roomba_jams = state.roomba_jams;
                 self.roomba_jammed = state.roomba_jammed;
                 self.roomba_powerdowns = state.roomba_powerdowns;
+                self.mowers = state.mowers;
+                self.mower_dirs = state.mower_dirs;
+                self.mower_stripes = state.mower_stripes;
+                self.mower_mows = state.mower_mows;
+                self.mower_turns = state.mower_turns;
+                self.mower_spawns = state.mower_spawns;
+                self.mower_shreds = state.mower_shreds;
+                self.mower_stalls = state.mower_stalls;
+                self.mower_stalled = state.mower_stalled;
+                self.mower_refuels = state.mower_refuels;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -10896,6 +10936,7 @@ impl Game {
             || self.train_cars.contains(&p)
             || self.train_warning.contains(&p)
             || self.roombas.contains(&p)
+            || self.mowers.contains(&p)
         {
             return false;
         }
@@ -11435,6 +11476,227 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A Roomba rolls in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+
+    fn mower_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 3)
+    }
+    fn mower_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 250).clamp(3, 5)
+    }
+    fn mower_mark_stripe(&mut self, p: Point) {
+        if !self.mower_stripes.contains(&p) {
+            self.mower_stripes.push(p);
+            // Keep only the freshest stripes so the lawn (and saves) stay bounded.
+            if self.mower_stripes.len() > 256 {
+                let excess = self.mower_stripes.len() - 256;
+                self.mower_stripes.drain(..excess);
+            }
+        }
+    }
+    fn spawn_mower(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            // Mowers patrol a single row, so they only ever face Left or Right.
+            let dir = if self.rng.gen_range(0..2) == 0 {
+                Direction::Left
+            } else {
+                Direction::Right
+            };
+            self.mowers.push(p);
+            self.mower_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.mower_mark_stripe(p);
+            self.mower_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_mowers(&mut self) {
+        self.mowers.clear();
+        self.mower_dirs.clear();
+        self.mower_stripes.clear();
+        self.mower_mows = 0;
+        self.mower_turns = 0;
+        self.mower_spawns = 0;
+        self.mower_shreds = 0;
+        self.mower_stalls = 0;
+        self.mower_stalled = 0;
+        self.mower_refuels = 0;
+        for _ in 0..self.mower_initial_count() {
+            self.spawn_mower();
+        }
+    }
+    const fn mower_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Left => Direction::Right,
+            _ => Direction::Left,
+        }
+    }
+    // A cell a mower may advance onto: any fair cell, plus the food cell
+    // (which it shreds) as long as no snake or next-head cell is involved,
+    // so a mower can never cheap-kill by rolling onto anyone.
+    fn mower_cell_clear(&self, p: Point, next_heads: &[Point]) -> bool {
+        if self.overgrowth_cell_fair(p, next_heads) {
+            return true;
+        }
+        p == self.food
+            && p.x > self.safe_zone_margin
+            && p.x < self.width - 1 - self.safe_zone_margin
+            && p.y > self.safe_zone_margin
+            && p.y < self.height - 1 - self.safe_zone_margin
+            && !self.obstacles.contains(&p)
+            && !self.mowers.contains(&p)
+            && !self.snake.body_map.contains_key(&p)
+            && !self
+                .player2
+                .as_ref()
+                .is_some_and(|p2| p2.body_map.contains_key(&p))
+            && !self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            && !next_heads.contains(&p)
+    }
+    fn manage_mowers(&mut self) {
+        if self.mode != GameMode::Lawnmower {
+            return;
+        }
+        // The skies stay clear so the mowers stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel heading list in sync, normalise any vertical
+        // heading back to a row patrol, and drop mowers whose obstacle was
+        // cleared by something else (e.g. a Bomb).
+        self.mower_dirs.resize(self.mowers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (mower, dir) in self
+            .mowers
+            .iter()
+            .copied()
+            .zip(self.mower_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&mower) {
+                kept.push(mower);
+                kept_dirs.push(match dir {
+                    Direction::Left => Direction::Left,
+                    _ => Direction::Right,
+                });
+            }
+        }
+        self.mowers = kept;
+        self.mower_dirs = kept_dirs;
+        // At tick 200 of every 250-tick cycle every mower runs dry and is
+        // wheeled off to refuel; scheduled deliveries bring fresh ones back
+        // and the stripes grow out.
+        if self.tick_counter % 250 == 200 {
+            let refuelled: Vec<Point> = std::mem::take(&mut self.mowers);
+            self.mower_dirs.clear();
+            for p in &refuelled {
+                self.obstacles.remove(p);
+            }
+            self.mower_stripes.clear();
+            self.mower_stalled = 0;
+            if !refuelled.is_empty() {
+                self.mower_refuels += u32::try_from(refuelled.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Mowers refueling!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+            return;
+        }
+        if self.mower_stalled > 0 {
+            self.mower_stalled -= 1;
+            return;
+        }
+        // Mow: every MOWER_MOW_PERIOD ticks each mower advances one cell
+        // along its row, reversing at the end of the row (or any blocker)
+        // and mowing back the other way, leaving a stripe behind it.
+        if self.tick_counter > 0 && self.tick_counter.is_multiple_of(Self::MOWER_MOW_PERIOD) {
+            let next_heads = self.singularity_next_heads();
+            let mut shredded = 0u32;
+            for i in 0..self.mowers.len() {
+                let dir = self.mower_dirs[i];
+                let mut moved = false;
+                for heading in [dir, Self::mower_reverse(dir)] {
+                    let dest = Self::calculate_next_head_dir(self.mowers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.mower_cell_clear(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.mower_turns += 1;
+                    }
+                    let old = self.mowers[i];
+                    self.obstacles.remove(&old);
+                    self.mowers[i] = dest;
+                    self.mower_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.mower_mows += 1;
+                    self.mower_mark_stripe(dest);
+                    moved = true;
+                    if dest == self.food {
+                        shredded += 1;
+                    }
+                    break;
+                }
+                if !moved {
+                    // Boxed in on its row: turn around and try again next pass.
+                    self.mower_dirs[i] = Self::mower_reverse(dir);
+                    self.mower_turns += 1;
+                }
+            }
+            if shredded > 0 {
+                // The food was shredded: respawn it on a fair empty cell.
+                let avoid = |p: &Point| {
+                    self.obstacles.contains(p)
+                        || self.snake.body_map.contains_key(p)
+                        || self
+                            .player2
+                            .as_ref()
+                            .is_some_and(|p2| p2.body_map.contains_key(p))
+                        || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                        || self.mowers.contains(p)
+                        || self.mines.contains(p)
+                        || self.black_hole == Some(*p)
+                        || self.tornado == Some(*p)
+                };
+                if let Some(new_food) = Self::get_random_empty_point(
+                    self.width,
+                    self.height,
+                    &self.snake,
+                    avoid,
+                    &mut self.rng,
+                    self.safe_zone_margin,
+                ) {
+                    self.food = new_food;
+                }
+                self.mower_shreds += shredded;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Food shredded!".to_string(),
+                    crate::color::Color::DarkGrey,
+                );
+            }
+        }
+        // A fresh mower is delivered on schedule until the cap is reached.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MOWER_SPAWN_PERIOD)
+            && self.mowers.len() < self.mower_cap()
+            && self.spawn_mower()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A mower rolls in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -23594,7 +23856,8 @@ impl Game {
             | GameMode::Overgrowth
             | GameMode::Knightfall
             | GameMode::ExpressTrain
-            | GameMode::Roomba => {                self.snake = Snake::new(Point {
+            | GameMode::Roomba
+            | GameMode::Lawnmower => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -23785,6 +24048,7 @@ impl Game {
             || self.mode == GameMode::Knightfall
             || self.mode == GameMode::ExpressTrain
             || self.mode == GameMode::Roomba
+            || self.mode == GameMode::Lawnmower
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -23941,6 +24205,7 @@ impl Game {
         || self.mode == GameMode::Knightfall
         || self.mode == GameMode::ExpressTrain
         || self.mode == GameMode::Roomba
+        || self.mode == GameMode::Lawnmower
         {
             &self.snake
         } else {
@@ -24289,6 +24554,16 @@ impl Game {
         self.roomba_jams = 0;
         self.roomba_jammed = 0;
         self.roomba_powerdowns = 0;
+        self.mowers = Vec::new();
+        self.mower_dirs = Vec::new();
+        self.mower_stripes = Vec::new();
+        self.mower_mows = 0;
+        self.mower_turns = 0;
+        self.mower_spawns = 0;
+        self.mower_shreds = 0;
+        self.mower_stalls = 0;
+        self.mower_stalled = 0;
+        self.mower_refuels = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -25200,6 +25475,9 @@ impl Game {
         if self.mode == GameMode::Roomba {
             self.spawn_roombas();
         }
+        if self.mode == GameMode::Lawnmower {
+            self.spawn_mowers();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -25602,6 +25880,10 @@ impl Game {
         }
         if self.mode == GameMode::Roomba {
             // The skies stay clear in Roomba Rampage so the vacuums stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Lawnmower {
+            // The skies stay clear in Lawnmower Mayhem so the mowers stay visible
             self.weather = Weather::Clear;
         }
 
@@ -26135,7 +26417,8 @@ impl Game {
             | GameMode::Overgrowth
             | GameMode::Knightfall
             | GameMode::ExpressTrain
-            | GameMode::Roomba => {                self.snake = Snake::new(Point {
+            | GameMode::Roomba
+            | GameMode::Lawnmower => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -27102,6 +27385,16 @@ impl Game {
             self.roomba_jams = state.roomba_jams;
             self.roomba_jammed = state.roomba_jammed;
             self.roomba_powerdowns = state.roomba_powerdowns;
+            self.mowers = state.mowers;
+            self.mower_dirs = state.mower_dirs;
+            self.mower_stripes = state.mower_stripes;
+            self.mower_mows = state.mower_mows;
+            self.mower_turns = state.mower_turns;
+            self.mower_spawns = state.mower_spawns;
+            self.mower_shreds = state.mower_shreds;
+            self.mower_stalls = state.mower_stalls;
+            self.mower_stalled = state.mower_stalled;
+            self.mower_refuels = state.mower_refuels;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -27648,6 +27941,16 @@ impl Game {
             roomba_jams: self.roomba_jams,
             roomba_jammed: self.roomba_jammed,
             roomba_powerdowns: self.roomba_powerdowns,
+            mowers: self.mowers.clone(),
+            mower_dirs: self.mower_dirs.clone(),
+            mower_stripes: self.mower_stripes.clone(),
+            mower_mows: self.mower_mows,
+            mower_turns: self.mower_turns,
+            mower_spawns: self.mower_spawns,
+            mower_shreds: self.mower_shreds,
+            mower_stalls: self.mower_stalls,
+            mower_stalled: self.mower_stalled,
+            mower_refuels: self.mower_refuels,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -30735,6 +31038,7 @@ impl Game {
             && self.mode != GameMode::Knightfall
             && self.mode != GameMode::ExpressTrain
             && self.mode != GameMode::Roomba
+            && self.mode != GameMode::Lawnmower
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -31766,6 +32070,7 @@ impl Game {
         self.manage_knights();
         self.manage_express_train();
         self.manage_roombas();
+        self.manage_mowers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -33520,6 +33825,7 @@ impl Game {
             || self.mode == GameMode::Knightfall
             || self.mode == GameMode::ExpressTrain
             || self.mode == GameMode::Roomba
+            || self.mode == GameMode::Lawnmower
             {
                 self.handle_death("You Died!");
             } else {
@@ -35377,6 +35683,17 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::Lawnmower {
+            // Eating food stalls every mower's engine for a while
+            self.mower_stalled = Self::MOWER_STALL_TICKS;
+            self.mower_stalls += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Mowers stalled!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -36265,6 +36582,7 @@ if self.mode == GameMode::Sludge {
                 || self.train_cars.contains(p)
                 || self.train_warning.contains(p)
                 || self.roombas.contains(p)
+                || self.mowers.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -38652,6 +38970,10 @@ if self.mode == GameMode::Sludge {
             if self.mode == GameMode::Roomba && self.roombas.contains(&final_p) {
                 return false;
             }
+            // Mowers are obstacles, so the bot never plans onto one.
+            if self.mode == GameMode::Lawnmower && self.mowers.contains(&final_p) {
+                return false;
+            }
         }
         true
     }
@@ -39210,6 +39532,12 @@ if self.mode == GameMode::Sludge {
     pub const ROOMBA_SPAWN_PERIOD: u32 = 48;
     /// Ticks eating food jams the Roombas in Roomba Rampage mode
     pub const ROOMBA_JAM_TICKS: u32 = 24;
+    /// Ticks between mower advances in Lawnmower Mayhem mode
+    pub const MOWER_MOW_PERIOD: u32 = 3;
+    /// Ticks between extra mowers in Lawnmower Mayhem mode
+    pub const MOWER_SPAWN_PERIOD: u32 = 60;
+    /// Ticks eating food stalls the mowers in Lawnmower Mayhem mode
+    pub const MOWER_STALL_TICKS: u32 = 30;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -40708,6 +41036,10 @@ if self.mode == GameMode::Sludge {
         if self.mode == GameMode::Roomba {
             // Roombas are lethal on entry, so block them in the trap flood fill.
             blocked.extend(self.roombas.iter().copied());
+        }
+        if self.mode == GameMode::Lawnmower {
+            // Mowers are lethal on entry, so block them in the trap flood fill.
+            blocked.extend(self.mowers.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

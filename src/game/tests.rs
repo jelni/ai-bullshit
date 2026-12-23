@@ -1257,6 +1257,46 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_lawnmower_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Lawnmower;
+        game.reset();
+        game.mowers = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.mower_dirs = vec![Direction::Right, Direction::Left];
+        game.mower_stripes = vec![Point { x: 7, y: 6 }, Point { x: 8, y: 6 }];
+        game.mower_mows = 7;
+        game.mower_turns = 3;
+        game.mower_spawns = 5;
+        game.mower_shreds = 2;
+        game.mower_stalls = 1;
+        game.mower_stalled = 9;
+        game.mower_refuels = 4;
+        let file_path = "savegame_test_lawnmower.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Lawnmower);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.mowers,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.mower_dirs, vec![Direction::Right, Direction::Left]);
+        assert_eq!(
+            loaded.mower_stripes,
+            vec![Point { x: 7, y: 6 }, Point { x: 8, y: 6 }]
+        );
+        assert_eq!(loaded.mower_mows, 7);
+        assert_eq!(loaded.mower_turns, 3);
+        assert_eq!(loaded.mower_spawns, 5);
+        assert_eq!(loaded.mower_shreds, 2);
+        assert_eq!(loaded.mower_stalls, 1);
+        assert_eq!(loaded.mower_stalled, 9);
+        assert_eq!(loaded.mower_refuels, 4);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_rat_nest_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::RatNest;

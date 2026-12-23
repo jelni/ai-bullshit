@@ -82,6 +82,7 @@ fn formerly_misaligned_entries_select_their_visible_modes() {
         (181, "Knightfall Mode", GameMode::Knightfall),
         (182, "Express Train", GameMode::ExpressTrain),
         (183, "Roomba Rampage", GameMode::Roomba),
+        (184, "Lawnmower Mayhem", GameMode::Lawnmower),
     ];
     for (index, label, mode) in expected {
         let entry = menu_entry(index).expect("registered menu entry");
@@ -137,7 +138,7 @@ fn special_entries_preserve_screen_specific_setup() {
     assert!(!game.is_fishing);
     assert_eq!(game.fishing_progress, 0);
 
-    assert!(activate(&mut game, 184));
+    assert!(activate(&mut game, 185));
     assert_eq!(game.previous_state, Some(GameState::Menu));
     assert_eq!(game.state, GameState::ConfirmQuit);
     assert!(!activate(&mut game, MENU_ENTRIES.len()));

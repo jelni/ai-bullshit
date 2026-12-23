@@ -443,6 +443,26 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub roomba_powerdowns: u32,
     #[serde(default)]
+    pub mowers: Vec<Point>,
+    #[serde(default)]
+    pub mower_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub mower_stripes: Vec<Point>,
+    #[serde(default)]
+    pub mower_mows: u32,
+    #[serde(default)]
+    pub mower_turns: u32,
+    #[serde(default)]
+    pub mower_spawns: u32,
+    #[serde(default)]
+    pub mower_shreds: u32,
+    #[serde(default)]
+    pub mower_stalls: u32,
+    #[serde(default)]
+    pub mower_stalled: u32,
+    #[serde(default)]
+    pub mower_refuels: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

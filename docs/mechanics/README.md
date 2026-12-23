@@ -1412,3 +1412,19 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Roombas: <count> | Rolls: <count> | Bumps: <count> | Spawns: <count> | Vacuumed: <count> | Jams: <count> | Docked: <count>` plus `Jammed: <ticks>` while jammed (`roomba_str`).
 - **Persistence:** `roombas`, `roomba_dirs`, and all counters are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
 - **Tests:** see [tests/test_roomba_mode.rs](../../tests/test_roomba_mode.rs) (11 tests) and the save/load unit test `test_save_and_load_roomba_mode` in `src/game/tests.rs`.
+
+## Lawnmower Mayhem Mode
+
+`GameMode::Lawnmower` (menu entry "Lawnmower Mayhem", entry 184 in the main menu) is a survival mode played against lawnmowers patrolling single rows of the lawn. The weather is pinned to `Weather::Clear` so the mowers stay visible.
+
+- **Seeds:** on reset `spawn_mowers` seeds `clamp(width*height/400, 2, 3)` mowers (`mowers: Vec<Point>` with parallel `mower_dirs: Vec<Direction>`, red `M` terminal / red cell web, dark grey while stalled) on fair cells at least 6 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, or the food — each facing Left or Right along its row. Each mower is mirrored into `obstacles` and marks its cell in `mower_stripes`.
+- **Mowers are lethal:** mower cells live in `obstacles`, so entering one is a wall hit that kills, exactly like any obstacle. The mown stripes themselves are harmless decoration.
+- **Mow and reverse:** every `MOWER_MOW_PERIOD` (3) ticks each mower advances one cell along its row (`mower_mows`), leaving a stripe (dark-green `.` terminal / light-green cell web; only the freshest 256 stripe cells are kept). When the cell ahead is not clear it reverses and mows back the other way (`mower_turns` counts every reversal); a mower boxed in on both sides turns around in place. Vertical headings (e.g. from an old save) are normalised back to a row patrol. Fairness (`mower_cell_clear`): a mower only ever advances onto a fair cell — never on a snake body, the cell any snake is about to enter (`singularity_next_heads`), any entity, an obstacle, or another mower — so it can never cheap-kill. Mowers whose obstacle was cleared by something else are scrapped each tick.
+- **Shredding:** the food cell is the one exception to the fair-cell rule: a mower that rolls over the food shreds it (`mower_shreds`, "Food shredded!") and the food respawns on a fair empty cell, so the player races the mowers to each meal.
+- **Deliveries:** every `MOWER_SPAWN_PERIOD` (60) ticks one more mower is delivered on a fair cell at least 6 cells from the spawn (`mower_spawns`, "A mower rolls in!"), capped at `clamp(width*height/250, 3, 5)`.
+- **Refueling:** at tick 200 of every 250-tick cycle every mower runs dry and is wheeled off to refuel (`mower_refuels`, "Mowers refueling!"), leaving `obstacles`, and the stripes grow out; scheduled deliveries bring them back afterwards.
+- **Stall:** eating food stalls every mower's engine for `MOWER_STALL_TICKS` (30) ticks (`mower_stalled`, `mower_stalls`, "Mowers stalled!"); while stalled they neither mow nor accept deliveries.
+- **Autopilot:** mowers are hard obstacles in the A* search, `is_safe_final_p` additionally rejects mower cells, `trap_blocked_cells` blocks them in the trap-avoidance flood fill, and respawned food never lands on a mower, so the bot routes around them natively.
+- **Status bar:** `Mowers: <count> | Mows: <count> | Turns: <count> | Spawns: <count> | Shredded: <count> | Stalls: <count> | Refueled: <count>` plus `Stalled: <ticks>` while stalled (`mower_str`).
+- **Persistence:** `mowers`, `mower_dirs`, `mower_stripes`, and all counters are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
+- **Tests:** see [tests/test_lawnmower_mode.rs](../../tests/test_lawnmower_mode.rs) (13 tests) and the save/load unit test `test_save_and_load_lawnmower_mode` in `src/game/tests.rs`.
