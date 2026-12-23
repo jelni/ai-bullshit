@@ -292,6 +292,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Tumbleweed Mode", GameMode::Tumbleweed, "tumbleweed wind rolling hazard"),
     alias("Overgrowth Mode", GameMode::Overgrowth, "vine plant nature weed hazard"),
     alias("Knightfall Mode", GameMode::Knightfall, "knight chess leap check hazard"),
+    alias("Express Train", GameMode::ExpressTrain, "train railway crossing locomotive hazard"),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -538,8 +539,8 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 183);
-        assert_eq!(GameMode::ALL.len(), 151);
+        assert_eq!(MENU_ITEMS.len(), 184);
+        assert_eq!(GameMode::ALL.len(), 152);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();
@@ -655,6 +656,7 @@ mod tests {
             ("Tumbleweed Mode", GameMode::Tumbleweed),
             ("Overgrowth Mode", GameMode::Overgrowth),
             ("Knightfall Mode", GameMode::Knightfall),
+            ("Express Train", GameMode::ExpressTrain),
         ];
         for (label, mode) in expected {
             assert_eq!(action_for(label), MenuAction::Start(mode), "{label}");

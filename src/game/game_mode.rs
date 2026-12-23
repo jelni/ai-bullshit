@@ -167,4 +167,5 @@ define_game_modes! {
     Tumbleweed,
     Overgrowth,
     Knightfall,
+    ExpressTrain,
 }

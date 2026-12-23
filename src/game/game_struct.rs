@@ -414,6 +414,21 @@ pub struct Game {
     pub knight_stuns: u32,
     pub knight_stunned: u32,
     pub knight_retreats: u32,
+    pub train_cars: Vec<Point>,
+    pub train_warning: HashSet<Point>,
+    pub train_horizontal: bool,
+    pub train_lane: Option<u16>,
+    pub train_forward: bool,
+    pub train_timer: u32,
+    pub train_length: u32,
+    pub train_spawned: u32,
+    pub train_pending_delay: u32,
+    pub train_warnings: u32,
+    pub train_arrivals: u32,
+    pub train_departures: u32,
+    pub train_delays: u32,
+    pub train_brakes: u32,
+    pub train_cancellations: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1306,6 +1321,21 @@ impl Game {
             knight_stuns: 0,
             knight_stunned: 0,
             knight_retreats: 0,
+            train_cars: Vec::new(),
+            train_warning: HashSet::new(),
+            train_horizontal: true,
+            train_lane: None,
+            train_forward: true,
+            train_timer: 0,
+            train_length: 0,
+            train_spawned: 0,
+            train_pending_delay: 0,
+            train_warnings: 0,
+            train_arrivals: 0,
+            train_departures: 0,
+            train_delays: 0,
+            train_brakes: 0,
+            train_cancellations: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1950,6 +1980,21 @@ impl Game {
             knight_stuns: self.knight_stuns,
             knight_stunned: self.knight_stunned,
             knight_retreats: self.knight_retreats,
+            train_cars: self.train_cars.clone(),
+            train_warning: self.train_warning.clone(),
+            train_horizontal: self.train_horizontal,
+            train_lane: self.train_lane,
+            train_forward: self.train_forward,
+            train_timer: self.train_timer,
+            train_length: self.train_length,
+            train_spawned: self.train_spawned,
+            train_pending_delay: self.train_pending_delay,
+            train_warnings: self.train_warnings,
+            train_arrivals: self.train_arrivals,
+            train_departures: self.train_departures,
+            train_delays: self.train_delays,
+            train_brakes: self.train_brakes,
+            train_cancellations: self.train_cancellations,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2499,6 +2544,21 @@ impl Game {
                 self.knight_stuns = state.knight_stuns;
                 self.knight_stunned = state.knight_stunned;
                 self.knight_retreats = state.knight_retreats;
+                self.train_cars = state.train_cars;
+                self.train_warning = state.train_warning;
+                self.train_horizontal = state.train_horizontal;
+                self.train_lane = state.train_lane;
+                self.train_forward = state.train_forward;
+                self.train_timer = state.train_timer;
+                self.train_length = state.train_length;
+                self.train_spawned = state.train_spawned;
+                self.train_pending_delay = state.train_pending_delay;
+                self.train_warnings = state.train_warnings;
+                self.train_arrivals = state.train_arrivals;
+                self.train_departures = state.train_departures;
+                self.train_delays = state.train_delays;
+                self.train_brakes = state.train_brakes;
+                self.train_cancellations = state.train_cancellations;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -10797,6 +10857,8 @@ impl Game {
             || self.hornets.contains(&p)
             || self.knights.contains(&p)
             || self.knight_targets.contains(&Some(p))
+            || self.train_cars.contains(&p)
+            || self.train_warning.contains(&p)
         {
             return false;
         }
@@ -11121,6 +11183,343 @@ impl Game {
                 "A knight rides in!".to_string(),
                 crate::color::Color::White,
             );
+        }
+    }
+    fn spawn_express_train(&mut self) {
+        self.train_cars.clear();
+        self.train_warning.clear();
+        self.train_horizontal = true;
+        self.train_lane = None;
+        self.train_forward = true;
+        self.train_timer = Self::TRAIN_PERIOD;
+        self.train_length = 0;
+        self.train_spawned = 0;
+        self.train_pending_delay = 0;
+        self.train_warnings = 0;
+        self.train_arrivals = 0;
+        self.train_departures = 0;
+        self.train_delays = 0;
+        self.train_brakes = 0;
+        self.train_cancellations = 0;
+    }
+    // A cell the train may roll onto: free of every snake (body and the cell
+    // any snake is about to enter), the food, and every entity, so the train
+    // brakes instead of ever cheap-killing anything in its path.
+    fn train_cell_clear(&self, p: Point, next_heads: &[Point]) -> bool {
+        !self.obstacles.contains(&p)
+            && !self.mines.contains(&p)
+            && p != self.food
+            && !self.bonus_food.is_some_and(|(bp, _)| p == bp)
+            && !self.poison_food.is_some_and(|(pp, _)| p == pp)
+            && !self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+            && !self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+            && self.black_hole != Some(p)
+            && self.tornado != Some(p)
+            && self.maelstrom != Some(p)
+            && !self.goblin.as_ref().is_some_and(|g| g.position == p)
+            && !self.bosses.iter().any(|b| b.position == p)
+            && !self.companion.as_ref().is_some_and(|c| c.position == p)
+            && !self.turrets.iter().any(|t| t.position == p)
+            && !self.lasers.iter().any(|l| l.position == p)
+            && !self.meteors.iter().any(|m| m.position == p)
+            && !self.rocks.iter().any(|b| b.position == p)
+            && !self.xp_gems.contains(&p)
+            && !self.equipment_boxes.contains(&p)
+            && !self.crops.iter().any(|c| c.position == p)
+            && !self.eggs_on_board.contains_key(&p)
+            && !self.resources.contains_key(&p)
+            && !self.snake.body_map.contains_key(&p)
+            && !self.player2.as_ref().is_some_and(|p2| p2.body_map.contains_key(&p))
+            && !self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            && !next_heads.contains(&p)
+            && !self.train_cars.contains(&p)
+    }
+    const fn train_point(horizontal: bool, along: u16, lane: u16) -> Point {
+        if horizontal {
+            Point { x: along, y: lane }
+        } else {
+            Point { x: lane, y: along }
+        }
+    }
+    // A crossing lane is fair only if it keeps its distance from every head,
+    // never holds the food, and has no fixed blocker the train would brake
+    // against forever; snake bodies may cross it, as the warning gives them
+    // time to clear the tracks.
+    fn train_lane_fair(
+        &self,
+        horizontal: bool,
+        lane: u16,
+        next_heads: &[Point],
+        min_head_dist: u16,
+    ) -> bool {
+        let mut heads = vec![self.snake.head()];
+        if let Some(p2) = &self.player2 {
+            heads.push(p2.head());
+        }
+        heads.extend(self.bots.iter().map(Snake::head));
+        for head in heads {
+            let coord = if horizontal { head.y } else { head.x };
+            if coord.abs_diff(lane) < min_head_dist {
+                return false;
+            }
+        }
+        let food_coord = if horizontal { self.food.y } else { self.food.x };
+        if food_coord == lane {
+            return false;
+        }
+        let span = if horizontal { self.width } else { self.height };
+        for along in 0..span {
+            let p = Self::train_point(horizontal, along, lane);
+            if self.obstacles.contains(&p)
+                || self.mines.contains(&p)
+                || self.portals.is_some_and(|(p1, p2)| p == p1 || p == p2)
+                || self.black_hole == Some(p)
+                || self.power_up.as_ref().is_some_and(|pu| pu.location == p)
+                || self.bonus_food.is_some_and(|(bp, _)| p == bp)
+                || self.poison_food.is_some_and(|(pp, _)| p == pp)
+            {
+                return false;
+            }
+        }
+        // Both entry cells must be clear, whichever way the train runs.
+        self.train_cell_clear(Self::train_point(horizontal, 0, lane), next_heads)
+            && self.train_cell_clear(Self::train_point(horizontal, span - 1, lane), next_heads)
+    }
+    fn schedule_express_train(&mut self) -> bool {
+        let next_heads = self.singularity_next_heads();
+        for horizontal in [self.train_horizontal, !self.train_horizontal] {
+            let dim = if horizontal { self.height } else { self.width };
+            if dim < 7 {
+                continue;
+            }
+            for min_head_dist in [3, 2, 1] {
+                let candidates: Vec<u16> = (1..dim - 1)
+                    .filter(|lane| {
+                        self.train_lane_fair(horizontal, *lane, &next_heads, min_head_dist)
+                    })
+                    .collect();
+                if candidates.is_empty() {
+                    continue;
+                }
+                let lane = candidates[self.rng.gen_range(0..candidates.len())];
+                let span = if horizontal { self.width } else { self.height };
+                self.train_horizontal = horizontal;
+                self.train_lane = Some(lane);
+                self.train_forward = self.rng.gen_range(0..2) == 0;
+                self.train_warning = (0..span)
+                    .map(|along| Self::train_point(horizontal, along, lane))
+                    .collect();
+                self.train_timer = Self::TRAIN_WARN_TICKS;
+                self.train_warnings += 1;
+                return true;
+            }
+        }
+        false
+    }
+    fn depart_express_train(&mut self) {
+        self.train_cars.clear();
+        self.train_warning.clear();
+        self.train_lane = None;
+        self.train_length = 0;
+        self.train_spawned = 0;
+        self.train_timer = Self::TRAIN_PERIOD + self.train_pending_delay;
+        self.train_pending_delay = 0;
+        self.train_horizontal = !self.train_horizontal;
+        self.train_departures += 1;
+        let head = self.snake.head();
+        self.spawn_floating_text(
+            f32::from(head.x),
+            f32::from(head.y),
+            "The train departs!".to_string(),
+            crate::color::Color::DarkYellow,
+        );
+    }
+    // Eating food throws the points: a telegraphed train is cancelled
+    // outright, an idle schedule slips, and a train already rolling cannot
+    // stop, so the delay lands on the next one instead.
+    fn delay_express_train(&mut self) -> &'static str {
+        self.train_delays += 1;
+        if !self.train_warning.is_empty() {
+            self.train_warning.clear();
+            self.train_lane = None;
+            self.train_timer = Self::TRAIN_PERIOD;
+            "Points thrown! Train cancelled!"
+        } else if self.train_lane.is_some() {
+            self.train_pending_delay += Self::TRAIN_DELAY_TICKS;
+            "Next train delayed!"
+        } else {
+            self.train_timer += Self::TRAIN_DELAY_TICKS;
+            "Train delayed!"
+        }
+    }
+    fn manage_express_train(&mut self) {
+        if self.mode != GameMode::ExpressTrain {
+            return;
+        }
+        // The skies stay clear so the crossing warnings stay visible
+        self.weather = Weather::Clear;
+        // Self-heal: drop cars whose obstacle was cleared by something else
+        // (e.g. a Bomb); a train that lost every car has derailed and departs.
+        self.train_cars.retain(|p| self.obstacles.contains(p));
+        self.train_cars.dedup();
+        if self.train_lane.is_some()
+            && self.train_warning.is_empty()
+            && self.train_spawned > 0
+            && self.train_cars.is_empty()
+        {
+            self.depart_express_train();
+            return;
+        }
+        // At tick 200 of every 250-tick cycle the last train is cancelled:
+        // a telegraphed crossing is called off and the schedule rests until
+        // the cycle wraps, while a train already rolling finishes its run.
+        if self.tick_counter % 250 == 200 && self.train_cars.is_empty() {
+            if !self.train_warning.is_empty() {
+                self.train_warning.clear();
+                self.train_lane = None;
+                self.train_cancellations += 1;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Last train cancelled!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+            self.train_timer = self.train_timer.max(50);
+            return;
+        }
+        // Warning phase: the crossing bells ring while the lane is telegraphed.
+        if !self.train_warning.is_empty() {
+            if self.train_timer > 1 {
+                self.train_timer -= 1;
+                return;
+            }
+            self.train_warning.clear();
+            self.train_timer = 0;
+            let span = if self.train_horizontal {
+                self.width
+            } else {
+                self.height
+            };
+            self.train_length = u32::from((span / 3).clamp(3, 10).min(span));
+            self.train_spawned = 0;
+            self.train_arrivals += 1;
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "Express train!".to_string(),
+                crate::color::Color::Red,
+            );
+            // Fall through and roll onto the board this same tick.
+        }
+        // Rolling phase: the train advances TRAIN_SPEED cells, entering car
+        // by car and leaving tail-first, braking rather than running over
+        // anything that is still on the tracks.
+        if let Some(lane) = self.train_lane {
+            let horizontal = self.train_horizontal;
+            let span = i32::from(if horizontal { self.width } else { self.height });
+            let step: i32 = if self.train_forward { 1 } else { -1 };
+            let entry_along: i32 = if self.train_forward { 0 } else { span - 1 };
+            let next_heads = self.singularity_next_heads();
+            for _ in 0..Self::TRAIN_SPEED {
+                if self.train_spawned >= self.train_length && self.train_cars.is_empty() {
+                    self.depart_express_train();
+                    break;
+                }
+                let front_along = self.train_cars.first().map_or(entry_along, |p| {
+                    i32::from(if horizontal { p.x } else { p.y }) + step
+                });
+                // Every cell the train would newly occupy must be clear.
+                let mut blocked = false;
+                if front_along >= 0 && front_along < span {
+                    let p = Self::train_point(
+                        horizontal,
+                        u16::try_from(front_along).unwrap_or(0),
+                        lane,
+                    );
+                    blocked = !self.train_cell_clear(p, &next_heads);
+                }
+                if !blocked && self.train_spawned < self.train_length {
+                    let entry = Self::train_point(
+                        horizontal,
+                        u16::try_from(entry_along).unwrap_or(0),
+                        lane,
+                    );
+                    if !self.train_cars.contains(&entry)
+                        && entry_along != front_along
+                        && !self.train_cell_clear(entry, &next_heads)
+                    {
+                        blocked = true;
+                    }
+                }
+                if blocked {
+                    self.train_brakes += 1;
+                    let head = self.snake.head();
+                    self.spawn_floating_text(
+                        f32::from(head.x),
+                        f32::from(head.y),
+                        "The train brakes!".to_string(),
+                        crate::color::Color::Yellow,
+                    );
+                    break;
+                }
+                let old_cars = std::mem::take(&mut self.train_cars);
+                for p in &old_cars {
+                    self.obstacles.remove(p);
+                }
+                let mut new_cars: Vec<Point> = old_cars
+                    .iter()
+                    .filter_map(|p| {
+                        let along = i32::from(if horizontal { p.x } else { p.y }) + step;
+                        if along >= 0 && along < span {
+                            Some(Self::train_point(
+                                horizontal,
+                                u16::try_from(along).unwrap_or(0),
+                                lane,
+                            ))
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                if self.train_spawned < self.train_length {
+                    let entry = Self::train_point(
+                        horizontal,
+                        u16::try_from(entry_along).unwrap_or(0),
+                        lane,
+                    );
+                    if !new_cars.contains(&entry) {
+                        new_cars.push(entry);
+                    }
+                    self.train_spawned += 1;
+                }
+                for p in &new_cars {
+                    self.obstacles.insert(*p);
+                }
+                self.train_cars = new_cars;
+                if self.train_spawned >= self.train_length && self.train_cars.is_empty() {
+                    self.depart_express_train();
+                    break;
+                }
+            }
+            return;
+        }
+        // Idle phase: count down to the next crossing warning.
+        if self.train_timer > 1 {
+            self.train_timer -= 1;
+        } else if self.schedule_express_train() {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "Train approaching!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        } else {
+            // No fair lane right now; try again shortly.
+            self.train_timer = 6;
         }
     }
     fn clockwork_reach(&self) -> usize {
@@ -22939,7 +23338,8 @@ impl Game {
             | GameMode::Siren
             | GameMode::Tumbleweed
             | GameMode::Overgrowth
-            | GameMode::Knightfall => {                self.snake = Snake::new(Point {
+            | GameMode::Knightfall
+            | GameMode::ExpressTrain => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -23128,6 +23528,7 @@ impl Game {
             || self.mode == GameMode::Tumbleweed
             || self.mode == GameMode::Overgrowth
             || self.mode == GameMode::Knightfall
+            || self.mode == GameMode::ExpressTrain
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -23282,6 +23683,7 @@ impl Game {
         || self.mode == GameMode::Tumbleweed
         || self.mode == GameMode::Overgrowth
         || self.mode == GameMode::Knightfall
+        || self.mode == GameMode::ExpressTrain
         {
             &self.snake
         } else {
@@ -23606,6 +24008,21 @@ impl Game {
         self.knight_stuns = 0;
         self.knight_stunned = 0;
         self.knight_retreats = 0;
+        self.train_cars = Vec::new();
+        self.train_warning = HashSet::new();
+        self.train_horizontal = true;
+        self.train_lane = None;
+        self.train_forward = true;
+        self.train_timer = 0;
+        self.train_length = 0;
+        self.train_spawned = 0;
+        self.train_pending_delay = 0;
+        self.train_warnings = 0;
+        self.train_arrivals = 0;
+        self.train_departures = 0;
+        self.train_delays = 0;
+        self.train_brakes = 0;
+        self.train_cancellations = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -24511,6 +24928,9 @@ impl Game {
         if self.mode == GameMode::Knightfall {
             self.spawn_knights();
         }
+        if self.mode == GameMode::ExpressTrain {
+            self.spawn_express_train();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -24905,6 +25325,10 @@ impl Game {
         }
         if self.mode == GameMode::Knightfall {
             // The skies stay clear in Knightfall mode so the knights are always visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::ExpressTrain {
+            // The skies stay clear in Express Train mode so the crossing warnings stay visible
             self.weather = Weather::Clear;
         }
 
@@ -25436,7 +25860,8 @@ impl Game {
             | GameMode::Siren
             | GameMode::Tumbleweed
             | GameMode::Overgrowth
-            | GameMode::Knightfall => {                self.snake = Snake::new(Point {
+            | GameMode::Knightfall
+            | GameMode::ExpressTrain => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -26379,6 +26804,21 @@ impl Game {
             self.knight_stuns = state.knight_stuns;
             self.knight_stunned = state.knight_stunned;
             self.knight_retreats = state.knight_retreats;
+            self.train_cars = state.train_cars;
+            self.train_warning = state.train_warning;
+            self.train_horizontal = state.train_horizontal;
+            self.train_lane = state.train_lane;
+            self.train_forward = state.train_forward;
+            self.train_timer = state.train_timer;
+            self.train_length = state.train_length;
+            self.train_spawned = state.train_spawned;
+            self.train_pending_delay = state.train_pending_delay;
+            self.train_warnings = state.train_warnings;
+            self.train_arrivals = state.train_arrivals;
+            self.train_departures = state.train_departures;
+            self.train_delays = state.train_delays;
+            self.train_brakes = state.train_brakes;
+            self.train_cancellations = state.train_cancellations;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -26901,6 +27341,21 @@ impl Game {
             knight_stuns: self.knight_stuns,
             knight_stunned: self.knight_stunned,
             knight_retreats: self.knight_retreats,
+            train_cars: self.train_cars.clone(),
+            train_warning: self.train_warning.clone(),
+            train_horizontal: self.train_horizontal,
+            train_lane: self.train_lane,
+            train_forward: self.train_forward,
+            train_timer: self.train_timer,
+            train_length: self.train_length,
+            train_spawned: self.train_spawned,
+            train_pending_delay: self.train_pending_delay,
+            train_warnings: self.train_warnings,
+            train_arrivals: self.train_arrivals,
+            train_departures: self.train_departures,
+            train_delays: self.train_delays,
+            train_brakes: self.train_brakes,
+            train_cancellations: self.train_cancellations,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -29986,6 +30441,7 @@ impl Game {
             && self.mode != GameMode::Tumbleweed
             && self.mode != GameMode::Overgrowth
             && self.mode != GameMode::Knightfall
+            && self.mode != GameMode::ExpressTrain
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -31015,6 +31471,7 @@ impl Game {
         self.manage_lockdown();
         self.manage_overgrowth();
         self.manage_knights();
+        self.manage_express_train();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -32767,6 +33224,7 @@ impl Game {
             || self.mode == GameMode::Tumbleweed
             || self.mode == GameMode::Overgrowth
             || self.mode == GameMode::Knightfall
+            || self.mode == GameMode::ExpressTrain
             {
                 self.handle_death("You Died!");
             } else {
@@ -34603,6 +35061,16 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::ExpressTrain {
+            // Eating food throws the points and delays the express train
+            let message = self.delay_express_train();
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                message.to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -35488,6 +35956,8 @@ if self.mode == GameMode::Sludge {
                 || self.vine_tiles.contains(p)
                 || self.knights.contains(p)
                 || self.knight_targets.contains(&Some(*p))
+                || self.train_cars.contains(p)
+                || self.train_warning.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -37864,6 +38334,13 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Train cars are obstacles and the telegraphed crossing lane is
+            // about to be full of them, so the bot never plans onto either.
+            if self.mode == GameMode::ExpressTrain
+                && (self.train_cars.contains(&final_p) || self.train_warning.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -38408,6 +38885,14 @@ if self.mode == GameMode::Sludge {
     pub const KNIGHT_SPAWN_PERIOD: u32 = 48;
     /// Ticks eating food stuns the knights in Knightfall mode
     pub const KNIGHT_STUN_TICKS: u32 = 24;
+    /// Idle ticks between an Express Train departure and the next crossing warning
+    pub const TRAIN_PERIOD: u32 = 36;
+    /// Ticks a crossing lane is telegraphed before the Express Train arrives
+    pub const TRAIN_WARN_TICKS: u32 = 8;
+    /// Cells per tick the Express Train travels once it arrives
+    pub const TRAIN_SPEED: u32 = 2;
+    /// Ticks eating food delays the next Express Train
+    pub const TRAIN_DELAY_TICKS: u32 = 18;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -39896,6 +40381,12 @@ if self.mode == GameMode::Sludge {
             // are about to be, so block both in the trap flood fill.
             blocked.extend(self.knights.iter().copied());
             blocked.extend(self.knight_targets.iter().flatten().copied());
+        }
+        if self.mode == GameMode::ExpressTrain {
+            // Cars are lethal on entry and the telegraphed crossing lane is
+            // about to be, so block both in the trap flood fill.
+            blocked.extend(self.train_cars.iter().copied());
+            blocked.extend(self.train_warning.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

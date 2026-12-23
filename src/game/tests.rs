@@ -1173,6 +1173,55 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_express_train_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::ExpressTrain;
+        game.reset();
+        game.train_cars = vec![Point { x: 9, y: 6 }, Point { x: 8, y: 6 }];
+        game.train_warning.insert(Point { x: 0, y: 12 });
+        game.train_warning.insert(Point { x: 1, y: 12 });
+        game.train_horizontal = false;
+        game.train_lane = Some(6);
+        game.train_forward = false;
+        game.train_timer = 5;
+        game.train_length = 10;
+        game.train_spawned = 4;
+        game.train_pending_delay = 18;
+        game.train_warnings = 3;
+        game.train_arrivals = 2;
+        game.train_departures = 1;
+        game.train_delays = 4;
+        game.train_brakes = 7;
+        game.train_cancellations = 1;
+        let file_path = "savegame_test_express_train.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::ExpressTrain);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.train_cars,
+            vec![Point { x: 9, y: 6 }, Point { x: 8, y: 6 }]
+        );
+        assert_eq!(loaded.train_warning.len(), 2);
+        assert!(loaded.train_warning.contains(&Point { x: 0, y: 12 }));
+        assert!(!loaded.train_horizontal);
+        assert_eq!(loaded.train_lane, Some(6));
+        assert!(!loaded.train_forward);
+        assert_eq!(loaded.train_timer, 5);
+        assert_eq!(loaded.train_length, 10);
+        assert_eq!(loaded.train_spawned, 4);
+        assert_eq!(loaded.train_pending_delay, 18);
+        assert_eq!(loaded.train_warnings, 3);
+        assert_eq!(loaded.train_arrivals, 2);
+        assert_eq!(loaded.train_departures, 1);
+        assert_eq!(loaded.train_delays, 4);
+        assert_eq!(loaded.train_brakes, 7);
+        assert_eq!(loaded.train_cancellations, 1);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_rat_nest_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::RatNest;

@@ -2560,6 +2560,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the telegraphed crossing lane and the train (Express Train mode)
+    if game.mode == crate::game::GameMode::ExpressTrain {
+        ctx.set_fill_style_str("#FFD700"); // Gold crossing warning
+        for p in &game.train_warning {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        for (i, p) in game.train_cars.iter().enumerate() {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                if i == 0 {
+                    ctx.set_fill_style_str("#FF0000"); // Red locomotive
+                } else {
+                    ctx.set_fill_style_str("#8B0000"); // Dark-red cars
+                }
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

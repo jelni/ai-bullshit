@@ -395,6 +395,36 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub knight_retreats: u32,
     #[serde(default)]
+    pub train_cars: Vec<Point>,
+    #[serde(default)]
+    pub train_warning: HashSet<Point>,
+    #[serde(default)]
+    pub train_horizontal: bool,
+    #[serde(default)]
+    pub train_lane: Option<u16>,
+    #[serde(default)]
+    pub train_forward: bool,
+    #[serde(default)]
+    pub train_timer: u32,
+    #[serde(default)]
+    pub train_length: u32,
+    #[serde(default)]
+    pub train_spawned: u32,
+    #[serde(default)]
+    pub train_pending_delay: u32,
+    #[serde(default)]
+    pub train_warnings: u32,
+    #[serde(default)]
+    pub train_arrivals: u32,
+    #[serde(default)]
+    pub train_departures: u32,
+    #[serde(default)]
+    pub train_delays: u32,
+    #[serde(default)]
+    pub train_brakes: u32,
+    #[serde(default)]
+    pub train_cancellations: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
