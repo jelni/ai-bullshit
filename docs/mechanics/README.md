@@ -1396,3 +1396,19 @@ The autopilot is fully zone-aware (see the "Shrinking-zone awareness" bullet abo
 - **Status bar:** `Warnings: <count> | Arrivals: <count> | Departures: <count> | Delays: <count> | Brakes: <count> | Cancelled: <count>` plus `Approaching: <ticks>`, `Cars: <count>`, or `Next train: <ticks>` (`train_str`).
 - **Persistence:** `train_cars`, `train_warning`, lane/orientation/direction, timers, and all counters are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
 - **Tests:** see [tests/test_express_train_mode.rs](../../tests/test_express_train_mode.rs) (11 tests) and the save/load unit test `test_save_and_load_express_train_mode` in `src/game/tests.rs`.
+
+## Roomba Rampage Mode
+
+`GameMode::Roomba` (menu entry "Roomba Rampage", entry 183 in the main menu) is a survival mode played against robot vacuums doing their rounds. The weather is pinned to `Weather::Clear` so the Roombas stay visible.
+
+- **Seeds:** on reset `spawn_roombas` seeds `clamp(width*height/300, 2, 4)` Roombas (`roombas: Vec<Point>` with parallel `roomba_dirs: Vec<Direction>`, cyan `@` terminal / teal cell web, dark grey while jammed) on fair cells at least 6 cells (Manhattan) from the spawn — never on a snake, an entity, an obstacle, or the food — each with a random heading. Each Roomba is mirrored into `obstacles`.
+- **Roombas are lethal:** Roomba cells live in `obstacles`, so entering one is a wall hit that kills, exactly like any obstacle.
+- **Roll and bump:** every `ROOMBA_ROLL_PERIOD` (4) ticks each Roomba rolls one cell in its heading (`roomba_rolls`). When the cell ahead is not clear it tries clockwise, then counter-clockwise, then reverse (`roomba_bumps` counts every heading change); a boxed-in Roomba bump-turns clockwise in place. Fairness (`roomba_cell_clear`): a Roomba only ever rolls onto a fair cell — never on a snake body, the cell any snake is about to enter (`singularity_next_heads`), any entity, an obstacle, or another Roomba — so it can never cheap-kill. Roombas whose obstacle was cleared by something else are scrapped each tick.
+- **Vacuuming:** the food cell is the one exception to the fair-cell rule: a Roomba that rolls over the food vacuums it up (`roomba_vacuums`, "Food vacuumed!") and the food respawns on a fair empty cell, so the player races the Roombas to each meal.
+- **Deliveries:** every `ROOMBA_SPAWN_PERIOD` (48) ticks one more Roomba is delivered on a fair cell at least 6 cells from the spawn (`roomba_spawns`, "A Roomba rolls in!"), capped at `clamp(width*height/200, 3, 6)`.
+- **Docking:** at tick 200 of every 250-tick cycle every Roomba docks to recharge (`roomba_powerdowns`, "Roombas docked!") and leaves `obstacles`; scheduled deliveries bring them back afterwards.
+- **Jam:** eating food jams every Roomba with crumbs for `ROOMBA_JAM_TICKS` (24) ticks (`roomba_jammed`, `roomba_jams`, "Roombas jammed!"); while jammed they neither roll nor accept deliveries.
+- **Autopilot:** Roombas are hard obstacles in the A* search, `is_safe_final_p` additionally rejects Roomba cells, `trap_blocked_cells` blocks them in the trap-avoidance flood fill, and respawned food never lands on a Roomba, so the bot routes around them natively.
+- **Status bar:** `Roombas: <count> | Rolls: <count> | Bumps: <count> | Spawns: <count> | Vacuumed: <count> | Jams: <count> | Docked: <count>` plus `Jammed: <ticks>` while jammed (`roomba_str`).
+- **Persistence:** `roombas`, `roomba_dirs`, and all counters are stored in `SaveState` and `HistoryState` (save/load and time-rewind).
+- **Tests:** see [tests/test_roomba_mode.rs](../../tests/test_roomba_mode.rs) (11 tests) and the save/load unit test `test_save_and_load_roomba_mode` in `src/game/tests.rs`.

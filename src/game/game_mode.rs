@@ -168,4 +168,5 @@ define_game_modes! {
     Overgrowth,
     Knightfall,
     ExpressTrain,
+    Roomba,
 }

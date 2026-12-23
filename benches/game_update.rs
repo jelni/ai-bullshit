@@ -39,6 +39,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("overgrowth", GameMode::Overgrowth),
         ("knightfall", GameMode::Knightfall),
         ("express_train", GameMode::ExpressTrain),
+        ("roomba", GameMode::Roomba),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

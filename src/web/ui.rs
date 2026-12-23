@@ -2596,6 +2596,28 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw Roombas (Roomba Rampage mode): teal cells, grey while jammed
+    if game.mode == crate::game::GameMode::Roomba {
+        ctx.set_fill_style_str(if game.roomba_jammed > 0 {
+            "#808080"
+        } else {
+            "#008080"
+        });
+        for p in &game.roombas {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

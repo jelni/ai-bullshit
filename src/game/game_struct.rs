@@ -429,6 +429,15 @@ pub struct Game {
     pub train_delays: u32,
     pub train_brakes: u32,
     pub train_cancellations: u32,
+    pub roombas: Vec<Point>,
+    pub roomba_dirs: Vec<Direction>,
+    pub roomba_rolls: u32,
+    pub roomba_bumps: u32,
+    pub roomba_spawns: u32,
+    pub roomba_vacuums: u32,
+    pub roomba_jams: u32,
+    pub roomba_jammed: u32,
+    pub roomba_powerdowns: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1336,6 +1345,15 @@ impl Game {
             train_delays: 0,
             train_brakes: 0,
             train_cancellations: 0,
+            roombas: Vec::new(),
+            roomba_dirs: Vec::new(),
+            roomba_rolls: 0,
+            roomba_bumps: 0,
+            roomba_spawns: 0,
+            roomba_vacuums: 0,
+            roomba_jams: 0,
+            roomba_jammed: 0,
+            roomba_powerdowns: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -1995,6 +2013,15 @@ impl Game {
             train_delays: self.train_delays,
             train_brakes: self.train_brakes,
             train_cancellations: self.train_cancellations,
+            roombas: self.roombas.clone(),
+            roomba_dirs: self.roomba_dirs.clone(),
+            roomba_rolls: self.roomba_rolls,
+            roomba_bumps: self.roomba_bumps,
+            roomba_spawns: self.roomba_spawns,
+            roomba_vacuums: self.roomba_vacuums,
+            roomba_jams: self.roomba_jams,
+            roomba_jammed: self.roomba_jammed,
+            roomba_powerdowns: self.roomba_powerdowns,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2559,6 +2586,15 @@ impl Game {
                 self.train_delays = state.train_delays;
                 self.train_brakes = state.train_brakes;
                 self.train_cancellations = state.train_cancellations;
+                self.roombas = state.roombas;
+                self.roomba_dirs = state.roomba_dirs;
+                self.roomba_rolls = state.roomba_rolls;
+                self.roomba_bumps = state.roomba_bumps;
+                self.roomba_spawns = state.roomba_spawns;
+                self.roomba_vacuums = state.roomba_vacuums;
+                self.roomba_jams = state.roomba_jams;
+                self.roomba_jammed = state.roomba_jammed;
+                self.roomba_powerdowns = state.roomba_powerdowns;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -10859,6 +10895,7 @@ impl Game {
             || self.knight_targets.contains(&Some(p))
             || self.train_cars.contains(&p)
             || self.train_warning.contains(&p)
+            || self.roombas.contains(&p)
         {
             return false;
         }
@@ -11181,6 +11218,223 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A knight rides in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn roomba_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 300).clamp(2, 4)
+    }
+    fn roomba_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 200).clamp(3, 6)
+    }
+    fn spawn_roomba(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.roombas.push(p);
+            self.roomba_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.roomba_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_roombas(&mut self) {
+        self.roombas.clear();
+        self.roomba_dirs.clear();
+        self.roomba_rolls = 0;
+        self.roomba_bumps = 0;
+        self.roomba_spawns = 0;
+        self.roomba_vacuums = 0;
+        self.roomba_jams = 0;
+        self.roomba_jammed = 0;
+        self.roomba_powerdowns = 0;
+        for _ in 0..self.roomba_initial_count() {
+            self.spawn_roomba();
+        }
+    }
+    const fn roomba_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn roomba_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    // A cell a Roomba may roll onto: any fair cell, plus the food cell (which
+    // it vacuums up) as long as no snake or next-head cell is involved, so a
+    // Roomba can never cheap-kill by rolling onto anyone.
+    fn roomba_cell_clear(&self, p: Point, next_heads: &[Point]) -> bool {
+        if self.overgrowth_cell_fair(p, next_heads) {
+            return true;
+        }
+        p == self.food
+            && p.x > self.safe_zone_margin
+            && p.x < self.width - 1 - self.safe_zone_margin
+            && p.y > self.safe_zone_margin
+            && p.y < self.height - 1 - self.safe_zone_margin
+            && !self.obstacles.contains(&p)
+            && !self.roombas.contains(&p)
+            && !self.snake.body_map.contains_key(&p)
+            && !self
+                .player2
+                .as_ref()
+                .is_some_and(|p2| p2.body_map.contains_key(&p))
+            && !self.bots.iter().any(|b| b.body_map.contains_key(&p))
+            && !next_heads.contains(&p)
+    }
+    fn manage_roombas(&mut self) {
+        if self.mode != GameMode::Roomba {
+            return;
+        }
+        // The skies stay clear so the Roombas stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel heading list in sync and drop Roombas whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.roomba_dirs.resize(self.roombas.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (roomba, dir) in self
+            .roombas
+            .iter()
+            .copied()
+            .zip(self.roomba_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&roomba) {
+                kept.push(roomba);
+                kept_dirs.push(dir);
+            }
+        }
+        self.roombas = kept;
+        self.roomba_dirs = kept_dirs;
+        // At tick 200 of every 250-tick cycle every Roomba powers down and
+        // docks; scheduled deliveries bring fresh ones afterwards.
+        if self.tick_counter % 250 == 200 {
+            let docked: Vec<Point> = std::mem::take(&mut self.roombas);
+            self.roomba_dirs.clear();
+            for p in &docked {
+                self.obstacles.remove(p);
+            }
+            self.roomba_jammed = 0;
+            if !docked.is_empty() {
+                self.roomba_powerdowns += u32::try_from(docked.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Roombas docked!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+            return;
+        }
+        if self.roomba_jammed > 0 {
+            self.roomba_jammed -= 1;
+            return;
+        }
+        // Roll: every ROOMBA_ROLL_PERIOD ticks each Roomba trundles one cell
+        // in its heading, bumping clockwise (then counter-clockwise, then
+        // reversing) when blocked, exactly like the real thing.
+        if self.tick_counter > 0 && self.tick_counter.is_multiple_of(Self::ROOMBA_ROLL_PERIOD) {
+            let next_heads = self.singularity_next_heads();
+            let mut vacuumed = 0u32;
+            for i in 0..self.roombas.len() {
+                let dir = self.roomba_dirs[i];
+                let headings = [
+                    dir,
+                    Self::roomba_clockwise(dir),
+                    Self::roomba_reverse(Self::roomba_clockwise(dir)),
+                    Self::roomba_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.roombas[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.roomba_cell_clear(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.roomba_bumps += 1;
+                    }
+                    let old = self.roombas[i];
+                    self.obstacles.remove(&old);
+                    self.roombas[i] = dest;
+                    self.roomba_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.roomba_rolls += 1;
+                    moved = true;
+                    if dest == self.food {
+                        vacuumed += 1;
+                    }
+                    break;
+                }
+                if !moved {
+                    // Boxed in: bump-turn clockwise and try again next roll.
+                    self.roomba_dirs[i] = Self::roomba_clockwise(dir);
+                    self.roomba_bumps += 1;
+                }
+            }
+            if vacuumed > 0 {
+                // The food was vacuumed up: respawn it on a fair empty cell.
+                let avoid = |p: &Point| {
+                    self.obstacles.contains(p)
+                        || self.snake.body_map.contains_key(p)
+                        || self
+                            .player2
+                            .as_ref()
+                            .is_some_and(|p2| p2.body_map.contains_key(p))
+                        || self.bots.iter().any(|b| b.body_map.contains_key(p))
+                        || self.roombas.contains(p)
+                        || self.mines.contains(p)
+                        || self.black_hole == Some(*p)
+                        || self.tornado == Some(*p)
+                };
+                if let Some(new_food) = Self::get_random_empty_point(
+                    self.width,
+                    self.height,
+                    &self.snake,
+                    avoid,
+                    &mut self.rng,
+                    self.safe_zone_margin,
+                ) {
+                    self.food = new_food;
+                }
+                self.roomba_vacuums += vacuumed;
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Food vacuumed!".to_string(),
+                    crate::color::Color::DarkGrey,
+                );
+            }
+        }
+        // A fresh Roomba is delivered on schedule until the cap is reached.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ROOMBA_SPAWN_PERIOD)
+            && self.roombas.len() < self.roomba_cap()
+            && self.spawn_roomba()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A Roomba rolls in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -23339,7 +23593,8 @@ impl Game {
             | GameMode::Tumbleweed
             | GameMode::Overgrowth
             | GameMode::Knightfall
-            | GameMode::ExpressTrain => {                self.snake = Snake::new(Point {
+            | GameMode::ExpressTrain
+            | GameMode::Roomba => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -23529,6 +23784,7 @@ impl Game {
             || self.mode == GameMode::Overgrowth
             || self.mode == GameMode::Knightfall
             || self.mode == GameMode::ExpressTrain
+            || self.mode == GameMode::Roomba
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -23684,6 +23940,7 @@ impl Game {
         || self.mode == GameMode::Overgrowth
         || self.mode == GameMode::Knightfall
         || self.mode == GameMode::ExpressTrain
+        || self.mode == GameMode::Roomba
         {
             &self.snake
         } else {
@@ -24023,6 +24280,15 @@ impl Game {
         self.train_delays = 0;
         self.train_brakes = 0;
         self.train_cancellations = 0;
+        self.roombas = Vec::new();
+        self.roomba_dirs = Vec::new();
+        self.roomba_rolls = 0;
+        self.roomba_bumps = 0;
+        self.roomba_spawns = 0;
+        self.roomba_vacuums = 0;
+        self.roomba_jams = 0;
+        self.roomba_jammed = 0;
+        self.roomba_powerdowns = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -24931,6 +25197,9 @@ impl Game {
         if self.mode == GameMode::ExpressTrain {
             self.spawn_express_train();
         }
+        if self.mode == GameMode::Roomba {
+            self.spawn_roombas();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -25329,6 +25598,10 @@ impl Game {
         }
         if self.mode == GameMode::ExpressTrain {
             // The skies stay clear in Express Train mode so the crossing warnings stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Roomba {
+            // The skies stay clear in Roomba Rampage so the vacuums stay visible
             self.weather = Weather::Clear;
         }
 
@@ -25861,7 +26134,8 @@ impl Game {
             | GameMode::Tumbleweed
             | GameMode::Overgrowth
             | GameMode::Knightfall
-            | GameMode::ExpressTrain => {                self.snake = Snake::new(Point {
+            | GameMode::ExpressTrain
+            | GameMode::Roomba => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -26819,6 +27093,15 @@ impl Game {
             self.train_delays = state.train_delays;
             self.train_brakes = state.train_brakes;
             self.train_cancellations = state.train_cancellations;
+            self.roombas = state.roombas;
+            self.roomba_dirs = state.roomba_dirs;
+            self.roomba_rolls = state.roomba_rolls;
+            self.roomba_bumps = state.roomba_bumps;
+            self.roomba_spawns = state.roomba_spawns;
+            self.roomba_vacuums = state.roomba_vacuums;
+            self.roomba_jams = state.roomba_jams;
+            self.roomba_jammed = state.roomba_jammed;
+            self.roomba_powerdowns = state.roomba_powerdowns;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -27356,6 +27639,15 @@ impl Game {
             train_delays: self.train_delays,
             train_brakes: self.train_brakes,
             train_cancellations: self.train_cancellations,
+            roombas: self.roombas.clone(),
+            roomba_dirs: self.roomba_dirs.clone(),
+            roomba_rolls: self.roomba_rolls,
+            roomba_bumps: self.roomba_bumps,
+            roomba_spawns: self.roomba_spawns,
+            roomba_vacuums: self.roomba_vacuums,
+            roomba_jams: self.roomba_jams,
+            roomba_jammed: self.roomba_jammed,
+            roomba_powerdowns: self.roomba_powerdowns,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -30442,6 +30734,7 @@ impl Game {
             && self.mode != GameMode::Overgrowth
             && self.mode != GameMode::Knightfall
             && self.mode != GameMode::ExpressTrain
+            && self.mode != GameMode::Roomba
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -31472,6 +31765,7 @@ impl Game {
         self.manage_overgrowth();
         self.manage_knights();
         self.manage_express_train();
+        self.manage_roombas();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -33225,6 +33519,7 @@ impl Game {
             || self.mode == GameMode::Overgrowth
             || self.mode == GameMode::Knightfall
             || self.mode == GameMode::ExpressTrain
+            || self.mode == GameMode::Roomba
             {
                 self.handle_death("You Died!");
             } else {
@@ -35071,6 +35366,17 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::Roomba {
+            // Eating food jams every Roomba with crumbs for a while
+            self.roomba_jammed = Self::ROOMBA_JAM_TICKS;
+            self.roomba_jams += 1;
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Roombas jammed!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -35958,6 +36264,7 @@ if self.mode == GameMode::Sludge {
                 || self.knight_targets.contains(&Some(*p))
                 || self.train_cars.contains(p)
                 || self.train_warning.contains(p)
+                || self.roombas.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -38341,6 +38648,10 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Roombas are obstacles, so the bot never plans onto one.
+            if self.mode == GameMode::Roomba && self.roombas.contains(&final_p) {
+                return false;
+            }
         }
         true
     }
@@ -38893,6 +39204,12 @@ if self.mode == GameMode::Sludge {
     pub const TRAIN_SPEED: u32 = 2;
     /// Ticks eating food delays the next Express Train
     pub const TRAIN_DELAY_TICKS: u32 = 18;
+    /// Ticks between Roomba rolls in Roomba Rampage mode
+    pub const ROOMBA_ROLL_PERIOD: u32 = 4;
+    /// Ticks between extra Roombas in Roomba Rampage mode
+    pub const ROOMBA_SPAWN_PERIOD: u32 = 48;
+    /// Ticks eating food jams the Roombas in Roomba Rampage mode
+    pub const ROOMBA_JAM_TICKS: u32 = 24;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -40387,6 +40704,10 @@ if self.mode == GameMode::Sludge {
             // about to be, so block both in the trap flood fill.
             blocked.extend(self.train_cars.iter().copied());
             blocked.extend(self.train_warning.iter().copied());
+        }
+        if self.mode == GameMode::Roomba {
+            // Roombas are lethal on entry, so block them in the trap flood fill.
+            blocked.extend(self.roombas.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

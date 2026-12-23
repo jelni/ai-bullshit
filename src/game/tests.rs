@@ -1222,6 +1222,41 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_roomba_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Roomba;
+        game.reset();
+        game.roombas = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.roomba_dirs = vec![Direction::Down, Direction::Left];
+        game.roomba_rolls = 7;
+        game.roomba_bumps = 3;
+        game.roomba_spawns = 5;
+        game.roomba_vacuums = 2;
+        game.roomba_jams = 1;
+        game.roomba_jammed = 9;
+        game.roomba_powerdowns = 4;
+        let file_path = "savegame_test_roomba.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Roomba);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.roombas,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.roomba_dirs, vec![Direction::Down, Direction::Left]);
+        assert_eq!(loaded.roomba_rolls, 7);
+        assert_eq!(loaded.roomba_bumps, 3);
+        assert_eq!(loaded.roomba_spawns, 5);
+        assert_eq!(loaded.roomba_vacuums, 2);
+        assert_eq!(loaded.roomba_jams, 1);
+        assert_eq!(loaded.roomba_jammed, 9);
+        assert_eq!(loaded.roomba_powerdowns, 4);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_rat_nest_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::RatNest;

@@ -425,6 +425,24 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub train_cancellations: u32,
     #[serde(default)]
+    pub roombas: Vec<Point>,
+    #[serde(default)]
+    pub roomba_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub roomba_rolls: u32,
+    #[serde(default)]
+    pub roomba_bumps: u32,
+    #[serde(default)]
+    pub roomba_spawns: u32,
+    #[serde(default)]
+    pub roomba_vacuums: u32,
+    #[serde(default)]
+    pub roomba_jams: u32,
+    #[serde(default)]
+    pub roomba_jammed: u32,
+    #[serde(default)]
+    pub roomba_powerdowns: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
