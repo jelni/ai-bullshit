@@ -84,6 +84,7 @@ fn formerly_misaligned_entries_select_their_visible_modes() {
         (183, "Roomba Rampage", GameMode::Roomba),
         (184, "Lawnmower Mayhem", GameMode::Lawnmower),
         (185, "Forklift Frenzy", GameMode::Forklift),
+        (186, "Zamboni Zen", GameMode::Zamboni),
     ];
     for (index, label, mode) in expected {
         let entry = menu_entry(index).expect("registered menu entry");
@@ -139,7 +140,7 @@ fn special_entries_preserve_screen_specific_setup() {
     assert!(!game.is_fishing);
     assert_eq!(game.fishing_progress, 0);
 
-    assert!(activate(&mut game, 186));
+    assert!(activate(&mut game, 187));
     assert_eq!(game.previous_state, Some(GameState::Menu));
     assert_eq!(game.state, GameState::ConfirmQuit);
     assert!(!activate(&mut game, MENU_ENTRIES.len()));

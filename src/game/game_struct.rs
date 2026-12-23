@@ -461,6 +461,19 @@ pub struct Game {
     pub forklift_halted: u32,
     pub forklift_clockouts: u32,
     pub forklift_clears: u32,
+    pub zambonis: Vec<Point>,
+    pub zamboni_dirs: Vec<Direction>,
+    pub zamboni_snow: Vec<Point>,
+    pub zamboni_snow_ttls: Vec<u32>,
+    pub zamboni_drives: u32,
+    pub zamboni_turns: u32,
+    pub zamboni_spawns: u32,
+    pub zamboni_dumps: u32,
+    pub zamboni_snow_melts: u32,
+    pub zamboni_whistles: u32,
+    pub zamboni_paused: u32,
+    pub zamboni_intermissions: u32,
+    pub zamboni_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1400,6 +1413,19 @@ impl Game {
             forklift_halted: 0,
             forklift_clockouts: 0,
             forklift_clears: 0,
+            zambonis: Vec::new(),
+            zamboni_dirs: Vec::new(),
+            zamboni_snow: Vec::new(),
+            zamboni_snow_ttls: Vec::new(),
+            zamboni_drives: 0,
+            zamboni_turns: 0,
+            zamboni_spawns: 0,
+            zamboni_dumps: 0,
+            zamboni_snow_melts: 0,
+            zamboni_whistles: 0,
+            zamboni_paused: 0,
+            zamboni_intermissions: 0,
+            zamboni_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2091,6 +2117,19 @@ impl Game {
             forklift_halted: self.forklift_halted,
             forklift_clockouts: self.forklift_clockouts,
             forklift_clears: self.forklift_clears,
+            zambonis: self.zambonis.clone(),
+            zamboni_dirs: self.zamboni_dirs.clone(),
+            zamboni_snow: self.zamboni_snow.clone(),
+            zamboni_snow_ttls: self.zamboni_snow_ttls.clone(),
+            zamboni_drives: self.zamboni_drives,
+            zamboni_turns: self.zamboni_turns,
+            zamboni_spawns: self.zamboni_spawns,
+            zamboni_dumps: self.zamboni_dumps,
+            zamboni_snow_melts: self.zamboni_snow_melts,
+            zamboni_whistles: self.zamboni_whistles,
+            zamboni_paused: self.zamboni_paused,
+            zamboni_intermissions: self.zamboni_intermissions,
+            zamboni_clears: self.zamboni_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2687,6 +2726,19 @@ impl Game {
                 self.forklift_halted = state.forklift_halted;
                 self.forklift_clockouts = state.forklift_clockouts;
                 self.forklift_clears = state.forklift_clears;
+                self.zambonis = state.zambonis;
+                self.zamboni_dirs = state.zamboni_dirs;
+                self.zamboni_snow = state.zamboni_snow;
+                self.zamboni_snow_ttls = state.zamboni_snow_ttls;
+                self.zamboni_drives = state.zamboni_drives;
+                self.zamboni_turns = state.zamboni_turns;
+                self.zamboni_spawns = state.zamboni_spawns;
+                self.zamboni_dumps = state.zamboni_dumps;
+                self.zamboni_snow_melts = state.zamboni_snow_melts;
+                self.zamboni_whistles = state.zamboni_whistles;
+                self.zamboni_paused = state.zamboni_paused;
+                self.zamboni_intermissions = state.zamboni_intermissions;
+                self.zamboni_clears = state.zamboni_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -10991,6 +11043,8 @@ impl Game {
             || self.mowers.contains(&p)
             || self.forklifts.contains(&p)
             || self.forklift_crates.contains(&p)
+            || self.zambonis.contains(&p)
+            || self.zamboni_snow.contains(&p)
         {
             return false;
         }
@@ -11592,6 +11646,19 @@ impl Game {
         self.forklift_halted = 0;
         self.forklift_clockouts = 0;
         self.forklift_clears = 0;
+        self.zambonis = Vec::new();
+        self.zamboni_dirs = Vec::new();
+        self.zamboni_snow = Vec::new();
+        self.zamboni_snow_ttls = Vec::new();
+        self.zamboni_drives = 0;
+        self.zamboni_turns = 0;
+        self.zamboni_spawns = 0;
+        self.zamboni_dumps = 0;
+        self.zamboni_snow_melts = 0;
+        self.zamboni_whistles = 0;
+        self.zamboni_paused = 0;
+        self.zamboni_intermissions = 0;
+        self.zamboni_clears = 0;
         for _ in 0..self.mower_initial_count() {
             self.spawn_mower();
         }
@@ -11731,6 +11798,8 @@ impl Game {
                         || self.mowers.contains(p)
                 || self.forklifts.contains(p)
                 || self.forklift_crates.contains(p)
+                || self.zambonis.contains(p)
+                || self.zamboni_snow.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -12008,6 +12077,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A forklift rolls in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn zamboni_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 350).clamp(2, 4)
+    }
+    fn zamboni_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 220).clamp(3, 6)
+    }
+    fn zamboni_snow_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 70).clamp(8, 18)
+    }
+    fn spawn_zamboni(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.zambonis.push(p);
+            self.zamboni_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.zamboni_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_zambonis(&mut self) {
+        self.zambonis.clear();
+        self.zamboni_dirs.clear();
+        self.zamboni_snow.clear();
+        self.zamboni_snow_ttls.clear();
+        self.zamboni_drives = 0;
+        self.zamboni_turns = 0;
+        self.zamboni_spawns = 0;
+        self.zamboni_dumps = 0;
+        self.zamboni_snow_melts = 0;
+        self.zamboni_whistles = 0;
+        self.zamboni_paused = 0;
+        self.zamboni_intermissions = 0;
+        self.zamboni_clears = 0;
+        for _ in 0..self.zamboni_initial_count() {
+            self.spawn_zamboni();
+        }
+    }
+    const fn zamboni_counterclockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn zamboni_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_zambonis(&mut self) {
+        if self.mode != GameMode::Zamboni {
+            return;
+        }
+        // The skies stay clear so the zambonis and snow piles stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop zambonis/snow piles whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.zamboni_dirs.resize(self.zambonis.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (zamboni, dir) in self
+            .zambonis
+            .iter()
+            .copied()
+            .zip(self.zamboni_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&zamboni) {
+                kept.push(zamboni);
+                kept_dirs.push(dir);
+            }
+        }
+        self.zambonis = kept;
+        self.zamboni_dirs = kept_dirs;
+        self.zamboni_snow_ttls
+            .resize(self.zamboni_snow.len(), Self::ZAMBONI_SNOW_TTL);
+        let mut kept_snow = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (snow_cell, ttl) in self
+            .zamboni_snow
+            .iter()
+            .copied()
+            .zip(self.zamboni_snow_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&snow_cell) && !self.zambonis.contains(&snow_cell) {
+                kept_snow.push(snow_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.zamboni_snow = kept_snow;
+        self.zamboni_snow_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the period ends: every zamboni
+        // leaves for intermission and the rink is cleared of snow piles;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.zambonis);
+            self.zamboni_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let snow: Vec<Point> = std::mem::take(&mut self.zamboni_snow);
+            self.zamboni_snow_ttls.clear();
+            for p in &snow {
+                self.obstacles.remove(p);
+            }
+            self.zamboni_paused = 0;
+            if !departed.is_empty() {
+                self.zamboni_intermissions +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Intermission!".to_string(),
+                    crate::color::Color::Cyan,
+                );
+            }
+            return;
+        }
+        // Snow piles melt a little every tick (even while the zambonis are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.zamboni_snow.len() {
+            if self.zamboni_snow_ttls[i] <= 1 {
+                let melted = self.zamboni_snow.remove(i);
+                self.zamboni_snow_ttls.remove(i);
+                self.obstacles.remove(&melted);
+                self.zamboni_snow_melts += 1;
+            } else {
+                self.zamboni_snow_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.zamboni_paused > 0 {
+            self.zamboni_paused -= 1;
+            return;
+        }
+        // Drive: every ZAMBONI_DRIVE_PERIOD ticks each zamboni glides
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ZAMBONI_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.zambonis.len() {
+                let dir = self.zamboni_dirs[i];
+                let headings = [
+                    dir,
+                    Self::zamboni_counterclockwise(dir),
+                    Self::zamboni_reverse(Self::zamboni_counterclockwise(dir)),
+                    Self::zamboni_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.zambonis[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.zamboni_turns += 1;
+                    }
+                    let old = self.zambonis[i];
+                    self.obstacles.remove(&old);
+                    self.zambonis[i] = dest;
+                    self.zamboni_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.zamboni_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.zamboni_dirs[i] = Self::zamboni_counterclockwise(dir);
+                    self.zamboni_turns += 1;
+                }
+            }
+        }
+        // Dump: every ZAMBONI_DUMP_PERIOD ticks each zamboni dumps the snow
+        // it shaved off behind itself, if that cell is fair and the rink is
+        // not already full. Snow piles are obstacles until they melt.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ZAMBONI_DUMP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dumped = 0u32;
+            for i in 0..self.zambonis.len() {
+                if self.zamboni_snow.len() >= self.zamboni_snow_cap() {
+                    break;
+                }
+                let behind = Self::zamboni_reverse(self.zamboni_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.zambonis[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.zamboni_snow.contains(&dest)
+                {
+                    self.zamboni_snow.push(dest);
+                    self.zamboni_snow_ttls.push(Self::ZAMBONI_SNOW_TTL);
+                    self.obstacles.insert(dest);
+                    self.zamboni_dumps += 1;
+                    dumped += 1;
+                }
+            }
+            if dumped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Snow dumped!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh zamboni glides in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ZAMBONI_SPAWN_PERIOD)
+            && self.zambonis.len() < self.zamboni_cap()
+            && self.spawn_zamboni()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A zamboni glides in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -24169,7 +24479,8 @@ impl Game {
             | GameMode::ExpressTrain
             | GameMode::Roomba
             | GameMode::Lawnmower
-            | GameMode::Forklift => {                self.snake = Snake::new(Point {
+            | GameMode::Forklift
+            | GameMode::Zamboni => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -24362,6 +24673,7 @@ impl Game {
             || self.mode == GameMode::Roomba
             || self.mode == GameMode::Lawnmower
             || self.mode == GameMode::Forklift
+            || self.mode == GameMode::Zamboni
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -24520,6 +24832,7 @@ impl Game {
         || self.mode == GameMode::Roomba
         || self.mode == GameMode::Lawnmower
         || self.mode == GameMode::Forklift
+        || self.mode == GameMode::Zamboni
         {
             &self.snake
         } else {
@@ -24891,6 +25204,19 @@ impl Game {
         self.forklift_halted = 0;
         self.forklift_clockouts = 0;
         self.forklift_clears = 0;
+        self.zambonis = Vec::new();
+        self.zamboni_dirs = Vec::new();
+        self.zamboni_snow = Vec::new();
+        self.zamboni_snow_ttls = Vec::new();
+        self.zamboni_drives = 0;
+        self.zamboni_turns = 0;
+        self.zamboni_spawns = 0;
+        self.zamboni_dumps = 0;
+        self.zamboni_snow_melts = 0;
+        self.zamboni_whistles = 0;
+        self.zamboni_paused = 0;
+        self.zamboni_intermissions = 0;
+        self.zamboni_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -25808,6 +26134,9 @@ impl Game {
         if self.mode == GameMode::Forklift {
             self.spawn_forklifts();
         }
+        if self.mode == GameMode::Zamboni {
+            self.spawn_zambonis();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -26218,6 +26547,10 @@ impl Game {
         }
         if self.mode == GameMode::Forklift {
             // The skies stay clear in Forklift Frenzy so the forklifts stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Zamboni {
+            // The skies stay clear in Zamboni Zen so the zambonis stay visible
             self.weather = Weather::Clear;
         }
 
@@ -26753,7 +27086,8 @@ impl Game {
             | GameMode::ExpressTrain
             | GameMode::Roomba
             | GameMode::Lawnmower
-            | GameMode::Forklift => {                self.snake = Snake::new(Point {
+            | GameMode::Forklift
+            | GameMode::Zamboni => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -27743,6 +28077,19 @@ impl Game {
             self.forklift_halted = state.forklift_halted;
             self.forklift_clockouts = state.forklift_clockouts;
             self.forklift_clears = state.forklift_clears;
+            self.zambonis = state.zambonis;
+            self.zamboni_dirs = state.zamboni_dirs;
+            self.zamboni_snow = state.zamboni_snow;
+            self.zamboni_snow_ttls = state.zamboni_snow_ttls;
+            self.zamboni_drives = state.zamboni_drives;
+            self.zamboni_turns = state.zamboni_turns;
+            self.zamboni_spawns = state.zamboni_spawns;
+            self.zamboni_dumps = state.zamboni_dumps;
+            self.zamboni_snow_melts = state.zamboni_snow_melts;
+            self.zamboni_whistles = state.zamboni_whistles;
+            self.zamboni_paused = state.zamboni_paused;
+            self.zamboni_intermissions = state.zamboni_intermissions;
+            self.zamboni_clears = state.zamboni_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -28312,6 +28659,19 @@ impl Game {
             forklift_halted: self.forklift_halted,
             forklift_clockouts: self.forklift_clockouts,
             forklift_clears: self.forklift_clears,
+            zambonis: self.zambonis.clone(),
+            zamboni_dirs: self.zamboni_dirs.clone(),
+            zamboni_snow: self.zamboni_snow.clone(),
+            zamboni_snow_ttls: self.zamboni_snow_ttls.clone(),
+            zamboni_drives: self.zamboni_drives,
+            zamboni_turns: self.zamboni_turns,
+            zamboni_spawns: self.zamboni_spawns,
+            zamboni_dumps: self.zamboni_dumps,
+            zamboni_snow_melts: self.zamboni_snow_melts,
+            zamboni_whistles: self.zamboni_whistles,
+            zamboni_paused: self.zamboni_paused,
+            zamboni_intermissions: self.zamboni_intermissions,
+            zamboni_clears: self.zamboni_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -31401,6 +31761,7 @@ impl Game {
             && self.mode != GameMode::Roomba
             && self.mode != GameMode::Lawnmower
             && self.mode != GameMode::Forklift
+            && self.mode != GameMode::Zamboni
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -32434,6 +32795,7 @@ impl Game {
         self.manage_roombas();
         self.manage_mowers();
         self.manage_forklifts();
+        self.manage_zambonis();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -34190,6 +34552,7 @@ impl Game {
             || self.mode == GameMode::Roomba
             || self.mode == GameMode::Lawnmower
             || self.mode == GameMode::Forklift
+            || self.mode == GameMode::Zamboni
             {
                 self.handle_death("You Died!");
             } else {
@@ -36076,6 +36439,24 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::Zamboni {
+            // Eating food blows the referee's whistle: every zamboni pauses
+            // and the dumped snow piles are swept away.
+            self.zamboni_paused = Self::ZAMBONI_WHISTLE_TICKS;
+            self.zamboni_whistles += 1;
+            let snow: Vec<Point> = std::mem::take(&mut self.zamboni_snow);
+            self.zamboni_snow_ttls.clear();
+            for p in &snow {
+                self.obstacles.remove(p);
+            }
+            self.zamboni_clears += u32::try_from(snow.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Zambonis paused!".to_string(),
+                crate::color::Color::Cyan,
+            );
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -36967,6 +37348,8 @@ if self.mode == GameMode::Sludge {
                 || self.mowers.contains(p)
                 || self.forklifts.contains(p)
                 || self.forklift_crates.contains(p)
+                || self.zambonis.contains(p)
+                || self.zamboni_snow.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -39366,6 +39749,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Zambonis and their snow piles are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Zamboni
+                && (self.zambonis.contains(&final_p)
+                    || self.zamboni_snow.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -39940,6 +40331,16 @@ if self.mode == GameMode::Sludge {
     pub const FORKLIFT_SPAWN_PERIOD: u32 = 54;
     /// Ticks eating food halts the forklifts in Forklift Frenzy mode
     pub const FORKLIFT_HONK_TICKS: u32 = 24;
+    /// Ticks between zamboni drives in Zamboni Zen mode
+    pub const ZAMBONI_DRIVE_PERIOD: u32 = 5;
+    /// Ticks between snow dumps in Zamboni Zen mode
+    pub const ZAMBONI_DUMP_PERIOD: u32 = 12;
+    /// Ticks a dumped snow pile lasts in Zamboni Zen mode
+    pub const ZAMBONI_SNOW_TTL: u32 = 72;
+    /// Ticks between extra zambonis in Zamboni Zen mode
+    pub const ZAMBONI_SPAWN_PERIOD: u32 = 60;
+    /// Ticks eating food pauses the zambonis in Zamboni Zen mode
+    pub const ZAMBONI_WHISTLE_TICKS: u32 = 20;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -41448,6 +41849,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.forklifts.iter().copied());
             blocked.extend(self.forklift_crates.iter().copied());
+        }
+        if self.mode == GameMode::Zamboni {
+            // Zambonis and snow piles are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.zambonis.iter().copied());
+            blocked.extend(self.zamboni_snow.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

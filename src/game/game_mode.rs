@@ -171,4 +171,5 @@ define_game_modes! {
     Roomba,
     Lawnmower,
     Forklift,
+    Zamboni,
 }

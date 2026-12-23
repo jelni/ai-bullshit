@@ -42,6 +42,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("roomba", GameMode::Roomba),
         ("lawnmower", GameMode::Lawnmower),
         ("forklift", GameMode::Forklift),
+        ("zamboni", GameMode::Zamboni),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

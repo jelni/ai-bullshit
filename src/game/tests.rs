@@ -1257,6 +1257,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_zamboni_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Zamboni;
+        game.reset();
+        game.zambonis = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.zamboni_dirs = vec![Direction::Right, Direction::Down];
+        game.zamboni_snow = vec![Point { x: 7, y: 6 }];
+        game.zamboni_snow_ttls = vec![42];
+        game.zamboni_drives = 7;
+        game.zamboni_turns = 3;
+        game.zamboni_spawns = 5;
+        game.zamboni_dumps = 2;
+        game.zamboni_snow_melts = 1;
+        game.zamboni_whistles = 4;
+        game.zamboni_paused = 9;
+        game.zamboni_intermissions = 6;
+        game.zamboni_clears = 8;
+        let file_path = "savegame_test_zamboni.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Zamboni);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.zambonis,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.zamboni_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.zamboni_snow, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.zamboni_snow_ttls, vec![42]);
+        assert_eq!(loaded.zamboni_drives, 7);
+        assert_eq!(loaded.zamboni_turns, 3);
+        assert_eq!(loaded.zamboni_spawns, 5);
+        assert_eq!(loaded.zamboni_dumps, 2);
+        assert_eq!(loaded.zamboni_snow_melts, 1);
+        assert_eq!(loaded.zamboni_whistles, 4);
+        assert_eq!(loaded.zamboni_paused, 9);
+        assert_eq!(loaded.zamboni_intermissions, 6);
+        assert_eq!(loaded.zamboni_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

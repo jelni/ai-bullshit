@@ -489,6 +489,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub forklift_clears: u32,
     #[serde(default)]
+    pub zambonis: Vec<Point>,
+    #[serde(default)]
+    pub zamboni_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub zamboni_snow: Vec<Point>,
+    #[serde(default)]
+    pub zamboni_snow_ttls: Vec<u32>,
+    #[serde(default)]
+    pub zamboni_drives: u32,
+    #[serde(default)]
+    pub zamboni_turns: u32,
+    #[serde(default)]
+    pub zamboni_spawns: u32,
+    #[serde(default)]
+    pub zamboni_dumps: u32,
+    #[serde(default)]
+    pub zamboni_snow_melts: u32,
+    #[serde(default)]
+    pub zamboni_whistles: u32,
+    #[serde(default)]
+    pub zamboni_paused: u32,
+    #[serde(default)]
+    pub zamboni_intermissions: u32,
+    #[serde(default)]
+    pub zamboni_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
