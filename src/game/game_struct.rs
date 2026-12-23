@@ -448,6 +448,19 @@ pub struct Game {
     pub mower_stalls: u32,
     pub mower_stalled: u32,
     pub mower_refuels: u32,
+    pub forklifts: Vec<Point>,
+    pub forklift_dirs: Vec<Direction>,
+    pub forklift_crates: Vec<Point>,
+    pub forklift_crate_ttls: Vec<u32>,
+    pub forklift_drives: u32,
+    pub forklift_turns: u32,
+    pub forklift_spawns: u32,
+    pub forklift_drops: u32,
+    pub forklift_crate_expiries: u32,
+    pub forklift_honks: u32,
+    pub forklift_halted: u32,
+    pub forklift_clockouts: u32,
+    pub forklift_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1374,6 +1387,19 @@ impl Game {
             mower_stalls: 0,
             mower_stalled: 0,
             mower_refuels: 0,
+            forklifts: Vec::new(),
+            forklift_dirs: Vec::new(),
+            forklift_crates: Vec::new(),
+            forklift_crate_ttls: Vec::new(),
+            forklift_drives: 0,
+            forklift_turns: 0,
+            forklift_spawns: 0,
+            forklift_drops: 0,
+            forklift_crate_expiries: 0,
+            forklift_honks: 0,
+            forklift_halted: 0,
+            forklift_clockouts: 0,
+            forklift_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2052,6 +2078,19 @@ impl Game {
             mower_stalls: self.mower_stalls,
             mower_stalled: self.mower_stalled,
             mower_refuels: self.mower_refuels,
+            forklifts: self.forklifts.clone(),
+            forklift_dirs: self.forklift_dirs.clone(),
+            forklift_crates: self.forklift_crates.clone(),
+            forklift_crate_ttls: self.forklift_crate_ttls.clone(),
+            forklift_drives: self.forklift_drives,
+            forklift_turns: self.forklift_turns,
+            forklift_spawns: self.forklift_spawns,
+            forklift_drops: self.forklift_drops,
+            forklift_crate_expiries: self.forklift_crate_expiries,
+            forklift_honks: self.forklift_honks,
+            forklift_halted: self.forklift_halted,
+            forklift_clockouts: self.forklift_clockouts,
+            forklift_clears: self.forklift_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2635,6 +2674,19 @@ impl Game {
                 self.mower_stalls = state.mower_stalls;
                 self.mower_stalled = state.mower_stalled;
                 self.mower_refuels = state.mower_refuels;
+                self.forklifts = state.forklifts;
+                self.forklift_dirs = state.forklift_dirs;
+                self.forklift_crates = state.forklift_crates;
+                self.forklift_crate_ttls = state.forklift_crate_ttls;
+                self.forklift_drives = state.forklift_drives;
+                self.forklift_turns = state.forklift_turns;
+                self.forklift_spawns = state.forklift_spawns;
+                self.forklift_drops = state.forklift_drops;
+                self.forklift_crate_expiries = state.forklift_crate_expiries;
+                self.forklift_honks = state.forklift_honks;
+                self.forklift_halted = state.forklift_halted;
+                self.forklift_clockouts = state.forklift_clockouts;
+                self.forklift_clears = state.forklift_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -10937,6 +10989,8 @@ impl Game {
             || self.train_warning.contains(&p)
             || self.roombas.contains(&p)
             || self.mowers.contains(&p)
+            || self.forklifts.contains(&p)
+            || self.forklift_crates.contains(&p)
         {
             return false;
         }
@@ -11525,6 +11579,19 @@ impl Game {
         self.mower_stalls = 0;
         self.mower_stalled = 0;
         self.mower_refuels = 0;
+        self.forklifts = Vec::new();
+        self.forklift_dirs = Vec::new();
+        self.forklift_crates = Vec::new();
+        self.forklift_crate_ttls = Vec::new();
+        self.forklift_drives = 0;
+        self.forklift_turns = 0;
+        self.forklift_spawns = 0;
+        self.forklift_drops = 0;
+        self.forklift_crate_expiries = 0;
+        self.forklift_honks = 0;
+        self.forklift_halted = 0;
+        self.forklift_clockouts = 0;
+        self.forklift_clears = 0;
         for _ in 0..self.mower_initial_count() {
             self.spawn_mower();
         }
@@ -11662,6 +11729,8 @@ impl Game {
                             .is_some_and(|p2| p2.body_map.contains_key(p))
                         || self.bots.iter().any(|b| b.body_map.contains_key(p))
                         || self.mowers.contains(p)
+                || self.forklifts.contains(p)
+                || self.forklift_crates.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -11697,6 +11766,248 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A mower rolls in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+
+    fn forklift_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 300).clamp(2, 4)
+    }
+    fn forklift_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 200).clamp(3, 6)
+    }
+    fn forklift_crate_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 60).clamp(8, 16)
+    }
+    fn spawn_forklift(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.forklifts.push(p);
+            self.forklift_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.forklift_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_forklifts(&mut self) {
+        self.forklifts.clear();
+        self.forklift_dirs.clear();
+        self.forklift_crates.clear();
+        self.forklift_crate_ttls.clear();
+        self.forklift_drives = 0;
+        self.forklift_turns = 0;
+        self.forklift_spawns = 0;
+        self.forklift_drops = 0;
+        self.forklift_crate_expiries = 0;
+        self.forklift_honks = 0;
+        self.forklift_halted = 0;
+        self.forklift_clockouts = 0;
+        self.forklift_clears = 0;
+        for _ in 0..self.forklift_initial_count() {
+            self.spawn_forklift();
+        }
+    }
+    const fn forklift_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn forklift_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_forklifts(&mut self) {
+        if self.mode != GameMode::Forklift {
+            return;
+        }
+        // The skies stay clear so the forklifts and crates stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop forklifts/crates whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.forklift_dirs.resize(self.forklifts.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (forklift, dir) in self
+            .forklifts
+            .iter()
+            .copied()
+            .zip(self.forklift_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&forklift) {
+                kept.push(forklift);
+                kept_dirs.push(dir);
+            }
+        }
+        self.forklifts = kept;
+        self.forklift_dirs = kept_dirs;
+        self.forklift_crate_ttls
+            .resize(self.forklift_crates.len(), Self::FORKLIFT_CRATE_TTL);
+        let mut kept_crates = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (crate_cell, ttl) in self
+            .forklift_crates
+            .iter()
+            .copied()
+            .zip(self.forklift_crate_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&crate_cell) && !self.forklifts.contains(&crate_cell) {
+                kept_crates.push(crate_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.forklift_crates = kept_crates;
+        self.forklift_crate_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the shift ends: every forklift
+        // clocks out and the warehouse floor is cleared of crates;
+        // scheduled deliveries bring a fresh shift in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let clocked_out: Vec<Point> = std::mem::take(&mut self.forklifts);
+            self.forklift_dirs.clear();
+            for p in &clocked_out {
+                self.obstacles.remove(p);
+            }
+            let crates: Vec<Point> = std::mem::take(&mut self.forklift_crates);
+            self.forklift_crate_ttls.clear();
+            for p in &crates {
+                self.obstacles.remove(p);
+            }
+            self.forklift_halted = 0;
+            if !clocked_out.is_empty() {
+                self.forklift_clockouts +=
+                    u32::try_from(clocked_out.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Shift change!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+            return;
+        }
+        // Crates age every tick (even while the forklifts are halted) and
+        // are carted away when their time runs out.
+        let mut i = 0;
+        while i < self.forklift_crates.len() {
+            if self.forklift_crate_ttls[i] <= 1 {
+                let expired = self.forklift_crates.remove(i);
+                self.forklift_crate_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.forklift_crate_expiries += 1;
+            } else {
+                self.forklift_crate_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.forklift_halted > 0 {
+            self.forklift_halted -= 1;
+            return;
+        }
+        // Drive: every FORKLIFT_DRIVE_PERIOD ticks each forklift trundles
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::FORKLIFT_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.forklifts.len() {
+                let dir = self.forklift_dirs[i];
+                let headings = [
+                    dir,
+                    Self::forklift_clockwise(dir),
+                    Self::forklift_reverse(Self::forklift_clockwise(dir)),
+                    Self::forklift_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.forklifts[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.forklift_turns += 1;
+                    }
+                    let old = self.forklifts[i];
+                    self.obstacles.remove(&old);
+                    self.forklifts[i] = dest;
+                    self.forklift_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.forklift_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.forklift_dirs[i] = Self::forklift_clockwise(dir);
+                    self.forklift_turns += 1;
+                }
+            }
+        }
+        // Drop: every FORKLIFT_DROP_PERIOD ticks each forklift sets a crate
+        // down behind itself, if that cell is fair and the floor is not
+        // already full. Crates are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::FORKLIFT_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.forklifts.len() {
+                if self.forklift_crates.len() >= self.forklift_crate_cap() {
+                    break;
+                }
+                let behind = Self::forklift_reverse(self.forklift_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.forklifts[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.forklift_crates.contains(&dest)
+                {
+                    self.forklift_crates.push(dest);
+                    self.forklift_crate_ttls.push(Self::FORKLIFT_CRATE_TTL);
+                    self.obstacles.insert(dest);
+                    self.forklift_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Crates dropped!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh forklift is delivered on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::FORKLIFT_SPAWN_PERIOD)
+            && self.forklifts.len() < self.forklift_cap()
+            && self.spawn_forklift()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A forklift rolls in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -23857,7 +24168,8 @@ impl Game {
             | GameMode::Knightfall
             | GameMode::ExpressTrain
             | GameMode::Roomba
-            | GameMode::Lawnmower => {                self.snake = Snake::new(Point {
+            | GameMode::Lawnmower
+            | GameMode::Forklift => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -24049,6 +24361,7 @@ impl Game {
             || self.mode == GameMode::ExpressTrain
             || self.mode == GameMode::Roomba
             || self.mode == GameMode::Lawnmower
+            || self.mode == GameMode::Forklift
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -24206,6 +24519,7 @@ impl Game {
         || self.mode == GameMode::ExpressTrain
         || self.mode == GameMode::Roomba
         || self.mode == GameMode::Lawnmower
+        || self.mode == GameMode::Forklift
         {
             &self.snake
         } else {
@@ -24564,6 +24878,19 @@ impl Game {
         self.mower_stalls = 0;
         self.mower_stalled = 0;
         self.mower_refuels = 0;
+        self.forklifts = Vec::new();
+        self.forklift_dirs = Vec::new();
+        self.forklift_crates = Vec::new();
+        self.forklift_crate_ttls = Vec::new();
+        self.forklift_drives = 0;
+        self.forklift_turns = 0;
+        self.forklift_spawns = 0;
+        self.forklift_drops = 0;
+        self.forklift_crate_expiries = 0;
+        self.forklift_honks = 0;
+        self.forklift_halted = 0;
+        self.forklift_clockouts = 0;
+        self.forklift_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -25478,6 +25805,9 @@ impl Game {
         if self.mode == GameMode::Lawnmower {
             self.spawn_mowers();
         }
+        if self.mode == GameMode::Forklift {
+            self.spawn_forklifts();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -25884,6 +26214,10 @@ impl Game {
         }
         if self.mode == GameMode::Lawnmower {
             // The skies stay clear in Lawnmower Mayhem so the mowers stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Forklift {
+            // The skies stay clear in Forklift Frenzy so the forklifts stay visible
             self.weather = Weather::Clear;
         }
 
@@ -26418,7 +26752,8 @@ impl Game {
             | GameMode::Knightfall
             | GameMode::ExpressTrain
             | GameMode::Roomba
-            | GameMode::Lawnmower => {                self.snake = Snake::new(Point {
+            | GameMode::Lawnmower
+            | GameMode::Forklift => {                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -27395,6 +27730,19 @@ impl Game {
             self.mower_stalls = state.mower_stalls;
             self.mower_stalled = state.mower_stalled;
             self.mower_refuels = state.mower_refuels;
+            self.forklifts = state.forklifts;
+            self.forklift_dirs = state.forklift_dirs;
+            self.forklift_crates = state.forklift_crates;
+            self.forklift_crate_ttls = state.forklift_crate_ttls;
+            self.forklift_drives = state.forklift_drives;
+            self.forklift_turns = state.forklift_turns;
+            self.forklift_spawns = state.forklift_spawns;
+            self.forklift_drops = state.forklift_drops;
+            self.forklift_crate_expiries = state.forklift_crate_expiries;
+            self.forklift_honks = state.forklift_honks;
+            self.forklift_halted = state.forklift_halted;
+            self.forklift_clockouts = state.forklift_clockouts;
+            self.forklift_clears = state.forklift_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -27951,6 +28299,19 @@ impl Game {
             mower_stalls: self.mower_stalls,
             mower_stalled: self.mower_stalled,
             mower_refuels: self.mower_refuels,
+            forklifts: self.forklifts.clone(),
+            forklift_dirs: self.forklift_dirs.clone(),
+            forklift_crates: self.forklift_crates.clone(),
+            forklift_crate_ttls: self.forklift_crate_ttls.clone(),
+            forklift_drives: self.forklift_drives,
+            forklift_turns: self.forklift_turns,
+            forklift_spawns: self.forklift_spawns,
+            forklift_drops: self.forklift_drops,
+            forklift_crate_expiries: self.forklift_crate_expiries,
+            forklift_honks: self.forklift_honks,
+            forklift_halted: self.forklift_halted,
+            forklift_clockouts: self.forklift_clockouts,
+            forklift_clears: self.forklift_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -31039,6 +31400,7 @@ impl Game {
             && self.mode != GameMode::ExpressTrain
             && self.mode != GameMode::Roomba
             && self.mode != GameMode::Lawnmower
+            && self.mode != GameMode::Forklift
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -32071,6 +32433,7 @@ impl Game {
         self.manage_express_train();
         self.manage_roombas();
         self.manage_mowers();
+        self.manage_forklifts();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -33826,6 +34189,7 @@ impl Game {
             || self.mode == GameMode::ExpressTrain
             || self.mode == GameMode::Roomba
             || self.mode == GameMode::Lawnmower
+            || self.mode == GameMode::Forklift
             {
                 self.handle_death("You Died!");
             } else {
@@ -35694,6 +36058,24 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Yellow,
             );
         }
+        if self.mode == GameMode::Forklift {
+            // Eating food honks the horn: every forklift halts and the
+            // dropped crates are carted away.
+            self.forklift_halted = Self::FORKLIFT_HONK_TICKS;
+            self.forklift_honks += 1;
+            let crates: Vec<Point> = std::mem::take(&mut self.forklift_crates);
+            self.forklift_crate_ttls.clear();
+            for p in &crates {
+                self.obstacles.remove(p);
+            }
+            self.forklift_clears += u32::try_from(crates.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Forklifts halted!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -36583,6 +36965,8 @@ if self.mode == GameMode::Sludge {
                 || self.train_warning.contains(p)
                 || self.roombas.contains(p)
                 || self.mowers.contains(p)
+                || self.forklifts.contains(p)
+                || self.forklift_crates.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -38974,6 +39358,14 @@ if self.mode == GameMode::Sludge {
             if self.mode == GameMode::Lawnmower && self.mowers.contains(&final_p) {
                 return false;
             }
+            // Forklifts and their crates are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Forklift
+                && (self.forklifts.contains(&final_p)
+                    || self.forklift_crates.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -39538,6 +39930,16 @@ if self.mode == GameMode::Sludge {
     pub const MOWER_SPAWN_PERIOD: u32 = 60;
     /// Ticks eating food stalls the mowers in Lawnmower Mayhem mode
     pub const MOWER_STALL_TICKS: u32 = 30;
+    /// Ticks between forklift drives in Forklift Frenzy mode
+    pub const FORKLIFT_DRIVE_PERIOD: u32 = 4;
+    /// Ticks between crate drops in Forklift Frenzy mode
+    pub const FORKLIFT_DROP_PERIOD: u32 = 16;
+    /// Ticks a dropped crate lasts in Forklift Frenzy mode
+    pub const FORKLIFT_CRATE_TTL: u32 = 96;
+    /// Ticks between extra forklifts in Forklift Frenzy mode
+    pub const FORKLIFT_SPAWN_PERIOD: u32 = 54;
+    /// Ticks eating food halts the forklifts in Forklift Frenzy mode
+    pub const FORKLIFT_HONK_TICKS: u32 = 24;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -41040,6 +41442,12 @@ if self.mode == GameMode::Sludge {
         if self.mode == GameMode::Lawnmower {
             // Mowers are lethal on entry, so block them in the trap flood fill.
             blocked.extend(self.mowers.iter().copied());
+        }
+        if self.mode == GameMode::Forklift {
+            // Forklifts and crates are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.forklifts.iter().copied());
+            blocked.extend(self.forklift_crates.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

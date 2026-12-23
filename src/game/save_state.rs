@@ -463,6 +463,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub mower_refuels: u32,
     #[serde(default)]
+    pub forklifts: Vec<Point>,
+    #[serde(default)]
+    pub forklift_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub forklift_crates: Vec<Point>,
+    #[serde(default)]
+    pub forklift_crate_ttls: Vec<u32>,
+    #[serde(default)]
+    pub forklift_drives: u32,
+    #[serde(default)]
+    pub forklift_turns: u32,
+    #[serde(default)]
+    pub forklift_spawns: u32,
+    #[serde(default)]
+    pub forklift_drops: u32,
+    #[serde(default)]
+    pub forklift_crate_expiries: u32,
+    #[serde(default)]
+    pub forklift_honks: u32,
+    #[serde(default)]
+    pub forklift_halted: u32,
+    #[serde(default)]
+    pub forklift_clockouts: u32,
+    #[serde(default)]
+    pub forklift_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

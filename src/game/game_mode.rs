@@ -170,4 +170,5 @@ define_game_modes! {
     ExpressTrain,
     Roomba,
     Lawnmower,
+    Forklift,
 }

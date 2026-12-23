@@ -41,6 +41,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("express_train", GameMode::ExpressTrain),
         ("roomba", GameMode::Roomba),
         ("lawnmower", GameMode::Lawnmower),
+        ("forklift", GameMode::Forklift),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

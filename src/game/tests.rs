@@ -1257,6 +1257,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_forklift_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Forklift;
+        game.reset();
+        game.forklifts = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.forklift_dirs = vec![Direction::Right, Direction::Down];
+        game.forklift_crates = vec![Point { x: 7, y: 6 }];
+        game.forklift_crate_ttls = vec![42];
+        game.forklift_drives = 7;
+        game.forklift_turns = 3;
+        game.forklift_spawns = 5;
+        game.forklift_drops = 2;
+        game.forklift_crate_expiries = 1;
+        game.forklift_honks = 4;
+        game.forklift_halted = 9;
+        game.forklift_clockouts = 6;
+        game.forklift_clears = 8;
+        let file_path = "savegame_test_forklift.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Forklift);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.forklifts,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.forklift_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.forklift_crates, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.forklift_crate_ttls, vec![42]);
+        assert_eq!(loaded.forklift_drives, 7);
+        assert_eq!(loaded.forklift_turns, 3);
+        assert_eq!(loaded.forklift_spawns, 5);
+        assert_eq!(loaded.forklift_drops, 2);
+        assert_eq!(loaded.forklift_crate_expiries, 1);
+        assert_eq!(loaded.forklift_honks, 4);
+        assert_eq!(loaded.forklift_halted, 9);
+        assert_eq!(loaded.forklift_clockouts, 6);
+        assert_eq!(loaded.forklift_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_lawnmower_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Lawnmower;
