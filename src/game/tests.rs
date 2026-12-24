@@ -1601,6 +1601,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_police_car_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::PoliceCar;
+        game.reset();
+        game.police_cars = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.police_car_dirs = vec![Direction::Right, Direction::Down];
+        game.police_car_spike_strips = vec![Point { x: 7, y: 6 }];
+        game.police_car_spike_strip_ttls = vec![42];
+        game.police_car_drives = 7;
+        game.police_car_turns = 3;
+        game.police_car_spawns = 5;
+        game.police_car_drops = 2;
+        game.police_car_spike_strip_expiries = 1;
+        game.police_car_checkpoints = 4;
+        game.police_car_paused = 9;
+        game.police_car_precinct_calls = 6;
+        game.police_car_clears = 8;
+        let file_path = "savegame_test_police_car.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::PoliceCar);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.police_cars,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.police_car_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.police_car_spike_strips, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.police_car_spike_strip_ttls, vec![42]);
+        assert_eq!(loaded.police_car_drives, 7);
+        assert_eq!(loaded.police_car_turns, 3);
+        assert_eq!(loaded.police_car_spawns, 5);
+        assert_eq!(loaded.police_car_drops, 2);
+        assert_eq!(loaded.police_car_spike_strip_expiries, 1);
+        assert_eq!(loaded.police_car_checkpoints, 4);
+        assert_eq!(loaded.police_car_paused, 9);
+        assert_eq!(loaded.police_car_precinct_calls, 6);
+        assert_eq!(loaded.police_car_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

@@ -697,6 +697,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub ambulance_clears: u32,
     #[serde(default)]
+    pub police_cars: Vec<Point>,
+    #[serde(default)]
+    pub police_car_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub police_car_spike_strips: Vec<Point>,
+    #[serde(default)]
+    pub police_car_spike_strip_ttls: Vec<u32>,
+    #[serde(default)]
+    pub police_car_drives: u32,
+    #[serde(default)]
+    pub police_car_turns: u32,
+    #[serde(default)]
+    pub police_car_spawns: u32,
+    #[serde(default)]
+    pub police_car_drops: u32,
+    #[serde(default)]
+    pub police_car_spike_strip_expiries: u32,
+    #[serde(default)]
+    pub police_car_checkpoints: u32,
+    #[serde(default)]
+    pub police_car_paused: u32,
+    #[serde(default)]
+    pub police_car_precinct_calls: u32,
+    #[serde(default)]
+    pub police_car_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

@@ -50,6 +50,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("street_sweeper", GameMode::StreetSweeper),
         ("fire_truck", GameMode::FireTruck),
         ("ambulance", GameMode::Ambulance),
+        ("police_car", GameMode::PoliceCar),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

@@ -179,4 +179,5 @@ define_game_modes! {
     StreetSweeper,
     FireTruck,
     Ambulance,
+    PoliceCar,
 }

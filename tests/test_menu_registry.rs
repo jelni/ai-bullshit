@@ -92,6 +92,7 @@ fn formerly_misaligned_entries_select_their_visible_modes() {
         (191, "Street Sweeper Sweep", GameMode::StreetSweeper),
         (192, "Fire Truck Frenzy", GameMode::FireTruck),
         (193, "Ambulance Rush", GameMode::Ambulance),
+        (194, "Police Patrol", GameMode::PoliceCar),
     ];
     for (index, label, mode) in expected {
         let entry = menu_entry(index).expect("registered menu entry");
@@ -147,7 +148,7 @@ fn special_entries_preserve_screen_specific_setup() {
     assert!(!game.is_fishing);
     assert_eq!(game.fishing_progress, 0);
 
-    assert!(activate(&mut game, 194));
+    assert!(activate(&mut game, 195));
     assert_eq!(game.previous_state, Some(GameState::Menu));
     assert_eq!(game.state, GameState::ConfirmQuit);
     assert!(!activate(&mut game, MENU_ENTRIES.len()));

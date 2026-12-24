@@ -565,6 +565,19 @@ pub struct Game {
     pub ambulance_paused: u32,
     pub ambulance_hospital_calls: u32,
     pub ambulance_clears: u32,
+    pub police_cars: Vec<Point>,
+    pub police_car_dirs: Vec<Direction>,
+    pub police_car_spike_strips: Vec<Point>,
+    pub police_car_spike_strip_ttls: Vec<u32>,
+    pub police_car_drives: u32,
+    pub police_car_turns: u32,
+    pub police_car_spawns: u32,
+    pub police_car_drops: u32,
+    pub police_car_spike_strip_expiries: u32,
+    pub police_car_checkpoints: u32,
+    pub police_car_paused: u32,
+    pub police_car_precinct_calls: u32,
+    pub police_car_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1608,6 +1621,19 @@ impl Game {
             ambulance_paused: 0,
             ambulance_hospital_calls: 0,
             ambulance_clears: 0,
+            police_cars: Vec::new(),
+            police_car_dirs: Vec::new(),
+            police_car_spike_strips: Vec::new(),
+            police_car_spike_strip_ttls: Vec::new(),
+            police_car_drives: 0,
+            police_car_turns: 0,
+            police_car_spawns: 0,
+            police_car_drops: 0,
+            police_car_spike_strip_expiries: 0,
+            police_car_checkpoints: 0,
+            police_car_paused: 0,
+            police_car_precinct_calls: 0,
+            police_car_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2403,6 +2429,19 @@ impl Game {
             ambulance_paused: self.ambulance_paused,
             ambulance_hospital_calls: self.ambulance_hospital_calls,
             ambulance_clears: self.ambulance_clears,
+            police_cars: self.police_cars.clone(),
+            police_car_dirs: self.police_car_dirs.clone(),
+            police_car_spike_strips: self.police_car_spike_strips.clone(),
+            police_car_spike_strip_ttls: self.police_car_spike_strip_ttls.clone(),
+            police_car_drives: self.police_car_drives,
+            police_car_turns: self.police_car_turns,
+            police_car_spawns: self.police_car_spawns,
+            police_car_drops: self.police_car_drops,
+            police_car_spike_strip_expiries: self.police_car_spike_strip_expiries,
+            police_car_checkpoints: self.police_car_checkpoints,
+            police_car_paused: self.police_car_paused,
+            police_car_precinct_calls: self.police_car_precinct_calls,
+            police_car_clears: self.police_car_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3103,6 +3142,19 @@ impl Game {
                 self.ambulance_paused = state.ambulance_paused;
                 self.ambulance_hospital_calls = state.ambulance_hospital_calls;
                 self.ambulance_clears = state.ambulance_clears;
+                self.police_cars = state.police_cars;
+                self.police_car_dirs = state.police_car_dirs;
+                self.police_car_spike_strips = state.police_car_spike_strips;
+                self.police_car_spike_strip_ttls = state.police_car_spike_strip_ttls;
+                self.police_car_drives = state.police_car_drives;
+                self.police_car_turns = state.police_car_turns;
+                self.police_car_spawns = state.police_car_spawns;
+                self.police_car_drops = state.police_car_drops;
+                self.police_car_spike_strip_expiries = state.police_car_spike_strip_expiries;
+                self.police_car_checkpoints = state.police_car_checkpoints;
+                self.police_car_paused = state.police_car_paused;
+                self.police_car_precinct_calls = state.police_car_precinct_calls;
+                self.police_car_clears = state.police_car_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11423,6 +11475,8 @@ impl Game {
             || self.fire_truck_puddles.contains(&p)
             || self.ambulances.contains(&p)
             || self.ambulance_bandages.contains(&p)
+            || self.police_cars.contains(&p)
+            || self.police_car_spike_strips.contains(&p)
         {
             return false;
         }
@@ -12218,6 +12272,8 @@ impl Game {
                 || self.fire_truck_puddles.contains(p)
                 || self.ambulances.contains(p)
                 || self.ambulance_bandages.contains(p)
+                || self.police_cars.contains(p)
+                || self.police_car_spike_strips.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -14423,6 +14479,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "An ambulance rolls in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn police_car_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn police_car_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn police_car_spike_strip_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_police_car(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.police_cars.push(p);
+            self.police_car_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.police_car_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_police_cars(&mut self) {
+        self.police_cars.clear();
+        self.police_car_dirs.clear();
+        self.police_car_spike_strips.clear();
+        self.police_car_spike_strip_ttls.clear();
+        self.police_car_drives = 0;
+        self.police_car_turns = 0;
+        self.police_car_spawns = 0;
+        self.police_car_drops = 0;
+        self.police_car_spike_strip_expiries = 0;
+        self.police_car_checkpoints = 0;
+        self.police_car_paused = 0;
+        self.police_car_precinct_calls = 0;
+        self.police_car_clears = 0;
+        for _ in 0..self.police_car_initial_count() {
+            self.spawn_police_car();
+        }
+    }
+    const fn police_car_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn police_car_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_police_cars(&mut self) {
+        if self.mode != GameMode::PoliceCar {
+            return;
+        }
+        // The skies stay clear so the police cars and spike strips stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop police cars/spike strips whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.police_car_dirs.resize(self.police_cars.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (police_car, dir) in self
+            .police_cars
+            .iter()
+            .copied()
+            .zip(self.police_car_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&police_car) {
+                kept.push(police_car);
+                kept_dirs.push(dir);
+            }
+        }
+        self.police_cars = kept;
+        self.police_car_dirs = kept_dirs;
+        self.police_car_spike_strip_ttls
+            .resize(self.police_car_spike_strips.len(), Self::POLICE_CAR_SPIKE_STRIP_TTL);
+        let mut kept_spike_strips = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (spike_strip_cell, ttl) in self
+            .police_car_spike_strips
+            .iter()
+            .copied()
+            .zip(self.police_car_spike_strip_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&spike_strip_cell) && !self.police_cars.contains(&spike_strip_cell) {
+                kept_spike_strips.push(spike_strip_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.police_car_spike_strips = kept_spike_strips;
+        self.police_car_spike_strip_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every police car
+        // leaves for a precinct call and the route is cleaned up of spike strips;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.police_cars);
+            self.police_car_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let spike_strips: Vec<Point> = std::mem::take(&mut self.police_car_spike_strips);
+            self.police_car_spike_strip_ttls.clear();
+            for p in &spike_strips {
+                self.obstacles.remove(p);
+            }
+            self.police_car_paused = 0;
+            if !departed.is_empty() {
+                self.police_car_precinct_calls +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Precinct call!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Spike strips expire a little every tick (even while the police cars are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.police_car_spike_strips.len() {
+            if self.police_car_spike_strip_ttls[i] <= 1 {
+                let expired = self.police_car_spike_strips.remove(i);
+                self.police_car_spike_strip_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.police_car_spike_strip_expiries += 1;
+            } else {
+                self.police_car_spike_strip_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.police_car_paused > 0 {
+            self.police_car_paused -= 1;
+            return;
+        }
+        // Drive: every POLICE_CAR_DRIVE_PERIOD ticks each police car rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::POLICE_CAR_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.police_cars.len() {
+                let dir = self.police_car_dirs[i];
+                let headings = [
+                    dir,
+                    Self::police_car_counter_clockwise(dir),
+                    Self::police_car_reverse(Self::police_car_counter_clockwise(dir)),
+                    Self::police_car_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.police_cars[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.police_car_turns += 1;
+                    }
+                    let old = self.police_cars[i];
+                    self.obstacles.remove(&old);
+                    self.police_cars[i] = dest;
+                    self.police_car_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.police_car_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.police_car_dirs[i] = Self::police_car_counter_clockwise(dir);
+                    self.police_car_turns += 1;
+                }
+            }
+        }
+        // Drop: every POLICE_CAR_DROP_PERIOD ticks each police car drops a spike strip
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Dropped spike strips are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::POLICE_CAR_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.police_cars.len() {
+                if self.police_car_spike_strips.len() >= self.police_car_spike_strip_cap() {
+                    break;
+                }
+                let behind = Self::police_car_reverse(self.police_car_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.police_cars[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.police_car_spike_strips.contains(&dest)
+                {
+                    self.police_car_spike_strips.push(dest);
+                    self.police_car_spike_strip_ttls.push(Self::POLICE_CAR_SPIKE_STRIP_TTL);
+                    self.obstacles.insert(dest);
+                    self.police_car_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Spike strip dropped!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh police car rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::POLICE_CAR_SPAWN_PERIOD)
+            && self.police_cars.len() < self.police_car_cap()
+            && self.spawn_police_car()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "An police car rolls in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -26592,7 +26889,8 @@ impl Game {
             | GameMode::GarbageTruck
             | GameMode::StreetSweeper
             | GameMode::FireTruck
-            | GameMode::Ambulance => {
+            | GameMode::Ambulance
+            | GameMode::PoliceCar => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -26795,6 +27093,7 @@ impl Game {
             || self.mode == GameMode::FireTruck
         || self.mode == GameMode::Ambulance
             || self.mode == GameMode::Ambulance
+            || self.mode == GameMode::PoliceCar
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -26961,6 +27260,7 @@ impl Game {
         || self.mode == GameMode::StreetSweeper
         || self.mode == GameMode::FireTruck
         || self.mode == GameMode::Ambulance
+        || self.mode == GameMode::PoliceCar
         {
             &self.snake
         } else {
@@ -27436,6 +27736,19 @@ impl Game {
         self.ambulance_paused = 0;
         self.ambulance_hospital_calls = 0;
         self.ambulance_clears = 0;
+        self.police_cars = Vec::new();
+        self.police_car_dirs = Vec::new();
+        self.police_car_spike_strips = Vec::new();
+        self.police_car_spike_strip_ttls = Vec::new();
+        self.police_car_drives = 0;
+        self.police_car_turns = 0;
+        self.police_car_spawns = 0;
+        self.police_car_drops = 0;
+        self.police_car_spike_strip_expiries = 0;
+        self.police_car_checkpoints = 0;
+        self.police_car_paused = 0;
+        self.police_car_precinct_calls = 0;
+        self.police_car_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -28377,6 +28690,9 @@ impl Game {
         if self.mode == GameMode::Ambulance {
             self.spawn_ambulances();
         }
+        if self.mode == GameMode::PoliceCar {
+            self.spawn_police_cars();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -28602,6 +28918,10 @@ impl Game {
         }
         if self.mode == GameMode::Ambulance {
             // The skies stay clear in Ambulance Rush so the ambulances stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::PoliceCar {
+            // The skies stay clear in Police Patrol so the police cars stay visible
             self.weather = Weather::Clear;
         }
 
@@ -29362,7 +29682,8 @@ impl Game {
             | GameMode::GarbageTruck
             | GameMode::StreetSweeper
             | GameMode::FireTruck
-            | GameMode::Ambulance => {
+            | GameMode::Ambulance
+            | GameMode::PoliceCar => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -30457,6 +30778,19 @@ impl Game {
             self.ambulance_paused = state.ambulance_paused;
             self.ambulance_hospital_calls = state.ambulance_hospital_calls;
             self.ambulance_clears = state.ambulance_clears;
+            self.police_cars = state.police_cars;
+            self.police_car_dirs = state.police_car_dirs;
+            self.police_car_spike_strips = state.police_car_spike_strips;
+            self.police_car_spike_strip_ttls = state.police_car_spike_strip_ttls;
+            self.police_car_drives = state.police_car_drives;
+            self.police_car_turns = state.police_car_turns;
+            self.police_car_spawns = state.police_car_spawns;
+            self.police_car_drops = state.police_car_drops;
+            self.police_car_spike_strip_expiries = state.police_car_spike_strip_expiries;
+            self.police_car_checkpoints = state.police_car_checkpoints;
+            self.police_car_paused = state.police_car_paused;
+            self.police_car_precinct_calls = state.police_car_precinct_calls;
+            self.police_car_clears = state.police_car_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -31130,6 +31464,19 @@ impl Game {
             ambulance_paused: self.ambulance_paused,
             ambulance_hospital_calls: self.ambulance_hospital_calls,
             ambulance_clears: self.ambulance_clears,
+            police_cars: self.police_cars.clone(),
+            police_car_dirs: self.police_car_dirs.clone(),
+            police_car_spike_strips: self.police_car_spike_strips.clone(),
+            police_car_spike_strip_ttls: self.police_car_spike_strip_ttls.clone(),
+            police_car_drives: self.police_car_drives,
+            police_car_turns: self.police_car_turns,
+            police_car_spawns: self.police_car_spawns,
+            police_car_drops: self.police_car_drops,
+            police_car_spike_strip_expiries: self.police_car_spike_strip_expiries,
+            police_car_checkpoints: self.police_car_checkpoints,
+            police_car_paused: self.police_car_paused,
+            police_car_precinct_calls: self.police_car_precinct_calls,
+            police_car_clears: self.police_car_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -34227,6 +34574,7 @@ impl Game {
             && self.mode != GameMode::StreetSweeper
             && self.mode != GameMode::FireTruck
             && self.mode != GameMode::Ambulance
+            && self.mode != GameMode::PoliceCar
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -35268,6 +35616,7 @@ impl Game {
         self.manage_sweepers();
         self.manage_fire_trucks();
         self.manage_ambulances();
+        self.manage_police_cars();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -37033,6 +37382,7 @@ impl Game {
             || self.mode == GameMode::FireTruck
         || self.mode == GameMode::Ambulance
             || self.mode == GameMode::Ambulance
+            || self.mode == GameMode::PoliceCar
             {
                 self.handle_death("You Died!");
             } else {
@@ -39060,6 +39410,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Triage stop! Ambulances paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::PoliceCar {
+            // Eating food triggers the checkpoint: every police car pauses
+            // and the dropped spike strips is hauled away.
+            self.police_car_paused = Self::POLICE_CAR_CHECKPOINT_TICKS;
+            self.police_car_checkpoints += 1;
+            let spike_strips: Vec<Point> = std::mem::take(&mut self.police_car_spike_strips);
+            self.police_car_spike_strip_ttls.clear();
+            for p in &spike_strips {
+                self.obstacles.remove(p);
+            }
+            self.police_car_clears += u32::try_from(spike_strips.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Checkpoint! Police cars paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -42421,6 +42789,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Police cars and their spike strips are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::PoliceCar
+                && (self.police_cars.contains(&final_p)
+                    || self.police_car_spike_strips.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -43075,6 +43451,16 @@ if self.mode == GameMode::Sludge {
     pub const AMBULANCE_SPAWN_PERIOD: u32 = 89;
     /// Ticks eating food pauses the ambulances in Ambulance Rush mode
     pub const AMBULANCE_TRIAGE_TICKS: u32 = 33;
+    /// Ticks between police car drives in Police Patrol mode
+    pub const POLICE_CAR_DRIVE_PERIOD: u32 = 11;
+    /// Ticks between spike strip drops in Police Patrol mode
+    pub const POLICE_CAR_DROP_PERIOD: u32 = 23;
+    /// Ticks a dropped spike strip lasts in Police Patrol mode
+    pub const POLICE_CAR_SPIKE_STRIP_TTL: u32 = 138;
+    /// Ticks between extra police cars in Police Patrol mode
+    pub const POLICE_CAR_SPAWN_PERIOD: u32 = 97;
+    /// Ticks eating food pauses the police cars in Police Patrol mode
+    pub const POLICE_CAR_CHECKPOINT_TICKS: u32 = 36;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -44631,6 +45017,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.ambulances.iter().copied());
             blocked.extend(self.ambulance_bandages.iter().copied());
+        }
+        if self.mode == GameMode::PoliceCar {
+            // Police cars and spike strips are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.police_cars.iter().copied());
+            blocked.extend(self.police_car_spike_strips.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
