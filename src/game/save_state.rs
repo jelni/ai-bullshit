@@ -515,6 +515,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub zamboni_clears: u32,
     #[serde(default)]
+    pub harvesters: Vec<Point>,
+    #[serde(default)]
+    pub harvester_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub harvester_bales: Vec<Point>,
+    #[serde(default)]
+    pub harvester_bale_ttls: Vec<u32>,
+    #[serde(default)]
+    pub harvester_drives: u32,
+    #[serde(default)]
+    pub harvester_turns: u32,
+    #[serde(default)]
+    pub harvester_spawns: u32,
+    #[serde(default)]
+    pub harvester_drops: u32,
+    #[serde(default)]
+    pub harvester_bale_expiries: u32,
+    #[serde(default)]
+    pub harvester_bells: u32,
+    #[serde(default)]
+    pub harvester_paused: u32,
+    #[serde(default)]
+    pub harvester_breaks: u32,
+    #[serde(default)]
+    pub harvester_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

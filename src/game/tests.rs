@@ -1300,6 +1300,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_harvester_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Harvester;
+        game.reset();
+        game.harvesters = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.harvester_dirs = vec![Direction::Right, Direction::Down];
+        game.harvester_bales = vec![Point { x: 7, y: 6 }];
+        game.harvester_bale_ttls = vec![42];
+        game.harvester_drives = 7;
+        game.harvester_turns = 3;
+        game.harvester_spawns = 5;
+        game.harvester_drops = 2;
+        game.harvester_bale_expiries = 1;
+        game.harvester_bells = 4;
+        game.harvester_paused = 9;
+        game.harvester_breaks = 6;
+        game.harvester_clears = 8;
+        let file_path = "savegame_test_harvester.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Harvester);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.harvesters,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.harvester_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.harvester_bales, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.harvester_bale_ttls, vec![42]);
+        assert_eq!(loaded.harvester_drives, 7);
+        assert_eq!(loaded.harvester_turns, 3);
+        assert_eq!(loaded.harvester_spawns, 5);
+        assert_eq!(loaded.harvester_drops, 2);
+        assert_eq!(loaded.harvester_bale_expiries, 1);
+        assert_eq!(loaded.harvester_bells, 4);
+        assert_eq!(loaded.harvester_paused, 9);
+        assert_eq!(loaded.harvester_breaks, 6);
+        assert_eq!(loaded.harvester_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

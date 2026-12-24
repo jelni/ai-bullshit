@@ -474,6 +474,19 @@ pub struct Game {
     pub zamboni_paused: u32,
     pub zamboni_intermissions: u32,
     pub zamboni_clears: u32,
+    pub harvesters: Vec<Point>,
+    pub harvester_dirs: Vec<Direction>,
+    pub harvester_bales: Vec<Point>,
+    pub harvester_bale_ttls: Vec<u32>,
+    pub harvester_drives: u32,
+    pub harvester_turns: u32,
+    pub harvester_spawns: u32,
+    pub harvester_drops: u32,
+    pub harvester_bale_expiries: u32,
+    pub harvester_bells: u32,
+    pub harvester_paused: u32,
+    pub harvester_breaks: u32,
+    pub harvester_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1426,6 +1439,19 @@ impl Game {
             zamboni_paused: 0,
             zamboni_intermissions: 0,
             zamboni_clears: 0,
+            harvesters: Vec::new(),
+            harvester_dirs: Vec::new(),
+            harvester_bales: Vec::new(),
+            harvester_bale_ttls: Vec::new(),
+            harvester_drives: 0,
+            harvester_turns: 0,
+            harvester_spawns: 0,
+            harvester_drops: 0,
+            harvester_bale_expiries: 0,
+            harvester_bells: 0,
+            harvester_paused: 0,
+            harvester_breaks: 0,
+            harvester_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2130,6 +2156,19 @@ impl Game {
             zamboni_paused: self.zamboni_paused,
             zamboni_intermissions: self.zamboni_intermissions,
             zamboni_clears: self.zamboni_clears,
+            harvesters: self.harvesters.clone(),
+            harvester_dirs: self.harvester_dirs.clone(),
+            harvester_bales: self.harvester_bales.clone(),
+            harvester_bale_ttls: self.harvester_bale_ttls.clone(),
+            harvester_drives: self.harvester_drives,
+            harvester_turns: self.harvester_turns,
+            harvester_spawns: self.harvester_spawns,
+            harvester_drops: self.harvester_drops,
+            harvester_bale_expiries: self.harvester_bale_expiries,
+            harvester_bells: self.harvester_bells,
+            harvester_paused: self.harvester_paused,
+            harvester_breaks: self.harvester_breaks,
+            harvester_clears: self.harvester_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2739,6 +2778,19 @@ impl Game {
                 self.zamboni_paused = state.zamboni_paused;
                 self.zamboni_intermissions = state.zamboni_intermissions;
                 self.zamboni_clears = state.zamboni_clears;
+                self.harvesters = state.harvesters;
+                self.harvester_dirs = state.harvester_dirs;
+                self.harvester_bales = state.harvester_bales;
+                self.harvester_bale_ttls = state.harvester_bale_ttls;
+                self.harvester_drives = state.harvester_drives;
+                self.harvester_turns = state.harvester_turns;
+                self.harvester_spawns = state.harvester_spawns;
+                self.harvester_drops = state.harvester_drops;
+                self.harvester_bale_expiries = state.harvester_bale_expiries;
+                self.harvester_bells = state.harvester_bells;
+                self.harvester_paused = state.harvester_paused;
+                self.harvester_breaks = state.harvester_breaks;
+                self.harvester_clears = state.harvester_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11045,6 +11097,8 @@ impl Game {
             || self.forklift_crates.contains(&p)
             || self.zambonis.contains(&p)
             || self.zamboni_snow.contains(&p)
+            || self.harvesters.contains(&p)
+            || self.harvester_bales.contains(&p)
         {
             return false;
         }
@@ -11659,6 +11713,19 @@ impl Game {
         self.zamboni_paused = 0;
         self.zamboni_intermissions = 0;
         self.zamboni_clears = 0;
+        self.harvesters = Vec::new();
+        self.harvester_dirs = Vec::new();
+        self.harvester_bales = Vec::new();
+        self.harvester_bale_ttls = Vec::new();
+        self.harvester_drives = 0;
+        self.harvester_turns = 0;
+        self.harvester_spawns = 0;
+        self.harvester_drops = 0;
+        self.harvester_bale_expiries = 0;
+        self.harvester_bells = 0;
+        self.harvester_paused = 0;
+        self.harvester_breaks = 0;
+        self.harvester_clears = 0;
         for _ in 0..self.mower_initial_count() {
             self.spawn_mower();
         }
@@ -11800,6 +11867,8 @@ impl Game {
                 || self.forklift_crates.contains(p)
                 || self.zambonis.contains(p)
                 || self.zamboni_snow.contains(p)
+                || self.harvesters.contains(p)
+                || self.harvester_bales.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -12318,6 +12387,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A zamboni glides in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn harvester_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 300).clamp(2, 4)
+    }
+    fn harvester_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 200).clamp(3, 6)
+    }
+    fn harvester_bale_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 60).clamp(10, 20)
+    }
+    fn spawn_harvester(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.harvesters.push(p);
+            self.harvester_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.harvester_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_harvesters(&mut self) {
+        self.harvesters.clear();
+        self.harvester_dirs.clear();
+        self.harvester_bales.clear();
+        self.harvester_bale_ttls.clear();
+        self.harvester_drives = 0;
+        self.harvester_turns = 0;
+        self.harvester_spawns = 0;
+        self.harvester_drops = 0;
+        self.harvester_bale_expiries = 0;
+        self.harvester_bells = 0;
+        self.harvester_paused = 0;
+        self.harvester_breaks = 0;
+        self.harvester_clears = 0;
+        for _ in 0..self.harvester_initial_count() {
+            self.spawn_harvester();
+        }
+    }
+    const fn harvester_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn harvester_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_harvesters(&mut self) {
+        if self.mode != GameMode::Harvester {
+            return;
+        }
+        // The skies stay clear so the harvesters and hay bales stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop harvesters/hay bales whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.harvester_dirs.resize(self.harvesters.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (harvester, dir) in self
+            .harvesters
+            .iter()
+            .copied()
+            .zip(self.harvester_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&harvester) {
+                kept.push(harvester);
+                kept_dirs.push(dir);
+            }
+        }
+        self.harvesters = kept;
+        self.harvester_dirs = kept_dirs;
+        self.harvester_bale_ttls
+            .resize(self.harvester_bales.len(), Self::HARVESTER_BALE_TTL);
+        let mut kept_bales = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (bale_cell, ttl) in self
+            .harvester_bales
+            .iter()
+            .copied()
+            .zip(self.harvester_bale_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&bale_cell) && !self.harvesters.contains(&bale_cell) {
+                kept_bales.push(bale_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.harvester_bales = kept_bales;
+        self.harvester_bale_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the shift ends: every harvester
+        // leaves for a harvest break and the field is cleared of hay bales;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.harvesters);
+            self.harvester_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let bales: Vec<Point> = std::mem::take(&mut self.harvester_bales);
+            self.harvester_bale_ttls.clear();
+            for p in &bales {
+                self.obstacles.remove(p);
+            }
+            self.harvester_paused = 0;
+            if !departed.is_empty() {
+                self.harvester_breaks +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Harvest break!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Hay bales expire a little every tick (even while the harvesters are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.harvester_bales.len() {
+            if self.harvester_bale_ttls[i] <= 1 {
+                let expired = self.harvester_bales.remove(i);
+                self.harvester_bale_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.harvester_bale_expiries += 1;
+            } else {
+                self.harvester_bale_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.harvester_paused > 0 {
+            self.harvester_paused -= 1;
+            return;
+        }
+        // Drive: every HARVESTER_DRIVE_PERIOD ticks each harvester rumbles
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::HARVESTER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.harvesters.len() {
+                let dir = self.harvester_dirs[i];
+                let headings = [
+                    dir,
+                    Self::harvester_clockwise(dir),
+                    Self::harvester_reverse(Self::harvester_clockwise(dir)),
+                    Self::harvester_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.harvesters[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.harvester_turns += 1;
+                    }
+                    let old = self.harvesters[i];
+                    self.obstacles.remove(&old);
+                    self.harvesters[i] = dest;
+                    self.harvester_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.harvester_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.harvester_dirs[i] = Self::harvester_clockwise(dir);
+                    self.harvester_turns += 1;
+                }
+            }
+        }
+        // Drop: every HARVESTER_DROP_PERIOD ticks each harvester drops a hay
+        // bale behind itself, if that cell is fair and the field is
+        // not already full. Hay bales are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::HARVESTER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.harvesters.len() {
+                if self.harvester_bales.len() >= self.harvester_bale_cap() {
+                    break;
+                }
+                let behind = Self::harvester_reverse(self.harvester_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.harvesters[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.harvester_bales.contains(&dest)
+                {
+                    self.harvester_bales.push(dest);
+                    self.harvester_bale_ttls.push(Self::HARVESTER_BALE_TTL);
+                    self.obstacles.insert(dest);
+                    self.harvester_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Bales dropped!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh harvester rumbles in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::HARVESTER_SPAWN_PERIOD)
+            && self.harvesters.len() < self.harvester_cap()
+            && self.spawn_harvester()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A harvester rumbles in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -24480,7 +24790,9 @@ impl Game {
             | GameMode::Roomba
             | GameMode::Lawnmower
             | GameMode::Forklift
-            | GameMode::Zamboni => {                self.snake = Snake::new(Point {
+            | GameMode::Zamboni
+            | GameMode::Harvester => {
+                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -24674,6 +24986,7 @@ impl Game {
             || self.mode == GameMode::Lawnmower
             || self.mode == GameMode::Forklift
             || self.mode == GameMode::Zamboni
+            || self.mode == GameMode::Harvester
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -24833,6 +25146,7 @@ impl Game {
         || self.mode == GameMode::Lawnmower
         || self.mode == GameMode::Forklift
         || self.mode == GameMode::Zamboni
+        || self.mode == GameMode::Harvester
         {
             &self.snake
         } else {
@@ -25217,6 +25531,19 @@ impl Game {
         self.zamboni_paused = 0;
         self.zamboni_intermissions = 0;
         self.zamboni_clears = 0;
+        self.harvesters = Vec::new();
+        self.harvester_dirs = Vec::new();
+        self.harvester_bales = Vec::new();
+        self.harvester_bale_ttls = Vec::new();
+        self.harvester_drives = 0;
+        self.harvester_turns = 0;
+        self.harvester_spawns = 0;
+        self.harvester_drops = 0;
+        self.harvester_bale_expiries = 0;
+        self.harvester_bells = 0;
+        self.harvester_paused = 0;
+        self.harvester_breaks = 0;
+        self.harvester_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -26137,6 +26464,9 @@ impl Game {
         if self.mode == GameMode::Zamboni {
             self.spawn_zambonis();
         }
+        if self.mode == GameMode::Harvester {
+            self.spawn_harvesters();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -26551,6 +26881,10 @@ impl Game {
         }
         if self.mode == GameMode::Zamboni {
             // The skies stay clear in Zamboni Zen so the zambonis stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Harvester {
+            // The skies stay clear in Harvester Havoc so the harvesters stay visible
             self.weather = Weather::Clear;
         }
 
@@ -27087,7 +27421,9 @@ impl Game {
             | GameMode::Roomba
             | GameMode::Lawnmower
             | GameMode::Forklift
-            | GameMode::Zamboni => {                self.snake = Snake::new(Point {
+            | GameMode::Zamboni
+            | GameMode::Harvester => {
+                self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
                 });
@@ -28090,6 +28426,19 @@ impl Game {
             self.zamboni_paused = state.zamboni_paused;
             self.zamboni_intermissions = state.zamboni_intermissions;
             self.zamboni_clears = state.zamboni_clears;
+            self.harvesters = state.harvesters;
+            self.harvester_dirs = state.harvester_dirs;
+            self.harvester_bales = state.harvester_bales;
+            self.harvester_bale_ttls = state.harvester_bale_ttls;
+            self.harvester_drives = state.harvester_drives;
+            self.harvester_turns = state.harvester_turns;
+            self.harvester_spawns = state.harvester_spawns;
+            self.harvester_drops = state.harvester_drops;
+            self.harvester_bale_expiries = state.harvester_bale_expiries;
+            self.harvester_bells = state.harvester_bells;
+            self.harvester_paused = state.harvester_paused;
+            self.harvester_breaks = state.harvester_breaks;
+            self.harvester_clears = state.harvester_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -28672,6 +29021,19 @@ impl Game {
             zamboni_paused: self.zamboni_paused,
             zamboni_intermissions: self.zamboni_intermissions,
             zamboni_clears: self.zamboni_clears,
+            harvesters: self.harvesters.clone(),
+            harvester_dirs: self.harvester_dirs.clone(),
+            harvester_bales: self.harvester_bales.clone(),
+            harvester_bale_ttls: self.harvester_bale_ttls.clone(),
+            harvester_drives: self.harvester_drives,
+            harvester_turns: self.harvester_turns,
+            harvester_spawns: self.harvester_spawns,
+            harvester_drops: self.harvester_drops,
+            harvester_bale_expiries: self.harvester_bale_expiries,
+            harvester_bells: self.harvester_bells,
+            harvester_paused: self.harvester_paused,
+            harvester_breaks: self.harvester_breaks,
+            harvester_clears: self.harvester_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -31762,6 +32124,7 @@ impl Game {
             && self.mode != GameMode::Lawnmower
             && self.mode != GameMode::Forklift
             && self.mode != GameMode::Zamboni
+            && self.mode != GameMode::Harvester
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -32796,6 +33159,7 @@ impl Game {
         self.manage_mowers();
         self.manage_forklifts();
         self.manage_zambonis();
+        self.manage_harvesters();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -34553,6 +34917,7 @@ impl Game {
             || self.mode == GameMode::Lawnmower
             || self.mode == GameMode::Forklift
             || self.mode == GameMode::Zamboni
+            || self.mode == GameMode::Harvester
             {
                 self.handle_death("You Died!");
             } else {
@@ -36457,6 +36822,24 @@ if self.mode == GameMode::Steamroller {
                 crate::color::Color::Cyan,
             );
         }
+        if self.mode == GameMode::Harvester {
+            // Eating food rings the lunch bell: every harvester pauses
+            // and the dropped hay bales are hauled away.
+            self.harvester_paused = Self::HARVESTER_BELL_TICKS;
+            self.harvester_bells += 1;
+            let bales: Vec<Point> = std::mem::take(&mut self.harvester_bales);
+            self.harvester_bale_ttls.clear();
+            for p in &bales {
+                self.obstacles.remove(p);
+            }
+            self.harvester_clears += u32::try_from(bales.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Lunch bell! Harvesters paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
             // Eating food oils the gears: the blades freeze for a while
             self.windmill_frozen = Self::WINDMILL_OIL_TICKS;
@@ -37350,6 +37733,8 @@ if self.mode == GameMode::Sludge {
                 || self.forklift_crates.contains(p)
                 || self.zambonis.contains(p)
                 || self.zamboni_snow.contains(p)
+                || self.harvesters.contains(p)
+                || self.harvester_bales.contains(p)
         };
         let spawn_zombie = self.mode == GameMode::Zombie;
 
@@ -39757,6 +40142,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Harvesters and their hay bales are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Harvester
+                && (self.harvesters.contains(&final_p)
+                    || self.harvester_bales.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -40341,6 +40734,16 @@ if self.mode == GameMode::Sludge {
     pub const ZAMBONI_SPAWN_PERIOD: u32 = 60;
     /// Ticks eating food pauses the zambonis in Zamboni Zen mode
     pub const ZAMBONI_WHISTLE_TICKS: u32 = 20;
+    /// Ticks between harvester drives in Harvester Havoc mode
+    pub const HARVESTER_DRIVE_PERIOD: u32 = 4;
+    /// Ticks between bale drops in Harvester Havoc mode
+    pub const HARVESTER_DROP_PERIOD: u32 = 14;
+    /// Ticks a dropped hay bale lasts in Harvester Havoc mode
+    pub const HARVESTER_BALE_TTL: u32 = 84;
+    /// Ticks between extra harvesters in Harvester Havoc mode
+    pub const HARVESTER_SPAWN_PERIOD: u32 = 57;
+    /// Ticks eating food pauses the harvesters in Harvester Havoc mode
+    pub const HARVESTER_BELL_TICKS: u32 = 26;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -41855,6 +42258,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.zambonis.iter().copied());
             blocked.extend(self.zamboni_snow.iter().copied());
+        }
+        if self.mode == GameMode::Harvester {
+            // Harvesters and hay bales are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.harvesters.iter().copied());
+            blocked.extend(self.harvester_bales.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

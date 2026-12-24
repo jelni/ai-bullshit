@@ -2729,6 +2729,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw hay bales and harvesters (Harvester Havoc mode): golden hay bales,
+    // green harvesters, grey while paused
+    if game.mode == crate::game::GameMode::Harvester {
+        ctx.set_fill_style_str("#F9A825");
+        for p in &game.harvester_bales {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.harvester_paused > 0 {
+            "#808080"
+        } else {
+            "#2E7D32"
+        });
+        for p in &game.harvesters {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {

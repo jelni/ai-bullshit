@@ -172,4 +172,5 @@ define_game_modes! {
     Lawnmower,
     Forklift,
     Zamboni,
+    Harvester,
 }
