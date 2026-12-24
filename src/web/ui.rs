@@ -2801,6 +2801,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw concrete and mixers (Cement Mixer Mayhem mode): grey concrete,
+    // blue-grey mixers, grey while paused
+    if game.mode == crate::game::GameMode::CementMixer {
+        ctx.set_fill_style_str("#757575");
+        for p in &game.mixer_concrete {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.mixer_paused > 0 {
+            "#808080"
+        } else {
+            "#B0BEC5"
+        });
+        for p in &game.mixers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {

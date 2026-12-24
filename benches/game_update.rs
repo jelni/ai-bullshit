@@ -45,6 +45,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("zamboni", GameMode::Zamboni),
         ("harvester", GameMode::Harvester),
         ("bulldozer", GameMode::Bulldozer),
+        ("cement_mixer", GameMode::CementMixer),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

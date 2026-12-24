@@ -174,4 +174,5 @@ define_game_modes! {
     Zamboni,
     Harvester,
     Bulldozer,
+    CementMixer,
 }

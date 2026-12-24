@@ -567,6 +567,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub bulldozer_clears: u32,
     #[serde(default)]
+    pub mixers: Vec<Point>,
+    #[serde(default)]
+    pub mixer_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub mixer_concrete: Vec<Point>,
+    #[serde(default)]
+    pub mixer_concrete_ttls: Vec<u32>,
+    #[serde(default)]
+    pub mixer_drives: u32,
+    #[serde(default)]
+    pub mixer_turns: u32,
+    #[serde(default)]
+    pub mixer_spawns: u32,
+    #[serde(default)]
+    pub mixer_drops: u32,
+    #[serde(default)]
+    pub mixer_concrete_expiries: u32,
+    #[serde(default)]
+    pub mixer_brakes: u32,
+    #[serde(default)]
+    pub mixer_paused: u32,
+    #[serde(default)]
+    pub mixer_washouts: u32,
+    #[serde(default)]
+    pub mixer_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

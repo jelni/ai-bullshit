@@ -500,6 +500,19 @@ pub struct Game {
     pub bulldozer_paused: u32,
     pub bulldozer_knockoffs: u32,
     pub bulldozer_clears: u32,
+    pub mixers: Vec<Point>,
+    pub mixer_dirs: Vec<Direction>,
+    pub mixer_concrete: Vec<Point>,
+    pub mixer_concrete_ttls: Vec<u32>,
+    pub mixer_drives: u32,
+    pub mixer_turns: u32,
+    pub mixer_spawns: u32,
+    pub mixer_drops: u32,
+    pub mixer_concrete_expiries: u32,
+    pub mixer_brakes: u32,
+    pub mixer_paused: u32,
+    pub mixer_washouts: u32,
+    pub mixer_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1478,6 +1491,19 @@ impl Game {
             bulldozer_paused: 0,
             bulldozer_knockoffs: 0,
             bulldozer_clears: 0,
+            mixers: Vec::new(),
+            mixer_dirs: Vec::new(),
+            mixer_concrete: Vec::new(),
+            mixer_concrete_ttls: Vec::new(),
+            mixer_drives: 0,
+            mixer_turns: 0,
+            mixer_spawns: 0,
+            mixer_drops: 0,
+            mixer_concrete_expiries: 0,
+            mixer_brakes: 0,
+            mixer_paused: 0,
+            mixer_washouts: 0,
+            mixer_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2208,6 +2234,19 @@ impl Game {
             bulldozer_paused: self.bulldozer_paused,
             bulldozer_knockoffs: self.bulldozer_knockoffs,
             bulldozer_clears: self.bulldozer_clears,
+            mixers: self.mixers.clone(),
+            mixer_dirs: self.mixer_dirs.clone(),
+            mixer_concrete: self.mixer_concrete.clone(),
+            mixer_concrete_ttls: self.mixer_concrete_ttls.clone(),
+            mixer_drives: self.mixer_drives,
+            mixer_turns: self.mixer_turns,
+            mixer_spawns: self.mixer_spawns,
+            mixer_drops: self.mixer_drops,
+            mixer_concrete_expiries: self.mixer_concrete_expiries,
+            mixer_brakes: self.mixer_brakes,
+            mixer_paused: self.mixer_paused,
+            mixer_washouts: self.mixer_washouts,
+            mixer_clears: self.mixer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2843,6 +2882,19 @@ impl Game {
                 self.bulldozer_paused = state.bulldozer_paused;
                 self.bulldozer_knockoffs = state.bulldozer_knockoffs;
                 self.bulldozer_clears = state.bulldozer_clears;
+                self.mixers = state.mixers;
+                self.mixer_dirs = state.mixer_dirs;
+                self.mixer_concrete = state.mixer_concrete;
+                self.mixer_concrete_ttls = state.mixer_concrete_ttls;
+                self.mixer_drives = state.mixer_drives;
+                self.mixer_turns = state.mixer_turns;
+                self.mixer_spawns = state.mixer_spawns;
+                self.mixer_drops = state.mixer_drops;
+                self.mixer_concrete_expiries = state.mixer_concrete_expiries;
+                self.mixer_brakes = state.mixer_brakes;
+                self.mixer_paused = state.mixer_paused;
+                self.mixer_washouts = state.mixer_washouts;
+                self.mixer_clears = state.mixer_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11153,6 +11205,8 @@ impl Game {
             || self.harvester_bales.contains(&p)
             || self.bulldozers.contains(&p)
             || self.bulldozer_rubble.contains(&p)
+            || self.mixers.contains(&p)
+            || self.mixer_concrete.contains(&p)
         {
             return false;
         }
@@ -11938,6 +11992,8 @@ impl Game {
                 || self.harvester_bales.contains(p)
                 || self.bulldozers.contains(p)
                 || self.bulldozer_rubble.contains(p)
+                || self.mixers.contains(p)
+                || self.mixer_concrete.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -12938,6 +12994,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A bulldozer rolls in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn mixer_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn mixer_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn mixer_concrete_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_mixer(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.mixers.push(p);
+            self.mixer_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.mixer_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_mixers(&mut self) {
+        self.mixers.clear();
+        self.mixer_dirs.clear();
+        self.mixer_concrete.clear();
+        self.mixer_concrete_ttls.clear();
+        self.mixer_drives = 0;
+        self.mixer_turns = 0;
+        self.mixer_spawns = 0;
+        self.mixer_drops = 0;
+        self.mixer_concrete_expiries = 0;
+        self.mixer_brakes = 0;
+        self.mixer_paused = 0;
+        self.mixer_washouts = 0;
+        self.mixer_clears = 0;
+        for _ in 0..self.mixer_initial_count() {
+            self.spawn_mixer();
+        }
+    }
+    const fn mixer_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn mixer_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_mixers(&mut self) {
+        if self.mode != GameMode::CementMixer {
+            return;
+        }
+        // The skies stay clear so the mixers and concrete stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop mixers/concrete whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.mixer_dirs.resize(self.mixers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (mixer, dir) in self
+            .mixers
+            .iter()
+            .copied()
+            .zip(self.mixer_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&mixer) {
+                kept.push(mixer);
+                kept_dirs.push(dir);
+            }
+        }
+        self.mixers = kept;
+        self.mixer_dirs = kept_dirs;
+        self.mixer_concrete_ttls
+            .resize(self.mixer_concrete.len(), Self::MIXER_CONCRETE_TTL);
+        let mut kept_concrete = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (concrete_cell, ttl) in self
+            .mixer_concrete
+            .iter()
+            .copied()
+            .zip(self.mixer_concrete_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&concrete_cell) && !self.mixers.contains(&concrete_cell) {
+                kept_concrete.push(concrete_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.mixer_concrete = kept_concrete;
+        self.mixer_concrete_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the pour ends: every mixer
+        // leaves for a washout and the yard is hosed down of concrete;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.mixers);
+            self.mixer_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let concrete: Vec<Point> = std::mem::take(&mut self.mixer_concrete);
+            self.mixer_concrete_ttls.clear();
+            for p in &concrete {
+                self.obstacles.remove(p);
+            }
+            self.mixer_paused = 0;
+            if !departed.is_empty() {
+                self.mixer_washouts +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Washout time!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Concrete puddles expire a little every tick (even while the mixers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.mixer_concrete.len() {
+            if self.mixer_concrete_ttls[i] <= 1 {
+                let expired = self.mixer_concrete.remove(i);
+                self.mixer_concrete_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.mixer_concrete_expiries += 1;
+            } else {
+                self.mixer_concrete_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.mixer_paused > 0 {
+            self.mixer_paused -= 1;
+            return;
+        }
+        // Drive: every MIXER_DRIVE_PERIOD ticks each mixer rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MIXER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.mixers.len() {
+                let dir = self.mixer_dirs[i];
+                let headings = [
+                    dir,
+                    Self::mixer_clockwise(dir),
+                    Self::mixer_reverse(Self::mixer_clockwise(dir)),
+                    Self::mixer_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.mixers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.mixer_turns += 1;
+                    }
+                    let old = self.mixers[i];
+                    self.obstacles.remove(&old);
+                    self.mixers[i] = dest;
+                    self.mixer_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.mixer_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.mixer_dirs[i] = Self::mixer_clockwise(dir);
+                    self.mixer_turns += 1;
+                }
+            }
+        }
+        // Drop: every MIXER_DROP_PERIOD ticks each mixer pours concrete
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Wet concrete puddles are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MIXER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.mixers.len() {
+                if self.mixer_concrete.len() >= self.mixer_concrete_cap() {
+                    break;
+                }
+                let behind = Self::mixer_reverse(self.mixer_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.mixers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.mixer_concrete.contains(&dest)
+                {
+                    self.mixer_concrete.push(dest);
+                    self.mixer_concrete_ttls.push(Self::MIXER_CONCRETE_TTL);
+                    self.obstacles.insert(dest);
+                    self.mixer_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Concrete poured!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh mixer rumbles in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MIXER_SPAWN_PERIOD)
+            && self.mixers.len() < self.mixer_cap()
+            && self.spawn_mixer()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A mixer rumbles in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -25102,7 +25399,8 @@ impl Game {
             | GameMode::Forklift
             | GameMode::Zamboni
             | GameMode::Harvester
-            | GameMode::Bulldozer => {
+            | GameMode::Bulldozer
+            | GameMode::CementMixer => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -25299,6 +25597,7 @@ impl Game {
             || self.mode == GameMode::Zamboni
             || self.mode == GameMode::Harvester
             || self.mode == GameMode::Bulldozer
+            || self.mode == GameMode::CementMixer
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -25460,6 +25759,7 @@ impl Game {
         || self.mode == GameMode::Zamboni
         || self.mode == GameMode::Harvester
         || self.mode == GameMode::Bulldozer
+        || self.mode == GameMode::CementMixer
         {
             &self.snake
         } else {
@@ -25870,6 +26170,19 @@ impl Game {
         self.bulldozer_paused = 0;
         self.bulldozer_knockoffs = 0;
         self.bulldozer_clears = 0;
+        self.mixers = Vec::new();
+        self.mixer_dirs = Vec::new();
+        self.mixer_concrete = Vec::new();
+        self.mixer_concrete_ttls = Vec::new();
+        self.mixer_drives = 0;
+        self.mixer_turns = 0;
+        self.mixer_spawns = 0;
+        self.mixer_drops = 0;
+        self.mixer_concrete_expiries = 0;
+        self.mixer_brakes = 0;
+        self.mixer_paused = 0;
+        self.mixer_washouts = 0;
+        self.mixer_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -26796,6 +27109,9 @@ impl Game {
         if self.mode == GameMode::Bulldozer {
             self.spawn_bulldozers();
         }
+        if self.mode == GameMode::CementMixer {
+            self.spawn_mixers();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -27218,6 +27534,10 @@ impl Game {
         }
         if self.mode == GameMode::Bulldozer {
             // The skies stay clear in Bulldozer Blitz so the bulldozers stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::CementMixer {
+            // The skies stay clear in Cement Mixer Mayhem so the mixers stay visible
             self.weather = Weather::Clear;
         }
 
@@ -27756,7 +28076,8 @@ impl Game {
             | GameMode::Forklift
             | GameMode::Zamboni
             | GameMode::Harvester
-            | GameMode::Bulldozer => {
+            | GameMode::Bulldozer
+            | GameMode::CementMixer => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -28786,6 +29107,19 @@ impl Game {
             self.bulldozer_paused = state.bulldozer_paused;
             self.bulldozer_knockoffs = state.bulldozer_knockoffs;
             self.bulldozer_clears = state.bulldozer_clears;
+            self.mixers = state.mixers;
+            self.mixer_dirs = state.mixer_dirs;
+            self.mixer_concrete = state.mixer_concrete;
+            self.mixer_concrete_ttls = state.mixer_concrete_ttls;
+            self.mixer_drives = state.mixer_drives;
+            self.mixer_turns = state.mixer_turns;
+            self.mixer_spawns = state.mixer_spawns;
+            self.mixer_drops = state.mixer_drops;
+            self.mixer_concrete_expiries = state.mixer_concrete_expiries;
+            self.mixer_brakes = state.mixer_brakes;
+            self.mixer_paused = state.mixer_paused;
+            self.mixer_washouts = state.mixer_washouts;
+            self.mixer_clears = state.mixer_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -29394,6 +29728,19 @@ impl Game {
             bulldozer_paused: self.bulldozer_paused,
             bulldozer_knockoffs: self.bulldozer_knockoffs,
             bulldozer_clears: self.bulldozer_clears,
+            mixers: self.mixers.clone(),
+            mixer_dirs: self.mixer_dirs.clone(),
+            mixer_concrete: self.mixer_concrete.clone(),
+            mixer_concrete_ttls: self.mixer_concrete_ttls.clone(),
+            mixer_drives: self.mixer_drives,
+            mixer_turns: self.mixer_turns,
+            mixer_spawns: self.mixer_spawns,
+            mixer_drops: self.mixer_drops,
+            mixer_concrete_expiries: self.mixer_concrete_expiries,
+            mixer_brakes: self.mixer_brakes,
+            mixer_paused: self.mixer_paused,
+            mixer_washouts: self.mixer_washouts,
+            mixer_clears: self.mixer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -32486,6 +32833,7 @@ impl Game {
             && self.mode != GameMode::Zamboni
             && self.mode != GameMode::Harvester
             && self.mode != GameMode::Bulldozer
+            && self.mode != GameMode::CementMixer
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -33522,6 +33870,7 @@ impl Game {
         self.manage_zambonis();
         self.manage_harvesters();
         self.manage_bulldozers();
+        self.manage_mixers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -35281,6 +35630,7 @@ impl Game {
             || self.mode == GameMode::Zamboni
             || self.mode == GameMode::Harvester
             || self.mode == GameMode::Bulldozer
+            || self.mode == GameMode::CementMixer
             {
                 self.handle_death("You Died!");
             } else {
@@ -37218,6 +37568,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Site whistle! Bulldozers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::CementMixer {
+            // Eating food pulls the drum brake: every mixer pauses
+            // and the poured concrete is washed away.
+            self.mixer_paused = Self::MIXER_BRAKE_TICKS;
+            self.mixer_brakes += 1;
+            let concrete: Vec<Point> = std::mem::take(&mut self.mixer_concrete);
+            self.mixer_concrete_ttls.clear();
+            for p in &concrete {
+                self.obstacles.remove(p);
+            }
+            self.mixer_clears += u32::try_from(concrete.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Drum brake! Mixers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -40539,6 +40907,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Mixers and their concrete are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::CementMixer
+                && (self.mixers.contains(&final_p)
+                    || self.mixer_concrete.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -41143,6 +41519,16 @@ if self.mode == GameMode::Sludge {
     pub const BULLDOZER_SPAWN_PERIOD: u32 = 51;
     /// Ticks eating food pauses the bulldozers in Bulldozer Blitz mode
     pub const BULLDOZER_WHISTLE_TICKS: u32 = 18;
+    /// Ticks between mixer drives in Cement Mixer Mayhem mode
+    pub const MIXER_DRIVE_PERIOD: u32 = 6;
+    /// Ticks between concrete pours in Cement Mixer Mayhem mode
+    pub const MIXER_DROP_PERIOD: u32 = 13;
+    /// Ticks poured concrete lasts in Cement Mixer Mayhem mode
+    pub const MIXER_CONCRETE_TTL: u32 = 78;
+    /// Ticks between extra mixers in Cement Mixer Mayhem mode
+    pub const MIXER_SPAWN_PERIOD: u32 = 63;
+    /// Ticks eating food pauses the mixers in Cement Mixer Mayhem mode
+    pub const MIXER_BRAKE_TICKS: u32 = 21;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -42669,6 +43055,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.bulldozers.iter().copied());
             blocked.extend(self.bulldozer_rubble.iter().copied());
+        }
+        if self.mode == GameMode::CementMixer {
+            // Mixers and concrete are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.mixers.iter().copied());
+            blocked.extend(self.mixer_concrete.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
