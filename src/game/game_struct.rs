@@ -643,6 +643,19 @@ pub struct Game {
     pub excavator_paused: u32,
     pub excavator_quarry_runs: u32,
     pub excavator_clears: u32,
+    pub cranes: Vec<Point>,
+    pub crane_dirs: Vec<Direction>,
+    pub crane_steel_beams: Vec<Point>,
+    pub crane_steel_beam_ttls: Vec<u32>,
+    pub crane_drives: u32,
+    pub crane_turns: u32,
+    pub crane_spawns: u32,
+    pub crane_drops: u32,
+    pub crane_steel_beam_expiries: u32,
+    pub crane_lift_stops: u32,
+    pub crane_paused: u32,
+    pub crane_yard_runs: u32,
+    pub crane_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1764,6 +1777,19 @@ impl Game {
             excavator_paused: 0,
             excavator_quarry_runs: 0,
             excavator_clears: 0,
+            cranes: Vec::new(),
+            crane_dirs: Vec::new(),
+            crane_steel_beams: Vec::new(),
+            crane_steel_beam_ttls: Vec::new(),
+            crane_drives: 0,
+            crane_turns: 0,
+            crane_spawns: 0,
+            crane_drops: 0,
+            crane_steel_beam_expiries: 0,
+            crane_lift_stops: 0,
+            crane_paused: 0,
+            crane_yard_runs: 0,
+            crane_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2637,6 +2663,19 @@ impl Game {
             excavator_paused: self.excavator_paused,
             excavator_quarry_runs: self.excavator_quarry_runs,
             excavator_clears: self.excavator_clears,
+            cranes: self.cranes.clone(),
+            crane_dirs: self.crane_dirs.clone(),
+            crane_steel_beams: self.crane_steel_beams.clone(),
+            crane_steel_beam_ttls: self.crane_steel_beam_ttls.clone(),
+            crane_drives: self.crane_drives,
+            crane_turns: self.crane_turns,
+            crane_spawns: self.crane_spawns,
+            crane_drops: self.crane_drops,
+            crane_steel_beam_expiries: self.crane_steel_beam_expiries,
+            crane_lift_stops: self.crane_lift_stops,
+            crane_paused: self.crane_paused,
+            crane_yard_runs: self.crane_yard_runs,
+            crane_clears: self.crane_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3415,6 +3454,19 @@ impl Game {
                 self.excavator_paused = state.excavator_paused;
                 self.excavator_quarry_runs = state.excavator_quarry_runs;
                 self.excavator_clears = state.excavator_clears;
+                self.cranes = state.cranes;
+                self.crane_dirs = state.crane_dirs;
+                self.crane_steel_beams = state.crane_steel_beams;
+                self.crane_steel_beam_ttls = state.crane_steel_beam_ttls;
+                self.crane_drives = state.crane_drives;
+                self.crane_turns = state.crane_turns;
+                self.crane_spawns = state.crane_spawns;
+                self.crane_drops = state.crane_drops;
+                self.crane_steel_beam_expiries = state.crane_steel_beam_expiries;
+                self.crane_lift_stops = state.crane_lift_stops;
+                self.crane_paused = state.crane_paused;
+                self.crane_yard_runs = state.crane_yard_runs;
+                self.crane_clears = state.crane_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11747,6 +11799,8 @@ impl Game {
             || self.snowplow_snowbanks.contains(&p)
             || self.excavators.contains(&p)
             || self.excavator_dirt_piles.contains(&p)
+            || self.cranes.contains(&p)
+            || self.crane_steel_beams.contains(&p)
         {
             return false;
         }
@@ -12554,6 +12608,8 @@ impl Game {
                 || self.snowplow_snowbanks.contains(p)
                 || self.excavators.contains(p)
                 || self.excavator_dirt_piles.contains(p)
+                || self.cranes.contains(p)
+                || self.crane_steel_beams.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -16205,6 +16261,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "An excavator rumbles in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn crane_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn crane_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn crane_steel_beam_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_crane(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.cranes.push(p);
+            self.crane_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.crane_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_cranes(&mut self) {
+        self.cranes.clear();
+        self.crane_dirs.clear();
+        self.crane_steel_beams.clear();
+        self.crane_steel_beam_ttls.clear();
+        self.crane_drives = 0;
+        self.crane_turns = 0;
+        self.crane_spawns = 0;
+        self.crane_drops = 0;
+        self.crane_steel_beam_expiries = 0;
+        self.crane_lift_stops = 0;
+        self.crane_paused = 0;
+        self.crane_yard_runs = 0;
+        self.crane_clears = 0;
+        for _ in 0..self.crane_initial_count() {
+            self.spawn_crane();
+        }
+    }
+    const fn crane_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn crane_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_cranes(&mut self) {
+        if self.mode != GameMode::Crane {
+            return;
+        }
+        // The skies stay clear so the cranes and steel beams stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop cranes/steel beams whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.crane_dirs.resize(self.cranes.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (crane, dir) in self
+            .cranes
+            .iter()
+            .copied()
+            .zip(self.crane_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&crane) {
+                kept.push(crane);
+                kept_dirs.push(dir);
+            }
+        }
+        self.cranes = kept;
+        self.crane_dirs = kept_dirs;
+        self.crane_steel_beam_ttls
+            .resize(self.crane_steel_beams.len(), Self::CRANE_STEEL_BEAM_TTL);
+        let mut kept_steel_beams = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (steel_beam_cell, ttl) in self
+            .crane_steel_beams
+            .iter()
+            .copied()
+            .zip(self.crane_steel_beam_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&steel_beam_cell) && !self.cranes.contains(&steel_beam_cell) {
+                kept_steel_beams.push(steel_beam_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.crane_steel_beams = kept_steel_beams;
+        self.crane_steel_beam_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every crane
+        // leaves for a yard run and the site is cleaned up of steel beams;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.cranes);
+            self.crane_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let steel_beams: Vec<Point> = std::mem::take(&mut self.crane_steel_beams);
+            self.crane_steel_beam_ttls.clear();
+            for p in &steel_beams {
+                self.obstacles.remove(p);
+            }
+            self.crane_paused = 0;
+            if !departed.is_empty() {
+                self.crane_yard_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Yard run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Steel beams expire a little every tick (even while the cranes are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.crane_steel_beams.len() {
+            if self.crane_steel_beam_ttls[i] <= 1 {
+                let expired = self.crane_steel_beams.remove(i);
+                self.crane_steel_beam_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.crane_steel_beam_expiries += 1;
+            } else {
+                self.crane_steel_beam_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.crane_paused > 0 {
+            self.crane_paused -= 1;
+            return;
+        }
+        // Drive: every CRANE_DRIVE_PERIOD ticks each crane trundles
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::CRANE_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.cranes.len() {
+                let dir = self.crane_dirs[i];
+                let headings = [
+                    dir,
+                    Self::crane_counter_clockwise(dir),
+                    Self::crane_reverse(Self::crane_counter_clockwise(dir)),
+                    Self::crane_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.cranes[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.crane_turns += 1;
+                    }
+                    let old = self.cranes[i];
+                    self.obstacles.remove(&old);
+                    self.cranes[i] = dest;
+                    self.crane_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.crane_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.crane_dirs[i] = Self::crane_counter_clockwise(dir);
+                    self.crane_turns += 1;
+                }
+            }
+        }
+        // Drop: every CRANE_DROP_PERIOD ticks each crane drops a steel beam
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Dropped steel beams are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::CRANE_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.cranes.len() {
+                if self.crane_steel_beams.len() >= self.crane_steel_beam_cap() {
+                    break;
+                }
+                let behind = Self::crane_reverse(self.crane_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.cranes[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.crane_steel_beams.contains(&dest)
+                {
+                    self.crane_steel_beams.push(dest);
+                    self.crane_steel_beam_ttls.push(Self::CRANE_STEEL_BEAM_TTL);
+                    self.obstacles.insert(dest);
+                    self.crane_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Steel beam dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh crane trundles in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::CRANE_SPAWN_PERIOD)
+            && self.cranes.len() < self.crane_cap()
+            && self.spawn_crane()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A crane trundles in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -28380,7 +28677,8 @@ impl Game {
             | GameMode::MailTruck
             | GameMode::TowTruck
             | GameMode::Snowplow
-            | GameMode::Excavator => {
+            | GameMode::Excavator
+            | GameMode::Crane => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -28589,6 +28887,7 @@ impl Game {
             || self.mode == GameMode::TowTruck
             || self.mode == GameMode::Snowplow
             || self.mode == GameMode::Excavator
+            || self.mode == GameMode::Crane
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -28761,6 +29060,7 @@ impl Game {
         || self.mode == GameMode::TowTruck
         || self.mode == GameMode::Snowplow
         || self.mode == GameMode::Excavator
+        || self.mode == GameMode::Crane
         {
             &self.snake
         } else {
@@ -29314,6 +29614,19 @@ impl Game {
         self.excavator_paused = 0;
         self.excavator_quarry_runs = 0;
         self.excavator_clears = 0;
+        self.cranes = Vec::new();
+        self.crane_dirs = Vec::new();
+        self.crane_steel_beams = Vec::new();
+        self.crane_steel_beam_ttls = Vec::new();
+        self.crane_drives = 0;
+        self.crane_turns = 0;
+        self.crane_spawns = 0;
+        self.crane_drops = 0;
+        self.crane_steel_beam_expiries = 0;
+        self.crane_lift_stops = 0;
+        self.crane_paused = 0;
+        self.crane_yard_runs = 0;
+        self.crane_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -30273,6 +30586,9 @@ impl Game {
         if self.mode == GameMode::Excavator {
             self.spawn_excavators();
         }
+        if self.mode == GameMode::Crane {
+            self.spawn_cranes();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -30522,6 +30838,10 @@ impl Game {
         }
         if self.mode == GameMode::Excavator {
             // The skies stay clear in Excavator so the excavators stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Crane {
+            // The skies stay clear in Crane so the cranes stay visible
             self.weather = Weather::Clear;
         }
 
@@ -31288,7 +31608,8 @@ impl Game {
             | GameMode::MailTruck
             | GameMode::TowTruck
             | GameMode::Snowplow
-            | GameMode::Excavator => {
+            | GameMode::Excavator
+            | GameMode::Crane => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -32461,6 +32782,19 @@ impl Game {
             self.excavator_paused = state.excavator_paused;
             self.excavator_quarry_runs = state.excavator_quarry_runs;
             self.excavator_clears = state.excavator_clears;
+            self.cranes = state.cranes;
+            self.crane_dirs = state.crane_dirs;
+            self.crane_steel_beams = state.crane_steel_beams;
+            self.crane_steel_beam_ttls = state.crane_steel_beam_ttls;
+            self.crane_drives = state.crane_drives;
+            self.crane_turns = state.crane_turns;
+            self.crane_spawns = state.crane_spawns;
+            self.crane_drops = state.crane_drops;
+            self.crane_steel_beam_expiries = state.crane_steel_beam_expiries;
+            self.crane_lift_stops = state.crane_lift_stops;
+            self.crane_paused = state.crane_paused;
+            self.crane_yard_runs = state.crane_yard_runs;
+            self.crane_clears = state.crane_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -33212,6 +33546,19 @@ impl Game {
             excavator_paused: self.excavator_paused,
             excavator_quarry_runs: self.excavator_quarry_runs,
             excavator_clears: self.excavator_clears,
+            cranes: self.cranes.clone(),
+            crane_dirs: self.crane_dirs.clone(),
+            crane_steel_beams: self.crane_steel_beams.clone(),
+            crane_steel_beam_ttls: self.crane_steel_beam_ttls.clone(),
+            crane_drives: self.crane_drives,
+            crane_turns: self.crane_turns,
+            crane_spawns: self.crane_spawns,
+            crane_drops: self.crane_drops,
+            crane_steel_beam_expiries: self.crane_steel_beam_expiries,
+            crane_lift_stops: self.crane_lift_stops,
+            crane_paused: self.crane_paused,
+            crane_yard_runs: self.crane_yard_runs,
+            crane_clears: self.crane_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -36315,6 +36662,7 @@ impl Game {
             && self.mode != GameMode::TowTruck
             && self.mode != GameMode::Snowplow
             && self.mode != GameMode::Excavator
+            && self.mode != GameMode::Crane
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -37362,6 +37710,7 @@ impl Game {
         self.manage_tow_trucks();
         self.manage_snowplows();
         self.manage_excavators();
+        self.manage_cranes();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -39133,6 +39482,7 @@ impl Game {
             || self.mode == GameMode::TowTruck
             || self.mode == GameMode::Snowplow
             || self.mode == GameMode::Excavator
+            || self.mode == GameMode::Crane
             {
                 self.handle_death("You Died!");
             } else {
@@ -41268,6 +41618,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Dig stop! Excavators paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::Crane {
+            // Eating food triggers the lift stop: every crane pauses
+            // and the dropped steel beams are hauled away.
+            self.crane_paused = Self::CRANE_LIFT_STOP_TICKS;
+            self.crane_lift_stops += 1;
+            let steel_beams: Vec<Point> = std::mem::take(&mut self.crane_steel_beams);
+            self.crane_steel_beam_ttls.clear();
+            for p in &steel_beams {
+                self.obstacles.remove(p);
+            }
+            self.crane_clears += u32::try_from(steel_beams.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Lift stop! Cranes paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -44677,6 +45045,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Cranes and their steel beams are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Crane
+                && (self.cranes.contains(&final_p)
+                    || self.crane_steel_beams.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -45391,6 +45767,16 @@ if self.mode == GameMode::Sludge {
     pub const EXCAVATOR_SPAWN_PERIOD: u32 = 131;
     /// Ticks eating food pauses the excavators in Excavator mode
     pub const EXCAVATOR_DIG_STOP_TICKS: u32 = 51;
+    /// Ticks between crane drives in Crane mode
+    pub const CRANE_DRIVE_PERIOD: u32 = 17;
+    /// Ticks between steel beam drops in Crane mode
+    pub const CRANE_DROP_PERIOD: u32 = 35;
+    /// Ticks a dropped steel beam lasts in Crane mode
+    pub const CRANE_STEEL_BEAM_TTL: u32 = 210;
+    /// Ticks between extra cranes in Crane mode
+    pub const CRANE_SPAWN_PERIOD: u32 = 137;
+    /// Ticks eating food pauses the cranes in Crane mode
+    pub const CRANE_LIFT_STOP_TICKS: u32 = 54;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -46983,6 +47369,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.excavators.iter().copied());
             blocked.extend(self.excavator_dirt_piles.iter().copied());
+        }
+        if self.mode == GameMode::Crane {
+            // Cranes and steel beams are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.cranes.iter().copied());
+            blocked.extend(self.crane_steel_beams.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

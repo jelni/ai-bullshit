@@ -185,4 +185,5 @@ define_game_modes! {
     TowTruck,
     Snowplow,
     Excavator,
+    Crane,
 }

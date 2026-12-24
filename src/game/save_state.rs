@@ -853,6 +853,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub excavator_clears: u32,
     #[serde(default)]
+    pub cranes: Vec<Point>,
+    #[serde(default)]
+    pub crane_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub crane_steel_beams: Vec<Point>,
+    #[serde(default)]
+    pub crane_steel_beam_ttls: Vec<u32>,
+    #[serde(default)]
+    pub crane_drives: u32,
+    #[serde(default)]
+    pub crane_turns: u32,
+    #[serde(default)]
+    pub crane_spawns: u32,
+    #[serde(default)]
+    pub crane_drops: u32,
+    #[serde(default)]
+    pub crane_steel_beam_expiries: u32,
+    #[serde(default)]
+    pub crane_lift_stops: u32,
+    #[serde(default)]
+    pub crane_paused: u32,
+    #[serde(default)]
+    pub crane_yard_runs: u32,
+    #[serde(default)]
+    pub crane_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

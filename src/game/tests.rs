@@ -1859,6 +1859,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_crane_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Crane;
+        game.reset();
+        game.cranes = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.crane_dirs = vec![Direction::Right, Direction::Down];
+        game.crane_steel_beams = vec![Point { x: 7, y: 6 }];
+        game.crane_steel_beam_ttls = vec![42];
+        game.crane_drives = 7;
+        game.crane_turns = 3;
+        game.crane_spawns = 5;
+        game.crane_drops = 2;
+        game.crane_steel_beam_expiries = 1;
+        game.crane_lift_stops = 4;
+        game.crane_paused = 9;
+        game.crane_yard_runs = 6;
+        game.crane_clears = 8;
+        let file_path = "savegame_test_crane.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Crane);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.cranes,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.crane_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.crane_steel_beams, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.crane_steel_beam_ttls, vec![42]);
+        assert_eq!(loaded.crane_drives, 7);
+        assert_eq!(loaded.crane_turns, 3);
+        assert_eq!(loaded.crane_spawns, 5);
+        assert_eq!(loaded.crane_drops, 2);
+        assert_eq!(loaded.crane_steel_beam_expiries, 1);
+        assert_eq!(loaded.crane_lift_stops, 4);
+        assert_eq!(loaded.crane_paused, 9);
+        assert_eq!(loaded.crane_yard_runs, 6);
+        assert_eq!(loaded.crane_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;
