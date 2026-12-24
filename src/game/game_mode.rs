@@ -177,4 +177,5 @@ define_game_modes! {
     CementMixer,
     GarbageTruck,
     StreetSweeper,
+    FireTruck,
 }

@@ -539,6 +539,19 @@ pub struct Game {
     pub sweeper_paused: u32,
     pub sweeper_depot_runs: u32,
     pub sweeper_clears: u32,
+    pub fire_trucks: Vec<Point>,
+    pub fire_truck_dirs: Vec<Direction>,
+    pub fire_truck_puddles: Vec<Point>,
+    pub fire_truck_puddle_ttls: Vec<u32>,
+    pub fire_truck_drives: u32,
+    pub fire_truck_turns: u32,
+    pub fire_truck_spawns: u32,
+    pub fire_truck_drops: u32,
+    pub fire_truck_puddle_expiries: u32,
+    pub fire_truck_hookups: u32,
+    pub fire_truck_paused: u32,
+    pub fire_truck_station_calls: u32,
+    pub fire_truck_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1556,6 +1569,19 @@ impl Game {
             sweeper_paused: 0,
             sweeper_depot_runs: 0,
             sweeper_clears: 0,
+            fire_trucks: Vec::new(),
+            fire_truck_dirs: Vec::new(),
+            fire_truck_puddles: Vec::new(),
+            fire_truck_puddle_ttls: Vec::new(),
+            fire_truck_drives: 0,
+            fire_truck_turns: 0,
+            fire_truck_spawns: 0,
+            fire_truck_drops: 0,
+            fire_truck_puddle_expiries: 0,
+            fire_truck_hookups: 0,
+            fire_truck_paused: 0,
+            fire_truck_station_calls: 0,
+            fire_truck_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2325,6 +2351,19 @@ impl Game {
             sweeper_paused: self.sweeper_paused,
             sweeper_depot_runs: self.sweeper_depot_runs,
             sweeper_clears: self.sweeper_clears,
+            fire_trucks: self.fire_trucks.clone(),
+            fire_truck_dirs: self.fire_truck_dirs.clone(),
+            fire_truck_puddles: self.fire_truck_puddles.clone(),
+            fire_truck_puddle_ttls: self.fire_truck_puddle_ttls.clone(),
+            fire_truck_drives: self.fire_truck_drives,
+            fire_truck_turns: self.fire_truck_turns,
+            fire_truck_spawns: self.fire_truck_spawns,
+            fire_truck_drops: self.fire_truck_drops,
+            fire_truck_puddle_expiries: self.fire_truck_puddle_expiries,
+            fire_truck_hookups: self.fire_truck_hookups,
+            fire_truck_paused: self.fire_truck_paused,
+            fire_truck_station_calls: self.fire_truck_station_calls,
+            fire_truck_clears: self.fire_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2999,6 +3038,19 @@ impl Game {
                 self.sweeper_paused = state.sweeper_paused;
                 self.sweeper_depot_runs = state.sweeper_depot_runs;
                 self.sweeper_clears = state.sweeper_clears;
+                self.fire_trucks = state.fire_trucks;
+                self.fire_truck_dirs = state.fire_truck_dirs;
+                self.fire_truck_puddles = state.fire_truck_puddles;
+                self.fire_truck_puddle_ttls = state.fire_truck_puddle_ttls;
+                self.fire_truck_drives = state.fire_truck_drives;
+                self.fire_truck_turns = state.fire_truck_turns;
+                self.fire_truck_spawns = state.fire_truck_spawns;
+                self.fire_truck_drops = state.fire_truck_drops;
+                self.fire_truck_puddle_expiries = state.fire_truck_puddle_expiries;
+                self.fire_truck_hookups = state.fire_truck_hookups;
+                self.fire_truck_paused = state.fire_truck_paused;
+                self.fire_truck_station_calls = state.fire_truck_station_calls;
+                self.fire_truck_clears = state.fire_truck_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11315,6 +11367,8 @@ impl Game {
             || self.garbage_trash.contains(&p)
             || self.sweepers.contains(&p)
             || self.sweeper_dust.contains(&p)
+            || self.fire_trucks.contains(&p)
+            || self.fire_truck_puddles.contains(&p)
         {
             return false;
         }
@@ -12106,6 +12160,8 @@ impl Game {
                 || self.garbage_trash.contains(p)
                 || self.sweepers.contains(p)
                 || self.sweeper_dust.contains(p)
+                || self.fire_trucks.contains(p)
+                || self.fire_truck_puddles.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -13829,6 +13885,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A street sweeper rolls in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn fire_truck_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn fire_truck_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn fire_truck_puddle_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_fire_truck(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.fire_trucks.push(p);
+            self.fire_truck_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.fire_truck_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_fire_trucks(&mut self) {
+        self.fire_trucks.clear();
+        self.fire_truck_dirs.clear();
+        self.fire_truck_puddles.clear();
+        self.fire_truck_puddle_ttls.clear();
+        self.fire_truck_drives = 0;
+        self.fire_truck_turns = 0;
+        self.fire_truck_spawns = 0;
+        self.fire_truck_drops = 0;
+        self.fire_truck_puddle_expiries = 0;
+        self.fire_truck_hookups = 0;
+        self.fire_truck_paused = 0;
+        self.fire_truck_station_calls = 0;
+        self.fire_truck_clears = 0;
+        for _ in 0..self.fire_truck_initial_count() {
+            self.spawn_fire_truck();
+        }
+    }
+    const fn fire_truck_counterclockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn fire_truck_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_fire_trucks(&mut self) {
+        if self.mode != GameMode::FireTruck {
+            return;
+        }
+        // The skies stay clear so the fire_trucks and puddles stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop fire_trucks/puddles whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.fire_truck_dirs.resize(self.fire_trucks.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (fire_truck, dir) in self
+            .fire_trucks
+            .iter()
+            .copied()
+            .zip(self.fire_truck_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&fire_truck) {
+                kept.push(fire_truck);
+                kept_dirs.push(dir);
+            }
+        }
+        self.fire_trucks = kept;
+        self.fire_truck_dirs = kept_dirs;
+        self.fire_truck_puddle_ttls
+            .resize(self.fire_truck_puddles.len(), Self::FIRE_TRUCK_PUDDLE_TTL);
+        let mut kept_puddles = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (puddle_cell, ttl) in self
+            .fire_truck_puddles
+            .iter()
+            .copied()
+            .zip(self.fire_truck_puddle_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&puddle_cell) && !self.fire_trucks.contains(&puddle_cell) {
+                kept_puddles.push(puddle_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.fire_truck_puddles = kept_puddles;
+        self.fire_truck_puddle_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every fire truck
+        // leaves for a station call and the route is cleaned up of puddles;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.fire_trucks);
+            self.fire_truck_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let puddles: Vec<Point> = std::mem::take(&mut self.fire_truck_puddles);
+            self.fire_truck_puddle_ttls.clear();
+            for p in &puddles {
+                self.obstacles.remove(p);
+            }
+            self.fire_truck_paused = 0;
+            if !departed.is_empty() {
+                self.fire_truck_station_calls +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Station call!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Water puddles expire a little every tick (even while the fire_trucks are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.fire_truck_puddles.len() {
+            if self.fire_truck_puddle_ttls[i] <= 1 {
+                let expired = self.fire_truck_puddles.remove(i);
+                self.fire_truck_puddle_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.fire_truck_puddle_expiries += 1;
+            } else {
+                self.fire_truck_puddle_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.fire_truck_paused > 0 {
+            self.fire_truck_paused -= 1;
+            return;
+        }
+        // Drive: every FIRE_TRUCK_DRIVE_PERIOD ticks each fire truck rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::FIRE_TRUCK_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.fire_trucks.len() {
+                let dir = self.fire_truck_dirs[i];
+                let headings = [
+                    dir,
+                    Self::fire_truck_counterclockwise(dir),
+                    Self::fire_truck_reverse(Self::fire_truck_counterclockwise(dir)),
+                    Self::fire_truck_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.fire_trucks[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.fire_truck_turns += 1;
+                    }
+                    let old = self.fire_trucks[i];
+                    self.obstacles.remove(&old);
+                    self.fire_trucks[i] = dest;
+                    self.fire_truck_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.fire_truck_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.fire_truck_dirs[i] = Self::fire_truck_counterclockwise(dir);
+                    self.fire_truck_turns += 1;
+                }
+            }
+        }
+        // Drop: every FIRE_TRUCK_DROP_PERIOD ticks each fire truck splashes a water puddle
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Wet water puddles are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::FIRE_TRUCK_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.fire_trucks.len() {
+                if self.fire_truck_puddles.len() >= self.fire_truck_puddle_cap() {
+                    break;
+                }
+                let behind = Self::fire_truck_reverse(self.fire_truck_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.fire_trucks[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.fire_truck_puddles.contains(&dest)
+                {
+                    self.fire_truck_puddles.push(dest);
+                    self.fire_truck_puddle_ttls.push(Self::FIRE_TRUCK_PUDDLE_TTL);
+                    self.obstacles.insert(dest);
+                    self.fire_truck_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Puddle splashed!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh fire truck rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::FIRE_TRUCK_SPAWN_PERIOD)
+            && self.fire_trucks.len() < self.fire_truck_cap()
+            && self.spawn_fire_truck()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A fire truck rolls in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -25996,7 +26293,8 @@ impl Game {
             | GameMode::Bulldozer
             | GameMode::CementMixer
             | GameMode::GarbageTruck
-            | GameMode::StreetSweeper => {
+            | GameMode::StreetSweeper
+            | GameMode::FireTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -26196,6 +26494,7 @@ impl Game {
             || self.mode == GameMode::CementMixer
             || self.mode == GameMode::GarbageTruck
             || self.mode == GameMode::StreetSweeper
+            || self.mode == GameMode::FireTruck
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -26360,6 +26659,7 @@ impl Game {
         || self.mode == GameMode::CementMixer
         || self.mode == GameMode::GarbageTruck
         || self.mode == GameMode::StreetSweeper
+        || self.mode == GameMode::FireTruck
         {
             &self.snake
         } else {
@@ -26809,6 +27109,19 @@ impl Game {
         self.sweeper_paused = 0;
         self.sweeper_depot_runs = 0;
         self.sweeper_clears = 0;
+        self.fire_trucks = Vec::new();
+        self.fire_truck_dirs = Vec::new();
+        self.fire_truck_puddles = Vec::new();
+        self.fire_truck_puddle_ttls = Vec::new();
+        self.fire_truck_drives = 0;
+        self.fire_truck_turns = 0;
+        self.fire_truck_spawns = 0;
+        self.fire_truck_drops = 0;
+        self.fire_truck_puddle_expiries = 0;
+        self.fire_truck_hookups = 0;
+        self.fire_truck_paused = 0;
+        self.fire_truck_station_calls = 0;
+        self.fire_truck_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -27744,6 +28057,9 @@ impl Game {
         if self.mode == GameMode::StreetSweeper {
             self.spawn_sweepers();
         }
+        if self.mode == GameMode::FireTruck {
+            self.spawn_fire_trucks();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -27961,6 +28277,10 @@ impl Game {
         }
         if self.mode == GameMode::StreetSweeper {
             // The skies stay clear in Street Sweeper Sweep so the sweepers stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::FireTruck {
+            // The skies stay clear in Fire Truck Frenzy so the fire_trucks stay visible
             self.weather = Weather::Clear;
         }
 
@@ -28719,7 +29039,8 @@ impl Game {
             | GameMode::Bulldozer
             | GameMode::CementMixer
             | GameMode::GarbageTruck
-            | GameMode::StreetSweeper => {
+            | GameMode::StreetSweeper
+            | GameMode::FireTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -29788,6 +30109,19 @@ impl Game {
             self.sweeper_paused = state.sweeper_paused;
             self.sweeper_depot_runs = state.sweeper_depot_runs;
             self.sweeper_clears = state.sweeper_clears;
+            self.fire_trucks = state.fire_trucks;
+            self.fire_truck_dirs = state.fire_truck_dirs;
+            self.fire_truck_puddles = state.fire_truck_puddles;
+            self.fire_truck_puddle_ttls = state.fire_truck_puddle_ttls;
+            self.fire_truck_drives = state.fire_truck_drives;
+            self.fire_truck_turns = state.fire_truck_turns;
+            self.fire_truck_spawns = state.fire_truck_spawns;
+            self.fire_truck_drops = state.fire_truck_drops;
+            self.fire_truck_puddle_expiries = state.fire_truck_puddle_expiries;
+            self.fire_truck_hookups = state.fire_truck_hookups;
+            self.fire_truck_paused = state.fire_truck_paused;
+            self.fire_truck_station_calls = state.fire_truck_station_calls;
+            self.fire_truck_clears = state.fire_truck_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -30435,6 +30769,19 @@ impl Game {
             sweeper_paused: self.sweeper_paused,
             sweeper_depot_runs: self.sweeper_depot_runs,
             sweeper_clears: self.sweeper_clears,
+            fire_trucks: self.fire_trucks.clone(),
+            fire_truck_dirs: self.fire_truck_dirs.clone(),
+            fire_truck_puddles: self.fire_truck_puddles.clone(),
+            fire_truck_puddle_ttls: self.fire_truck_puddle_ttls.clone(),
+            fire_truck_drives: self.fire_truck_drives,
+            fire_truck_turns: self.fire_truck_turns,
+            fire_truck_spawns: self.fire_truck_spawns,
+            fire_truck_drops: self.fire_truck_drops,
+            fire_truck_puddle_expiries: self.fire_truck_puddle_expiries,
+            fire_truck_hookups: self.fire_truck_hookups,
+            fire_truck_paused: self.fire_truck_paused,
+            fire_truck_station_calls: self.fire_truck_station_calls,
+            fire_truck_clears: self.fire_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -33530,6 +33877,7 @@ impl Game {
             && self.mode != GameMode::CementMixer
             && self.mode != GameMode::GarbageTruck
             && self.mode != GameMode::StreetSweeper
+            && self.mode != GameMode::FireTruck
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -34569,6 +34917,7 @@ impl Game {
         self.manage_mixers();
         self.manage_garbage_trucks();
         self.manage_sweepers();
+        self.manage_fire_trucks();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -36331,6 +36680,7 @@ impl Game {
             || self.mode == GameMode::CementMixer
             || self.mode == GameMode::GarbageTruck
             || self.mode == GameMode::StreetSweeper
+            || self.mode == GameMode::FireTruck
             {
                 self.handle_death("You Died!");
             } else {
@@ -38322,6 +38672,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Curb brush! Sweepers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::FireTruck {
+            // Eating food triggers the hydrant hookup: every fire truck pauses
+            // and the splashed water puddles is hauled away.
+            self.fire_truck_paused = Self::FIRE_TRUCK_HYDRANT_TICKS;
+            self.fire_truck_hookups += 1;
+            let puddles: Vec<Point> = std::mem::take(&mut self.fire_truck_puddles);
+            self.fire_truck_puddle_ttls.clear();
+            for p in &puddles {
+                self.obstacles.remove(p);
+            }
+            self.fire_truck_clears += u32::try_from(puddles.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Hydrant hookup! Fire trucks paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -41667,6 +42035,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Fire trucks and their puddles are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::FireTruck
+                && (self.fire_trucks.contains(&final_p)
+                    || self.fire_truck_puddles.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -42301,6 +42677,16 @@ if self.mode == GameMode::Sludge {
     pub const SWEEPER_SPAWN_PERIOD: u32 = 75;
     /// Ticks eating food pauses the street sweepers in Street Sweeper Sweep mode
     pub const SWEEPER_BRUSH_TICKS: u32 = 27;
+    /// Ticks between fire truck drives in Fire Truck Frenzy mode
+    pub const FIRE_TRUCK_DRIVE_PERIOD: u32 = 9;
+    /// Ticks between water puddles in Fire Truck Frenzy mode
+    pub const FIRE_TRUCK_DROP_PERIOD: u32 = 19;
+    /// Ticks splashed water puddles lasts in Fire Truck Frenzy mode
+    pub const FIRE_TRUCK_PUDDLE_TTL: u32 = 114;
+    /// Ticks between extra fire trucks in Fire Truck Frenzy mode
+    pub const FIRE_TRUCK_SPAWN_PERIOD: u32 = 83;
+    /// Ticks eating food pauses the fire trucks in Fire Truck Frenzy mode
+    pub const FIRE_TRUCK_HYDRANT_TICKS: u32 = 30;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -43845,6 +44231,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.sweepers.iter().copied());
             blocked.extend(self.sweeper_dust.iter().copied());
+        }
+        if self.mode == GameMode::FireTruck {
+            // Fire trucks and puddles are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.fire_trucks.iter().copied());
+            blocked.extend(self.fire_truck_puddles.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

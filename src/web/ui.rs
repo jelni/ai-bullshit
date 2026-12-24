@@ -2909,6 +2909,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw puddles and fire trucks (Fire Truck Frenzy mode): blue puddles,
+    // red fire trucks, grey while paused
+    if game.mode == crate::game::GameMode::FireTruck {
+        ctx.set_fill_style_str("#4FC3F7");
+        for p in &game.fire_truck_puddles {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.fire_truck_paused > 0 {
+            "#808080"
+        } else {
+            "#D32F2F"
+        });
+        for p in &game.fire_trucks {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {

@@ -645,6 +645,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub sweeper_clears: u32,
     #[serde(default)]
+    pub fire_trucks: Vec<Point>,
+    #[serde(default)]
+    pub fire_truck_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub fire_truck_puddles: Vec<Point>,
+    #[serde(default)]
+    pub fire_truck_puddle_ttls: Vec<u32>,
+    #[serde(default)]
+    pub fire_truck_drives: u32,
+    #[serde(default)]
+    pub fire_truck_turns: u32,
+    #[serde(default)]
+    pub fire_truck_spawns: u32,
+    #[serde(default)]
+    pub fire_truck_drops: u32,
+    #[serde(default)]
+    pub fire_truck_puddle_expiries: u32,
+    #[serde(default)]
+    pub fire_truck_hookups: u32,
+    #[serde(default)]
+    pub fire_truck_paused: u32,
+    #[serde(default)]
+    pub fire_truck_station_calls: u32,
+    #[serde(default)]
+    pub fire_truck_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
