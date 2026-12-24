@@ -1558,6 +1558,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_ambulance_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Ambulance;
+        game.reset();
+        game.ambulances = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.ambulance_dirs = vec![Direction::Right, Direction::Down];
+        game.ambulance_bandages = vec![Point { x: 7, y: 6 }];
+        game.ambulance_bandage_ttls = vec![42];
+        game.ambulance_drives = 7;
+        game.ambulance_turns = 3;
+        game.ambulance_spawns = 5;
+        game.ambulance_drops = 2;
+        game.ambulance_bandage_expiries = 1;
+        game.ambulance_triages = 4;
+        game.ambulance_paused = 9;
+        game.ambulance_hospital_calls = 6;
+        game.ambulance_clears = 8;
+        let file_path = "savegame_test_ambulance.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Ambulance);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.ambulances,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.ambulance_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.ambulance_bandages, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.ambulance_bandage_ttls, vec![42]);
+        assert_eq!(loaded.ambulance_drives, 7);
+        assert_eq!(loaded.ambulance_turns, 3);
+        assert_eq!(loaded.ambulance_spawns, 5);
+        assert_eq!(loaded.ambulance_drops, 2);
+        assert_eq!(loaded.ambulance_bandage_expiries, 1);
+        assert_eq!(loaded.ambulance_triages, 4);
+        assert_eq!(loaded.ambulance_paused, 9);
+        assert_eq!(loaded.ambulance_hospital_calls, 6);
+        assert_eq!(loaded.ambulance_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

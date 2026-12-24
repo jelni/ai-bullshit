@@ -178,4 +178,5 @@ define_game_modes! {
     GarbageTruck,
     StreetSweeper,
     FireTruck,
+    Ambulance,
 }

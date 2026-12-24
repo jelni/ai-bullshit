@@ -671,6 +671,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub fire_truck_clears: u32,
     #[serde(default)]
+    pub ambulances: Vec<Point>,
+    #[serde(default)]
+    pub ambulance_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub ambulance_bandages: Vec<Point>,
+    #[serde(default)]
+    pub ambulance_bandage_ttls: Vec<u32>,
+    #[serde(default)]
+    pub ambulance_drives: u32,
+    #[serde(default)]
+    pub ambulance_turns: u32,
+    #[serde(default)]
+    pub ambulance_spawns: u32,
+    #[serde(default)]
+    pub ambulance_drops: u32,
+    #[serde(default)]
+    pub ambulance_bandage_expiries: u32,
+    #[serde(default)]
+    pub ambulance_triages: u32,
+    #[serde(default)]
+    pub ambulance_paused: u32,
+    #[serde(default)]
+    pub ambulance_hospital_calls: u32,
+    #[serde(default)]
+    pub ambulance_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

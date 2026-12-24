@@ -2945,6 +2945,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw bandages and ambulances (Ambulance Rush mode): red bandages,
+    // white ambulances, grey while paused
+    if game.mode == crate::game::GameMode::Ambulance {
+        ctx.set_fill_style_str("#E57373");
+        for p in &game.ambulance_bandages {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.ambulance_paused > 0 {
+            "#808080"
+        } else {
+            "#ECEFF1"
+        });
+        for p in &game.ambulances {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {

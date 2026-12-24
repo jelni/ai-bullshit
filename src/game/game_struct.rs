@@ -552,6 +552,19 @@ pub struct Game {
     pub fire_truck_paused: u32,
     pub fire_truck_station_calls: u32,
     pub fire_truck_clears: u32,
+    pub ambulances: Vec<Point>,
+    pub ambulance_dirs: Vec<Direction>,
+    pub ambulance_bandages: Vec<Point>,
+    pub ambulance_bandage_ttls: Vec<u32>,
+    pub ambulance_drives: u32,
+    pub ambulance_turns: u32,
+    pub ambulance_spawns: u32,
+    pub ambulance_drops: u32,
+    pub ambulance_bandage_expiries: u32,
+    pub ambulance_triages: u32,
+    pub ambulance_paused: u32,
+    pub ambulance_hospital_calls: u32,
+    pub ambulance_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1582,6 +1595,19 @@ impl Game {
             fire_truck_paused: 0,
             fire_truck_station_calls: 0,
             fire_truck_clears: 0,
+            ambulances: Vec::new(),
+            ambulance_dirs: Vec::new(),
+            ambulance_bandages: Vec::new(),
+            ambulance_bandage_ttls: Vec::new(),
+            ambulance_drives: 0,
+            ambulance_turns: 0,
+            ambulance_spawns: 0,
+            ambulance_drops: 0,
+            ambulance_bandage_expiries: 0,
+            ambulance_triages: 0,
+            ambulance_paused: 0,
+            ambulance_hospital_calls: 0,
+            ambulance_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2364,6 +2390,19 @@ impl Game {
             fire_truck_paused: self.fire_truck_paused,
             fire_truck_station_calls: self.fire_truck_station_calls,
             fire_truck_clears: self.fire_truck_clears,
+            ambulances: self.ambulances.clone(),
+            ambulance_dirs: self.ambulance_dirs.clone(),
+            ambulance_bandages: self.ambulance_bandages.clone(),
+            ambulance_bandage_ttls: self.ambulance_bandage_ttls.clone(),
+            ambulance_drives: self.ambulance_drives,
+            ambulance_turns: self.ambulance_turns,
+            ambulance_spawns: self.ambulance_spawns,
+            ambulance_drops: self.ambulance_drops,
+            ambulance_bandage_expiries: self.ambulance_bandage_expiries,
+            ambulance_triages: self.ambulance_triages,
+            ambulance_paused: self.ambulance_paused,
+            ambulance_hospital_calls: self.ambulance_hospital_calls,
+            ambulance_clears: self.ambulance_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3051,6 +3090,19 @@ impl Game {
                 self.fire_truck_paused = state.fire_truck_paused;
                 self.fire_truck_station_calls = state.fire_truck_station_calls;
                 self.fire_truck_clears = state.fire_truck_clears;
+                self.ambulances = state.ambulances;
+                self.ambulance_dirs = state.ambulance_dirs;
+                self.ambulance_bandages = state.ambulance_bandages;
+                self.ambulance_bandage_ttls = state.ambulance_bandage_ttls;
+                self.ambulance_drives = state.ambulance_drives;
+                self.ambulance_turns = state.ambulance_turns;
+                self.ambulance_spawns = state.ambulance_spawns;
+                self.ambulance_drops = state.ambulance_drops;
+                self.ambulance_bandage_expiries = state.ambulance_bandage_expiries;
+                self.ambulance_triages = state.ambulance_triages;
+                self.ambulance_paused = state.ambulance_paused;
+                self.ambulance_hospital_calls = state.ambulance_hospital_calls;
+                self.ambulance_clears = state.ambulance_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11369,6 +11421,8 @@ impl Game {
             || self.sweeper_dust.contains(&p)
             || self.fire_trucks.contains(&p)
             || self.fire_truck_puddles.contains(&p)
+            || self.ambulances.contains(&p)
+            || self.ambulance_bandages.contains(&p)
         {
             return false;
         }
@@ -12162,6 +12216,8 @@ impl Game {
                 || self.sweeper_dust.contains(p)
                 || self.fire_trucks.contains(p)
                 || self.fire_truck_puddles.contains(p)
+                || self.ambulances.contains(p)
+                || self.ambulance_bandages.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -14126,6 +14182,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A fire truck rolls in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn ambulance_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn ambulance_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn ambulance_bandage_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_ambulance(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.ambulances.push(p);
+            self.ambulance_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.ambulance_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_ambulances(&mut self) {
+        self.ambulances.clear();
+        self.ambulance_dirs.clear();
+        self.ambulance_bandages.clear();
+        self.ambulance_bandage_ttls.clear();
+        self.ambulance_drives = 0;
+        self.ambulance_turns = 0;
+        self.ambulance_spawns = 0;
+        self.ambulance_drops = 0;
+        self.ambulance_bandage_expiries = 0;
+        self.ambulance_triages = 0;
+        self.ambulance_paused = 0;
+        self.ambulance_hospital_calls = 0;
+        self.ambulance_clears = 0;
+        for _ in 0..self.ambulance_initial_count() {
+            self.spawn_ambulance();
+        }
+    }
+    const fn ambulance_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn ambulance_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_ambulances(&mut self) {
+        if self.mode != GameMode::Ambulance {
+            return;
+        }
+        // The skies stay clear so the ambulances and bandages stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop ambulances/bandages whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.ambulance_dirs.resize(self.ambulances.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (ambulance, dir) in self
+            .ambulances
+            .iter()
+            .copied()
+            .zip(self.ambulance_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&ambulance) {
+                kept.push(ambulance);
+                kept_dirs.push(dir);
+            }
+        }
+        self.ambulances = kept;
+        self.ambulance_dirs = kept_dirs;
+        self.ambulance_bandage_ttls
+            .resize(self.ambulance_bandages.len(), Self::AMBULANCE_BANDAGE_TTL);
+        let mut kept_bandages = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (bandage_cell, ttl) in self
+            .ambulance_bandages
+            .iter()
+            .copied()
+            .zip(self.ambulance_bandage_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&bandage_cell) && !self.ambulances.contains(&bandage_cell) {
+                kept_bandages.push(bandage_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.ambulance_bandages = kept_bandages;
+        self.ambulance_bandage_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every ambulance
+        // leaves for a hospital call and the route is cleaned up of bandages;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.ambulances);
+            self.ambulance_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let bandages: Vec<Point> = std::mem::take(&mut self.ambulance_bandages);
+            self.ambulance_bandage_ttls.clear();
+            for p in &bandages {
+                self.obstacles.remove(p);
+            }
+            self.ambulance_paused = 0;
+            if !departed.is_empty() {
+                self.ambulance_hospital_calls +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Hospital call!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Bandages expire a little every tick (even while the ambulances are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.ambulance_bandages.len() {
+            if self.ambulance_bandage_ttls[i] <= 1 {
+                let expired = self.ambulance_bandages.remove(i);
+                self.ambulance_bandage_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.ambulance_bandage_expiries += 1;
+            } else {
+                self.ambulance_bandage_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.ambulance_paused > 0 {
+            self.ambulance_paused -= 1;
+            return;
+        }
+        // Drive: every AMBULANCE_DRIVE_PERIOD ticks each ambulance rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::AMBULANCE_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.ambulances.len() {
+                let dir = self.ambulance_dirs[i];
+                let headings = [
+                    dir,
+                    Self::ambulance_clockwise(dir),
+                    Self::ambulance_reverse(Self::ambulance_clockwise(dir)),
+                    Self::ambulance_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.ambulances[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.ambulance_turns += 1;
+                    }
+                    let old = self.ambulances[i];
+                    self.obstacles.remove(&old);
+                    self.ambulances[i] = dest;
+                    self.ambulance_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.ambulance_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.ambulance_dirs[i] = Self::ambulance_clockwise(dir);
+                    self.ambulance_turns += 1;
+                }
+            }
+        }
+        // Drop: every AMBULANCE_DROP_PERIOD ticks each ambulance drops a bandage
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Dropped bandages are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::AMBULANCE_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.ambulances.len() {
+                if self.ambulance_bandages.len() >= self.ambulance_bandage_cap() {
+                    break;
+                }
+                let behind = Self::ambulance_reverse(self.ambulance_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.ambulances[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.ambulance_bandages.contains(&dest)
+                {
+                    self.ambulance_bandages.push(dest);
+                    self.ambulance_bandage_ttls.push(Self::AMBULANCE_BANDAGE_TTL);
+                    self.obstacles.insert(dest);
+                    self.ambulance_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Bandage dropped!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh ambulance rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::AMBULANCE_SPAWN_PERIOD)
+            && self.ambulances.len() < self.ambulance_cap()
+            && self.spawn_ambulance()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "An ambulance rolls in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -26294,7 +26591,8 @@ impl Game {
             | GameMode::CementMixer
             | GameMode::GarbageTruck
             | GameMode::StreetSweeper
-            | GameMode::FireTruck => {
+            | GameMode::FireTruck
+            | GameMode::Ambulance => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -26495,6 +26793,8 @@ impl Game {
             || self.mode == GameMode::GarbageTruck
             || self.mode == GameMode::StreetSweeper
             || self.mode == GameMode::FireTruck
+        || self.mode == GameMode::Ambulance
+            || self.mode == GameMode::Ambulance
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -26660,6 +26960,7 @@ impl Game {
         || self.mode == GameMode::GarbageTruck
         || self.mode == GameMode::StreetSweeper
         || self.mode == GameMode::FireTruck
+        || self.mode == GameMode::Ambulance
         {
             &self.snake
         } else {
@@ -27122,6 +27423,19 @@ impl Game {
         self.fire_truck_paused = 0;
         self.fire_truck_station_calls = 0;
         self.fire_truck_clears = 0;
+        self.ambulances = Vec::new();
+        self.ambulance_dirs = Vec::new();
+        self.ambulance_bandages = Vec::new();
+        self.ambulance_bandage_ttls = Vec::new();
+        self.ambulance_drives = 0;
+        self.ambulance_turns = 0;
+        self.ambulance_spawns = 0;
+        self.ambulance_drops = 0;
+        self.ambulance_bandage_expiries = 0;
+        self.ambulance_triages = 0;
+        self.ambulance_paused = 0;
+        self.ambulance_hospital_calls = 0;
+        self.ambulance_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -28060,6 +28374,9 @@ impl Game {
         if self.mode == GameMode::FireTruck {
             self.spawn_fire_trucks();
         }
+        if self.mode == GameMode::Ambulance {
+            self.spawn_ambulances();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -28281,6 +28598,10 @@ impl Game {
         }
         if self.mode == GameMode::FireTruck {
             // The skies stay clear in Fire Truck Frenzy so the fire_trucks stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Ambulance {
+            // The skies stay clear in Ambulance Rush so the ambulances stay visible
             self.weather = Weather::Clear;
         }
 
@@ -29040,7 +29361,8 @@ impl Game {
             | GameMode::CementMixer
             | GameMode::GarbageTruck
             | GameMode::StreetSweeper
-            | GameMode::FireTruck => {
+            | GameMode::FireTruck
+            | GameMode::Ambulance => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -30122,6 +30444,19 @@ impl Game {
             self.fire_truck_paused = state.fire_truck_paused;
             self.fire_truck_station_calls = state.fire_truck_station_calls;
             self.fire_truck_clears = state.fire_truck_clears;
+            self.ambulances = state.ambulances;
+            self.ambulance_dirs = state.ambulance_dirs;
+            self.ambulance_bandages = state.ambulance_bandages;
+            self.ambulance_bandage_ttls = state.ambulance_bandage_ttls;
+            self.ambulance_drives = state.ambulance_drives;
+            self.ambulance_turns = state.ambulance_turns;
+            self.ambulance_spawns = state.ambulance_spawns;
+            self.ambulance_drops = state.ambulance_drops;
+            self.ambulance_bandage_expiries = state.ambulance_bandage_expiries;
+            self.ambulance_triages = state.ambulance_triages;
+            self.ambulance_paused = state.ambulance_paused;
+            self.ambulance_hospital_calls = state.ambulance_hospital_calls;
+            self.ambulance_clears = state.ambulance_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -30782,6 +31117,19 @@ impl Game {
             fire_truck_paused: self.fire_truck_paused,
             fire_truck_station_calls: self.fire_truck_station_calls,
             fire_truck_clears: self.fire_truck_clears,
+            ambulances: self.ambulances.clone(),
+            ambulance_dirs: self.ambulance_dirs.clone(),
+            ambulance_bandages: self.ambulance_bandages.clone(),
+            ambulance_bandage_ttls: self.ambulance_bandage_ttls.clone(),
+            ambulance_drives: self.ambulance_drives,
+            ambulance_turns: self.ambulance_turns,
+            ambulance_spawns: self.ambulance_spawns,
+            ambulance_drops: self.ambulance_drops,
+            ambulance_bandage_expiries: self.ambulance_bandage_expiries,
+            ambulance_triages: self.ambulance_triages,
+            ambulance_paused: self.ambulance_paused,
+            ambulance_hospital_calls: self.ambulance_hospital_calls,
+            ambulance_clears: self.ambulance_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -33878,6 +34226,7 @@ impl Game {
             && self.mode != GameMode::GarbageTruck
             && self.mode != GameMode::StreetSweeper
             && self.mode != GameMode::FireTruck
+            && self.mode != GameMode::Ambulance
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -34918,6 +35267,7 @@ impl Game {
         self.manage_garbage_trucks();
         self.manage_sweepers();
         self.manage_fire_trucks();
+        self.manage_ambulances();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -36681,6 +37031,8 @@ impl Game {
             || self.mode == GameMode::GarbageTruck
             || self.mode == GameMode::StreetSweeper
             || self.mode == GameMode::FireTruck
+        || self.mode == GameMode::Ambulance
+            || self.mode == GameMode::Ambulance
             {
                 self.handle_death("You Died!");
             } else {
@@ -38690,6 +39042,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Hydrant hookup! Fire trucks paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::Ambulance {
+            // Eating food triggers the triage stop: every ambulance pauses
+            // and the dropped bandages is hauled away.
+            self.ambulance_paused = Self::AMBULANCE_TRIAGE_TICKS;
+            self.ambulance_triages += 1;
+            let bandages: Vec<Point> = std::mem::take(&mut self.ambulance_bandages);
+            self.ambulance_bandage_ttls.clear();
+            for p in &bandages {
+                self.obstacles.remove(p);
+            }
+            self.ambulance_clears += u32::try_from(bandages.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Triage stop! Ambulances paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -42043,6 +42413,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Ambulances and their bandages are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Ambulance
+                && (self.ambulances.contains(&final_p)
+                    || self.ambulance_bandages.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -42687,6 +43065,16 @@ if self.mode == GameMode::Sludge {
     pub const FIRE_TRUCK_SPAWN_PERIOD: u32 = 83;
     /// Ticks eating food pauses the fire trucks in Fire Truck Frenzy mode
     pub const FIRE_TRUCK_HYDRANT_TICKS: u32 = 30;
+    /// Ticks between ambulance drives in Ambulance Rush mode
+    pub const AMBULANCE_DRIVE_PERIOD: u32 = 10;
+    /// Ticks between bandage drops in Ambulance Rush mode
+    pub const AMBULANCE_DROP_PERIOD: u32 = 21;
+    /// Ticks a dropped bandage lasts in Ambulance Rush mode
+    pub const AMBULANCE_BANDAGE_TTL: u32 = 126;
+    /// Ticks between extra ambulances in Ambulance Rush mode
+    pub const AMBULANCE_SPAWN_PERIOD: u32 = 89;
+    /// Ticks eating food pauses the ambulances in Ambulance Rush mode
+    pub const AMBULANCE_TRIAGE_TICKS: u32 = 33;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -44237,6 +44625,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.fire_trucks.iter().copied());
             blocked.extend(self.fire_truck_puddles.iter().copied());
+        }
+        if self.mode == GameMode::Ambulance {
+            // Ambulances and bandages are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.ambulances.iter().copied());
+            blocked.extend(self.ambulance_bandages.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
