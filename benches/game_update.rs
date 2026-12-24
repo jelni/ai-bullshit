@@ -52,6 +52,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("ambulance", GameMode::Ambulance),
         ("police_car", GameMode::PoliceCar),
         ("ice_cream_truck", GameMode::IceCreamTruck),
+        ("mail_truck", GameMode::MailTruck),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

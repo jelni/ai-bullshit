@@ -749,6 +749,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub ice_cream_truck_clears: u32,
     #[serde(default)]
+    pub mail_trucks: Vec<Point>,
+    #[serde(default)]
+    pub mail_truck_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub mail_truck_parcels: Vec<Point>,
+    #[serde(default)]
+    pub mail_truck_parcel_ttls: Vec<u32>,
+    #[serde(default)]
+    pub mail_truck_drives: u32,
+    #[serde(default)]
+    pub mail_truck_turns: u32,
+    #[serde(default)]
+    pub mail_truck_spawns: u32,
+    #[serde(default)]
+    pub mail_truck_drops: u32,
+    #[serde(default)]
+    pub mail_truck_parcel_expiries: u32,
+    #[serde(default)]
+    pub mail_truck_mail_stops: u32,
+    #[serde(default)]
+    pub mail_truck_paused: u32,
+    #[serde(default)]
+    pub mail_truck_post_office_runs: u32,
+    #[serde(default)]
+    pub mail_truck_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

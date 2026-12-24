@@ -181,4 +181,5 @@ define_game_modes! {
     Ambulance,
     PoliceCar,
     IceCreamTruck,
+    MailTruck,
 }

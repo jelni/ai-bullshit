@@ -591,6 +591,19 @@ pub struct Game {
     pub ice_cream_truck_paused: u32,
     pub ice_cream_truck_freezer_restocks: u32,
     pub ice_cream_truck_clears: u32,
+    pub mail_trucks: Vec<Point>,
+    pub mail_truck_dirs: Vec<Direction>,
+    pub mail_truck_parcels: Vec<Point>,
+    pub mail_truck_parcel_ttls: Vec<u32>,
+    pub mail_truck_drives: u32,
+    pub mail_truck_turns: u32,
+    pub mail_truck_spawns: u32,
+    pub mail_truck_drops: u32,
+    pub mail_truck_parcel_expiries: u32,
+    pub mail_truck_mail_stops: u32,
+    pub mail_truck_paused: u32,
+    pub mail_truck_post_office_runs: u32,
+    pub mail_truck_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1660,6 +1673,19 @@ impl Game {
             ice_cream_truck_paused: 0,
             ice_cream_truck_freezer_restocks: 0,
             ice_cream_truck_clears: 0,
+            mail_trucks: Vec::new(),
+            mail_truck_dirs: Vec::new(),
+            mail_truck_parcels: Vec::new(),
+            mail_truck_parcel_ttls: Vec::new(),
+            mail_truck_drives: 0,
+            mail_truck_turns: 0,
+            mail_truck_spawns: 0,
+            mail_truck_drops: 0,
+            mail_truck_parcel_expiries: 0,
+            mail_truck_mail_stops: 0,
+            mail_truck_paused: 0,
+            mail_truck_post_office_runs: 0,
+            mail_truck_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2481,6 +2507,19 @@ impl Game {
             ice_cream_truck_paused: self.ice_cream_truck_paused,
             ice_cream_truck_freezer_restocks: self.ice_cream_truck_freezer_restocks,
             ice_cream_truck_clears: self.ice_cream_truck_clears,
+            mail_trucks: self.mail_trucks.clone(),
+            mail_truck_dirs: self.mail_truck_dirs.clone(),
+            mail_truck_parcels: self.mail_truck_parcels.clone(),
+            mail_truck_parcel_ttls: self.mail_truck_parcel_ttls.clone(),
+            mail_truck_drives: self.mail_truck_drives,
+            mail_truck_turns: self.mail_truck_turns,
+            mail_truck_spawns: self.mail_truck_spawns,
+            mail_truck_drops: self.mail_truck_drops,
+            mail_truck_parcel_expiries: self.mail_truck_parcel_expiries,
+            mail_truck_mail_stops: self.mail_truck_mail_stops,
+            mail_truck_paused: self.mail_truck_paused,
+            mail_truck_post_office_runs: self.mail_truck_post_office_runs,
+            mail_truck_clears: self.mail_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3207,6 +3246,19 @@ impl Game {
                 self.ice_cream_truck_paused = state.ice_cream_truck_paused;
                 self.ice_cream_truck_freezer_restocks = state.ice_cream_truck_freezer_restocks;
                 self.ice_cream_truck_clears = state.ice_cream_truck_clears;
+                self.mail_trucks = state.mail_trucks;
+                self.mail_truck_dirs = state.mail_truck_dirs;
+                self.mail_truck_parcels = state.mail_truck_parcels;
+                self.mail_truck_parcel_ttls = state.mail_truck_parcel_ttls;
+                self.mail_truck_drives = state.mail_truck_drives;
+                self.mail_truck_turns = state.mail_truck_turns;
+                self.mail_truck_spawns = state.mail_truck_spawns;
+                self.mail_truck_drops = state.mail_truck_drops;
+                self.mail_truck_parcel_expiries = state.mail_truck_parcel_expiries;
+                self.mail_truck_mail_stops = state.mail_truck_mail_stops;
+                self.mail_truck_paused = state.mail_truck_paused;
+                self.mail_truck_post_office_runs = state.mail_truck_post_office_runs;
+                self.mail_truck_clears = state.mail_truck_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11531,6 +11583,8 @@ impl Game {
             || self.police_car_spike_strips.contains(&p)
             || self.ice_cream_trucks.contains(&p)
             || self.ice_cream_truck_cones.contains(&p)
+            || self.mail_trucks.contains(&p)
+            || self.mail_truck_parcels.contains(&p)
         {
             return false;
         }
@@ -12330,6 +12384,8 @@ impl Game {
                 || self.police_car_spike_strips.contains(p)
                 || self.ice_cream_trucks.contains(p)
                 || self.ice_cream_truck_cones.contains(p)
+                || self.mail_trucks.contains(p)
+                || self.mail_truck_parcels.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -15018,6 +15074,247 @@ impl Game {
                 f32::from(head.y),
                 "An ice cream truck rolls in!".to_string(),
                 crate::color::Color::White,
+            );
+        }
+    }
+    fn mail_truck_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn mail_truck_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn mail_truck_parcel_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_mail_truck(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.mail_trucks.push(p);
+            self.mail_truck_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.mail_truck_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_mail_trucks(&mut self) {
+        self.mail_trucks.clear();
+        self.mail_truck_dirs.clear();
+        self.mail_truck_parcels.clear();
+        self.mail_truck_parcel_ttls.clear();
+        self.mail_truck_drives = 0;
+        self.mail_truck_turns = 0;
+        self.mail_truck_spawns = 0;
+        self.mail_truck_drops = 0;
+        self.mail_truck_parcel_expiries = 0;
+        self.mail_truck_mail_stops = 0;
+        self.mail_truck_paused = 0;
+        self.mail_truck_post_office_runs = 0;
+        self.mail_truck_clears = 0;
+        for _ in 0..self.mail_truck_initial_count() {
+            self.spawn_mail_truck();
+        }
+    }
+    const fn mail_truck_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn mail_truck_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_mail_trucks(&mut self) {
+        if self.mode != GameMode::MailTruck {
+            return;
+        }
+        // The skies stay clear so the mail trucks and parcels stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop mail trucks/parcels whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.mail_truck_dirs.resize(self.mail_trucks.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (mail_truck, dir) in self
+            .mail_trucks
+            .iter()
+            .copied()
+            .zip(self.mail_truck_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&mail_truck) {
+                kept.push(mail_truck);
+                kept_dirs.push(dir);
+            }
+        }
+        self.mail_trucks = kept;
+        self.mail_truck_dirs = kept_dirs;
+        self.mail_truck_parcel_ttls
+            .resize(self.mail_truck_parcels.len(), Self::MAIL_TRUCK_PARCEL_TTL);
+        let mut kept_parcels = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (parcel_cell, ttl) in self
+            .mail_truck_parcels
+            .iter()
+            .copied()
+            .zip(self.mail_truck_parcel_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&parcel_cell) && !self.mail_trucks.contains(&parcel_cell) {
+                kept_parcels.push(parcel_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.mail_truck_parcels = kept_parcels;
+        self.mail_truck_parcel_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every mail truck
+        // leaves for a post office run and the route is cleaned up of parcels;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.mail_trucks);
+            self.mail_truck_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let parcels: Vec<Point> = std::mem::take(&mut self.mail_truck_parcels);
+            self.mail_truck_parcel_ttls.clear();
+            for p in &parcels {
+                self.obstacles.remove(p);
+            }
+            self.mail_truck_paused = 0;
+            if !departed.is_empty() {
+                self.mail_truck_post_office_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Post office run!".to_string(),
+                    crate::color::Color::DarkBlue,
+                );
+            }
+            return;
+        }
+        // Parcels expire a little every tick (even while the mail trucks are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.mail_truck_parcels.len() {
+            if self.mail_truck_parcel_ttls[i] <= 1 {
+                let expired = self.mail_truck_parcels.remove(i);
+                self.mail_truck_parcel_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.mail_truck_parcel_expiries += 1;
+            } else {
+                self.mail_truck_parcel_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.mail_truck_paused > 0 {
+            self.mail_truck_paused -= 1;
+            return;
+        }
+        // Drive: every MAIL_TRUCK_DRIVE_PERIOD ticks each mail truck rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MAIL_TRUCK_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.mail_trucks.len() {
+                let dir = self.mail_truck_dirs[i];
+                let headings = [
+                    dir,
+                    Self::mail_truck_counter_clockwise(dir),
+                    Self::mail_truck_reverse(Self::mail_truck_counter_clockwise(dir)),
+                    Self::mail_truck_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.mail_trucks[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.mail_truck_turns += 1;
+                    }
+                    let old = self.mail_trucks[i];
+                    self.obstacles.remove(&old);
+                    self.mail_trucks[i] = dest;
+                    self.mail_truck_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.mail_truck_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.mail_truck_dirs[i] = Self::mail_truck_counter_clockwise(dir);
+                    self.mail_truck_turns += 1;
+                }
+            }
+        }
+        // Drop: every MAIL_TRUCK_DROP_PERIOD ticks each mail truck drops a parcel
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Dropped parcels are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MAIL_TRUCK_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.mail_trucks.len() {
+                if self.mail_truck_parcels.len() >= self.mail_truck_parcel_cap() {
+                    break;
+                }
+                let behind = Self::mail_truck_reverse(self.mail_truck_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.mail_trucks[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.mail_truck_parcels.contains(&dest)
+                {
+                    self.mail_truck_parcels.push(dest);
+                    self.mail_truck_parcel_ttls.push(Self::MAIL_TRUCK_PARCEL_TTL);
+                    self.obstacles.insert(dest);
+                    self.mail_truck_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Parcel dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh mail truck rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MAIL_TRUCK_SPAWN_PERIOD)
+            && self.mail_trucks.len() < self.mail_truck_cap()
+            && self.spawn_mail_truck()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A mail truck rolls in!".to_string(),
+                crate::color::Color::Yellow,
             );
         }
     }
@@ -27188,7 +27485,8 @@ impl Game {
             | GameMode::FireTruck
             | GameMode::Ambulance
             | GameMode::PoliceCar
-            | GameMode::IceCreamTruck => {
+            | GameMode::IceCreamTruck
+            | GameMode::MailTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -27393,6 +27691,7 @@ impl Game {
             || self.mode == GameMode::Ambulance
             || self.mode == GameMode::PoliceCar
             || self.mode == GameMode::IceCreamTruck
+            || self.mode == GameMode::MailTruck
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -27561,6 +27860,7 @@ impl Game {
         || self.mode == GameMode::Ambulance
         || self.mode == GameMode::PoliceCar
         || self.mode == GameMode::IceCreamTruck
+        || self.mode == GameMode::MailTruck
         {
             &self.snake
         } else {
@@ -28062,6 +28362,19 @@ impl Game {
         self.ice_cream_truck_paused = 0;
         self.ice_cream_truck_freezer_restocks = 0;
         self.ice_cream_truck_clears = 0;
+        self.mail_trucks = Vec::new();
+        self.mail_truck_dirs = Vec::new();
+        self.mail_truck_parcels = Vec::new();
+        self.mail_truck_parcel_ttls = Vec::new();
+        self.mail_truck_drives = 0;
+        self.mail_truck_turns = 0;
+        self.mail_truck_spawns = 0;
+        self.mail_truck_drops = 0;
+        self.mail_truck_parcel_expiries = 0;
+        self.mail_truck_mail_stops = 0;
+        self.mail_truck_paused = 0;
+        self.mail_truck_post_office_runs = 0;
+        self.mail_truck_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -29009,6 +29322,9 @@ impl Game {
         if self.mode == GameMode::IceCreamTruck {
             self.spawn_ice_cream_trucks();
         }
+        if self.mode == GameMode::MailTruck {
+            self.spawn_mail_trucks();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -29242,6 +29558,10 @@ impl Game {
         }
         if self.mode == GameMode::IceCreamTruck {
             // The skies stay clear in Ice Cream Truck so the ice cream trucks stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::MailTruck {
+            // The skies stay clear in Mail Truck so the mail trucks stay visible
             self.weather = Weather::Clear;
         }
 
@@ -30004,7 +30324,8 @@ impl Game {
             | GameMode::FireTruck
             | GameMode::Ambulance
             | GameMode::PoliceCar
-            | GameMode::IceCreamTruck => {
+            | GameMode::IceCreamTruck
+            | GameMode::MailTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -31125,6 +31446,19 @@ impl Game {
             self.ice_cream_truck_paused = state.ice_cream_truck_paused;
             self.ice_cream_truck_freezer_restocks = state.ice_cream_truck_freezer_restocks;
             self.ice_cream_truck_clears = state.ice_cream_truck_clears;
+            self.mail_trucks = state.mail_trucks;
+            self.mail_truck_dirs = state.mail_truck_dirs;
+            self.mail_truck_parcels = state.mail_truck_parcels;
+            self.mail_truck_parcel_ttls = state.mail_truck_parcel_ttls;
+            self.mail_truck_drives = state.mail_truck_drives;
+            self.mail_truck_turns = state.mail_truck_turns;
+            self.mail_truck_spawns = state.mail_truck_spawns;
+            self.mail_truck_drops = state.mail_truck_drops;
+            self.mail_truck_parcel_expiries = state.mail_truck_parcel_expiries;
+            self.mail_truck_mail_stops = state.mail_truck_mail_stops;
+            self.mail_truck_paused = state.mail_truck_paused;
+            self.mail_truck_post_office_runs = state.mail_truck_post_office_runs;
+            self.mail_truck_clears = state.mail_truck_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -31824,6 +32158,19 @@ impl Game {
             ice_cream_truck_paused: self.ice_cream_truck_paused,
             ice_cream_truck_freezer_restocks: self.ice_cream_truck_freezer_restocks,
             ice_cream_truck_clears: self.ice_cream_truck_clears,
+            mail_trucks: self.mail_trucks.clone(),
+            mail_truck_dirs: self.mail_truck_dirs.clone(),
+            mail_truck_parcels: self.mail_truck_parcels.clone(),
+            mail_truck_parcel_ttls: self.mail_truck_parcel_ttls.clone(),
+            mail_truck_drives: self.mail_truck_drives,
+            mail_truck_turns: self.mail_truck_turns,
+            mail_truck_spawns: self.mail_truck_spawns,
+            mail_truck_drops: self.mail_truck_drops,
+            mail_truck_parcel_expiries: self.mail_truck_parcel_expiries,
+            mail_truck_mail_stops: self.mail_truck_mail_stops,
+            mail_truck_paused: self.mail_truck_paused,
+            mail_truck_post_office_runs: self.mail_truck_post_office_runs,
+            mail_truck_clears: self.mail_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -34923,6 +35270,7 @@ impl Game {
             && self.mode != GameMode::Ambulance
             && self.mode != GameMode::PoliceCar
             && self.mode != GameMode::IceCreamTruck
+            && self.mode != GameMode::MailTruck
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -35966,6 +36314,7 @@ impl Game {
         self.manage_ambulances();
         self.manage_police_cars();
         self.manage_ice_cream_trucks();
+        self.manage_mail_trucks();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -37733,6 +38082,7 @@ impl Game {
             || self.mode == GameMode::Ambulance
             || self.mode == GameMode::PoliceCar
             || self.mode == GameMode::IceCreamTruck
+            || self.mode == GameMode::MailTruck
             {
                 self.handle_death("You Died!");
             } else {
@@ -39797,6 +40147,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 "Brain freeze! Ice cream trucks paused!".to_string(),
                 crate::color::Color::Magenta,
+            );
+        }
+        if self.mode == GameMode::MailTruck {
+            // Eating food triggers the mail stop: every mail truck pauses
+            // and the dropped parcels is hauled away.
+            self.mail_truck_paused = Self::MAIL_TRUCK_MAIL_STOP_TICKS;
+            self.mail_truck_mail_stops += 1;
+            let parcels: Vec<Point> = std::mem::take(&mut self.mail_truck_parcels);
+            self.mail_truck_parcel_ttls.clear();
+            for p in &parcels {
+                self.obstacles.remove(p);
+            }
+            self.mail_truck_clears += u32::try_from(parcels.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Mail stop! Mail trucks paused!".to_string(),
+                crate::color::Color::DarkBlue,
             );
         }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
@@ -43173,6 +43541,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Mail trucks and their parcels are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::MailTruck
+                && (self.mail_trucks.contains(&final_p)
+                    || self.mail_truck_parcels.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -43847,6 +44223,16 @@ if self.mode == GameMode::Sludge {
     pub const ICE_CREAM_TRUCK_SPAWN_PERIOD: u32 = 103;
     /// Ticks eating food pauses the ice cream trucks in Ice Cream Truck mode
     pub const ICE_CREAM_TRUCK_BRAIN_FREEZE_TICKS: u32 = 39;
+    /// Ticks between mail truck drives in Mail Truck mode
+    pub const MAIL_TRUCK_DRIVE_PERIOD: u32 = 13;
+    /// Ticks between parcel drops in Mail Truck mode
+    pub const MAIL_TRUCK_DROP_PERIOD: u32 = 27;
+    /// Ticks a dropped parcel lasts in Mail Truck mode
+    pub const MAIL_TRUCK_PARCEL_TTL: u32 = 162;
+    /// Ticks between extra mail trucks in Mail Truck mode
+    pub const MAIL_TRUCK_SPAWN_PERIOD: u32 = 109;
+    /// Ticks eating food pauses the mail trucks in Mail Truck mode
+    pub const MAIL_TRUCK_MAIL_STOP_TICKS: u32 = 42;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -45415,6 +45801,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.ice_cream_trucks.iter().copied());
             blocked.extend(self.ice_cream_truck_cones.iter().copied());
+        }
+        if self.mode == GameMode::MailTruck {
+            // Mail trucks and parcels are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.mail_trucks.iter().copied());
+            blocked.extend(self.mail_truck_parcels.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
