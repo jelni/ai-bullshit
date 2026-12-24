@@ -3161,6 +3161,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw dirt piles and excavators (Excavator mode): brown dirt piles,
+    // amber excavators, grey while paused
+    if game.mode == crate::game::GameMode::Excavator {
+        ctx.set_fill_style_str("#8D6E63");
+        for p in &game.excavator_dirt_piles {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.excavator_paused > 0 {
+            "#808080"
+        } else {
+            "#FFC107"
+        });
+        for p in &game.excavators {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {

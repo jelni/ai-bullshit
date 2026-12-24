@@ -827,6 +827,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub snowplow_clears: u32,
     #[serde(default)]
+    pub excavators: Vec<Point>,
+    #[serde(default)]
+    pub excavator_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub excavator_dirt_piles: Vec<Point>,
+    #[serde(default)]
+    pub excavator_dirt_pile_ttls: Vec<u32>,
+    #[serde(default)]
+    pub excavator_drives: u32,
+    #[serde(default)]
+    pub excavator_turns: u32,
+    #[serde(default)]
+    pub excavator_spawns: u32,
+    #[serde(default)]
+    pub excavator_drops: u32,
+    #[serde(default)]
+    pub excavator_dirt_pile_expiries: u32,
+    #[serde(default)]
+    pub excavator_dig_stops: u32,
+    #[serde(default)]
+    pub excavator_paused: u32,
+    #[serde(default)]
+    pub excavator_quarry_runs: u32,
+    #[serde(default)]
+    pub excavator_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

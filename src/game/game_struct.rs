@@ -630,6 +630,19 @@ pub struct Game {
     pub snowplow_paused: u32,
     pub snowplow_salt_runs: u32,
     pub snowplow_clears: u32,
+    pub excavators: Vec<Point>,
+    pub excavator_dirs: Vec<Direction>,
+    pub excavator_dirt_piles: Vec<Point>,
+    pub excavator_dirt_pile_ttls: Vec<u32>,
+    pub excavator_drives: u32,
+    pub excavator_turns: u32,
+    pub excavator_spawns: u32,
+    pub excavator_drops: u32,
+    pub excavator_dirt_pile_expiries: u32,
+    pub excavator_dig_stops: u32,
+    pub excavator_paused: u32,
+    pub excavator_quarry_runs: u32,
+    pub excavator_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1738,6 +1751,19 @@ impl Game {
             snowplow_paused: 0,
             snowplow_salt_runs: 0,
             snowplow_clears: 0,
+            excavators: Vec::new(),
+            excavator_dirs: Vec::new(),
+            excavator_dirt_piles: Vec::new(),
+            excavator_dirt_pile_ttls: Vec::new(),
+            excavator_drives: 0,
+            excavator_turns: 0,
+            excavator_spawns: 0,
+            excavator_drops: 0,
+            excavator_dirt_pile_expiries: 0,
+            excavator_dig_stops: 0,
+            excavator_paused: 0,
+            excavator_quarry_runs: 0,
+            excavator_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2598,6 +2624,19 @@ impl Game {
             snowplow_paused: self.snowplow_paused,
             snowplow_salt_runs: self.snowplow_salt_runs,
             snowplow_clears: self.snowplow_clears,
+            excavators: self.excavators.clone(),
+            excavator_dirs: self.excavator_dirs.clone(),
+            excavator_dirt_piles: self.excavator_dirt_piles.clone(),
+            excavator_dirt_pile_ttls: self.excavator_dirt_pile_ttls.clone(),
+            excavator_drives: self.excavator_drives,
+            excavator_turns: self.excavator_turns,
+            excavator_spawns: self.excavator_spawns,
+            excavator_drops: self.excavator_drops,
+            excavator_dirt_pile_expiries: self.excavator_dirt_pile_expiries,
+            excavator_dig_stops: self.excavator_dig_stops,
+            excavator_paused: self.excavator_paused,
+            excavator_quarry_runs: self.excavator_quarry_runs,
+            excavator_clears: self.excavator_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3363,6 +3402,19 @@ impl Game {
                 self.snowplow_paused = state.snowplow_paused;
                 self.snowplow_salt_runs = state.snowplow_salt_runs;
                 self.snowplow_clears = state.snowplow_clears;
+                self.excavators = state.excavators;
+                self.excavator_dirs = state.excavator_dirs;
+                self.excavator_dirt_piles = state.excavator_dirt_piles;
+                self.excavator_dirt_pile_ttls = state.excavator_dirt_pile_ttls;
+                self.excavator_drives = state.excavator_drives;
+                self.excavator_turns = state.excavator_turns;
+                self.excavator_spawns = state.excavator_spawns;
+                self.excavator_drops = state.excavator_drops;
+                self.excavator_dirt_pile_expiries = state.excavator_dirt_pile_expiries;
+                self.excavator_dig_stops = state.excavator_dig_stops;
+                self.excavator_paused = state.excavator_paused;
+                self.excavator_quarry_runs = state.excavator_quarry_runs;
+                self.excavator_clears = state.excavator_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11693,6 +11745,8 @@ impl Game {
             || self.tow_truck_hooks.contains(&p)
             || self.snowplows.contains(&p)
             || self.snowplow_snowbanks.contains(&p)
+            || self.excavators.contains(&p)
+            || self.excavator_dirt_piles.contains(&p)
         {
             return false;
         }
@@ -12498,6 +12552,8 @@ impl Game {
                 || self.tow_truck_hooks.contains(p)
                 || self.snowplows.contains(p)
                 || self.snowplow_snowbanks.contains(p)
+                || self.excavators.contains(p)
+                || self.excavator_dirt_piles.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -15908,6 +15964,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A snowplow rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn excavator_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn excavator_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn excavator_dirt_pile_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_excavator(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.excavators.push(p);
+            self.excavator_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.excavator_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_excavators(&mut self) {
+        self.excavators.clear();
+        self.excavator_dirs.clear();
+        self.excavator_dirt_piles.clear();
+        self.excavator_dirt_pile_ttls.clear();
+        self.excavator_drives = 0;
+        self.excavator_turns = 0;
+        self.excavator_spawns = 0;
+        self.excavator_drops = 0;
+        self.excavator_dirt_pile_expiries = 0;
+        self.excavator_dig_stops = 0;
+        self.excavator_paused = 0;
+        self.excavator_quarry_runs = 0;
+        self.excavator_clears = 0;
+        for _ in 0..self.excavator_initial_count() {
+            self.spawn_excavator();
+        }
+    }
+    const fn excavator_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn excavator_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_excavators(&mut self) {
+        if self.mode != GameMode::Excavator {
+            return;
+        }
+        // The skies stay clear so the excavators and dirt piles stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop excavators/dirt piles whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.excavator_dirs.resize(self.excavators.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (excavator, dir) in self
+            .excavators
+            .iter()
+            .copied()
+            .zip(self.excavator_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&excavator) {
+                kept.push(excavator);
+                kept_dirs.push(dir);
+            }
+        }
+        self.excavators = kept;
+        self.excavator_dirs = kept_dirs;
+        self.excavator_dirt_pile_ttls
+            .resize(self.excavator_dirt_piles.len(), Self::EXCAVATOR_DIRT_PILE_TTL);
+        let mut kept_dirt_piles = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (dirt_pile_cell, ttl) in self
+            .excavator_dirt_piles
+            .iter()
+            .copied()
+            .zip(self.excavator_dirt_pile_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&dirt_pile_cell) && !self.excavators.contains(&dirt_pile_cell) {
+                kept_dirt_piles.push(dirt_pile_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.excavator_dirt_piles = kept_dirt_piles;
+        self.excavator_dirt_pile_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every excavator
+        // leaves for a quarry run and the site is cleaned up of dirt piles;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.excavators);
+            self.excavator_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let dirt_piles: Vec<Point> = std::mem::take(&mut self.excavator_dirt_piles);
+            self.excavator_dirt_pile_ttls.clear();
+            for p in &dirt_piles {
+                self.obstacles.remove(p);
+            }
+            self.excavator_paused = 0;
+            if !departed.is_empty() {
+                self.excavator_quarry_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Quarry run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Dirt piles expire a little every tick (even while the excavators are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.excavator_dirt_piles.len() {
+            if self.excavator_dirt_pile_ttls[i] <= 1 {
+                let expired = self.excavator_dirt_piles.remove(i);
+                self.excavator_dirt_pile_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.excavator_dirt_pile_expiries += 1;
+            } else {
+                self.excavator_dirt_pile_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.excavator_paused > 0 {
+            self.excavator_paused -= 1;
+            return;
+        }
+        // Drive: every EXCAVATOR_DRIVE_PERIOD ticks each excavator rumbles
+        // one cell in its heading, turning clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::EXCAVATOR_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.excavators.len() {
+                let dir = self.excavator_dirs[i];
+                let headings = [
+                    dir,
+                    Self::excavator_clockwise(dir),
+                    Self::excavator_reverse(Self::excavator_clockwise(dir)),
+                    Self::excavator_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.excavators[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.excavator_turns += 1;
+                    }
+                    let old = self.excavators[i];
+                    self.obstacles.remove(&old);
+                    self.excavators[i] = dest;
+                    self.excavator_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.excavator_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.excavator_dirs[i] = Self::excavator_clockwise(dir);
+                    self.excavator_turns += 1;
+                }
+            }
+        }
+        // Drop: every EXCAVATOR_DROP_PERIOD ticks each excavator drops a dirt pile
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Dropped dirt piles are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::EXCAVATOR_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.excavators.len() {
+                if self.excavator_dirt_piles.len() >= self.excavator_dirt_pile_cap() {
+                    break;
+                }
+                let behind = Self::excavator_reverse(self.excavator_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.excavators[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.excavator_dirt_piles.contains(&dest)
+                {
+                    self.excavator_dirt_piles.push(dest);
+                    self.excavator_dirt_pile_ttls.push(Self::EXCAVATOR_DIRT_PILE_TTL);
+                    self.obstacles.insert(dest);
+                    self.excavator_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Dirt pile dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh excavator rumbles in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::EXCAVATOR_SPAWN_PERIOD)
+            && self.excavators.len() < self.excavator_cap()
+            && self.spawn_excavator()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "An excavator rumbles in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -28082,7 +28379,8 @@ impl Game {
             | GameMode::IceCreamTruck
             | GameMode::MailTruck
             | GameMode::TowTruck
-            | GameMode::Snowplow => {
+            | GameMode::Snowplow
+            | GameMode::Excavator => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -28290,6 +28588,7 @@ impl Game {
             || self.mode == GameMode::MailTruck
             || self.mode == GameMode::TowTruck
             || self.mode == GameMode::Snowplow
+            || self.mode == GameMode::Excavator
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -28461,6 +28760,7 @@ impl Game {
         || self.mode == GameMode::MailTruck
         || self.mode == GameMode::TowTruck
         || self.mode == GameMode::Snowplow
+        || self.mode == GameMode::Excavator
         {
             &self.snake
         } else {
@@ -29001,6 +29301,19 @@ impl Game {
         self.snowplow_paused = 0;
         self.snowplow_salt_runs = 0;
         self.snowplow_clears = 0;
+        self.excavators = Vec::new();
+        self.excavator_dirs = Vec::new();
+        self.excavator_dirt_piles = Vec::new();
+        self.excavator_dirt_pile_ttls = Vec::new();
+        self.excavator_drives = 0;
+        self.excavator_turns = 0;
+        self.excavator_spawns = 0;
+        self.excavator_drops = 0;
+        self.excavator_dirt_pile_expiries = 0;
+        self.excavator_dig_stops = 0;
+        self.excavator_paused = 0;
+        self.excavator_quarry_runs = 0;
+        self.excavator_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -29957,6 +30270,9 @@ impl Game {
         if self.mode == GameMode::Snowplow {
             self.spawn_snowplows();
         }
+        if self.mode == GameMode::Excavator {
+            self.spawn_excavators();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -30202,6 +30518,10 @@ impl Game {
         }
         if self.mode == GameMode::Snowplow {
             // The skies stay clear in Snowplow so the snowplows stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Excavator {
+            // The skies stay clear in Excavator so the excavators stay visible
             self.weather = Weather::Clear;
         }
 
@@ -30967,7 +31287,8 @@ impl Game {
             | GameMode::IceCreamTruck
             | GameMode::MailTruck
             | GameMode::TowTruck
-            | GameMode::Snowplow => {
+            | GameMode::Snowplow
+            | GameMode::Excavator => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -32127,6 +32448,19 @@ impl Game {
             self.snowplow_paused = state.snowplow_paused;
             self.snowplow_salt_runs = state.snowplow_salt_runs;
             self.snowplow_clears = state.snowplow_clears;
+            self.excavators = state.excavators;
+            self.excavator_dirs = state.excavator_dirs;
+            self.excavator_dirt_piles = state.excavator_dirt_piles;
+            self.excavator_dirt_pile_ttls = state.excavator_dirt_pile_ttls;
+            self.excavator_drives = state.excavator_drives;
+            self.excavator_turns = state.excavator_turns;
+            self.excavator_spawns = state.excavator_spawns;
+            self.excavator_drops = state.excavator_drops;
+            self.excavator_dirt_pile_expiries = state.excavator_dirt_pile_expiries;
+            self.excavator_dig_stops = state.excavator_dig_stops;
+            self.excavator_paused = state.excavator_paused;
+            self.excavator_quarry_runs = state.excavator_quarry_runs;
+            self.excavator_clears = state.excavator_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -32865,6 +33199,19 @@ impl Game {
             snowplow_paused: self.snowplow_paused,
             snowplow_salt_runs: self.snowplow_salt_runs,
             snowplow_clears: self.snowplow_clears,
+            excavators: self.excavators.clone(),
+            excavator_dirs: self.excavator_dirs.clone(),
+            excavator_dirt_piles: self.excavator_dirt_piles.clone(),
+            excavator_dirt_pile_ttls: self.excavator_dirt_pile_ttls.clone(),
+            excavator_drives: self.excavator_drives,
+            excavator_turns: self.excavator_turns,
+            excavator_spawns: self.excavator_spawns,
+            excavator_drops: self.excavator_drops,
+            excavator_dirt_pile_expiries: self.excavator_dirt_pile_expiries,
+            excavator_dig_stops: self.excavator_dig_stops,
+            excavator_paused: self.excavator_paused,
+            excavator_quarry_runs: self.excavator_quarry_runs,
+            excavator_clears: self.excavator_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -35967,6 +36314,7 @@ impl Game {
             && self.mode != GameMode::MailTruck
             && self.mode != GameMode::TowTruck
             && self.mode != GameMode::Snowplow
+            && self.mode != GameMode::Excavator
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -37013,6 +37361,7 @@ impl Game {
         self.manage_mail_trucks();
         self.manage_tow_trucks();
         self.manage_snowplows();
+        self.manage_excavators();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -38783,6 +39132,7 @@ impl Game {
             || self.mode == GameMode::MailTruck
             || self.mode == GameMode::TowTruck
             || self.mode == GameMode::Snowplow
+            || self.mode == GameMode::Excavator
             {
                 self.handle_death("You Died!");
             } else {
@@ -40901,6 +41251,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 "Blade stop! Snowplows paused!".to_string(),
                 crate::color::Color::Cyan,
+            );
+        }
+        if self.mode == GameMode::Excavator {
+            // Eating food triggers the dig stop: every excavator pauses
+            // and the dropped dirt piles are hauled away.
+            self.excavator_paused = Self::EXCAVATOR_DIG_STOP_TICKS;
+            self.excavator_dig_stops += 1;
+            let dirt_piles: Vec<Point> = std::mem::take(&mut self.excavator_dirt_piles);
+            self.excavator_dirt_pile_ttls.clear();
+            for p in &dirt_piles {
+                self.obstacles.remove(p);
+            }
+            self.excavator_clears += u32::try_from(dirt_piles.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Dig stop! Excavators paused!".to_string(),
+                crate::color::Color::Yellow,
             );
         }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
@@ -44301,6 +44669,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Excavators and their dirt piles are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Excavator
+                && (self.excavators.contains(&final_p)
+                    || self.excavator_dirt_piles.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -45005,6 +45381,16 @@ if self.mode == GameMode::Sludge {
     pub const SNOWPLOW_SPAWN_PERIOD: u32 = 127;
     /// Ticks eating food pauses the snowplows in Snowplow mode
     pub const SNOWPLOW_BLADE_STOP_TICKS: u32 = 48;
+    /// Ticks between excavator drives in Excavator mode
+    pub const EXCAVATOR_DRIVE_PERIOD: u32 = 16;
+    /// Ticks between dirt pile drops in Excavator mode
+    pub const EXCAVATOR_DROP_PERIOD: u32 = 33;
+    /// Ticks a dropped dirt pile lasts in Excavator mode
+    pub const EXCAVATOR_DIRT_PILE_TTL: u32 = 198;
+    /// Ticks between extra excavators in Excavator mode
+    pub const EXCAVATOR_SPAWN_PERIOD: u32 = 131;
+    /// Ticks eating food pauses the excavators in Excavator mode
+    pub const EXCAVATOR_DIG_STOP_TICKS: u32 = 51;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -46591,6 +46977,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.snowplows.iter().copied());
             blocked.extend(self.snowplow_snowbanks.iter().copied());
+        }
+        if self.mode == GameMode::Excavator {
+            // Excavators and dirt piles are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.excavators.iter().copied());
+            blocked.extend(self.excavator_dirt_piles.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

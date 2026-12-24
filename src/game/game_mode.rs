@@ -184,4 +184,5 @@ define_game_modes! {
     MailTruck,
     TowTruck,
     Snowplow,
+    Excavator,
 }
