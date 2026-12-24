@@ -1773,6 +1773,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_snowplow_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Snowplow;
+        game.reset();
+        game.snowplows = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.snowplow_dirs = vec![Direction::Right, Direction::Down];
+        game.snowplow_snowbanks = vec![Point { x: 7, y: 6 }];
+        game.snowplow_snowbank_ttls = vec![42];
+        game.snowplow_drives = 7;
+        game.snowplow_turns = 3;
+        game.snowplow_spawns = 5;
+        game.snowplow_drops = 2;
+        game.snowplow_snowbank_expiries = 1;
+        game.snowplow_blade_stops = 4;
+        game.snowplow_paused = 9;
+        game.snowplow_salt_runs = 6;
+        game.snowplow_clears = 8;
+        let file_path = "savegame_test_snowplow.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Snowplow);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.snowplows,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.snowplow_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.snowplow_snowbanks, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.snowplow_snowbank_ttls, vec![42]);
+        assert_eq!(loaded.snowplow_drives, 7);
+        assert_eq!(loaded.snowplow_turns, 3);
+        assert_eq!(loaded.snowplow_spawns, 5);
+        assert_eq!(loaded.snowplow_drops, 2);
+        assert_eq!(loaded.snowplow_snowbank_expiries, 1);
+        assert_eq!(loaded.snowplow_blade_stops, 4);
+        assert_eq!(loaded.snowplow_paused, 9);
+        assert_eq!(loaded.snowplow_salt_runs, 6);
+        assert_eq!(loaded.snowplow_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

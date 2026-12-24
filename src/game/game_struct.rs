@@ -617,6 +617,19 @@ pub struct Game {
     pub tow_truck_paused: u32,
     pub tow_truck_impound_runs: u32,
     pub tow_truck_clears: u32,
+    pub snowplows: Vec<Point>,
+    pub snowplow_dirs: Vec<Direction>,
+    pub snowplow_snowbanks: Vec<Point>,
+    pub snowplow_snowbank_ttls: Vec<u32>,
+    pub snowplow_drives: u32,
+    pub snowplow_turns: u32,
+    pub snowplow_spawns: u32,
+    pub snowplow_drops: u32,
+    pub snowplow_snowbank_expiries: u32,
+    pub snowplow_blade_stops: u32,
+    pub snowplow_paused: u32,
+    pub snowplow_salt_runs: u32,
+    pub snowplow_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1712,6 +1725,19 @@ impl Game {
             tow_truck_paused: 0,
             tow_truck_impound_runs: 0,
             tow_truck_clears: 0,
+            snowplows: Vec::new(),
+            snowplow_dirs: Vec::new(),
+            snowplow_snowbanks: Vec::new(),
+            snowplow_snowbank_ttls: Vec::new(),
+            snowplow_drives: 0,
+            snowplow_turns: 0,
+            snowplow_spawns: 0,
+            snowplow_drops: 0,
+            snowplow_snowbank_expiries: 0,
+            snowplow_blade_stops: 0,
+            snowplow_paused: 0,
+            snowplow_salt_runs: 0,
+            snowplow_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2559,6 +2585,19 @@ impl Game {
             tow_truck_paused: self.tow_truck_paused,
             tow_truck_impound_runs: self.tow_truck_impound_runs,
             tow_truck_clears: self.tow_truck_clears,
+            snowplows: self.snowplows.clone(),
+            snowplow_dirs: self.snowplow_dirs.clone(),
+            snowplow_snowbanks: self.snowplow_snowbanks.clone(),
+            snowplow_snowbank_ttls: self.snowplow_snowbank_ttls.clone(),
+            snowplow_drives: self.snowplow_drives,
+            snowplow_turns: self.snowplow_turns,
+            snowplow_spawns: self.snowplow_spawns,
+            snowplow_drops: self.snowplow_drops,
+            snowplow_snowbank_expiries: self.snowplow_snowbank_expiries,
+            snowplow_blade_stops: self.snowplow_blade_stops,
+            snowplow_paused: self.snowplow_paused,
+            snowplow_salt_runs: self.snowplow_salt_runs,
+            snowplow_clears: self.snowplow_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3311,6 +3350,19 @@ impl Game {
                 self.tow_truck_paused = state.tow_truck_paused;
                 self.tow_truck_impound_runs = state.tow_truck_impound_runs;
                 self.tow_truck_clears = state.tow_truck_clears;
+                self.snowplows = state.snowplows;
+                self.snowplow_dirs = state.snowplow_dirs;
+                self.snowplow_snowbanks = state.snowplow_snowbanks;
+                self.snowplow_snowbank_ttls = state.snowplow_snowbank_ttls;
+                self.snowplow_drives = state.snowplow_drives;
+                self.snowplow_turns = state.snowplow_turns;
+                self.snowplow_spawns = state.snowplow_spawns;
+                self.snowplow_drops = state.snowplow_drops;
+                self.snowplow_snowbank_expiries = state.snowplow_snowbank_expiries;
+                self.snowplow_blade_stops = state.snowplow_blade_stops;
+                self.snowplow_paused = state.snowplow_paused;
+                self.snowplow_salt_runs = state.snowplow_salt_runs;
+                self.snowplow_clears = state.snowplow_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11639,6 +11691,8 @@ impl Game {
             || self.mail_truck_parcels.contains(&p)
             || self.tow_trucks.contains(&p)
             || self.tow_truck_hooks.contains(&p)
+            || self.snowplows.contains(&p)
+            || self.snowplow_snowbanks.contains(&p)
         {
             return false;
         }
@@ -12442,6 +12496,8 @@ impl Game {
                 || self.mail_truck_parcels.contains(p)
                 || self.tow_trucks.contains(p)
                 || self.tow_truck_hooks.contains(p)
+                || self.snowplows.contains(p)
+                || self.snowplow_snowbanks.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -15611,6 +15667,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A tow truck rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn snowplow_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn snowplow_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn snowplow_snowbank_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_snowplow(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.snowplows.push(p);
+            self.snowplow_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.snowplow_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_snowplows(&mut self) {
+        self.snowplows.clear();
+        self.snowplow_dirs.clear();
+        self.snowplow_snowbanks.clear();
+        self.snowplow_snowbank_ttls.clear();
+        self.snowplow_drives = 0;
+        self.snowplow_turns = 0;
+        self.snowplow_spawns = 0;
+        self.snowplow_drops = 0;
+        self.snowplow_snowbank_expiries = 0;
+        self.snowplow_blade_stops = 0;
+        self.snowplow_paused = 0;
+        self.snowplow_salt_runs = 0;
+        self.snowplow_clears = 0;
+        for _ in 0..self.snowplow_initial_count() {
+            self.spawn_snowplow();
+        }
+    }
+    const fn snowplow_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn snowplow_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_snowplows(&mut self) {
+        if self.mode != GameMode::Snowplow {
+            return;
+        }
+        // The skies stay clear so the snowplows and snowbanks stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop snowplows/snowbanks whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.snowplow_dirs.resize(self.snowplows.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (snowplow, dir) in self
+            .snowplows
+            .iter()
+            .copied()
+            .zip(self.snowplow_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&snowplow) {
+                kept.push(snowplow);
+                kept_dirs.push(dir);
+            }
+        }
+        self.snowplows = kept;
+        self.snowplow_dirs = kept_dirs;
+        self.snowplow_snowbank_ttls
+            .resize(self.snowplow_snowbanks.len(), Self::SNOWPLOW_SNOWBANK_TTL);
+        let mut kept_snowbanks = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (snowbank_cell, ttl) in self
+            .snowplow_snowbanks
+            .iter()
+            .copied()
+            .zip(self.snowplow_snowbank_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&snowbank_cell) && !self.snowplows.contains(&snowbank_cell) {
+                kept_snowbanks.push(snowbank_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.snowplow_snowbanks = kept_snowbanks;
+        self.snowplow_snowbank_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every snowplow
+        // leaves for an salt run and the lot is cleaned up of snowbanks;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.snowplows);
+            self.snowplow_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let snowbanks: Vec<Point> = std::mem::take(&mut self.snowplow_snowbanks);
+            self.snowplow_snowbank_ttls.clear();
+            for p in &snowbanks {
+                self.obstacles.remove(p);
+            }
+            self.snowplow_paused = 0;
+            if !departed.is_empty() {
+                self.snowplow_salt_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Salt run!".to_string(),
+                    crate::color::Color::Cyan,
+                );
+            }
+            return;
+        }
+        // Snowbanks expire a little every tick (even while the snowplows are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.snowplow_snowbanks.len() {
+            if self.snowplow_snowbank_ttls[i] <= 1 {
+                let expired = self.snowplow_snowbanks.remove(i);
+                self.snowplow_snowbank_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.snowplow_snowbank_expiries += 1;
+            } else {
+                self.snowplow_snowbank_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.snowplow_paused > 0 {
+            self.snowplow_paused -= 1;
+            return;
+        }
+        // Drive: every SNOWPLOW_DRIVE_PERIOD ticks each snowplow rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SNOWPLOW_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.snowplows.len() {
+                let dir = self.snowplow_dirs[i];
+                let headings = [
+                    dir,
+                    Self::snowplow_counter_clockwise(dir),
+                    Self::snowplow_reverse(Self::snowplow_counter_clockwise(dir)),
+                    Self::snowplow_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.snowplows[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.snowplow_turns += 1;
+                    }
+                    let old = self.snowplows[i];
+                    self.obstacles.remove(&old);
+                    self.snowplows[i] = dest;
+                    self.snowplow_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.snowplow_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.snowplow_dirs[i] = Self::snowplow_counter_clockwise(dir);
+                    self.snowplow_turns += 1;
+                }
+            }
+        }
+        // Drop: every SNOWPLOW_DROP_PERIOD ticks each snowplow drops a snowbank
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Dropped snowbanks are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SNOWPLOW_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.snowplows.len() {
+                if self.snowplow_snowbanks.len() >= self.snowplow_snowbank_cap() {
+                    break;
+                }
+                let behind = Self::snowplow_reverse(self.snowplow_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.snowplows[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.snowplow_snowbanks.contains(&dest)
+                {
+                    self.snowplow_snowbanks.push(dest);
+                    self.snowplow_snowbank_ttls.push(Self::SNOWPLOW_SNOWBANK_TTL);
+                    self.obstacles.insert(dest);
+                    self.snowplow_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Snowbank dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh snowplow rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SNOWPLOW_SPAWN_PERIOD)
+            && self.snowplows.len() < self.snowplow_cap()
+            && self.spawn_snowplow()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A snowplow rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -27784,7 +28081,8 @@ impl Game {
             | GameMode::PoliceCar
             | GameMode::IceCreamTruck
             | GameMode::MailTruck
-            | GameMode::TowTruck => {
+            | GameMode::TowTruck
+            | GameMode::Snowplow => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -27991,6 +28289,7 @@ impl Game {
             || self.mode == GameMode::IceCreamTruck
             || self.mode == GameMode::MailTruck
             || self.mode == GameMode::TowTruck
+            || self.mode == GameMode::Snowplow
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -28161,6 +28460,7 @@ impl Game {
         || self.mode == GameMode::IceCreamTruck
         || self.mode == GameMode::MailTruck
         || self.mode == GameMode::TowTruck
+        || self.mode == GameMode::Snowplow
         {
             &self.snake
         } else {
@@ -28688,6 +28988,19 @@ impl Game {
         self.tow_truck_paused = 0;
         self.tow_truck_impound_runs = 0;
         self.tow_truck_clears = 0;
+        self.snowplows = Vec::new();
+        self.snowplow_dirs = Vec::new();
+        self.snowplow_snowbanks = Vec::new();
+        self.snowplow_snowbank_ttls = Vec::new();
+        self.snowplow_drives = 0;
+        self.snowplow_turns = 0;
+        self.snowplow_spawns = 0;
+        self.snowplow_drops = 0;
+        self.snowplow_snowbank_expiries = 0;
+        self.snowplow_blade_stops = 0;
+        self.snowplow_paused = 0;
+        self.snowplow_salt_runs = 0;
+        self.snowplow_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -29641,6 +29954,9 @@ impl Game {
         if self.mode == GameMode::TowTruck {
             self.spawn_tow_trucks();
         }
+        if self.mode == GameMode::Snowplow {
+            self.spawn_snowplows();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -29882,6 +30198,10 @@ impl Game {
         }
         if self.mode == GameMode::TowTruck {
             // The skies stay clear in Tow Truck so the tow trucks stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Snowplow {
+            // The skies stay clear in Snowplow so the snowplows stay visible
             self.weather = Weather::Clear;
         }
 
@@ -30646,7 +30966,8 @@ impl Game {
             | GameMode::PoliceCar
             | GameMode::IceCreamTruck
             | GameMode::MailTruck
-            | GameMode::TowTruck => {
+            | GameMode::TowTruck
+            | GameMode::Snowplow => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -31793,6 +32114,19 @@ impl Game {
             self.tow_truck_paused = state.tow_truck_paused;
             self.tow_truck_impound_runs = state.tow_truck_impound_runs;
             self.tow_truck_clears = state.tow_truck_clears;
+            self.snowplows = state.snowplows;
+            self.snowplow_dirs = state.snowplow_dirs;
+            self.snowplow_snowbanks = state.snowplow_snowbanks;
+            self.snowplow_snowbank_ttls = state.snowplow_snowbank_ttls;
+            self.snowplow_drives = state.snowplow_drives;
+            self.snowplow_turns = state.snowplow_turns;
+            self.snowplow_spawns = state.snowplow_spawns;
+            self.snowplow_drops = state.snowplow_drops;
+            self.snowplow_snowbank_expiries = state.snowplow_snowbank_expiries;
+            self.snowplow_blade_stops = state.snowplow_blade_stops;
+            self.snowplow_paused = state.snowplow_paused;
+            self.snowplow_salt_runs = state.snowplow_salt_runs;
+            self.snowplow_clears = state.snowplow_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -32518,6 +32852,19 @@ impl Game {
             tow_truck_paused: self.tow_truck_paused,
             tow_truck_impound_runs: self.tow_truck_impound_runs,
             tow_truck_clears: self.tow_truck_clears,
+            snowplows: self.snowplows.clone(),
+            snowplow_dirs: self.snowplow_dirs.clone(),
+            snowplow_snowbanks: self.snowplow_snowbanks.clone(),
+            snowplow_snowbank_ttls: self.snowplow_snowbank_ttls.clone(),
+            snowplow_drives: self.snowplow_drives,
+            snowplow_turns: self.snowplow_turns,
+            snowplow_spawns: self.snowplow_spawns,
+            snowplow_drops: self.snowplow_drops,
+            snowplow_snowbank_expiries: self.snowplow_snowbank_expiries,
+            snowplow_blade_stops: self.snowplow_blade_stops,
+            snowplow_paused: self.snowplow_paused,
+            snowplow_salt_runs: self.snowplow_salt_runs,
+            snowplow_clears: self.snowplow_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -35619,6 +35966,7 @@ impl Game {
             && self.mode != GameMode::IceCreamTruck
             && self.mode != GameMode::MailTruck
             && self.mode != GameMode::TowTruck
+            && self.mode != GameMode::Snowplow
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -36664,6 +37012,7 @@ impl Game {
         self.manage_ice_cream_trucks();
         self.manage_mail_trucks();
         self.manage_tow_trucks();
+        self.manage_snowplows();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -38433,6 +38782,7 @@ impl Game {
             || self.mode == GameMode::IceCreamTruck
             || self.mode == GameMode::MailTruck
             || self.mode == GameMode::TowTruck
+            || self.mode == GameMode::Snowplow
             {
                 self.handle_death("You Died!");
             } else {
@@ -40533,6 +40883,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 "Hookup! Tow trucks paused!".to_string(),
                 crate::color::Color::DarkYellow,
+            );
+        }
+        if self.mode == GameMode::Snowplow {
+            // Eating food triggers the blade stop: every snowplow pauses
+            // and the dropped snowbanks are hauled away.
+            self.snowplow_paused = Self::SNOWPLOW_BLADE_STOP_TICKS;
+            self.snowplow_blade_stops += 1;
+            let snowbanks: Vec<Point> = std::mem::take(&mut self.snowplow_snowbanks);
+            self.snowplow_snowbank_ttls.clear();
+            for p in &snowbanks {
+                self.obstacles.remove(p);
+            }
+            self.snowplow_clears += u32::try_from(snowbanks.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Blade stop! Snowplows paused!".to_string(),
+                crate::color::Color::Cyan,
             );
         }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
@@ -43925,6 +44293,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Snowplows and their snowbanks are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Snowplow
+                && (self.snowplows.contains(&final_p)
+                    || self.snowplow_snowbanks.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -44619,6 +44995,16 @@ if self.mode == GameMode::Sludge {
     pub const TOW_TRUCK_SPAWN_PERIOD: u32 = 113;
     /// Ticks eating food pauses the tow trucks in Tow Truck mode
     pub const TOW_TRUCK_HOOKUP_TICKS: u32 = 45;
+    /// Ticks between snowplow drives in Snowplow mode
+    pub const SNOWPLOW_DRIVE_PERIOD: u32 = 15;
+    /// Ticks between snowbank drops in Snowplow mode
+    pub const SNOWPLOW_DROP_PERIOD: u32 = 31;
+    /// Ticks a dropped snowbank lasts in Snowplow mode
+    pub const SNOWPLOW_SNOWBANK_TTL: u32 = 186;
+    /// Ticks between extra snowplows in Snowplow mode
+    pub const SNOWPLOW_SPAWN_PERIOD: u32 = 127;
+    /// Ticks eating food pauses the snowplows in Snowplow mode
+    pub const SNOWPLOW_BLADE_STOP_TICKS: u32 = 48;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -46199,6 +46585,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.tow_trucks.iter().copied());
             blocked.extend(self.tow_truck_hooks.iter().copied());
+        }
+        if self.mode == GameMode::Snowplow {
+            // Snowplows and snowbanks are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.snowplows.iter().copied());
+            blocked.extend(self.snowplow_snowbanks.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

@@ -3125,6 +3125,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw snowbanks and snowplows (Snowplow mode): white snowbanks,
+    // ice-blue snowplows, grey while paused
+    if game.mode == crate::game::GameMode::Snowplow {
+        ctx.set_fill_style_str("#FFFFFF");
+        for p in &game.snowplow_snowbanks {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.snowplow_paused > 0 {
+            "#808080"
+        } else {
+            "#29B6F6"
+        });
+        for p in &game.snowplows {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {

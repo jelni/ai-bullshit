@@ -183,4 +183,5 @@ define_game_modes! {
     IceCreamTruck,
     MailTruck,
     TowTruck,
+    Snowplow,
 }

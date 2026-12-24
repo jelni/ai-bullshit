@@ -801,6 +801,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub tow_truck_clears: u32,
     #[serde(default)]
+    pub snowplows: Vec<Point>,
+    #[serde(default)]
+    pub snowplow_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub snowplow_snowbanks: Vec<Point>,
+    #[serde(default)]
+    pub snowplow_snowbank_ttls: Vec<u32>,
+    #[serde(default)]
+    pub snowplow_drives: u32,
+    #[serde(default)]
+    pub snowplow_turns: u32,
+    #[serde(default)]
+    pub snowplow_spawns: u32,
+    #[serde(default)]
+    pub snowplow_drops: u32,
+    #[serde(default)]
+    pub snowplow_snowbank_expiries: u32,
+    #[serde(default)]
+    pub snowplow_blade_stops: u32,
+    #[serde(default)]
+    pub snowplow_paused: u32,
+    #[serde(default)]
+    pub snowplow_salt_runs: u32,
+    #[serde(default)]
+    pub snowplow_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
