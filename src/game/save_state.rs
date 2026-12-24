@@ -723,6 +723,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub police_car_clears: u32,
     #[serde(default)]
+    pub ice_cream_trucks: Vec<Point>,
+    #[serde(default)]
+    pub ice_cream_truck_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub ice_cream_truck_cones: Vec<Point>,
+    #[serde(default)]
+    pub ice_cream_truck_cone_ttls: Vec<u32>,
+    #[serde(default)]
+    pub ice_cream_truck_drives: u32,
+    #[serde(default)]
+    pub ice_cream_truck_turns: u32,
+    #[serde(default)]
+    pub ice_cream_truck_spawns: u32,
+    #[serde(default)]
+    pub ice_cream_truck_drops: u32,
+    #[serde(default)]
+    pub ice_cream_truck_cone_expiries: u32,
+    #[serde(default)]
+    pub ice_cream_truck_brain_freezes: u32,
+    #[serde(default)]
+    pub ice_cream_truck_paused: u32,
+    #[serde(default)]
+    pub ice_cream_truck_freezer_restocks: u32,
+    #[serde(default)]
+    pub ice_cream_truck_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

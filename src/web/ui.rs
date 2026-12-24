@@ -3017,6 +3017,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw cones and ice cream trucks (Ice Cream Truck mode): cream cones,
+    // pink ice cream trucks, grey while paused
+    if game.mode == crate::game::GameMode::IceCreamTruck {
+        ctx.set_fill_style_str("#FFF3E0");
+        for p in &game.ice_cream_truck_cones {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.ice_cream_truck_paused > 0 {
+            "#808080"
+        } else {
+            "#F48FB1"
+        });
+        for p in &game.ice_cream_trucks {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {

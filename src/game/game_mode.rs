@@ -180,4 +180,5 @@ define_game_modes! {
     FireTruck,
     Ambulance,
     PoliceCar,
+    IceCreamTruck,
 }

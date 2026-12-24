@@ -578,6 +578,19 @@ pub struct Game {
     pub police_car_paused: u32,
     pub police_car_precinct_calls: u32,
     pub police_car_clears: u32,
+    pub ice_cream_trucks: Vec<Point>,
+    pub ice_cream_truck_dirs: Vec<Direction>,
+    pub ice_cream_truck_cones: Vec<Point>,
+    pub ice_cream_truck_cone_ttls: Vec<u32>,
+    pub ice_cream_truck_drives: u32,
+    pub ice_cream_truck_turns: u32,
+    pub ice_cream_truck_spawns: u32,
+    pub ice_cream_truck_drops: u32,
+    pub ice_cream_truck_cone_expiries: u32,
+    pub ice_cream_truck_brain_freezes: u32,
+    pub ice_cream_truck_paused: u32,
+    pub ice_cream_truck_freezer_restocks: u32,
+    pub ice_cream_truck_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1634,6 +1647,19 @@ impl Game {
             police_car_paused: 0,
             police_car_precinct_calls: 0,
             police_car_clears: 0,
+            ice_cream_trucks: Vec::new(),
+            ice_cream_truck_dirs: Vec::new(),
+            ice_cream_truck_cones: Vec::new(),
+            ice_cream_truck_cone_ttls: Vec::new(),
+            ice_cream_truck_drives: 0,
+            ice_cream_truck_turns: 0,
+            ice_cream_truck_spawns: 0,
+            ice_cream_truck_drops: 0,
+            ice_cream_truck_cone_expiries: 0,
+            ice_cream_truck_brain_freezes: 0,
+            ice_cream_truck_paused: 0,
+            ice_cream_truck_freezer_restocks: 0,
+            ice_cream_truck_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2442,6 +2468,19 @@ impl Game {
             police_car_paused: self.police_car_paused,
             police_car_precinct_calls: self.police_car_precinct_calls,
             police_car_clears: self.police_car_clears,
+            ice_cream_trucks: self.ice_cream_trucks.clone(),
+            ice_cream_truck_dirs: self.ice_cream_truck_dirs.clone(),
+            ice_cream_truck_cones: self.ice_cream_truck_cones.clone(),
+            ice_cream_truck_cone_ttls: self.ice_cream_truck_cone_ttls.clone(),
+            ice_cream_truck_drives: self.ice_cream_truck_drives,
+            ice_cream_truck_turns: self.ice_cream_truck_turns,
+            ice_cream_truck_spawns: self.ice_cream_truck_spawns,
+            ice_cream_truck_drops: self.ice_cream_truck_drops,
+            ice_cream_truck_cone_expiries: self.ice_cream_truck_cone_expiries,
+            ice_cream_truck_brain_freezes: self.ice_cream_truck_brain_freezes,
+            ice_cream_truck_paused: self.ice_cream_truck_paused,
+            ice_cream_truck_freezer_restocks: self.ice_cream_truck_freezer_restocks,
+            ice_cream_truck_clears: self.ice_cream_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3155,6 +3194,19 @@ impl Game {
                 self.police_car_paused = state.police_car_paused;
                 self.police_car_precinct_calls = state.police_car_precinct_calls;
                 self.police_car_clears = state.police_car_clears;
+                self.ice_cream_trucks = state.ice_cream_trucks;
+                self.ice_cream_truck_dirs = state.ice_cream_truck_dirs;
+                self.ice_cream_truck_cones = state.ice_cream_truck_cones;
+                self.ice_cream_truck_cone_ttls = state.ice_cream_truck_cone_ttls;
+                self.ice_cream_truck_drives = state.ice_cream_truck_drives;
+                self.ice_cream_truck_turns = state.ice_cream_truck_turns;
+                self.ice_cream_truck_spawns = state.ice_cream_truck_spawns;
+                self.ice_cream_truck_drops = state.ice_cream_truck_drops;
+                self.ice_cream_truck_cone_expiries = state.ice_cream_truck_cone_expiries;
+                self.ice_cream_truck_brain_freezes = state.ice_cream_truck_brain_freezes;
+                self.ice_cream_truck_paused = state.ice_cream_truck_paused;
+                self.ice_cream_truck_freezer_restocks = state.ice_cream_truck_freezer_restocks;
+                self.ice_cream_truck_clears = state.ice_cream_truck_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11477,6 +11529,8 @@ impl Game {
             || self.ambulance_bandages.contains(&p)
             || self.police_cars.contains(&p)
             || self.police_car_spike_strips.contains(&p)
+            || self.ice_cream_trucks.contains(&p)
+            || self.ice_cream_truck_cones.contains(&p)
         {
             return false;
         }
@@ -12274,6 +12328,8 @@ impl Game {
                 || self.ambulance_bandages.contains(p)
                 || self.police_cars.contains(p)
                 || self.police_car_spike_strips.contains(p)
+                || self.ice_cream_trucks.contains(p)
+                || self.ice_cream_truck_cones.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -14720,6 +14776,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "An police car rolls in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn ice_cream_truck_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn ice_cream_truck_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn ice_cream_truck_cone_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_ice_cream_truck(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.ice_cream_trucks.push(p);
+            self.ice_cream_truck_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.ice_cream_truck_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_ice_cream_trucks(&mut self) {
+        self.ice_cream_trucks.clear();
+        self.ice_cream_truck_dirs.clear();
+        self.ice_cream_truck_cones.clear();
+        self.ice_cream_truck_cone_ttls.clear();
+        self.ice_cream_truck_drives = 0;
+        self.ice_cream_truck_turns = 0;
+        self.ice_cream_truck_spawns = 0;
+        self.ice_cream_truck_drops = 0;
+        self.ice_cream_truck_cone_expiries = 0;
+        self.ice_cream_truck_brain_freezes = 0;
+        self.ice_cream_truck_paused = 0;
+        self.ice_cream_truck_freezer_restocks = 0;
+        self.ice_cream_truck_clears = 0;
+        for _ in 0..self.ice_cream_truck_initial_count() {
+            self.spawn_ice_cream_truck();
+        }
+    }
+    const fn ice_cream_truck_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn ice_cream_truck_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_ice_cream_trucks(&mut self) {
+        if self.mode != GameMode::IceCreamTruck {
+            return;
+        }
+        // The skies stay clear so the ice cream trucks and cones stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop ice cream trucks/cones whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.ice_cream_truck_dirs.resize(self.ice_cream_trucks.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (ice_cream_truck, dir) in self
+            .ice_cream_trucks
+            .iter()
+            .copied()
+            .zip(self.ice_cream_truck_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&ice_cream_truck) {
+                kept.push(ice_cream_truck);
+                kept_dirs.push(dir);
+            }
+        }
+        self.ice_cream_trucks = kept;
+        self.ice_cream_truck_dirs = kept_dirs;
+        self.ice_cream_truck_cone_ttls
+            .resize(self.ice_cream_truck_cones.len(), Self::ICE_CREAM_TRUCK_CONE_TTL);
+        let mut kept_cones = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (cone_cell, ttl) in self
+            .ice_cream_truck_cones
+            .iter()
+            .copied()
+            .zip(self.ice_cream_truck_cone_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&cone_cell) && !self.ice_cream_trucks.contains(&cone_cell) {
+                kept_cones.push(cone_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.ice_cream_truck_cones = kept_cones;
+        self.ice_cream_truck_cone_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every ice cream truck
+        // leaves for a freezer restock and the route is cleaned up of cones;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.ice_cream_trucks);
+            self.ice_cream_truck_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let cones: Vec<Point> = std::mem::take(&mut self.ice_cream_truck_cones);
+            self.ice_cream_truck_cone_ttls.clear();
+            for p in &cones {
+                self.obstacles.remove(p);
+            }
+            self.ice_cream_truck_paused = 0;
+            if !departed.is_empty() {
+                self.ice_cream_truck_freezer_restocks +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Freezer restock!".to_string(),
+                    crate::color::Color::Magenta,
+                );
+            }
+            return;
+        }
+        // Cones expire a little every tick (even while the ice cream trucks are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.ice_cream_truck_cones.len() {
+            if self.ice_cream_truck_cone_ttls[i] <= 1 {
+                let expired = self.ice_cream_truck_cones.remove(i);
+                self.ice_cream_truck_cone_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.ice_cream_truck_cone_expiries += 1;
+            } else {
+                self.ice_cream_truck_cone_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.ice_cream_truck_paused > 0 {
+            self.ice_cream_truck_paused -= 1;
+            return;
+        }
+        // Drive: every ICE_CREAM_TRUCK_DRIVE_PERIOD ticks each ice cream truck rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ICE_CREAM_TRUCK_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.ice_cream_trucks.len() {
+                let dir = self.ice_cream_truck_dirs[i];
+                let headings = [
+                    dir,
+                    Self::ice_cream_truck_clockwise(dir),
+                    Self::ice_cream_truck_reverse(Self::ice_cream_truck_clockwise(dir)),
+                    Self::ice_cream_truck_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.ice_cream_trucks[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.ice_cream_truck_turns += 1;
+                    }
+                    let old = self.ice_cream_trucks[i];
+                    self.obstacles.remove(&old);
+                    self.ice_cream_trucks[i] = dest;
+                    self.ice_cream_truck_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.ice_cream_truck_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.ice_cream_truck_dirs[i] = Self::ice_cream_truck_clockwise(dir);
+                    self.ice_cream_truck_turns += 1;
+                }
+            }
+        }
+        // Drop: every ICE_CREAM_TRUCK_DROP_PERIOD ticks each ice cream truck drops a cone
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Dropped cones are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ICE_CREAM_TRUCK_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.ice_cream_trucks.len() {
+                if self.ice_cream_truck_cones.len() >= self.ice_cream_truck_cone_cap() {
+                    break;
+                }
+                let behind = Self::ice_cream_truck_reverse(self.ice_cream_truck_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.ice_cream_trucks[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.ice_cream_truck_cones.contains(&dest)
+                {
+                    self.ice_cream_truck_cones.push(dest);
+                    self.ice_cream_truck_cone_ttls.push(Self::ICE_CREAM_TRUCK_CONE_TTL);
+                    self.obstacles.insert(dest);
+                    self.ice_cream_truck_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Cone dropped!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh ice cream truck rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ICE_CREAM_TRUCK_SPAWN_PERIOD)
+            && self.ice_cream_trucks.len() < self.ice_cream_truck_cap()
+            && self.spawn_ice_cream_truck()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "An ice cream truck rolls in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -26890,7 +27187,8 @@ impl Game {
             | GameMode::StreetSweeper
             | GameMode::FireTruck
             | GameMode::Ambulance
-            | GameMode::PoliceCar => {
+            | GameMode::PoliceCar
+            | GameMode::IceCreamTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -27094,6 +27392,7 @@ impl Game {
         || self.mode == GameMode::Ambulance
             || self.mode == GameMode::Ambulance
             || self.mode == GameMode::PoliceCar
+            || self.mode == GameMode::IceCreamTruck
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -27261,6 +27560,7 @@ impl Game {
         || self.mode == GameMode::FireTruck
         || self.mode == GameMode::Ambulance
         || self.mode == GameMode::PoliceCar
+        || self.mode == GameMode::IceCreamTruck
         {
             &self.snake
         } else {
@@ -27749,6 +28049,19 @@ impl Game {
         self.police_car_paused = 0;
         self.police_car_precinct_calls = 0;
         self.police_car_clears = 0;
+        self.ice_cream_trucks = Vec::new();
+        self.ice_cream_truck_dirs = Vec::new();
+        self.ice_cream_truck_cones = Vec::new();
+        self.ice_cream_truck_cone_ttls = Vec::new();
+        self.ice_cream_truck_drives = 0;
+        self.ice_cream_truck_turns = 0;
+        self.ice_cream_truck_spawns = 0;
+        self.ice_cream_truck_drops = 0;
+        self.ice_cream_truck_cone_expiries = 0;
+        self.ice_cream_truck_brain_freezes = 0;
+        self.ice_cream_truck_paused = 0;
+        self.ice_cream_truck_freezer_restocks = 0;
+        self.ice_cream_truck_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -28693,6 +29006,9 @@ impl Game {
         if self.mode == GameMode::PoliceCar {
             self.spawn_police_cars();
         }
+        if self.mode == GameMode::IceCreamTruck {
+            self.spawn_ice_cream_trucks();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -28922,6 +29238,10 @@ impl Game {
         }
         if self.mode == GameMode::PoliceCar {
             // The skies stay clear in Police Patrol so the police cars stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::IceCreamTruck {
+            // The skies stay clear in Ice Cream Truck so the ice cream trucks stay visible
             self.weather = Weather::Clear;
         }
 
@@ -29683,7 +30003,8 @@ impl Game {
             | GameMode::StreetSweeper
             | GameMode::FireTruck
             | GameMode::Ambulance
-            | GameMode::PoliceCar => {
+            | GameMode::PoliceCar
+            | GameMode::IceCreamTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -30791,6 +31112,19 @@ impl Game {
             self.police_car_paused = state.police_car_paused;
             self.police_car_precinct_calls = state.police_car_precinct_calls;
             self.police_car_clears = state.police_car_clears;
+            self.ice_cream_trucks = state.ice_cream_trucks;
+            self.ice_cream_truck_dirs = state.ice_cream_truck_dirs;
+            self.ice_cream_truck_cones = state.ice_cream_truck_cones;
+            self.ice_cream_truck_cone_ttls = state.ice_cream_truck_cone_ttls;
+            self.ice_cream_truck_drives = state.ice_cream_truck_drives;
+            self.ice_cream_truck_turns = state.ice_cream_truck_turns;
+            self.ice_cream_truck_spawns = state.ice_cream_truck_spawns;
+            self.ice_cream_truck_drops = state.ice_cream_truck_drops;
+            self.ice_cream_truck_cone_expiries = state.ice_cream_truck_cone_expiries;
+            self.ice_cream_truck_brain_freezes = state.ice_cream_truck_brain_freezes;
+            self.ice_cream_truck_paused = state.ice_cream_truck_paused;
+            self.ice_cream_truck_freezer_restocks = state.ice_cream_truck_freezer_restocks;
+            self.ice_cream_truck_clears = state.ice_cream_truck_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -31477,6 +31811,19 @@ impl Game {
             police_car_paused: self.police_car_paused,
             police_car_precinct_calls: self.police_car_precinct_calls,
             police_car_clears: self.police_car_clears,
+            ice_cream_trucks: self.ice_cream_trucks.clone(),
+            ice_cream_truck_dirs: self.ice_cream_truck_dirs.clone(),
+            ice_cream_truck_cones: self.ice_cream_truck_cones.clone(),
+            ice_cream_truck_cone_ttls: self.ice_cream_truck_cone_ttls.clone(),
+            ice_cream_truck_drives: self.ice_cream_truck_drives,
+            ice_cream_truck_turns: self.ice_cream_truck_turns,
+            ice_cream_truck_spawns: self.ice_cream_truck_spawns,
+            ice_cream_truck_drops: self.ice_cream_truck_drops,
+            ice_cream_truck_cone_expiries: self.ice_cream_truck_cone_expiries,
+            ice_cream_truck_brain_freezes: self.ice_cream_truck_brain_freezes,
+            ice_cream_truck_paused: self.ice_cream_truck_paused,
+            ice_cream_truck_freezer_restocks: self.ice_cream_truck_freezer_restocks,
+            ice_cream_truck_clears: self.ice_cream_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -34575,6 +34922,7 @@ impl Game {
             && self.mode != GameMode::FireTruck
             && self.mode != GameMode::Ambulance
             && self.mode != GameMode::PoliceCar
+            && self.mode != GameMode::IceCreamTruck
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -35617,6 +35965,7 @@ impl Game {
         self.manage_fire_trucks();
         self.manage_ambulances();
         self.manage_police_cars();
+        self.manage_ice_cream_trucks();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -37383,6 +37732,7 @@ impl Game {
         || self.mode == GameMode::Ambulance
             || self.mode == GameMode::Ambulance
             || self.mode == GameMode::PoliceCar
+            || self.mode == GameMode::IceCreamTruck
             {
                 self.handle_death("You Died!");
             } else {
@@ -39429,6 +39779,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 "Checkpoint! Police cars paused!".to_string(),
                 crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::IceCreamTruck {
+            // Eating food triggers the brain freeze: every ice cream truck pauses
+            // and the dropped cones is hauled away.
+            self.ice_cream_truck_paused = Self::ICE_CREAM_TRUCK_BRAIN_FREEZE_TICKS;
+            self.ice_cream_truck_brain_freezes += 1;
+            let cones: Vec<Point> = std::mem::take(&mut self.ice_cream_truck_cones);
+            self.ice_cream_truck_cone_ttls.clear();
+            for p in &cones {
+                self.obstacles.remove(p);
+            }
+            self.ice_cream_truck_clears += u32::try_from(cones.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Brain freeze! Ice cream trucks paused!".to_string(),
+                crate::color::Color::Magenta,
             );
         }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
@@ -42797,6 +43165,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Ice cream trucks and their cones are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::IceCreamTruck
+                && (self.ice_cream_trucks.contains(&final_p)
+                    || self.ice_cream_truck_cones.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -43461,6 +43837,16 @@ if self.mode == GameMode::Sludge {
     pub const POLICE_CAR_SPAWN_PERIOD: u32 = 97;
     /// Ticks eating food pauses the police cars in Police Patrol mode
     pub const POLICE_CAR_CHECKPOINT_TICKS: u32 = 36;
+    /// Ticks between ice cream truck drives in Ice Cream Truck mode
+    pub const ICE_CREAM_TRUCK_DRIVE_PERIOD: u32 = 12;
+    /// Ticks between cone drops in Ice Cream Truck mode
+    pub const ICE_CREAM_TRUCK_DROP_PERIOD: u32 = 25;
+    /// Ticks a dropped cone lasts in Ice Cream Truck mode
+    pub const ICE_CREAM_TRUCK_CONE_TTL: u32 = 150;
+    /// Ticks between extran ice cream trucks in Ice Cream Truck mode
+    pub const ICE_CREAM_TRUCK_SPAWN_PERIOD: u32 = 103;
+    /// Ticks eating food pauses the ice cream trucks in Ice Cream Truck mode
+    pub const ICE_CREAM_TRUCK_BRAIN_FREEZE_TICKS: u32 = 39;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -45023,6 +45409,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.police_cars.iter().copied());
             blocked.extend(self.police_car_spike_strips.iter().copied());
+        }
+        if self.mode == GameMode::IceCreamTruck {
+            // Ice cream trucks and cones are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.ice_cream_trucks.iter().copied());
+            blocked.extend(self.ice_cream_truck_cones.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

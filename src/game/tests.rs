@@ -1644,6 +1644,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_ice_cream_truck_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::IceCreamTruck;
+        game.reset();
+        game.ice_cream_trucks = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.ice_cream_truck_dirs = vec![Direction::Right, Direction::Down];
+        game.ice_cream_truck_cones = vec![Point { x: 7, y: 6 }];
+        game.ice_cream_truck_cone_ttls = vec![42];
+        game.ice_cream_truck_drives = 7;
+        game.ice_cream_truck_turns = 3;
+        game.ice_cream_truck_spawns = 5;
+        game.ice_cream_truck_drops = 2;
+        game.ice_cream_truck_cone_expiries = 1;
+        game.ice_cream_truck_brain_freezes = 4;
+        game.ice_cream_truck_paused = 9;
+        game.ice_cream_truck_freezer_restocks = 6;
+        game.ice_cream_truck_clears = 8;
+        let file_path = "savegame_test_ice_cream_truck.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::IceCreamTruck);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.ice_cream_trucks,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.ice_cream_truck_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.ice_cream_truck_cones, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.ice_cream_truck_cone_ttls, vec![42]);
+        assert_eq!(loaded.ice_cream_truck_drives, 7);
+        assert_eq!(loaded.ice_cream_truck_turns, 3);
+        assert_eq!(loaded.ice_cream_truck_spawns, 5);
+        assert_eq!(loaded.ice_cream_truck_drops, 2);
+        assert_eq!(loaded.ice_cream_truck_cone_expiries, 1);
+        assert_eq!(loaded.ice_cream_truck_brain_freezes, 4);
+        assert_eq!(loaded.ice_cream_truck_paused, 9);
+        assert_eq!(loaded.ice_cream_truck_freezer_restocks, 6);
+        assert_eq!(loaded.ice_cream_truck_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;
