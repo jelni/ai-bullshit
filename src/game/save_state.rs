@@ -619,6 +619,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub garbage_clears: u32,
     #[serde(default)]
+    pub sweepers: Vec<Point>,
+    #[serde(default)]
+    pub sweeper_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub sweeper_dust: Vec<Point>,
+    #[serde(default)]
+    pub sweeper_dust_ttls: Vec<u32>,
+    #[serde(default)]
+    pub sweeper_drives: u32,
+    #[serde(default)]
+    pub sweeper_turns: u32,
+    #[serde(default)]
+    pub sweeper_spawns: u32,
+    #[serde(default)]
+    pub sweeper_drops: u32,
+    #[serde(default)]
+    pub sweeper_dust_expiries: u32,
+    #[serde(default)]
+    pub sweeper_brushings: u32,
+    #[serde(default)]
+    pub sweeper_paused: u32,
+    #[serde(default)]
+    pub sweeper_depot_runs: u32,
+    #[serde(default)]
+    pub sweeper_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

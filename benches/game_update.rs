@@ -47,6 +47,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("bulldozer", GameMode::Bulldozer),
         ("cement_mixer", GameMode::CementMixer),
         ("garbage_truck", GameMode::GarbageTruck),
+        ("street_sweeper", GameMode::StreetSweeper),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

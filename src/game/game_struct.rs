@@ -526,6 +526,19 @@ pub struct Game {
     pub garbage_paused: u32,
     pub garbage_landfill_runs: u32,
     pub garbage_clears: u32,
+    pub sweepers: Vec<Point>,
+    pub sweeper_dirs: Vec<Direction>,
+    pub sweeper_dust: Vec<Point>,
+    pub sweeper_dust_ttls: Vec<u32>,
+    pub sweeper_drives: u32,
+    pub sweeper_turns: u32,
+    pub sweeper_spawns: u32,
+    pub sweeper_drops: u32,
+    pub sweeper_dust_expiries: u32,
+    pub sweeper_brushings: u32,
+    pub sweeper_paused: u32,
+    pub sweeper_depot_runs: u32,
+    pub sweeper_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1530,6 +1543,19 @@ impl Game {
             garbage_paused: 0,
             garbage_landfill_runs: 0,
             garbage_clears: 0,
+            sweepers: Vec::new(),
+            sweeper_dirs: Vec::new(),
+            sweeper_dust: Vec::new(),
+            sweeper_dust_ttls: Vec::new(),
+            sweeper_drives: 0,
+            sweeper_turns: 0,
+            sweeper_spawns: 0,
+            sweeper_drops: 0,
+            sweeper_dust_expiries: 0,
+            sweeper_brushings: 0,
+            sweeper_paused: 0,
+            sweeper_depot_runs: 0,
+            sweeper_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2286,6 +2312,19 @@ impl Game {
             garbage_paused: self.garbage_paused,
             garbage_landfill_runs: self.garbage_landfill_runs,
             garbage_clears: self.garbage_clears,
+            sweepers: self.sweepers.clone(),
+            sweeper_dirs: self.sweeper_dirs.clone(),
+            sweeper_dust: self.sweeper_dust.clone(),
+            sweeper_dust_ttls: self.sweeper_dust_ttls.clone(),
+            sweeper_drives: self.sweeper_drives,
+            sweeper_turns: self.sweeper_turns,
+            sweeper_spawns: self.sweeper_spawns,
+            sweeper_drops: self.sweeper_drops,
+            sweeper_dust_expiries: self.sweeper_dust_expiries,
+            sweeper_brushings: self.sweeper_brushings,
+            sweeper_paused: self.sweeper_paused,
+            sweeper_depot_runs: self.sweeper_depot_runs,
+            sweeper_clears: self.sweeper_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2947,6 +2986,19 @@ impl Game {
                 self.garbage_paused = state.garbage_paused;
                 self.garbage_landfill_runs = state.garbage_landfill_runs;
                 self.garbage_clears = state.garbage_clears;
+                self.sweepers = state.sweepers;
+                self.sweeper_dirs = state.sweeper_dirs;
+                self.sweeper_dust = state.sweeper_dust;
+                self.sweeper_dust_ttls = state.sweeper_dust_ttls;
+                self.sweeper_drives = state.sweeper_drives;
+                self.sweeper_turns = state.sweeper_turns;
+                self.sweeper_spawns = state.sweeper_spawns;
+                self.sweeper_drops = state.sweeper_drops;
+                self.sweeper_dust_expiries = state.sweeper_dust_expiries;
+                self.sweeper_brushings = state.sweeper_brushings;
+                self.sweeper_paused = state.sweeper_paused;
+                self.sweeper_depot_runs = state.sweeper_depot_runs;
+                self.sweeper_clears = state.sweeper_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11261,6 +11313,8 @@ impl Game {
             || self.mixer_concrete.contains(&p)
             || self.garbage_trucks.contains(&p)
             || self.garbage_trash.contains(&p)
+            || self.sweepers.contains(&p)
+            || self.sweeper_dust.contains(&p)
         {
             return false;
         }
@@ -12050,6 +12104,8 @@ impl Game {
                 || self.mixer_concrete.contains(p)
                 || self.garbage_trucks.contains(p)
                 || self.garbage_trash.contains(p)
+                || self.sweepers.contains(p)
+                || self.sweeper_dust.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -13532,6 +13588,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A garbage truck rumbles in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn sweeper_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn sweeper_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn sweeper_dust_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_sweeper(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.sweepers.push(p);
+            self.sweeper_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.sweeper_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_sweepers(&mut self) {
+        self.sweepers.clear();
+        self.sweeper_dirs.clear();
+        self.sweeper_dust.clear();
+        self.sweeper_dust_ttls.clear();
+        self.sweeper_drives = 0;
+        self.sweeper_turns = 0;
+        self.sweeper_spawns = 0;
+        self.sweeper_drops = 0;
+        self.sweeper_dust_expiries = 0;
+        self.sweeper_brushings = 0;
+        self.sweeper_paused = 0;
+        self.sweeper_depot_runs = 0;
+        self.sweeper_clears = 0;
+        for _ in 0..self.sweeper_initial_count() {
+            self.spawn_sweeper();
+        }
+    }
+    const fn sweeper_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn sweeper_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_sweepers(&mut self) {
+        if self.mode != GameMode::StreetSweeper {
+            return;
+        }
+        // The skies stay clear so the sweepers and dust stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop sweepers/dust whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.sweeper_dirs.resize(self.sweepers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (sweeper, dir) in self
+            .sweepers
+            .iter()
+            .copied()
+            .zip(self.sweeper_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&sweeper) {
+                kept.push(sweeper);
+                kept_dirs.push(dir);
+            }
+        }
+        self.sweepers = kept;
+        self.sweeper_dirs = kept_dirs;
+        self.sweeper_dust_ttls
+            .resize(self.sweeper_dust.len(), Self::SWEEPER_DUST_TTL);
+        let mut kept_dust = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (dust_cell, ttl) in self
+            .sweeper_dust
+            .iter()
+            .copied()
+            .zip(self.sweeper_dust_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&dust_cell) && !self.sweepers.contains(&dust_cell) {
+                kept_dust.push(dust_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.sweeper_dust = kept_dust;
+        self.sweeper_dust_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every street sweeper
+        // leaves for a depot run and the route is cleaned up of dust;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.sweepers);
+            self.sweeper_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let dust: Vec<Point> = std::mem::take(&mut self.sweeper_dust);
+            self.sweeper_dust_ttls.clear();
+            for p in &dust {
+                self.obstacles.remove(p);
+            }
+            self.sweeper_paused = 0;
+            if !departed.is_empty() {
+                self.sweeper_depot_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Depot run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Dust puddles expire a little every tick (even while the sweepers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.sweeper_dust.len() {
+            if self.sweeper_dust_ttls[i] <= 1 {
+                let expired = self.sweeper_dust.remove(i);
+                self.sweeper_dust_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.sweeper_dust_expiries += 1;
+            } else {
+                self.sweeper_dust_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.sweeper_paused > 0 {
+            self.sweeper_paused -= 1;
+            return;
+        }
+        // Drive: every SWEEPER_DRIVE_PERIOD ticks each street sweeper rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SWEEPER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.sweepers.len() {
+                let dir = self.sweeper_dirs[i];
+                let headings = [
+                    dir,
+                    Self::sweeper_clockwise(dir),
+                    Self::sweeper_reverse(Self::sweeper_clockwise(dir)),
+                    Self::sweeper_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.sweepers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.sweeper_turns += 1;
+                    }
+                    let old = self.sweepers[i];
+                    self.obstacles.remove(&old);
+                    self.sweepers[i] = dest;
+                    self.sweeper_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.sweeper_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.sweeper_dirs[i] = Self::sweeper_clockwise(dir);
+                    self.sweeper_turns += 1;
+                }
+            }
+        }
+        // Drop: every SWEEPER_DROP_PERIOD ticks each street sweeper piles dust
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Wet dust piles are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SWEEPER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.sweepers.len() {
+                if self.sweeper_dust.len() >= self.sweeper_dust_cap() {
+                    break;
+                }
+                let behind = Self::sweeper_reverse(self.sweeper_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.sweepers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.sweeper_dust.contains(&dest)
+                {
+                    self.sweeper_dust.push(dest);
+                    self.sweeper_dust_ttls.push(Self::SWEEPER_DUST_TTL);
+                    self.obstacles.insert(dest);
+                    self.sweeper_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Dust piled!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh street sweeper rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SWEEPER_SPAWN_PERIOD)
+            && self.sweepers.len() < self.sweeper_cap()
+            && self.spawn_sweeper()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A street sweeper rolls in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -25698,7 +25995,8 @@ impl Game {
             | GameMode::Harvester
             | GameMode::Bulldozer
             | GameMode::CementMixer
-            | GameMode::GarbageTruck => {
+            | GameMode::GarbageTruck
+            | GameMode::StreetSweeper => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -25897,6 +26195,7 @@ impl Game {
             || self.mode == GameMode::Bulldozer
             || self.mode == GameMode::CementMixer
             || self.mode == GameMode::GarbageTruck
+            || self.mode == GameMode::StreetSweeper
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -26060,6 +26359,7 @@ impl Game {
         || self.mode == GameMode::Bulldozer
         || self.mode == GameMode::CementMixer
         || self.mode == GameMode::GarbageTruck
+        || self.mode == GameMode::StreetSweeper
         {
             &self.snake
         } else {
@@ -26496,6 +26796,19 @@ impl Game {
         self.garbage_paused = 0;
         self.garbage_landfill_runs = 0;
         self.garbage_clears = 0;
+        self.sweepers = Vec::new();
+        self.sweeper_dirs = Vec::new();
+        self.sweeper_dust = Vec::new();
+        self.sweeper_dust_ttls = Vec::new();
+        self.sweeper_drives = 0;
+        self.sweeper_turns = 0;
+        self.sweeper_spawns = 0;
+        self.sweeper_drops = 0;
+        self.sweeper_dust_expiries = 0;
+        self.sweeper_brushings = 0;
+        self.sweeper_paused = 0;
+        self.sweeper_depot_runs = 0;
+        self.sweeper_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -27428,6 +27741,9 @@ impl Game {
         if self.mode == GameMode::GarbageTruck {
             self.spawn_garbage_trucks();
         }
+        if self.mode == GameMode::StreetSweeper {
+            self.spawn_sweepers();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -27641,6 +27957,10 @@ impl Game {
         }
         if self.mode == GameMode::GarbageTruck {
             // The skies stay clear in Garbage Truck Tussle so the garbage_trucks stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::StreetSweeper {
+            // The skies stay clear in Street Sweeper Sweep so the sweepers stay visible
             self.weather = Weather::Clear;
         }
 
@@ -28398,7 +28718,8 @@ impl Game {
             | GameMode::Harvester
             | GameMode::Bulldozer
             | GameMode::CementMixer
-            | GameMode::GarbageTruck => {
+            | GameMode::GarbageTruck
+            | GameMode::StreetSweeper => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -29454,6 +29775,19 @@ impl Game {
             self.garbage_paused = state.garbage_paused;
             self.garbage_landfill_runs = state.garbage_landfill_runs;
             self.garbage_clears = state.garbage_clears;
+            self.sweepers = state.sweepers;
+            self.sweeper_dirs = state.sweeper_dirs;
+            self.sweeper_dust = state.sweeper_dust;
+            self.sweeper_dust_ttls = state.sweeper_dust_ttls;
+            self.sweeper_drives = state.sweeper_drives;
+            self.sweeper_turns = state.sweeper_turns;
+            self.sweeper_spawns = state.sweeper_spawns;
+            self.sweeper_drops = state.sweeper_drops;
+            self.sweeper_dust_expiries = state.sweeper_dust_expiries;
+            self.sweeper_brushings = state.sweeper_brushings;
+            self.sweeper_paused = state.sweeper_paused;
+            self.sweeper_depot_runs = state.sweeper_depot_runs;
+            self.sweeper_clears = state.sweeper_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -30088,6 +30422,19 @@ impl Game {
             garbage_paused: self.garbage_paused,
             garbage_landfill_runs: self.garbage_landfill_runs,
             garbage_clears: self.garbage_clears,
+            sweepers: self.sweepers.clone(),
+            sweeper_dirs: self.sweeper_dirs.clone(),
+            sweeper_dust: self.sweeper_dust.clone(),
+            sweeper_dust_ttls: self.sweeper_dust_ttls.clone(),
+            sweeper_drives: self.sweeper_drives,
+            sweeper_turns: self.sweeper_turns,
+            sweeper_spawns: self.sweeper_spawns,
+            sweeper_drops: self.sweeper_drops,
+            sweeper_dust_expiries: self.sweeper_dust_expiries,
+            sweeper_brushings: self.sweeper_brushings,
+            sweeper_paused: self.sweeper_paused,
+            sweeper_depot_runs: self.sweeper_depot_runs,
+            sweeper_clears: self.sweeper_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -33182,6 +33529,7 @@ impl Game {
             && self.mode != GameMode::Bulldozer
             && self.mode != GameMode::CementMixer
             && self.mode != GameMode::GarbageTruck
+            && self.mode != GameMode::StreetSweeper
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -34220,6 +34568,7 @@ impl Game {
         self.manage_bulldozers();
         self.manage_mixers();
         self.manage_garbage_trucks();
+        self.manage_sweepers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -35981,6 +36330,7 @@ impl Game {
             || self.mode == GameMode::Bulldozer
             || self.mode == GameMode::CementMixer
             || self.mode == GameMode::GarbageTruck
+            || self.mode == GameMode::StreetSweeper
             {
                 self.handle_death("You Died!");
             } else {
@@ -37954,6 +38304,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Compactor! Trucks paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::StreetSweeper {
+            // Eating food triggers the curb brush: every street sweeper pauses
+            // and the piled dust is hauled away.
+            self.sweeper_paused = Self::SWEEPER_BRUSH_TICKS;
+            self.sweeper_brushings += 1;
+            let dust: Vec<Point> = std::mem::take(&mut self.sweeper_dust);
+            self.sweeper_dust_ttls.clear();
+            for p in &dust {
+                self.obstacles.remove(p);
+            }
+            self.sweeper_clears += u32::try_from(dust.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Curb brush! Sweepers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -41291,6 +41659,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Sweepers and their dust are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::StreetSweeper
+                && (self.sweepers.contains(&final_p)
+                    || self.sweeper_dust.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -41915,6 +42291,16 @@ if self.mode == GameMode::Sludge {
     pub const GARBAGE_SPAWN_PERIOD: u32 = 69;
     /// Ticks eating food pauses the garbage trucks in Garbage Truck Tussle mode
     pub const GARBAGE_COMPACTOR_TICKS: u32 = 24;
+    /// Ticks between street sweeper drives in Street Sweeper Sweep mode
+    pub const SWEEPER_DRIVE_PERIOD: u32 = 8;
+    /// Ticks between dust piles in Street Sweeper Sweep mode
+    pub const SWEEPER_DROP_PERIOD: u32 = 17;
+    /// Ticks piled dust lasts in Street Sweeper Sweep mode
+    pub const SWEEPER_DUST_TTL: u32 = 102;
+    /// Ticks between extra street sweepers in Street Sweeper Sweep mode
+    pub const SWEEPER_SPAWN_PERIOD: u32 = 75;
+    /// Ticks eating food pauses the street sweepers in Street Sweeper Sweep mode
+    pub const SWEEPER_BRUSH_TICKS: u32 = 27;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -43453,6 +43839,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.garbage_trucks.iter().copied());
             blocked.extend(self.garbage_trash.iter().copied());
+        }
+        if self.mode == GameMode::StreetSweeper {
+            // Sweepers and dust are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.sweepers.iter().copied());
+            blocked.extend(self.sweeper_dust.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

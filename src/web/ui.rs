@@ -2873,6 +2873,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw dust and street sweepers (Street Sweeper Sweep mode): tan dust,
+    // cyan street sweepers, grey while paused
+    if game.mode == crate::game::GameMode::StreetSweeper {
+        ctx.set_fill_style_str("#B0A090");
+        for p in &game.sweeper_dust {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.sweeper_paused > 0 {
+            "#808080"
+        } else {
+            "#00ACC1"
+        });
+        for p in &game.sweepers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
