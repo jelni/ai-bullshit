@@ -173,4 +173,5 @@ define_game_modes! {
     Forklift,
     Zamboni,
     Harvester,
+    Bulldozer,
 }

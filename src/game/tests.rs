@@ -1343,6 +1343,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_bulldozer_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Bulldozer;
+        game.reset();
+        game.bulldozers = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.bulldozer_dirs = vec![Direction::Right, Direction::Down];
+        game.bulldozer_rubble = vec![Point { x: 7, y: 6 }];
+        game.bulldozer_rubble_ttls = vec![42];
+        game.bulldozer_drives = 7;
+        game.bulldozer_turns = 3;
+        game.bulldozer_spawns = 5;
+        game.bulldozer_drops = 2;
+        game.bulldozer_rubble_expiries = 1;
+        game.bulldozer_whistles = 4;
+        game.bulldozer_paused = 9;
+        game.bulldozer_knockoffs = 6;
+        game.bulldozer_clears = 8;
+        let file_path = "savegame_test_bulldozer.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Bulldozer);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.bulldozers,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.bulldozer_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.bulldozer_rubble, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.bulldozer_rubble_ttls, vec![42]);
+        assert_eq!(loaded.bulldozer_drives, 7);
+        assert_eq!(loaded.bulldozer_turns, 3);
+        assert_eq!(loaded.bulldozer_spawns, 5);
+        assert_eq!(loaded.bulldozer_drops, 2);
+        assert_eq!(loaded.bulldozer_rubble_expiries, 1);
+        assert_eq!(loaded.bulldozer_whistles, 4);
+        assert_eq!(loaded.bulldozer_paused, 9);
+        assert_eq!(loaded.bulldozer_knockoffs, 6);
+        assert_eq!(loaded.bulldozer_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

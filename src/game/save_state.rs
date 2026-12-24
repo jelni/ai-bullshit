@@ -541,6 +541,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub harvester_clears: u32,
     #[serde(default)]
+    pub bulldozers: Vec<Point>,
+    #[serde(default)]
+    pub bulldozer_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub bulldozer_rubble: Vec<Point>,
+    #[serde(default)]
+    pub bulldozer_rubble_ttls: Vec<u32>,
+    #[serde(default)]
+    pub bulldozer_drives: u32,
+    #[serde(default)]
+    pub bulldozer_turns: u32,
+    #[serde(default)]
+    pub bulldozer_spawns: u32,
+    #[serde(default)]
+    pub bulldozer_drops: u32,
+    #[serde(default)]
+    pub bulldozer_rubble_expiries: u32,
+    #[serde(default)]
+    pub bulldozer_whistles: u32,
+    #[serde(default)]
+    pub bulldozer_paused: u32,
+    #[serde(default)]
+    pub bulldozer_knockoffs: u32,
+    #[serde(default)]
+    pub bulldozer_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

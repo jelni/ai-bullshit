@@ -44,6 +44,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("forklift", GameMode::Forklift),
         ("zamboni", GameMode::Zamboni),
         ("harvester", GameMode::Harvester),
+        ("bulldozer", GameMode::Bulldozer),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

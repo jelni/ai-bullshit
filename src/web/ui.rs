@@ -2765,6 +2765,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw rubble and bulldozers (Bulldozer Blitz mode): brown rubble,
+    // yellow bulldozers, grey while paused
+    if game.mode == crate::game::GameMode::Bulldozer {
+        ctx.set_fill_style_str("#8D6E63");
+        for p in &game.bulldozer_rubble {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.bulldozer_paused > 0 {
+            "#808080"
+        } else {
+            "#FDD835"
+        });
+        for p in &game.bulldozers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {

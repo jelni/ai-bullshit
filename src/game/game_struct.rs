@@ -487,6 +487,19 @@ pub struct Game {
     pub harvester_paused: u32,
     pub harvester_breaks: u32,
     pub harvester_clears: u32,
+    pub bulldozers: Vec<Point>,
+    pub bulldozer_dirs: Vec<Direction>,
+    pub bulldozer_rubble: Vec<Point>,
+    pub bulldozer_rubble_ttls: Vec<u32>,
+    pub bulldozer_drives: u32,
+    pub bulldozer_turns: u32,
+    pub bulldozer_spawns: u32,
+    pub bulldozer_drops: u32,
+    pub bulldozer_rubble_expiries: u32,
+    pub bulldozer_whistles: u32,
+    pub bulldozer_paused: u32,
+    pub bulldozer_knockoffs: u32,
+    pub bulldozer_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1452,6 +1465,19 @@ impl Game {
             harvester_paused: 0,
             harvester_breaks: 0,
             harvester_clears: 0,
+            bulldozers: Vec::new(),
+            bulldozer_dirs: Vec::new(),
+            bulldozer_rubble: Vec::new(),
+            bulldozer_rubble_ttls: Vec::new(),
+            bulldozer_drives: 0,
+            bulldozer_turns: 0,
+            bulldozer_spawns: 0,
+            bulldozer_drops: 0,
+            bulldozer_rubble_expiries: 0,
+            bulldozer_whistles: 0,
+            bulldozer_paused: 0,
+            bulldozer_knockoffs: 0,
+            bulldozer_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2169,6 +2195,19 @@ impl Game {
             harvester_paused: self.harvester_paused,
             harvester_breaks: self.harvester_breaks,
             harvester_clears: self.harvester_clears,
+            bulldozers: self.bulldozers.clone(),
+            bulldozer_dirs: self.bulldozer_dirs.clone(),
+            bulldozer_rubble: self.bulldozer_rubble.clone(),
+            bulldozer_rubble_ttls: self.bulldozer_rubble_ttls.clone(),
+            bulldozer_drives: self.bulldozer_drives,
+            bulldozer_turns: self.bulldozer_turns,
+            bulldozer_spawns: self.bulldozer_spawns,
+            bulldozer_drops: self.bulldozer_drops,
+            bulldozer_rubble_expiries: self.bulldozer_rubble_expiries,
+            bulldozer_whistles: self.bulldozer_whistles,
+            bulldozer_paused: self.bulldozer_paused,
+            bulldozer_knockoffs: self.bulldozer_knockoffs,
+            bulldozer_clears: self.bulldozer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2791,6 +2830,19 @@ impl Game {
                 self.harvester_paused = state.harvester_paused;
                 self.harvester_breaks = state.harvester_breaks;
                 self.harvester_clears = state.harvester_clears;
+                self.bulldozers = state.bulldozers;
+                self.bulldozer_dirs = state.bulldozer_dirs;
+                self.bulldozer_rubble = state.bulldozer_rubble;
+                self.bulldozer_rubble_ttls = state.bulldozer_rubble_ttls;
+                self.bulldozer_drives = state.bulldozer_drives;
+                self.bulldozer_turns = state.bulldozer_turns;
+                self.bulldozer_spawns = state.bulldozer_spawns;
+                self.bulldozer_drops = state.bulldozer_drops;
+                self.bulldozer_rubble_expiries = state.bulldozer_rubble_expiries;
+                self.bulldozer_whistles = state.bulldozer_whistles;
+                self.bulldozer_paused = state.bulldozer_paused;
+                self.bulldozer_knockoffs = state.bulldozer_knockoffs;
+                self.bulldozer_clears = state.bulldozer_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11099,6 +11151,8 @@ impl Game {
             || self.zamboni_snow.contains(&p)
             || self.harvesters.contains(&p)
             || self.harvester_bales.contains(&p)
+            || self.bulldozers.contains(&p)
+            || self.bulldozer_rubble.contains(&p)
         {
             return false;
         }
@@ -11726,6 +11780,19 @@ impl Game {
         self.harvester_paused = 0;
         self.harvester_breaks = 0;
         self.harvester_clears = 0;
+        self.bulldozers = Vec::new();
+        self.bulldozer_dirs = Vec::new();
+        self.bulldozer_rubble = Vec::new();
+        self.bulldozer_rubble_ttls = Vec::new();
+        self.bulldozer_drives = 0;
+        self.bulldozer_turns = 0;
+        self.bulldozer_spawns = 0;
+        self.bulldozer_drops = 0;
+        self.bulldozer_rubble_expiries = 0;
+        self.bulldozer_whistles = 0;
+        self.bulldozer_paused = 0;
+        self.bulldozer_knockoffs = 0;
+        self.bulldozer_clears = 0;
         for _ in 0..self.mower_initial_count() {
             self.spawn_mower();
         }
@@ -11869,6 +11936,8 @@ impl Game {
                 || self.zamboni_snow.contains(p)
                 || self.harvesters.contains(p)
                 || self.harvester_bales.contains(p)
+                || self.bulldozers.contains(p)
+                || self.bulldozer_rubble.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -12628,6 +12697,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A harvester rumbles in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn bulldozer_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 350).clamp(2, 4)
+    }
+    fn bulldozer_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 220).clamp(3, 6)
+    }
+    fn bulldozer_rubble_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 70).clamp(8, 18)
+    }
+    fn spawn_bulldozer(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.bulldozers.push(p);
+            self.bulldozer_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.bulldozer_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_bulldozers(&mut self) {
+        self.bulldozers.clear();
+        self.bulldozer_dirs.clear();
+        self.bulldozer_rubble.clear();
+        self.bulldozer_rubble_ttls.clear();
+        self.bulldozer_drives = 0;
+        self.bulldozer_turns = 0;
+        self.bulldozer_spawns = 0;
+        self.bulldozer_drops = 0;
+        self.bulldozer_rubble_expiries = 0;
+        self.bulldozer_whistles = 0;
+        self.bulldozer_paused = 0;
+        self.bulldozer_knockoffs = 0;
+        self.bulldozer_clears = 0;
+        for _ in 0..self.bulldozer_initial_count() {
+            self.spawn_bulldozer();
+        }
+    }
+    const fn bulldozer_counterclockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn bulldozer_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_bulldozers(&mut self) {
+        if self.mode != GameMode::Bulldozer {
+            return;
+        }
+        // The skies stay clear so the bulldozers and rubble stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop bulldozers/rubble whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.bulldozer_dirs.resize(self.bulldozers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (bulldozer, dir) in self
+            .bulldozers
+            .iter()
+            .copied()
+            .zip(self.bulldozer_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&bulldozer) {
+                kept.push(bulldozer);
+                kept_dirs.push(dir);
+            }
+        }
+        self.bulldozers = kept;
+        self.bulldozer_dirs = kept_dirs;
+        self.bulldozer_rubble_ttls
+            .resize(self.bulldozer_rubble.len(), Self::BULLDOZER_RUBBLE_TTL);
+        let mut kept_rubble = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (rubble_cell, ttl) in self
+            .bulldozer_rubble
+            .iter()
+            .copied()
+            .zip(self.bulldozer_rubble_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&rubble_cell) && !self.bulldozers.contains(&rubble_cell) {
+                kept_rubble.push(rubble_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.bulldozer_rubble = kept_rubble;
+        self.bulldozer_rubble_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the shift ends: every bulldozer
+        // leaves for a knock-off and the site is cleared of rubble;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.bulldozers);
+            self.bulldozer_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let rubble: Vec<Point> = std::mem::take(&mut self.bulldozer_rubble);
+            self.bulldozer_rubble_ttls.clear();
+            for p in &rubble {
+                self.obstacles.remove(p);
+            }
+            self.bulldozer_paused = 0;
+            if !departed.is_empty() {
+                self.bulldozer_knockoffs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Knock-off time!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Rubble piles expire a little every tick (even while the bulldozers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.bulldozer_rubble.len() {
+            if self.bulldozer_rubble_ttls[i] <= 1 {
+                let expired = self.bulldozer_rubble.remove(i);
+                self.bulldozer_rubble_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.bulldozer_rubble_expiries += 1;
+            } else {
+                self.bulldozer_rubble_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.bulldozer_paused > 0 {
+            self.bulldozer_paused -= 1;
+            return;
+        }
+        // Drive: every BULLDOZER_DRIVE_PERIOD ticks each bulldozer rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::BULLDOZER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.bulldozers.len() {
+                let dir = self.bulldozer_dirs[i];
+                let headings = [
+                    dir,
+                    Self::bulldozer_counterclockwise(dir),
+                    Self::bulldozer_reverse(Self::bulldozer_counterclockwise(dir)),
+                    Self::bulldozer_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.bulldozers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.bulldozer_turns += 1;
+                    }
+                    let old = self.bulldozers[i];
+                    self.obstacles.remove(&old);
+                    self.bulldozers[i] = dest;
+                    self.bulldozer_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.bulldozer_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.bulldozer_dirs[i] = Self::bulldozer_counterclockwise(dir);
+                    self.bulldozer_turns += 1;
+                }
+            }
+        }
+        // Drop: every BULLDOZER_DROP_PERIOD ticks each bulldozer drops a rubble
+        // rubble behind itself, if that cell is fair and the site is
+        // not already full. Hay rubble are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::BULLDOZER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.bulldozers.len() {
+                if self.bulldozer_rubble.len() >= self.bulldozer_rubble_cap() {
+                    break;
+                }
+                let behind = Self::bulldozer_reverse(self.bulldozer_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.bulldozers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.bulldozer_rubble.contains(&dest)
+                {
+                    self.bulldozer_rubble.push(dest);
+                    self.bulldozer_rubble_ttls.push(Self::BULLDOZER_RUBBLE_TTL);
+                    self.obstacles.insert(dest);
+                    self.bulldozer_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Rubble dumped!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh bulldozer rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::BULLDOZER_SPAWN_PERIOD)
+            && self.bulldozers.len() < self.bulldozer_cap()
+            && self.spawn_bulldozer()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A bulldozer rolls in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -24791,7 +25101,8 @@ impl Game {
             | GameMode::Lawnmower
             | GameMode::Forklift
             | GameMode::Zamboni
-            | GameMode::Harvester => {
+            | GameMode::Harvester
+            | GameMode::Bulldozer => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -24987,6 +25298,7 @@ impl Game {
             || self.mode == GameMode::Forklift
             || self.mode == GameMode::Zamboni
             || self.mode == GameMode::Harvester
+            || self.mode == GameMode::Bulldozer
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -25147,6 +25459,7 @@ impl Game {
         || self.mode == GameMode::Forklift
         || self.mode == GameMode::Zamboni
         || self.mode == GameMode::Harvester
+        || self.mode == GameMode::Bulldozer
         {
             &self.snake
         } else {
@@ -25544,6 +25857,19 @@ impl Game {
         self.harvester_paused = 0;
         self.harvester_breaks = 0;
         self.harvester_clears = 0;
+        self.bulldozers = Vec::new();
+        self.bulldozer_dirs = Vec::new();
+        self.bulldozer_rubble = Vec::new();
+        self.bulldozer_rubble_ttls = Vec::new();
+        self.bulldozer_drives = 0;
+        self.bulldozer_turns = 0;
+        self.bulldozer_spawns = 0;
+        self.bulldozer_drops = 0;
+        self.bulldozer_rubble_expiries = 0;
+        self.bulldozer_whistles = 0;
+        self.bulldozer_paused = 0;
+        self.bulldozer_knockoffs = 0;
+        self.bulldozer_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -26467,6 +26793,9 @@ impl Game {
         if self.mode == GameMode::Harvester {
             self.spawn_harvesters();
         }
+        if self.mode == GameMode::Bulldozer {
+            self.spawn_bulldozers();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -26885,6 +27214,10 @@ impl Game {
         }
         if self.mode == GameMode::Harvester {
             // The skies stay clear in Harvester Havoc so the harvesters stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Bulldozer {
+            // The skies stay clear in Bulldozer Blitz so the bulldozers stay visible
             self.weather = Weather::Clear;
         }
 
@@ -27422,7 +27755,8 @@ impl Game {
             | GameMode::Lawnmower
             | GameMode::Forklift
             | GameMode::Zamboni
-            | GameMode::Harvester => {
+            | GameMode::Harvester
+            | GameMode::Bulldozer => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -28439,6 +28773,19 @@ impl Game {
             self.harvester_paused = state.harvester_paused;
             self.harvester_breaks = state.harvester_breaks;
             self.harvester_clears = state.harvester_clears;
+            self.bulldozers = state.bulldozers;
+            self.bulldozer_dirs = state.bulldozer_dirs;
+            self.bulldozer_rubble = state.bulldozer_rubble;
+            self.bulldozer_rubble_ttls = state.bulldozer_rubble_ttls;
+            self.bulldozer_drives = state.bulldozer_drives;
+            self.bulldozer_turns = state.bulldozer_turns;
+            self.bulldozer_spawns = state.bulldozer_spawns;
+            self.bulldozer_drops = state.bulldozer_drops;
+            self.bulldozer_rubble_expiries = state.bulldozer_rubble_expiries;
+            self.bulldozer_whistles = state.bulldozer_whistles;
+            self.bulldozer_paused = state.bulldozer_paused;
+            self.bulldozer_knockoffs = state.bulldozer_knockoffs;
+            self.bulldozer_clears = state.bulldozer_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -29034,6 +29381,19 @@ impl Game {
             harvester_paused: self.harvester_paused,
             harvester_breaks: self.harvester_breaks,
             harvester_clears: self.harvester_clears,
+            bulldozers: self.bulldozers.clone(),
+            bulldozer_dirs: self.bulldozer_dirs.clone(),
+            bulldozer_rubble: self.bulldozer_rubble.clone(),
+            bulldozer_rubble_ttls: self.bulldozer_rubble_ttls.clone(),
+            bulldozer_drives: self.bulldozer_drives,
+            bulldozer_turns: self.bulldozer_turns,
+            bulldozer_spawns: self.bulldozer_spawns,
+            bulldozer_drops: self.bulldozer_drops,
+            bulldozer_rubble_expiries: self.bulldozer_rubble_expiries,
+            bulldozer_whistles: self.bulldozer_whistles,
+            bulldozer_paused: self.bulldozer_paused,
+            bulldozer_knockoffs: self.bulldozer_knockoffs,
+            bulldozer_clears: self.bulldozer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -32125,6 +32485,7 @@ impl Game {
             && self.mode != GameMode::Forklift
             && self.mode != GameMode::Zamboni
             && self.mode != GameMode::Harvester
+            && self.mode != GameMode::Bulldozer
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -33160,6 +33521,7 @@ impl Game {
         self.manage_forklifts();
         self.manage_zambonis();
         self.manage_harvesters();
+        self.manage_bulldozers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -34918,6 +35280,7 @@ impl Game {
             || self.mode == GameMode::Forklift
             || self.mode == GameMode::Zamboni
             || self.mode == GameMode::Harvester
+            || self.mode == GameMode::Bulldozer
             {
                 self.handle_death("You Died!");
             } else {
@@ -36837,6 +37200,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Lunch bell! Harvesters paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::Bulldozer {
+            // Eating food blows the site whistle: every bulldozer pauses
+            // and the dropped rubble are hauled away.
+            self.bulldozer_paused = Self::BULLDOZER_WHISTLE_TICKS;
+            self.bulldozer_whistles += 1;
+            let rubble: Vec<Point> = std::mem::take(&mut self.bulldozer_rubble);
+            self.bulldozer_rubble_ttls.clear();
+            for p in &rubble {
+                self.obstacles.remove(p);
+            }
+            self.bulldozer_clears += u32::try_from(rubble.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Site whistle! Bulldozers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -40150,6 +40531,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Bulldozers and their rubble are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Bulldozer
+                && (self.bulldozers.contains(&final_p)
+                    || self.bulldozer_rubble.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -40744,6 +41133,16 @@ if self.mode == GameMode::Sludge {
     pub const HARVESTER_SPAWN_PERIOD: u32 = 57;
     /// Ticks eating food pauses the harvesters in Harvester Havoc mode
     pub const HARVESTER_BELL_TICKS: u32 = 26;
+    /// Ticks between bulldozer drives in Bulldozer Blitz mode
+    pub const BULLDOZER_DRIVE_PERIOD: u32 = 5;
+    /// Ticks between rubble drops in Bulldozer Blitz mode
+    pub const BULLDOZER_DROP_PERIOD: u32 = 11;
+    /// Ticks a dropped rubble lasts in Bulldozer Blitz mode
+    pub const BULLDOZER_RUBBLE_TTL: u32 = 66;
+    /// Ticks between extra bulldozers in Bulldozer Blitz mode
+    pub const BULLDOZER_SPAWN_PERIOD: u32 = 51;
+    /// Ticks eating food pauses the bulldozers in Bulldozer Blitz mode
+    pub const BULLDOZER_WHISTLE_TICKS: u32 = 18;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -42264,6 +42663,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.harvesters.iter().copied());
             blocked.extend(self.harvester_bales.iter().copied());
+        }
+        if self.mode == GameMode::Bulldozer {
+            // Bulldozers and rubble are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.bulldozers.iter().copied());
+            blocked.extend(self.bulldozer_rubble.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
