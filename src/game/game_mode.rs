@@ -186,4 +186,5 @@ define_game_modes! {
     Snowplow,
     Excavator,
     Crane,
+    DumpTruck,
 }

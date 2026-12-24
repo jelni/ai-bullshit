@@ -879,6 +879,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub crane_clears: u32,
     #[serde(default)]
+    pub dump_trucks: Vec<Point>,
+    #[serde(default)]
+    pub dump_truck_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub dump_truck_gravel_piles: Vec<Point>,
+    #[serde(default)]
+    pub dump_truck_gravel_pile_ttls: Vec<u32>,
+    #[serde(default)]
+    pub dump_truck_drives: u32,
+    #[serde(default)]
+    pub dump_truck_turns: u32,
+    #[serde(default)]
+    pub dump_truck_spawns: u32,
+    #[serde(default)]
+    pub dump_truck_drops: u32,
+    #[serde(default)]
+    pub dump_truck_gravel_pile_expiries: u32,
+    #[serde(default)]
+    pub dump_truck_tailgate_stops: u32,
+    #[serde(default)]
+    pub dump_truck_paused: u32,
+    #[serde(default)]
+    pub dump_truck_pit_runs: u32,
+    #[serde(default)]
+    pub dump_truck_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

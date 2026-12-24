@@ -57,6 +57,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("snowplow", GameMode::Snowplow),
         ("excavator", GameMode::Excavator),
         ("crane", GameMode::Crane),
+        ("dump_truck", GameMode::DumpTruck),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

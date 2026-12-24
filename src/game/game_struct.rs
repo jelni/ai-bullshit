@@ -656,6 +656,19 @@ pub struct Game {
     pub crane_paused: u32,
     pub crane_yard_runs: u32,
     pub crane_clears: u32,
+    pub dump_trucks: Vec<Point>,
+    pub dump_truck_dirs: Vec<Direction>,
+    pub dump_truck_gravel_piles: Vec<Point>,
+    pub dump_truck_gravel_pile_ttls: Vec<u32>,
+    pub dump_truck_drives: u32,
+    pub dump_truck_turns: u32,
+    pub dump_truck_spawns: u32,
+    pub dump_truck_drops: u32,
+    pub dump_truck_gravel_pile_expiries: u32,
+    pub dump_truck_tailgate_stops: u32,
+    pub dump_truck_paused: u32,
+    pub dump_truck_pit_runs: u32,
+    pub dump_truck_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1790,6 +1803,19 @@ impl Game {
             crane_paused: 0,
             crane_yard_runs: 0,
             crane_clears: 0,
+            dump_trucks: Vec::new(),
+            dump_truck_dirs: Vec::new(),
+            dump_truck_gravel_piles: Vec::new(),
+            dump_truck_gravel_pile_ttls: Vec::new(),
+            dump_truck_drives: 0,
+            dump_truck_turns: 0,
+            dump_truck_spawns: 0,
+            dump_truck_drops: 0,
+            dump_truck_gravel_pile_expiries: 0,
+            dump_truck_tailgate_stops: 0,
+            dump_truck_paused: 0,
+            dump_truck_pit_runs: 0,
+            dump_truck_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2676,6 +2702,19 @@ impl Game {
             crane_paused: self.crane_paused,
             crane_yard_runs: self.crane_yard_runs,
             crane_clears: self.crane_clears,
+            dump_trucks: self.dump_trucks.clone(),
+            dump_truck_dirs: self.dump_truck_dirs.clone(),
+            dump_truck_gravel_piles: self.dump_truck_gravel_piles.clone(),
+            dump_truck_gravel_pile_ttls: self.dump_truck_gravel_pile_ttls.clone(),
+            dump_truck_drives: self.dump_truck_drives,
+            dump_truck_turns: self.dump_truck_turns,
+            dump_truck_spawns: self.dump_truck_spawns,
+            dump_truck_drops: self.dump_truck_drops,
+            dump_truck_gravel_pile_expiries: self.dump_truck_gravel_pile_expiries,
+            dump_truck_tailgate_stops: self.dump_truck_tailgate_stops,
+            dump_truck_paused: self.dump_truck_paused,
+            dump_truck_pit_runs: self.dump_truck_pit_runs,
+            dump_truck_clears: self.dump_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3467,6 +3506,19 @@ impl Game {
                 self.crane_paused = state.crane_paused;
                 self.crane_yard_runs = state.crane_yard_runs;
                 self.crane_clears = state.crane_clears;
+                self.dump_trucks = state.dump_trucks;
+                self.dump_truck_dirs = state.dump_truck_dirs;
+                self.dump_truck_gravel_piles = state.dump_truck_gravel_piles;
+                self.dump_truck_gravel_pile_ttls = state.dump_truck_gravel_pile_ttls;
+                self.dump_truck_drives = state.dump_truck_drives;
+                self.dump_truck_turns = state.dump_truck_turns;
+                self.dump_truck_spawns = state.dump_truck_spawns;
+                self.dump_truck_drops = state.dump_truck_drops;
+                self.dump_truck_gravel_pile_expiries = state.dump_truck_gravel_pile_expiries;
+                self.dump_truck_tailgate_stops = state.dump_truck_tailgate_stops;
+                self.dump_truck_paused = state.dump_truck_paused;
+                self.dump_truck_pit_runs = state.dump_truck_pit_runs;
+                self.dump_truck_clears = state.dump_truck_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11801,6 +11853,8 @@ impl Game {
             || self.excavator_dirt_piles.contains(&p)
             || self.cranes.contains(&p)
             || self.crane_steel_beams.contains(&p)
+            || self.dump_trucks.contains(&p)
+            || self.dump_truck_gravel_piles.contains(&p)
         {
             return false;
         }
@@ -12610,6 +12664,8 @@ impl Game {
                 || self.excavator_dirt_piles.contains(p)
                 || self.cranes.contains(p)
                 || self.crane_steel_beams.contains(p)
+                || self.dump_trucks.contains(p)
+                || self.dump_truck_gravel_piles.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -16502,6 +16558,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A crane trundles in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn dump_truck_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn dump_truck_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn dump_truck_gravel_pile_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_dump_truck(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.dump_trucks.push(p);
+            self.dump_truck_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.dump_truck_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_dump_trucks(&mut self) {
+        self.dump_trucks.clear();
+        self.dump_truck_dirs.clear();
+        self.dump_truck_gravel_piles.clear();
+        self.dump_truck_gravel_pile_ttls.clear();
+        self.dump_truck_drives = 0;
+        self.dump_truck_turns = 0;
+        self.dump_truck_spawns = 0;
+        self.dump_truck_drops = 0;
+        self.dump_truck_gravel_pile_expiries = 0;
+        self.dump_truck_tailgate_stops = 0;
+        self.dump_truck_paused = 0;
+        self.dump_truck_pit_runs = 0;
+        self.dump_truck_clears = 0;
+        for _ in 0..self.dump_truck_initial_count() {
+            self.spawn_dump_truck();
+        }
+    }
+    const fn dump_truck_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn dump_truck_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_dump_trucks(&mut self) {
+        if self.mode != GameMode::DumpTruck {
+            return;
+        }
+        // The skies stay clear so the dump trucks and gravel piles stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop dump_trucks/gravel piles whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.dump_truck_dirs.resize(self.dump_trucks.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (dump_truck, dir) in self
+            .dump_trucks
+            .iter()
+            .copied()
+            .zip(self.dump_truck_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&dump_truck) {
+                kept.push(dump_truck);
+                kept_dirs.push(dir);
+            }
+        }
+        self.dump_trucks = kept;
+        self.dump_truck_dirs = kept_dirs;
+        self.dump_truck_gravel_pile_ttls
+            .resize(self.dump_truck_gravel_piles.len(), Self::DUMP_TRUCK_GRAVEL_PILE_TTL);
+        let mut kept_gravel_piles = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (gravel_pile_cell, ttl) in self
+            .dump_truck_gravel_piles
+            .iter()
+            .copied()
+            .zip(self.dump_truck_gravel_pile_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&gravel_pile_cell) && !self.dump_trucks.contains(&gravel_pile_cell) {
+                kept_gravel_piles.push(gravel_pile_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.dump_truck_gravel_piles = kept_gravel_piles;
+        self.dump_truck_gravel_pile_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every dump_truck
+        // leaves for a pit run and the site is cleaned up of gravel piles;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.dump_trucks);
+            self.dump_truck_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let gravel_piles: Vec<Point> = std::mem::take(&mut self.dump_truck_gravel_piles);
+            self.dump_truck_gravel_pile_ttls.clear();
+            for p in &gravel_piles {
+                self.obstacles.remove(p);
+            }
+            self.dump_truck_paused = 0;
+            if !departed.is_empty() {
+                self.dump_truck_pit_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Pit run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Gravel piles expire a little every tick (even while the dump trucks are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.dump_truck_gravel_piles.len() {
+            if self.dump_truck_gravel_pile_ttls[i] <= 1 {
+                let expired = self.dump_truck_gravel_piles.remove(i);
+                self.dump_truck_gravel_pile_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.dump_truck_gravel_pile_expiries += 1;
+            } else {
+                self.dump_truck_gravel_pile_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.dump_truck_paused > 0 {
+            self.dump_truck_paused -= 1;
+            return;
+        }
+        // Drive: every DUMP_TRUCK_DRIVE_PERIOD ticks each dump truck hauls
+        // one cell in its heading, turning clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::DUMP_TRUCK_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.dump_trucks.len() {
+                let dir = self.dump_truck_dirs[i];
+                let headings = [
+                    dir,
+                    Self::dump_truck_clockwise(dir),
+                    Self::dump_truck_reverse(Self::dump_truck_clockwise(dir)),
+                    Self::dump_truck_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.dump_trucks[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.dump_truck_turns += 1;
+                    }
+                    let old = self.dump_trucks[i];
+                    self.obstacles.remove(&old);
+                    self.dump_trucks[i] = dest;
+                    self.dump_truck_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.dump_truck_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.dump_truck_dirs[i] = Self::dump_truck_clockwise(dir);
+                    self.dump_truck_turns += 1;
+                }
+            }
+        }
+        // Drop: every DUMP_TRUCK_DROP_PERIOD ticks each dump truck drops a gravel pile
+        // behind itself, if that cell is fair and the pit is
+        // not already full. Dropped gravel piles are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::DUMP_TRUCK_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.dump_trucks.len() {
+                if self.dump_truck_gravel_piles.len() >= self.dump_truck_gravel_pile_cap() {
+                    break;
+                }
+                let behind = Self::dump_truck_reverse(self.dump_truck_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.dump_trucks[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.dump_truck_gravel_piles.contains(&dest)
+                {
+                    self.dump_truck_gravel_piles.push(dest);
+                    self.dump_truck_gravel_pile_ttls.push(Self::DUMP_TRUCK_GRAVEL_PILE_TTL);
+                    self.obstacles.insert(dest);
+                    self.dump_truck_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Gravel pile dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh dump truck hauls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::DUMP_TRUCK_SPAWN_PERIOD)
+            && self.dump_trucks.len() < self.dump_truck_cap()
+            && self.spawn_dump_truck()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A dump truck hauls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -28678,7 +28975,8 @@ impl Game {
             | GameMode::TowTruck
             | GameMode::Snowplow
             | GameMode::Excavator
-            | GameMode::Crane => {
+            | GameMode::Crane
+            | GameMode::DumpTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -28888,6 +29186,7 @@ impl Game {
             || self.mode == GameMode::Snowplow
             || self.mode == GameMode::Excavator
             || self.mode == GameMode::Crane
+            || self.mode == GameMode::DumpTruck
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -29061,6 +29360,7 @@ impl Game {
         || self.mode == GameMode::Snowplow
         || self.mode == GameMode::Excavator
         || self.mode == GameMode::Crane
+        || self.mode == GameMode::DumpTruck
         {
             &self.snake
         } else {
@@ -29627,6 +29927,19 @@ impl Game {
         self.crane_paused = 0;
         self.crane_yard_runs = 0;
         self.crane_clears = 0;
+        self.dump_trucks = Vec::new();
+        self.dump_truck_dirs = Vec::new();
+        self.dump_truck_gravel_piles = Vec::new();
+        self.dump_truck_gravel_pile_ttls = Vec::new();
+        self.dump_truck_drives = 0;
+        self.dump_truck_turns = 0;
+        self.dump_truck_spawns = 0;
+        self.dump_truck_drops = 0;
+        self.dump_truck_gravel_pile_expiries = 0;
+        self.dump_truck_tailgate_stops = 0;
+        self.dump_truck_paused = 0;
+        self.dump_truck_pit_runs = 0;
+        self.dump_truck_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -30589,6 +30902,9 @@ impl Game {
         if self.mode == GameMode::Crane {
             self.spawn_cranes();
         }
+        if self.mode == GameMode::DumpTruck {
+            self.spawn_dump_trucks();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -30842,6 +31158,10 @@ impl Game {
         }
         if self.mode == GameMode::Crane {
             // The skies stay clear in Crane so the cranes stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::DumpTruck {
+            // The skies stay clear in Dump Truck so the dump trucks stay visible
             self.weather = Weather::Clear;
         }
 
@@ -31609,7 +31929,8 @@ impl Game {
             | GameMode::TowTruck
             | GameMode::Snowplow
             | GameMode::Excavator
-            | GameMode::Crane => {
+            | GameMode::Crane
+            | GameMode::DumpTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -32795,6 +33116,19 @@ impl Game {
             self.crane_paused = state.crane_paused;
             self.crane_yard_runs = state.crane_yard_runs;
             self.crane_clears = state.crane_clears;
+            self.dump_trucks = state.dump_trucks;
+            self.dump_truck_dirs = state.dump_truck_dirs;
+            self.dump_truck_gravel_piles = state.dump_truck_gravel_piles;
+            self.dump_truck_gravel_pile_ttls = state.dump_truck_gravel_pile_ttls;
+            self.dump_truck_drives = state.dump_truck_drives;
+            self.dump_truck_turns = state.dump_truck_turns;
+            self.dump_truck_spawns = state.dump_truck_spawns;
+            self.dump_truck_drops = state.dump_truck_drops;
+            self.dump_truck_gravel_pile_expiries = state.dump_truck_gravel_pile_expiries;
+            self.dump_truck_tailgate_stops = state.dump_truck_tailgate_stops;
+            self.dump_truck_paused = state.dump_truck_paused;
+            self.dump_truck_pit_runs = state.dump_truck_pit_runs;
+            self.dump_truck_clears = state.dump_truck_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -33559,6 +33893,19 @@ impl Game {
             crane_paused: self.crane_paused,
             crane_yard_runs: self.crane_yard_runs,
             crane_clears: self.crane_clears,
+            dump_trucks: self.dump_trucks.clone(),
+            dump_truck_dirs: self.dump_truck_dirs.clone(),
+            dump_truck_gravel_piles: self.dump_truck_gravel_piles.clone(),
+            dump_truck_gravel_pile_ttls: self.dump_truck_gravel_pile_ttls.clone(),
+            dump_truck_drives: self.dump_truck_drives,
+            dump_truck_turns: self.dump_truck_turns,
+            dump_truck_spawns: self.dump_truck_spawns,
+            dump_truck_drops: self.dump_truck_drops,
+            dump_truck_gravel_pile_expiries: self.dump_truck_gravel_pile_expiries,
+            dump_truck_tailgate_stops: self.dump_truck_tailgate_stops,
+            dump_truck_paused: self.dump_truck_paused,
+            dump_truck_pit_runs: self.dump_truck_pit_runs,
+            dump_truck_clears: self.dump_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -36663,6 +37010,7 @@ impl Game {
             && self.mode != GameMode::Snowplow
             && self.mode != GameMode::Excavator
             && self.mode != GameMode::Crane
+            && self.mode != GameMode::DumpTruck
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -37711,6 +38059,7 @@ impl Game {
         self.manage_snowplows();
         self.manage_excavators();
         self.manage_cranes();
+        self.manage_dump_trucks();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -39483,6 +39832,7 @@ impl Game {
             || self.mode == GameMode::Snowplow
             || self.mode == GameMode::Excavator
             || self.mode == GameMode::Crane
+            || self.mode == GameMode::DumpTruck
             {
                 self.handle_death("You Died!");
             } else {
@@ -41636,6 +41986,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Lift stop! Cranes paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::DumpTruck {
+            // Eating food triggers the tailgate stop: every dump truck pauses
+            // and the dropped gravel piles are hauled away.
+            self.dump_truck_paused = Self::DUMP_TRUCK_TAILGATE_STOP_TICKS;
+            self.dump_truck_tailgate_stops += 1;
+            let gravel_piles: Vec<Point> = std::mem::take(&mut self.dump_truck_gravel_piles);
+            self.dump_truck_gravel_pile_ttls.clear();
+            for p in &gravel_piles {
+                self.obstacles.remove(p);
+            }
+            self.dump_truck_clears += u32::try_from(gravel_piles.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Tailgate stop! Dump trucks paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -45053,6 +45421,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Dump trucks and their gravel piles are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::DumpTruck
+                && (self.dump_trucks.contains(&final_p)
+                    || self.dump_truck_gravel_piles.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -45777,6 +46153,16 @@ if self.mode == GameMode::Sludge {
     pub const CRANE_SPAWN_PERIOD: u32 = 137;
     /// Ticks eating food pauses the cranes in Crane mode
     pub const CRANE_LIFT_STOP_TICKS: u32 = 54;
+    /// Ticks between dump truck drives in Dump Truck mode
+    pub const DUMP_TRUCK_DRIVE_PERIOD: u32 = 18;
+    /// Ticks between gravel pile drops in Dump Truck mode
+    pub const DUMP_TRUCK_DROP_PERIOD: u32 = 37;
+    /// Ticks a dropped gravel pile lasts in Dump Truck mode
+    pub const DUMP_TRUCK_GRAVEL_PILE_TTL: u32 = 222;
+    /// Ticks between extra dump trucks in Dump Truck mode
+    pub const DUMP_TRUCK_SPAWN_PERIOD: u32 = 139;
+    /// Ticks eating food pauses the dump trucks in Dump Truck mode
+    pub const DUMP_TRUCK_TAILGATE_STOP_TICKS: u32 = 57;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -47375,6 +47761,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.cranes.iter().copied());
             blocked.extend(self.crane_steel_beams.iter().copied());
+        }
+        if self.mode == GameMode::DumpTruck {
+            // Dump trucks and gravel piles are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.dump_trucks.iter().copied());
+            blocked.extend(self.dump_truck_gravel_piles.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
