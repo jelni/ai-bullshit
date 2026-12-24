@@ -604,6 +604,19 @@ pub struct Game {
     pub mail_truck_paused: u32,
     pub mail_truck_post_office_runs: u32,
     pub mail_truck_clears: u32,
+    pub tow_trucks: Vec<Point>,
+    pub tow_truck_dirs: Vec<Direction>,
+    pub tow_truck_hooks: Vec<Point>,
+    pub tow_truck_hook_ttls: Vec<u32>,
+    pub tow_truck_drives: u32,
+    pub tow_truck_turns: u32,
+    pub tow_truck_spawns: u32,
+    pub tow_truck_drops: u32,
+    pub tow_truck_hook_expiries: u32,
+    pub tow_truck_hookups: u32,
+    pub tow_truck_paused: u32,
+    pub tow_truck_impound_runs: u32,
+    pub tow_truck_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1686,6 +1699,19 @@ impl Game {
             mail_truck_paused: 0,
             mail_truck_post_office_runs: 0,
             mail_truck_clears: 0,
+            tow_trucks: Vec::new(),
+            tow_truck_dirs: Vec::new(),
+            tow_truck_hooks: Vec::new(),
+            tow_truck_hook_ttls: Vec::new(),
+            tow_truck_drives: 0,
+            tow_truck_turns: 0,
+            tow_truck_spawns: 0,
+            tow_truck_drops: 0,
+            tow_truck_hook_expiries: 0,
+            tow_truck_hookups: 0,
+            tow_truck_paused: 0,
+            tow_truck_impound_runs: 0,
+            tow_truck_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2520,6 +2546,19 @@ impl Game {
             mail_truck_paused: self.mail_truck_paused,
             mail_truck_post_office_runs: self.mail_truck_post_office_runs,
             mail_truck_clears: self.mail_truck_clears,
+            tow_trucks: self.tow_trucks.clone(),
+            tow_truck_dirs: self.tow_truck_dirs.clone(),
+            tow_truck_hooks: self.tow_truck_hooks.clone(),
+            tow_truck_hook_ttls: self.tow_truck_hook_ttls.clone(),
+            tow_truck_drives: self.tow_truck_drives,
+            tow_truck_turns: self.tow_truck_turns,
+            tow_truck_spawns: self.tow_truck_spawns,
+            tow_truck_drops: self.tow_truck_drops,
+            tow_truck_hook_expiries: self.tow_truck_hook_expiries,
+            tow_truck_hookups: self.tow_truck_hookups,
+            tow_truck_paused: self.tow_truck_paused,
+            tow_truck_impound_runs: self.tow_truck_impound_runs,
+            tow_truck_clears: self.tow_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3259,6 +3298,19 @@ impl Game {
                 self.mail_truck_paused = state.mail_truck_paused;
                 self.mail_truck_post_office_runs = state.mail_truck_post_office_runs;
                 self.mail_truck_clears = state.mail_truck_clears;
+                self.tow_trucks = state.tow_trucks;
+                self.tow_truck_dirs = state.tow_truck_dirs;
+                self.tow_truck_hooks = state.tow_truck_hooks;
+                self.tow_truck_hook_ttls = state.tow_truck_hook_ttls;
+                self.tow_truck_drives = state.tow_truck_drives;
+                self.tow_truck_turns = state.tow_truck_turns;
+                self.tow_truck_spawns = state.tow_truck_spawns;
+                self.tow_truck_drops = state.tow_truck_drops;
+                self.tow_truck_hook_expiries = state.tow_truck_hook_expiries;
+                self.tow_truck_hookups = state.tow_truck_hookups;
+                self.tow_truck_paused = state.tow_truck_paused;
+                self.tow_truck_impound_runs = state.tow_truck_impound_runs;
+                self.tow_truck_clears = state.tow_truck_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11585,6 +11637,8 @@ impl Game {
             || self.ice_cream_truck_cones.contains(&p)
             || self.mail_trucks.contains(&p)
             || self.mail_truck_parcels.contains(&p)
+            || self.tow_trucks.contains(&p)
+            || self.tow_truck_hooks.contains(&p)
         {
             return false;
         }
@@ -12386,6 +12440,8 @@ impl Game {
                 || self.ice_cream_truck_cones.contains(p)
                 || self.mail_trucks.contains(p)
                 || self.mail_truck_parcels.contains(p)
+                || self.tow_trucks.contains(p)
+                || self.tow_truck_hooks.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -15314,6 +15370,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A mail truck rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn tow_truck_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn tow_truck_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn tow_truck_hook_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_tow_truck(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.tow_trucks.push(p);
+            self.tow_truck_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.tow_truck_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_tow_trucks(&mut self) {
+        self.tow_trucks.clear();
+        self.tow_truck_dirs.clear();
+        self.tow_truck_hooks.clear();
+        self.tow_truck_hook_ttls.clear();
+        self.tow_truck_drives = 0;
+        self.tow_truck_turns = 0;
+        self.tow_truck_spawns = 0;
+        self.tow_truck_drops = 0;
+        self.tow_truck_hook_expiries = 0;
+        self.tow_truck_hookups = 0;
+        self.tow_truck_paused = 0;
+        self.tow_truck_impound_runs = 0;
+        self.tow_truck_clears = 0;
+        for _ in 0..self.tow_truck_initial_count() {
+            self.spawn_tow_truck();
+        }
+    }
+    const fn tow_truck_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn tow_truck_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_tow_trucks(&mut self) {
+        if self.mode != GameMode::TowTruck {
+            return;
+        }
+        // The skies stay clear so the tow trucks and hooks stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop tow trucks/hooks whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.tow_truck_dirs.resize(self.tow_trucks.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (tow_truck, dir) in self
+            .tow_trucks
+            .iter()
+            .copied()
+            .zip(self.tow_truck_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&tow_truck) {
+                kept.push(tow_truck);
+                kept_dirs.push(dir);
+            }
+        }
+        self.tow_trucks = kept;
+        self.tow_truck_dirs = kept_dirs;
+        self.tow_truck_hook_ttls
+            .resize(self.tow_truck_hooks.len(), Self::TOW_TRUCK_HOOK_TTL);
+        let mut kept_hooks = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (hook_cell, ttl) in self
+            .tow_truck_hooks
+            .iter()
+            .copied()
+            .zip(self.tow_truck_hook_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&hook_cell) && !self.tow_trucks.contains(&hook_cell) {
+                kept_hooks.push(hook_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.tow_truck_hooks = kept_hooks;
+        self.tow_truck_hook_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every tow truck
+        // leaves for an impound run and the lot is cleaned up of hooks;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.tow_trucks);
+            self.tow_truck_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let hooks: Vec<Point> = std::mem::take(&mut self.tow_truck_hooks);
+            self.tow_truck_hook_ttls.clear();
+            for p in &hooks {
+                self.obstacles.remove(p);
+            }
+            self.tow_truck_paused = 0;
+            if !departed.is_empty() {
+                self.tow_truck_impound_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Impound run!".to_string(),
+                    crate::color::Color::DarkYellow,
+                );
+            }
+            return;
+        }
+        // Hooks expire a little every tick (even while the tow trucks are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.tow_truck_hooks.len() {
+            if self.tow_truck_hook_ttls[i] <= 1 {
+                let expired = self.tow_truck_hooks.remove(i);
+                self.tow_truck_hook_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.tow_truck_hook_expiries += 1;
+            } else {
+                self.tow_truck_hook_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.tow_truck_paused > 0 {
+            self.tow_truck_paused -= 1;
+            return;
+        }
+        // Drive: every TOW_TRUCK_DRIVE_PERIOD ticks each tow truck rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::TOW_TRUCK_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.tow_trucks.len() {
+                let dir = self.tow_truck_dirs[i];
+                let headings = [
+                    dir,
+                    Self::tow_truck_clockwise(dir),
+                    Self::tow_truck_reverse(Self::tow_truck_clockwise(dir)),
+                    Self::tow_truck_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.tow_trucks[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.tow_truck_turns += 1;
+                    }
+                    let old = self.tow_trucks[i];
+                    self.obstacles.remove(&old);
+                    self.tow_trucks[i] = dest;
+                    self.tow_truck_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.tow_truck_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.tow_truck_dirs[i] = Self::tow_truck_clockwise(dir);
+                    self.tow_truck_turns += 1;
+                }
+            }
+        }
+        // Drop: every TOW_TRUCK_DROP_PERIOD ticks each tow truck drops a hook
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Dropped hooks are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::TOW_TRUCK_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.tow_trucks.len() {
+                if self.tow_truck_hooks.len() >= self.tow_truck_hook_cap() {
+                    break;
+                }
+                let behind = Self::tow_truck_reverse(self.tow_truck_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.tow_trucks[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.tow_truck_hooks.contains(&dest)
+                {
+                    self.tow_truck_hooks.push(dest);
+                    self.tow_truck_hook_ttls.push(Self::TOW_TRUCK_HOOK_TTL);
+                    self.obstacles.insert(dest);
+                    self.tow_truck_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Hook dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh tow truck rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::TOW_TRUCK_SPAWN_PERIOD)
+            && self.tow_trucks.len() < self.tow_truck_cap()
+            && self.spawn_tow_truck()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A tow truck rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -27486,7 +27783,8 @@ impl Game {
             | GameMode::Ambulance
             | GameMode::PoliceCar
             | GameMode::IceCreamTruck
-            | GameMode::MailTruck => {
+            | GameMode::MailTruck
+            | GameMode::TowTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -27692,6 +27990,7 @@ impl Game {
             || self.mode == GameMode::PoliceCar
             || self.mode == GameMode::IceCreamTruck
             || self.mode == GameMode::MailTruck
+            || self.mode == GameMode::TowTruck
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -27861,6 +28160,7 @@ impl Game {
         || self.mode == GameMode::PoliceCar
         || self.mode == GameMode::IceCreamTruck
         || self.mode == GameMode::MailTruck
+        || self.mode == GameMode::TowTruck
         {
             &self.snake
         } else {
@@ -28375,6 +28675,19 @@ impl Game {
         self.mail_truck_paused = 0;
         self.mail_truck_post_office_runs = 0;
         self.mail_truck_clears = 0;
+        self.tow_trucks = Vec::new();
+        self.tow_truck_dirs = Vec::new();
+        self.tow_truck_hooks = Vec::new();
+        self.tow_truck_hook_ttls = Vec::new();
+        self.tow_truck_drives = 0;
+        self.tow_truck_turns = 0;
+        self.tow_truck_spawns = 0;
+        self.tow_truck_drops = 0;
+        self.tow_truck_hook_expiries = 0;
+        self.tow_truck_hookups = 0;
+        self.tow_truck_paused = 0;
+        self.tow_truck_impound_runs = 0;
+        self.tow_truck_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -29325,6 +29638,9 @@ impl Game {
         if self.mode == GameMode::MailTruck {
             self.spawn_mail_trucks();
         }
+        if self.mode == GameMode::TowTruck {
+            self.spawn_tow_trucks();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -29562,6 +29878,10 @@ impl Game {
         }
         if self.mode == GameMode::MailTruck {
             // The skies stay clear in Mail Truck so the mail trucks stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::TowTruck {
+            // The skies stay clear in Tow Truck so the tow trucks stay visible
             self.weather = Weather::Clear;
         }
 
@@ -30325,7 +30645,8 @@ impl Game {
             | GameMode::Ambulance
             | GameMode::PoliceCar
             | GameMode::IceCreamTruck
-            | GameMode::MailTruck => {
+            | GameMode::MailTruck
+            | GameMode::TowTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -31459,6 +31780,19 @@ impl Game {
             self.mail_truck_paused = state.mail_truck_paused;
             self.mail_truck_post_office_runs = state.mail_truck_post_office_runs;
             self.mail_truck_clears = state.mail_truck_clears;
+            self.tow_trucks = state.tow_trucks;
+            self.tow_truck_dirs = state.tow_truck_dirs;
+            self.tow_truck_hooks = state.tow_truck_hooks;
+            self.tow_truck_hook_ttls = state.tow_truck_hook_ttls;
+            self.tow_truck_drives = state.tow_truck_drives;
+            self.tow_truck_turns = state.tow_truck_turns;
+            self.tow_truck_spawns = state.tow_truck_spawns;
+            self.tow_truck_drops = state.tow_truck_drops;
+            self.tow_truck_hook_expiries = state.tow_truck_hook_expiries;
+            self.tow_truck_hookups = state.tow_truck_hookups;
+            self.tow_truck_paused = state.tow_truck_paused;
+            self.tow_truck_impound_runs = state.tow_truck_impound_runs;
+            self.tow_truck_clears = state.tow_truck_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -32171,6 +32505,19 @@ impl Game {
             mail_truck_paused: self.mail_truck_paused,
             mail_truck_post_office_runs: self.mail_truck_post_office_runs,
             mail_truck_clears: self.mail_truck_clears,
+            tow_trucks: self.tow_trucks.clone(),
+            tow_truck_dirs: self.tow_truck_dirs.clone(),
+            tow_truck_hooks: self.tow_truck_hooks.clone(),
+            tow_truck_hook_ttls: self.tow_truck_hook_ttls.clone(),
+            tow_truck_drives: self.tow_truck_drives,
+            tow_truck_turns: self.tow_truck_turns,
+            tow_truck_spawns: self.tow_truck_spawns,
+            tow_truck_drops: self.tow_truck_drops,
+            tow_truck_hook_expiries: self.tow_truck_hook_expiries,
+            tow_truck_hookups: self.tow_truck_hookups,
+            tow_truck_paused: self.tow_truck_paused,
+            tow_truck_impound_runs: self.tow_truck_impound_runs,
+            tow_truck_clears: self.tow_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -35271,6 +35618,7 @@ impl Game {
             && self.mode != GameMode::PoliceCar
             && self.mode != GameMode::IceCreamTruck
             && self.mode != GameMode::MailTruck
+            && self.mode != GameMode::TowTruck
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -36315,6 +36663,7 @@ impl Game {
         self.manage_police_cars();
         self.manage_ice_cream_trucks();
         self.manage_mail_trucks();
+        self.manage_tow_trucks();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -38083,6 +38432,7 @@ impl Game {
             || self.mode == GameMode::PoliceCar
             || self.mode == GameMode::IceCreamTruck
             || self.mode == GameMode::MailTruck
+            || self.mode == GameMode::TowTruck
             {
                 self.handle_death("You Died!");
             } else {
@@ -40165,6 +40515,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 "Mail stop! Mail trucks paused!".to_string(),
                 crate::color::Color::DarkBlue,
+            );
+        }
+        if self.mode == GameMode::TowTruck {
+            // Eating food triggers the hookup: every tow truck pauses
+            // and the dropped hooks are hauled away.
+            self.tow_truck_paused = Self::TOW_TRUCK_HOOKUP_TICKS;
+            self.tow_truck_hookups += 1;
+            let hooks: Vec<Point> = std::mem::take(&mut self.tow_truck_hooks);
+            self.tow_truck_hook_ttls.clear();
+            for p in &hooks {
+                self.obstacles.remove(p);
+            }
+            self.tow_truck_clears += u32::try_from(hooks.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Hookup! Tow trucks paused!".to_string(),
+                crate::color::Color::DarkYellow,
             );
         }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
@@ -43549,6 +43917,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Tow trucks and their hooks are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::TowTruck
+                && (self.tow_trucks.contains(&final_p)
+                    || self.tow_truck_hooks.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -44233,6 +44609,16 @@ if self.mode == GameMode::Sludge {
     pub const MAIL_TRUCK_SPAWN_PERIOD: u32 = 109;
     /// Ticks eating food pauses the mail trucks in Mail Truck mode
     pub const MAIL_TRUCK_MAIL_STOP_TICKS: u32 = 42;
+    /// Ticks between tow truck drives in Tow Truck mode
+    pub const TOW_TRUCK_DRIVE_PERIOD: u32 = 14;
+    /// Ticks between hook drops in Tow Truck mode
+    pub const TOW_TRUCK_DROP_PERIOD: u32 = 29;
+    /// Ticks a dropped hook lasts in Tow Truck mode
+    pub const TOW_TRUCK_HOOK_TTL: u32 = 174;
+    /// Ticks between extra tow trucks in Tow Truck mode
+    pub const TOW_TRUCK_SPAWN_PERIOD: u32 = 113;
+    /// Ticks eating food pauses the tow trucks in Tow Truck mode
+    pub const TOW_TRUCK_HOOKUP_TICKS: u32 = 45;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -45807,6 +46193,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.mail_trucks.iter().copied());
             blocked.extend(self.mail_truck_parcels.iter().copied());
+        }
+        if self.mode == GameMode::TowTruck {
+            // Tow trucks and hooks are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.tow_trucks.iter().copied());
+            blocked.extend(self.tow_truck_hooks.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

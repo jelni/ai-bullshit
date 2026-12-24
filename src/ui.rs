@@ -3685,6 +3685,28 @@ fn draw_entities<W: Write>(
             }
         }
     }
+    // Draw hooks and tow trucks (Tow Truck mode): grey hooks,
+    // dark yellow tow trucks, dark grey while paused
+    if game.mode == crate::game::GameMode::TowTruck {
+        stdout.queue(SetForegroundColor(Color::Grey))?;
+        for p in &game.tow_truck_hooks {
+            if is_visible(p.x, p.y) && !game.tow_trucks.contains(p) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                write!(stdout, "j")?;
+            }
+        }
+        stdout.queue(SetForegroundColor(if game.tow_truck_paused > 0 {
+            Color::DarkGrey
+        } else {
+            Color::DarkYellow
+        }))?;
+        for p in &game.tow_trucks {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                write!(stdout, "T")?;
+            }
+        }
+    }
 
     // Draw pressure plates and their telegraphed cross strikes (Pressure Plates mode)
     if game.mode == crate::game::GameMode::PressurePlates {
@@ -5825,6 +5847,29 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         String::new()
     };
+    let tow_truck_str = if game.mode == crate::game::GameMode::TowTruck {
+        let paused_str = if game.tow_truck_paused > 0 {
+            format!(" | Paused: {}", game.tow_truck_paused)
+        } else {
+            String::new()
+        };
+        format!(
+            " | Tow trucks: {} | Hooks: {} | Drives: {} | Turns: {} | Spawns: {} | Drops: {} | Expired: {} | Hookups: {} | Cleared: {} | Impound runs: {}{}",
+            game.tow_trucks.len(),
+            game.tow_truck_hooks.len(),
+            game.tow_truck_drives,
+            game.tow_truck_turns,
+            game.tow_truck_spawns,
+            game.tow_truck_drops,
+            game.tow_truck_hook_expiries,
+            game.tow_truck_hookups,
+            game.tow_truck_clears,
+            game.tow_truck_impound_runs,
+            paused_str
+        )
+    } else {
+        String::new()
+    };
     let plate_str = if game.mode == crate::game::GameMode::PressurePlates {
         format!(
             " | Plates: {} | Armed: {} | Strikes: {} | Shuffles: {} | Disarms: {}",
@@ -6153,7 +6198,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     write!(
         stdout,
 
-"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{clockwork_str}{frost_str}{beacon_str}{pendulum_str}{vault_str}{plate_str}{roundabout_str}{cascade_str}{windmill_str}{lockdown_str}{booby_str}{hornet_str}{spider_str}{rat_str}{locust_str}{hail_str}{greenhouse_str}{crusher_str}{siren_str}{tumbleweed_str}{overgrowth_str}{knightfall_str}{train_str}{roomba_str}{mower_str}{forklift_str}{zamboni_str}{harvester_str}{bulldozer_str}{mixer_str}{garbage_str}{sweeper_str}{fire_truck_str}{ambulance_str}{police_car_str}{ice_cream_truck_str}{mail_truck_str}"
+"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{clockwork_str}{frost_str}{beacon_str}{pendulum_str}{vault_str}{plate_str}{roundabout_str}{cascade_str}{windmill_str}{lockdown_str}{booby_str}{hornet_str}{spider_str}{rat_str}{locust_str}{hail_str}{greenhouse_str}{crusher_str}{siren_str}{tumbleweed_str}{overgrowth_str}{knightfall_str}{train_str}{roomba_str}{mower_str}{forklift_str}{zamboni_str}{harvester_str}{bulldozer_str}{mixer_str}{garbage_str}{sweeper_str}{fire_truck_str}{ambulance_str}{police_car_str}{ice_cream_truck_str}{mail_truck_str}{tow_truck_str}"
     )?;
 
     if !game.bosses.is_empty() {
@@ -6338,7 +6383,7 @@ mod tests {
         let output = String::from_utf8(buf).expect("Valid operation in tests");
 
         assert!(output.contains("> Quit <"));
-        assert!(output.contains("187-198 of 198 matches"));
+        assert!(output.contains("188-199 of 199 matches"));
         assert!(!output.contains("Single Player"));
     }
 

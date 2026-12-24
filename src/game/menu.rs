@@ -307,6 +307,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Police Patrol", GameMode::PoliceCar, "police car spike strip checkpoint precinct siren hazard"),
     alias("Ice Cream Truck", GameMode::IceCreamTruck, "ice cream truck cone brain freeze freezer jingle hazard"),
     alias("Mail Truck", GameMode::MailTruck, "mail truck parcel mail stop post office postmark hazard"),
+    alias("Tow Truck", GameMode::TowTruck, "tow truck hook hookup impound lot winch hazard"),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -553,8 +554,8 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 198);
-        assert_eq!(GameMode::ALL.len(), 166);
+        assert_eq!(MENU_ITEMS.len(), 199);
+        assert_eq!(GameMode::ALL.len(), 167);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();
@@ -685,6 +686,7 @@ mod tests {
             ("Police Patrol", GameMode::PoliceCar),
             ("Ice Cream Truck", GameMode::IceCreamTruck),
             ("Mail Truck", GameMode::MailTruck),
+            ("Tow Truck", GameMode::TowTruck),
         ];
         for (label, mode) in expected {
             assert_eq!(action_for(label), MenuAction::Start(mode), "{label}");

@@ -182,4 +182,5 @@ define_game_modes! {
     PoliceCar,
     IceCreamTruck,
     MailTruck,
+    TowTruck,
 }

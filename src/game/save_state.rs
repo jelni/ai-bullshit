@@ -775,6 +775,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub mail_truck_clears: u32,
     #[serde(default)]
+    pub tow_trucks: Vec<Point>,
+    #[serde(default)]
+    pub tow_truck_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub tow_truck_hooks: Vec<Point>,
+    #[serde(default)]
+    pub tow_truck_hook_ttls: Vec<u32>,
+    #[serde(default)]
+    pub tow_truck_drives: u32,
+    #[serde(default)]
+    pub tow_truck_turns: u32,
+    #[serde(default)]
+    pub tow_truck_spawns: u32,
+    #[serde(default)]
+    pub tow_truck_drops: u32,
+    #[serde(default)]
+    pub tow_truck_hook_expiries: u32,
+    #[serde(default)]
+    pub tow_truck_hookups: u32,
+    #[serde(default)]
+    pub tow_truck_paused: u32,
+    #[serde(default)]
+    pub tow_truck_impound_runs: u32,
+    #[serde(default)]
+    pub tow_truck_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
