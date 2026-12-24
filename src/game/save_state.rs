@@ -593,6 +593,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub mixer_clears: u32,
     #[serde(default)]
+    pub garbage_trucks: Vec<Point>,
+    #[serde(default)]
+    pub garbage_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub garbage_trash: Vec<Point>,
+    #[serde(default)]
+    pub garbage_trash_ttls: Vec<u32>,
+    #[serde(default)]
+    pub garbage_drives: u32,
+    #[serde(default)]
+    pub garbage_turns: u32,
+    #[serde(default)]
+    pub garbage_spawns: u32,
+    #[serde(default)]
+    pub garbage_drops: u32,
+    #[serde(default)]
+    pub garbage_trash_expiries: u32,
+    #[serde(default)]
+    pub garbage_compactions: u32,
+    #[serde(default)]
+    pub garbage_paused: u32,
+    #[serde(default)]
+    pub garbage_landfill_runs: u32,
+    #[serde(default)]
+    pub garbage_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

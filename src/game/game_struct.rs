@@ -513,6 +513,19 @@ pub struct Game {
     pub mixer_paused: u32,
     pub mixer_washouts: u32,
     pub mixer_clears: u32,
+    pub garbage_trucks: Vec<Point>,
+    pub garbage_dirs: Vec<Direction>,
+    pub garbage_trash: Vec<Point>,
+    pub garbage_trash_ttls: Vec<u32>,
+    pub garbage_drives: u32,
+    pub garbage_turns: u32,
+    pub garbage_spawns: u32,
+    pub garbage_drops: u32,
+    pub garbage_trash_expiries: u32,
+    pub garbage_compactions: u32,
+    pub garbage_paused: u32,
+    pub garbage_landfill_runs: u32,
+    pub garbage_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1504,6 +1517,19 @@ impl Game {
             mixer_paused: 0,
             mixer_washouts: 0,
             mixer_clears: 0,
+            garbage_trucks: Vec::new(),
+            garbage_dirs: Vec::new(),
+            garbage_trash: Vec::new(),
+            garbage_trash_ttls: Vec::new(),
+            garbage_drives: 0,
+            garbage_turns: 0,
+            garbage_spawns: 0,
+            garbage_drops: 0,
+            garbage_trash_expiries: 0,
+            garbage_compactions: 0,
+            garbage_paused: 0,
+            garbage_landfill_runs: 0,
+            garbage_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2247,6 +2273,19 @@ impl Game {
             mixer_paused: self.mixer_paused,
             mixer_washouts: self.mixer_washouts,
             mixer_clears: self.mixer_clears,
+            garbage_trucks: self.garbage_trucks.clone(),
+            garbage_dirs: self.garbage_dirs.clone(),
+            garbage_trash: self.garbage_trash.clone(),
+            garbage_trash_ttls: self.garbage_trash_ttls.clone(),
+            garbage_drives: self.garbage_drives,
+            garbage_turns: self.garbage_turns,
+            garbage_spawns: self.garbage_spawns,
+            garbage_drops: self.garbage_drops,
+            garbage_trash_expiries: self.garbage_trash_expiries,
+            garbage_compactions: self.garbage_compactions,
+            garbage_paused: self.garbage_paused,
+            garbage_landfill_runs: self.garbage_landfill_runs,
+            garbage_clears: self.garbage_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -2895,6 +2934,19 @@ impl Game {
                 self.mixer_paused = state.mixer_paused;
                 self.mixer_washouts = state.mixer_washouts;
                 self.mixer_clears = state.mixer_clears;
+                self.garbage_trucks = state.garbage_trucks;
+                self.garbage_dirs = state.garbage_dirs;
+                self.garbage_trash = state.garbage_trash;
+                self.garbage_trash_ttls = state.garbage_trash_ttls;
+                self.garbage_drives = state.garbage_drives;
+                self.garbage_turns = state.garbage_turns;
+                self.garbage_spawns = state.garbage_spawns;
+                self.garbage_drops = state.garbage_drops;
+                self.garbage_trash_expiries = state.garbage_trash_expiries;
+                self.garbage_compactions = state.garbage_compactions;
+                self.garbage_paused = state.garbage_paused;
+                self.garbage_landfill_runs = state.garbage_landfill_runs;
+                self.garbage_clears = state.garbage_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11207,6 +11259,8 @@ impl Game {
             || self.bulldozer_rubble.contains(&p)
             || self.mixers.contains(&p)
             || self.mixer_concrete.contains(&p)
+            || self.garbage_trucks.contains(&p)
+            || self.garbage_trash.contains(&p)
         {
             return false;
         }
@@ -11994,6 +12048,8 @@ impl Game {
                 || self.bulldozer_rubble.contains(p)
                 || self.mixers.contains(p)
                 || self.mixer_concrete.contains(p)
+                || self.garbage_trucks.contains(p)
+                || self.garbage_trash.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -13235,6 +13291,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A mixer rumbles in!".to_string(),
+                crate::color::Color::White,
+            );
+        }
+    }
+    fn garbage_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn garbage_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn garbage_trash_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_garbage_truck(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.garbage_trucks.push(p);
+            self.garbage_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.garbage_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_garbage_trucks(&mut self) {
+        self.garbage_trucks.clear();
+        self.garbage_dirs.clear();
+        self.garbage_trash.clear();
+        self.garbage_trash_ttls.clear();
+        self.garbage_drives = 0;
+        self.garbage_turns = 0;
+        self.garbage_spawns = 0;
+        self.garbage_drops = 0;
+        self.garbage_trash_expiries = 0;
+        self.garbage_compactions = 0;
+        self.garbage_paused = 0;
+        self.garbage_landfill_runs = 0;
+        self.garbage_clears = 0;
+        for _ in 0..self.garbage_initial_count() {
+            self.spawn_garbage_truck();
+        }
+    }
+    const fn garbage_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn garbage_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_garbage_trucks(&mut self) {
+        if self.mode != GameMode::GarbageTruck {
+            return;
+        }
+        // The skies stay clear so the garbage_trucks and trash stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop garbage_trucks/trash whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.garbage_dirs.resize(self.garbage_trucks.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (truck, dir) in self
+            .garbage_trucks
+            .iter()
+            .copied()
+            .zip(self.garbage_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&truck) {
+                kept.push(truck);
+                kept_dirs.push(dir);
+            }
+        }
+        self.garbage_trucks = kept;
+        self.garbage_dirs = kept_dirs;
+        self.garbage_trash_ttls
+            .resize(self.garbage_trash.len(), Self::GARBAGE_TRASH_TTL);
+        let mut kept_trash = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (trash_cell, ttl) in self
+            .garbage_trash
+            .iter()
+            .copied()
+            .zip(self.garbage_trash_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&trash_cell) && !self.garbage_trucks.contains(&trash_cell) {
+                kept_trash.push(trash_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.garbage_trash = kept_trash;
+        self.garbage_trash_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every garbage truck
+        // leaves for a landfill run and the route is cleaned up of trash;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.garbage_trucks);
+            self.garbage_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let trash: Vec<Point> = std::mem::take(&mut self.garbage_trash);
+            self.garbage_trash_ttls.clear();
+            for p in &trash {
+                self.obstacles.remove(p);
+            }
+            self.garbage_paused = 0;
+            if !departed.is_empty() {
+                self.garbage_landfill_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Landfill run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Trash puddles expire a little every tick (even while the garbage_trucks are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.garbage_trash.len() {
+            if self.garbage_trash_ttls[i] <= 1 {
+                let expired = self.garbage_trash.remove(i);
+                self.garbage_trash_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.garbage_trash_expiries += 1;
+            } else {
+                self.garbage_trash_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.garbage_paused > 0 {
+            self.garbage_paused -= 1;
+            return;
+        }
+        // Drive: every GARBAGE_DRIVE_PERIOD ticks each garbage truck rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::GARBAGE_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.garbage_trucks.len() {
+                let dir = self.garbage_dirs[i];
+                let headings = [
+                    dir,
+                    Self::garbage_counter_clockwise(dir),
+                    Self::garbage_reverse(Self::garbage_counter_clockwise(dir)),
+                    Self::garbage_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.garbage_trucks[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.garbage_turns += 1;
+                    }
+                    let old = self.garbage_trucks[i];
+                    self.obstacles.remove(&old);
+                    self.garbage_trucks[i] = dest;
+                    self.garbage_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.garbage_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.garbage_dirs[i] = Self::garbage_counter_clockwise(dir);
+                    self.garbage_turns += 1;
+                }
+            }
+        }
+        // Drop: every GARBAGE_DROP_PERIOD ticks each garbage truck dumps trash
+        // behind itself, if that cell is fair and the yard is
+        // not already full. Wet trash piles are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::GARBAGE_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.garbage_trucks.len() {
+                if self.garbage_trash.len() >= self.garbage_trash_cap() {
+                    break;
+                }
+                let behind = Self::garbage_reverse(self.garbage_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.garbage_trucks[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.garbage_trash.contains(&dest)
+                {
+                    self.garbage_trash.push(dest);
+                    self.garbage_trash_ttls.push(Self::GARBAGE_TRASH_TTL);
+                    self.obstacles.insert(dest);
+                    self.garbage_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Trash dumped!".to_string(),
+                    crate::color::Color::White,
+                );
+            }
+        }
+        // A fresh garbage truck rumbles in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::GARBAGE_SPAWN_PERIOD)
+            && self.garbage_trucks.len() < self.garbage_cap()
+            && self.spawn_garbage_truck()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A garbage truck rumbles in!".to_string(),
                 crate::color::Color::White,
             );
         }
@@ -25400,7 +25697,8 @@ impl Game {
             | GameMode::Zamboni
             | GameMode::Harvester
             | GameMode::Bulldozer
-            | GameMode::CementMixer => {
+            | GameMode::CementMixer
+            | GameMode::GarbageTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -25598,6 +25896,7 @@ impl Game {
             || self.mode == GameMode::Harvester
             || self.mode == GameMode::Bulldozer
             || self.mode == GameMode::CementMixer
+            || self.mode == GameMode::GarbageTruck
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -25760,6 +26059,7 @@ impl Game {
         || self.mode == GameMode::Harvester
         || self.mode == GameMode::Bulldozer
         || self.mode == GameMode::CementMixer
+        || self.mode == GameMode::GarbageTruck
         {
             &self.snake
         } else {
@@ -26183,6 +26483,19 @@ impl Game {
         self.mixer_paused = 0;
         self.mixer_washouts = 0;
         self.mixer_clears = 0;
+        self.garbage_trucks = Vec::new();
+        self.garbage_dirs = Vec::new();
+        self.garbage_trash = Vec::new();
+        self.garbage_trash_ttls = Vec::new();
+        self.garbage_drives = 0;
+        self.garbage_turns = 0;
+        self.garbage_spawns = 0;
+        self.garbage_drops = 0;
+        self.garbage_trash_expiries = 0;
+        self.garbage_compactions = 0;
+        self.garbage_paused = 0;
+        self.garbage_landfill_runs = 0;
+        self.garbage_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -27112,6 +27425,9 @@ impl Game {
         if self.mode == GameMode::CementMixer {
             self.spawn_mixers();
         }
+        if self.mode == GameMode::GarbageTruck {
+            self.spawn_garbage_trucks();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -27322,6 +27638,10 @@ impl Game {
         }
         if self.mode == GameMode::Sandstorm {
             self.weather = Weather::Sandstorm;
+        }
+        if self.mode == GameMode::GarbageTruck {
+            // The skies stay clear in Garbage Truck Tussle so the garbage_trucks stay visible
+            self.weather = Weather::Clear;
         }
 
         if self.mode == GameMode::AcidRain {
@@ -28077,7 +28397,8 @@ impl Game {
             | GameMode::Zamboni
             | GameMode::Harvester
             | GameMode::Bulldozer
-            | GameMode::CementMixer => {
+            | GameMode::CementMixer
+            | GameMode::GarbageTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -29120,6 +29441,19 @@ impl Game {
             self.mixer_paused = state.mixer_paused;
             self.mixer_washouts = state.mixer_washouts;
             self.mixer_clears = state.mixer_clears;
+            self.garbage_trucks = state.garbage_trucks;
+            self.garbage_dirs = state.garbage_dirs;
+            self.garbage_trash = state.garbage_trash;
+            self.garbage_trash_ttls = state.garbage_trash_ttls;
+            self.garbage_drives = state.garbage_drives;
+            self.garbage_turns = state.garbage_turns;
+            self.garbage_spawns = state.garbage_spawns;
+            self.garbage_drops = state.garbage_drops;
+            self.garbage_trash_expiries = state.garbage_trash_expiries;
+            self.garbage_compactions = state.garbage_compactions;
+            self.garbage_paused = state.garbage_paused;
+            self.garbage_landfill_runs = state.garbage_landfill_runs;
+            self.garbage_clears = state.garbage_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -29741,6 +30075,19 @@ impl Game {
             mixer_paused: self.mixer_paused,
             mixer_washouts: self.mixer_washouts,
             mixer_clears: self.mixer_clears,
+            garbage_trucks: self.garbage_trucks.clone(),
+            garbage_dirs: self.garbage_dirs.clone(),
+            garbage_trash: self.garbage_trash.clone(),
+            garbage_trash_ttls: self.garbage_trash_ttls.clone(),
+            garbage_drives: self.garbage_drives,
+            garbage_turns: self.garbage_turns,
+            garbage_spawns: self.garbage_spawns,
+            garbage_drops: self.garbage_drops,
+            garbage_trash_expiries: self.garbage_trash_expiries,
+            garbage_compactions: self.garbage_compactions,
+            garbage_paused: self.garbage_paused,
+            garbage_landfill_runs: self.garbage_landfill_runs,
+            garbage_clears: self.garbage_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -32834,6 +33181,7 @@ impl Game {
             && self.mode != GameMode::Harvester
             && self.mode != GameMode::Bulldozer
             && self.mode != GameMode::CementMixer
+            && self.mode != GameMode::GarbageTruck
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -33871,6 +34219,7 @@ impl Game {
         self.manage_harvesters();
         self.manage_bulldozers();
         self.manage_mixers();
+        self.manage_garbage_trucks();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -35631,6 +35980,7 @@ impl Game {
             || self.mode == GameMode::Harvester
             || self.mode == GameMode::Bulldozer
             || self.mode == GameMode::CementMixer
+            || self.mode == GameMode::GarbageTruck
             {
                 self.handle_death("You Died!");
             } else {
@@ -37586,6 +37936,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Drum brake! Mixers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::GarbageTruck {
+            // Eating food triggers the compactor: every garbage truck pauses
+            // and the dumped trash is hauled away.
+            self.garbage_paused = Self::GARBAGE_COMPACTOR_TICKS;
+            self.garbage_compactions += 1;
+            let trash: Vec<Point> = std::mem::take(&mut self.garbage_trash);
+            self.garbage_trash_ttls.clear();
+            for p in &trash {
+                self.obstacles.remove(p);
+            }
+            self.garbage_clears += u32::try_from(trash.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Compactor! Trucks paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -40915,6 +41283,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Trucks and their trash are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::GarbageTruck
+                && (self.garbage_trucks.contains(&final_p)
+                    || self.garbage_trash.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -41529,6 +41905,16 @@ if self.mode == GameMode::Sludge {
     pub const MIXER_SPAWN_PERIOD: u32 = 63;
     /// Ticks eating food pauses the mixers in Cement Mixer Mayhem mode
     pub const MIXER_BRAKE_TICKS: u32 = 21;
+    /// Ticks between garbage truck drives in Garbage Truck Tussle mode
+    pub const GARBAGE_DRIVE_PERIOD: u32 = 7;
+    /// Ticks between trash dumps in Garbage Truck Tussle mode
+    pub const GARBAGE_DROP_PERIOD: u32 = 15;
+    /// Ticks dumped trash lasts in Garbage Truck Tussle mode
+    pub const GARBAGE_TRASH_TTL: u32 = 90;
+    /// Ticks between extra garbage trucks in Garbage Truck Tussle mode
+    pub const GARBAGE_SPAWN_PERIOD: u32 = 69;
+    /// Ticks eating food pauses the garbage trucks in Garbage Truck Tussle mode
+    pub const GARBAGE_COMPACTOR_TICKS: u32 = 24;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -43061,6 +43447,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.mixers.iter().copied());
             blocked.extend(self.mixer_concrete.iter().copied());
+        }
+        if self.mode == GameMode::GarbageTruck {
+            // Trucks and trash are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.garbage_trucks.iter().copied());
+            blocked.extend(self.garbage_trash.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

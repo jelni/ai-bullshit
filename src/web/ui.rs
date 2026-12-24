@@ -2837,6 +2837,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             }
         }
     }
+    // Draw trash and garbage trucks (Garbage Truck Tussle mode): brown trash,
+    // green garbage trucks, grey while paused
+    if game.mode == crate::game::GameMode::GarbageTruck {
+        ctx.set_fill_style_str("#8D6E63");
+        for p in &game.garbage_trash {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.garbage_paused > 0 {
+            "#808080"
+        } else {
+            "#43A047"
+        });
+        for p in &game.garbage_trucks {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
 
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {

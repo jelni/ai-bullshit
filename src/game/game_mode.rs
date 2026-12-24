@@ -175,4 +175,5 @@ define_game_modes! {
     Harvester,
     Bulldozer,
     CementMixer,
+    GarbageTruck,
 }

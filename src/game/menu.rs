@@ -300,6 +300,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Harvester Havoc", GameMode::Harvester, "harvester combine wheat hay bale farm hazard"),
     alias("Bulldozer Blitz", GameMode::Bulldozer, "bulldozer construction rubble site hazard dozer"),
     alias("Cement Mixer Mayhem", GameMode::CementMixer, "cement mixer concrete pour drum construction hazard"),
+    alias("Garbage Truck Tussle", GameMode::GarbageTruck, "garbage truck trash dump compactor sanitation hazard"),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -546,8 +547,8 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 191);
-        assert_eq!(GameMode::ALL.len(), 159);
+        assert_eq!(MENU_ITEMS.len(), 192);
+        assert_eq!(GameMode::ALL.len(), 160);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();
@@ -671,6 +672,7 @@ mod tests {
             ("Harvester Havoc", GameMode::Harvester),
             ("Bulldozer Blitz", GameMode::Bulldozer),
             ("Cement Mixer Mayhem", GameMode::CementMixer),
+            ("Garbage Truck Tussle", GameMode::GarbageTruck),
         ];
         for (label, mode) in expected {
             assert_eq!(action_for(label), MenuAction::Start(mode), "{label}");
