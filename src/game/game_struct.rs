@@ -812,6 +812,19 @@ pub struct Game {
     pub trencher_paused: u32,
     pub trencher_ditch_runs: u32,
     pub trencher_clears: u32,
+    pub scrapers: Vec<Point>,
+    pub scraper_dirs: Vec<Direction>,
+    pub scraper_strips: Vec<Point>,
+    pub scraper_strip_ttls: Vec<u32>,
+    pub scraper_drives: u32,
+    pub scraper_turns: u32,
+    pub scraper_spawns: u32,
+    pub scraper_drops: u32,
+    pub scraper_strip_expiries: u32,
+    pub scraper_bowl_stops: u32,
+    pub scraper_paused: u32,
+    pub scraper_haul_runs: u32,
+    pub scraper_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2102,6 +2115,19 @@ impl Game {
             trencher_paused: 0,
             trencher_ditch_runs: 0,
             trencher_clears: 0,
+            scrapers: Vec::new(),
+            scraper_dirs: Vec::new(),
+            scraper_strips: Vec::new(),
+            scraper_strip_ttls: Vec::new(),
+            scraper_drives: 0,
+            scraper_turns: 0,
+            scraper_spawns: 0,
+            scraper_drops: 0,
+            scraper_strip_expiries: 0,
+            scraper_bowl_stops: 0,
+            scraper_paused: 0,
+            scraper_haul_runs: 0,
+            scraper_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3144,6 +3170,19 @@ impl Game {
             trencher_paused: self.trencher_paused,
             trencher_ditch_runs: self.trencher_ditch_runs,
             trencher_clears: self.trencher_clears,
+            scrapers: self.scrapers.clone(),
+            scraper_dirs: self.scraper_dirs.clone(),
+            scraper_strips: self.scraper_strips.clone(),
+            scraper_strip_ttls: self.scraper_strip_ttls.clone(),
+            scraper_drives: self.scraper_drives,
+            scraper_turns: self.scraper_turns,
+            scraper_spawns: self.scraper_spawns,
+            scraper_drops: self.scraper_drops,
+            scraper_strip_expiries: self.scraper_strip_expiries,
+            scraper_bowl_stops: self.scraper_bowl_stops,
+            scraper_paused: self.scraper_paused,
+            scraper_haul_runs: self.scraper_haul_runs,
+            scraper_clears: self.scraper_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4091,6 +4130,19 @@ impl Game {
                 self.trencher_paused = state.trencher_paused;
                 self.trencher_ditch_runs = state.trencher_ditch_runs;
                 self.trencher_clears = state.trencher_clears;
+                self.scrapers = state.scrapers;
+                self.scraper_dirs = state.scraper_dirs;
+                self.scraper_strips = state.scraper_strips;
+                self.scraper_strip_ttls = state.scraper_strip_ttls;
+                self.scraper_drives = state.scraper_drives;
+                self.scraper_turns = state.scraper_turns;
+                self.scraper_spawns = state.scraper_spawns;
+                self.scraper_drops = state.scraper_drops;
+                self.scraper_strip_expiries = state.scraper_strip_expiries;
+                self.scraper_bowl_stops = state.scraper_bowl_stops;
+                self.scraper_paused = state.scraper_paused;
+                self.scraper_haul_runs = state.scraper_haul_runs;
+                self.scraper_clears = state.scraper_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12449,6 +12501,8 @@ impl Game {
             || self.pile_driver_stakes.contains(&p)
             || self.trenchers.contains(&p)
             || self.trencher_trenches.contains(&p)
+            || self.scrapers.contains(&p)
+            || self.scraper_strips.contains(&p)
         {
             return false;
         }
@@ -13282,6 +13336,8 @@ impl Game {
                 || self.pile_driver_stakes.contains(p)
                 || self.trenchers.contains(p)
                 || self.trencher_trenches.contains(p)
+                || self.scrapers.contains(p)
+                || self.scraper_strips.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -20066,6 +20122,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A trencher rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn scraper_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn scraper_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn scraper_strip_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_scraper(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.scrapers.push(p);
+            self.scraper_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.scraper_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_scrapers(&mut self) {
+        self.scrapers.clear();
+        self.scraper_dirs.clear();
+        self.scraper_strips.clear();
+        self.scraper_strip_ttls.clear();
+        self.scraper_drives = 0;
+        self.scraper_turns = 0;
+        self.scraper_spawns = 0;
+        self.scraper_drops = 0;
+        self.scraper_strip_expiries = 0;
+        self.scraper_bowl_stops = 0;
+        self.scraper_paused = 0;
+        self.scraper_haul_runs = 0;
+        self.scraper_clears = 0;
+        for _ in 0..self.scraper_initial_count() {
+            self.spawn_scraper();
+        }
+    }
+    const fn scraper_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn scraper_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_scrapers(&mut self) {
+        if self.mode != GameMode::Scraper {
+            return;
+        }
+        // The skies stay clear so the scrapers and scraped strips stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop scrapers/scraped strips whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.scraper_dirs.resize(self.scrapers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (scraper, dir) in self
+            .scrapers
+            .iter()
+            .copied()
+            .zip(self.scraper_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&scraper) {
+                kept.push(scraper);
+                kept_dirs.push(dir);
+            }
+        }
+        self.scrapers = kept;
+        self.scraper_dirs = kept_dirs;
+        self.scraper_strip_ttls
+            .resize(self.scraper_strips.len(), Self::SCRAPER_STRIP_TTL);
+        let mut kept_strips = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (strip_cell, ttl) in self
+            .scraper_strips
+            .iter()
+            .copied()
+            .zip(self.scraper_strip_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&strip_cell) && !self.scrapers.contains(&strip_cell) {
+                kept_strips.push(strip_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.scraper_strips = kept_strips;
+        self.scraper_strip_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every scraper
+        // leaves for a haul run and the site is cleaned up of scraped strips;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.scrapers);
+            self.scraper_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let strips: Vec<Point> = std::mem::take(&mut self.scraper_strips);
+            self.scraper_strip_ttls.clear();
+            for p in &strips {
+                self.obstacles.remove(p);
+            }
+            self.scraper_paused = 0;
+            if !departed.is_empty() {
+                self.scraper_haul_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Haul run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Scraped strips expire a little every tick (even while the scrapers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.scraper_strips.len() {
+            if self.scraper_strip_ttls[i] <= 1 {
+                let expired = self.scraper_strips.remove(i);
+                self.scraper_strip_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.scraper_strip_expiries += 1;
+            } else {
+                self.scraper_strip_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.scraper_paused > 0 {
+            self.scraper_paused -= 1;
+            return;
+        }
+        // Drive: every SCRAPER_DRIVE_PERIOD ticks each scraper rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SCRAPER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.scrapers.len() {
+                let dir = self.scraper_dirs[i];
+                let headings = [
+                    dir,
+                    Self::scraper_clockwise(dir),
+                    Self::scraper_reverse(Self::scraper_clockwise(dir)),
+                    Self::scraper_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.scrapers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.scraper_turns += 1;
+                    }
+                    let old = self.scrapers[i];
+                    self.obstacles.remove(&old);
+                    self.scrapers[i] = dest;
+                    self.scraper_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.scraper_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.scraper_dirs[i] = Self::scraper_clockwise(dir);
+                    self.scraper_turns += 1;
+                }
+            }
+        }
+        // Drop: every SCRAPER_DROP_PERIOD ticks each scraper scrapes a strip
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped scraped strips are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SCRAPER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.scrapers.len() {
+                if self.scraper_strips.len() >= self.scraper_strip_cap() {
+                    break;
+                }
+                let behind = Self::scraper_reverse(self.scraper_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.scrapers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.scraper_strips.contains(&dest)
+                {
+                    self.scraper_strips.push(dest);
+                    self.scraper_strip_ttls.push(Self::SCRAPER_STRIP_TTL);
+                    self.obstacles.insert(dest);
+                    self.scraper_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Strip scraped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh scraper rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SCRAPER_SPAWN_PERIOD)
+            && self.scrapers.len() < self.scraper_cap()
+            && self.spawn_scraper()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A scraper rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -32254,7 +32551,8 @@ impl Game {
             | GameMode::VacuumTruck
             | GameMode::ConcretePump
             | GameMode::PileDriver
-            | GameMode::Trencher => {
+            | GameMode::Trencher
+            | GameMode::Scraper => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -32654,6 +32952,7 @@ impl Game {
         || self.mode == GameMode::ConcretePump
         || self.mode == GameMode::PileDriver
         || self.mode == GameMode::Trencher
+        || self.mode == GameMode::Scraper
         {
             &self.snake
         } else {
@@ -33376,6 +33675,19 @@ impl Game {
         self.trencher_paused = 0;
         self.trencher_ditch_runs = 0;
         self.trencher_clears = 0;
+        self.scrapers = Vec::new();
+        self.scraper_dirs = Vec::new();
+        self.scraper_strips = Vec::new();
+        self.scraper_strip_ttls = Vec::new();
+        self.scraper_drives = 0;
+        self.scraper_turns = 0;
+        self.scraper_spawns = 0;
+        self.scraper_drops = 0;
+        self.scraper_strip_expiries = 0;
+        self.scraper_bowl_stops = 0;
+        self.scraper_paused = 0;
+        self.scraper_haul_runs = 0;
+        self.scraper_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -34374,6 +34686,9 @@ impl Game {
         if self.mode == GameMode::Trencher {
             self.spawn_trenchers();
         }
+        if self.mode == GameMode::Scraper {
+            self.spawn_scrapers();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -34675,6 +34990,10 @@ impl Game {
         }
         if self.mode == GameMode::Trencher {
             // The skies stay clear in Trencher so the trenchers stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Scraper {
+            // The skies stay clear in Scraper so the scrapers stay visible
             self.weather = Weather::Clear;
         }
 
@@ -35454,7 +35773,8 @@ impl Game {
             | GameMode::VacuumTruck
             | GameMode::ConcretePump
             | GameMode::PileDriver
-            | GameMode::Trencher => {
+            | GameMode::Trencher
+            | GameMode::Scraper => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -36796,6 +37116,19 @@ impl Game {
             self.trencher_paused = state.trencher_paused;
             self.trencher_ditch_runs = state.trencher_ditch_runs;
             self.trencher_clears = state.trencher_clears;
+            self.scrapers = state.scrapers;
+            self.scraper_dirs = state.scraper_dirs;
+            self.scraper_strips = state.scraper_strips;
+            self.scraper_strip_ttls = state.scraper_strip_ttls;
+            self.scraper_drives = state.scraper_drives;
+            self.scraper_turns = state.scraper_turns;
+            self.scraper_spawns = state.scraper_spawns;
+            self.scraper_drops = state.scraper_drops;
+            self.scraper_strip_expiries = state.scraper_strip_expiries;
+            self.scraper_bowl_stops = state.scraper_bowl_stops;
+            self.scraper_paused = state.scraper_paused;
+            self.scraper_haul_runs = state.scraper_haul_runs;
+            self.scraper_clears = state.scraper_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -37716,6 +38049,19 @@ impl Game {
             trencher_paused: self.trencher_paused,
             trencher_ditch_runs: self.trencher_ditch_runs,
             trencher_clears: self.trencher_clears,
+            scrapers: self.scrapers.clone(),
+            scraper_dirs: self.scraper_dirs.clone(),
+            scraper_strips: self.scraper_strips.clone(),
+            scraper_strip_ttls: self.scraper_strip_ttls.clone(),
+            scraper_drives: self.scraper_drives,
+            scraper_turns: self.scraper_turns,
+            scraper_spawns: self.scraper_spawns,
+            scraper_drops: self.scraper_drops,
+            scraper_strip_expiries: self.scraper_strip_expiries,
+            scraper_bowl_stops: self.scraper_bowl_stops,
+            scraper_paused: self.scraper_paused,
+            scraper_haul_runs: self.scraper_haul_runs,
+            scraper_clears: self.scraper_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -40832,6 +41178,7 @@ impl Game {
             && self.mode != GameMode::ConcretePump
             && self.mode != GameMode::PileDriver
             && self.mode != GameMode::Trencher
+            && self.mode != GameMode::Scraper
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -41892,6 +42239,7 @@ impl Game {
         self.manage_concrete_pumps();
         self.manage_pile_drivers();
         self.manage_trenchers();
+        self.manage_scrapers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -43680,6 +44028,8 @@ impl Game {
         || self.mode == GameMode::PileDriver
             || self.mode == GameMode::Trencher
         || self.mode == GameMode::Trencher
+            || self.mode == GameMode::Scraper
+        || self.mode == GameMode::Scraper
             {
                 self.handle_death("You Died!");
             } else {
@@ -46049,6 +46399,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Chain stop! Trenchers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::Scraper {
+            // Eating food triggers the bowl stop: every scraper pauses
+            // and the scraped strips are hauled away.
+            self.scraper_paused = Self::SCRAPER_BOWL_STOP_TICKS;
+            self.scraper_bowl_stops += 1;
+            let strips: Vec<Point> = std::mem::take(&mut self.scraper_strips);
+            self.scraper_strip_ttls.clear();
+            for p in &strips {
+                self.obstacles.remove(p);
+            }
+            self.scraper_clears += u32::try_from(strips.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Bowl stop! Scrapers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -49562,6 +49930,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Scrapers and their scraped strips are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Scraper
+                && (self.scrapers.contains(&final_p)
+                    || self.scraper_strips.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -50406,6 +50782,16 @@ if self.mode == GameMode::Sludge {
     pub const TRENCHER_SPAWN_PERIOD: u32 = 187;
     /// Ticks eating food pauses the trenchers in Trencher mode
     pub const TRENCHER_CHAIN_STOP_TICKS: u32 = 90;
+    /// Ticks between scraper drives in Scraper mode
+    pub const SCRAPER_DRIVE_PERIOD: u32 = 30;
+    /// Ticks between scraped strip drops in Scraper mode
+    pub const SCRAPER_DROP_PERIOD: u32 = 61;
+    /// Ticks a scraped strip lasts in Scraper mode
+    pub const SCRAPER_STRIP_TTL: u32 = 366;
+    /// Ticks between extra scrapers in Scraper mode
+    pub const SCRAPER_SPAWN_PERIOD: u32 = 189;
+    /// Ticks eating food pauses the scrapers in Scraper mode
+    pub const SCRAPER_BOWL_STOP_TICKS: u32 = 93;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -52076,6 +52462,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.trenchers.iter().copied());
             blocked.extend(self.trencher_trenches.iter().copied());
+        }
+        if self.mode == GameMode::Scraper {
+            // Scrapers and scraped strips are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.scrapers.iter().copied());
+            blocked.extend(self.scraper_strips.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

@@ -1191,6 +1191,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub trencher_clears: u32,
     #[serde(default)]
+    pub scrapers: Vec<Point>,
+    #[serde(default)]
+    pub scraper_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub scraper_strips: Vec<Point>,
+    #[serde(default)]
+    pub scraper_strip_ttls: Vec<u32>,
+    #[serde(default)]
+    pub scraper_drives: u32,
+    #[serde(default)]
+    pub scraper_turns: u32,
+    #[serde(default)]
+    pub scraper_spawns: u32,
+    #[serde(default)]
+    pub scraper_drops: u32,
+    #[serde(default)]
+    pub scraper_strip_expiries: u32,
+    #[serde(default)]
+    pub scraper_bowl_stops: u32,
+    #[serde(default)]
+    pub scraper_paused: u32,
+    #[serde(default)]
+    pub scraper_haul_runs: u32,
+    #[serde(default)]
+    pub scraper_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

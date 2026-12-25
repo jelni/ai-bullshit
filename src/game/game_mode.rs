@@ -198,4 +198,5 @@ define_game_modes! {
     ConcretePump,
     PileDriver,
     Trencher,
+    Scraper,
 }

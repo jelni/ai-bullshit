@@ -111,6 +111,7 @@ fn formerly_misaligned_entries_select_their_visible_modes() {
         (210, "Concrete Pump", GameMode::ConcretePump),
         (211, "Pile Driver", GameMode::PileDriver),
         (212, "Trencher", GameMode::Trencher),
+        (213, "Scraper", GameMode::Scraper),
     ];
     for (index, label, mode) in expected {
         let entry = menu_entry(index).expect("registered menu entry");
@@ -166,7 +167,7 @@ fn special_entries_preserve_screen_specific_setup() {
     assert!(!game.is_fishing);
     assert_eq!(game.fishing_progress, 0);
 
-    assert!(activate(&mut game, 213));
+    assert!(activate(&mut game, 214));
     assert_eq!(game.previous_state, Some(GameState::Menu));
     assert_eq!(game.state, GameState::ConfirmQuit);
     assert!(!activate(&mut game, MENU_ENTRIES.len()));
