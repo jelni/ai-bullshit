@@ -3530,6 +3530,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw sludge puddles and vacuum trucks (Vacuum Truck mode): lilac sludge puddles,
+    // red vacuum trucks, grey while paused
+    if game.mode == crate::game::GameMode::VacuumTruck {
+        ctx.set_fill_style_str("#CE93D8");
+        for p in &game.vacuum_truck_sludge_puddles {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.vacuum_truck_paused > 0 {
+            "#808080"
+        } else {
+            "#8E24AA"
+        });
+        for p in &game.vacuum_trucks {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

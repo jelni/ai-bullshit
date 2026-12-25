@@ -1087,6 +1087,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub fuel_tanker_clears: u32,
     #[serde(default)]
+    pub vacuum_trucks: Vec<Point>,
+    #[serde(default)]
+    pub vacuum_truck_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub vacuum_truck_sludge_puddles: Vec<Point>,
+    #[serde(default)]
+    pub vacuum_truck_sludge_puddle_ttls: Vec<u32>,
+    #[serde(default)]
+    pub vacuum_truck_drives: u32,
+    #[serde(default)]
+    pub vacuum_truck_turns: u32,
+    #[serde(default)]
+    pub vacuum_truck_spawns: u32,
+    #[serde(default)]
+    pub vacuum_truck_drops: u32,
+    #[serde(default)]
+    pub vacuum_truck_sludge_puddle_expiries: u32,
+    #[serde(default)]
+    pub vacuum_truck_suction_stops: u32,
+    #[serde(default)]
+    pub vacuum_truck_paused: u32,
+    #[serde(default)]
+    pub vacuum_truck_emptying_runs: u32,
+    #[serde(default)]
+    pub vacuum_truck_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

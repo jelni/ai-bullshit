@@ -760,6 +760,19 @@ pub struct Game {
     pub fuel_tanker_paused: u32,
     pub fuel_tanker_refuel_runs: u32,
     pub fuel_tanker_clears: u32,
+    pub vacuum_trucks: Vec<Point>,
+    pub vacuum_truck_dirs: Vec<Direction>,
+    pub vacuum_truck_sludge_puddles: Vec<Point>,
+    pub vacuum_truck_sludge_puddle_ttls: Vec<u32>,
+    pub vacuum_truck_drives: u32,
+    pub vacuum_truck_turns: u32,
+    pub vacuum_truck_spawns: u32,
+    pub vacuum_truck_drops: u32,
+    pub vacuum_truck_sludge_puddle_expiries: u32,
+    pub vacuum_truck_suction_stops: u32,
+    pub vacuum_truck_paused: u32,
+    pub vacuum_truck_emptying_runs: u32,
+    pub vacuum_truck_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1998,6 +2011,19 @@ impl Game {
             fuel_tanker_paused: 0,
             fuel_tanker_refuel_runs: 0,
             fuel_tanker_clears: 0,
+            vacuum_trucks: Vec::new(),
+            vacuum_truck_dirs: Vec::new(),
+            vacuum_truck_sludge_puddles: Vec::new(),
+            vacuum_truck_sludge_puddle_ttls: Vec::new(),
+            vacuum_truck_drives: 0,
+            vacuum_truck_turns: 0,
+            vacuum_truck_spawns: 0,
+            vacuum_truck_drops: 0,
+            vacuum_truck_sludge_puddle_expiries: 0,
+            vacuum_truck_suction_stops: 0,
+            vacuum_truck_paused: 0,
+            vacuum_truck_emptying_runs: 0,
+            vacuum_truck_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2988,6 +3014,19 @@ impl Game {
             fuel_tanker_paused: self.fuel_tanker_paused,
             fuel_tanker_refuel_runs: self.fuel_tanker_refuel_runs,
             fuel_tanker_clears: self.fuel_tanker_clears,
+            vacuum_trucks: self.vacuum_trucks.clone(),
+            vacuum_truck_dirs: self.vacuum_truck_dirs.clone(),
+            vacuum_truck_sludge_puddles: self.vacuum_truck_sludge_puddles.clone(),
+            vacuum_truck_sludge_puddle_ttls: self.vacuum_truck_sludge_puddle_ttls.clone(),
+            vacuum_truck_drives: self.vacuum_truck_drives,
+            vacuum_truck_turns: self.vacuum_truck_turns,
+            vacuum_truck_spawns: self.vacuum_truck_spawns,
+            vacuum_truck_drops: self.vacuum_truck_drops,
+            vacuum_truck_sludge_puddle_expiries: self.vacuum_truck_sludge_puddle_expiries,
+            vacuum_truck_suction_stops: self.vacuum_truck_suction_stops,
+            vacuum_truck_paused: self.vacuum_truck_paused,
+            vacuum_truck_emptying_runs: self.vacuum_truck_emptying_runs,
+            vacuum_truck_clears: self.vacuum_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3883,6 +3922,19 @@ impl Game {
                 self.fuel_tanker_paused = state.fuel_tanker_paused;
                 self.fuel_tanker_refuel_runs = state.fuel_tanker_refuel_runs;
                 self.fuel_tanker_clears = state.fuel_tanker_clears;
+                self.vacuum_trucks = state.vacuum_trucks;
+                self.vacuum_truck_dirs = state.vacuum_truck_dirs;
+                self.vacuum_truck_sludge_puddles = state.vacuum_truck_sludge_puddles;
+                self.vacuum_truck_sludge_puddle_ttls = state.vacuum_truck_sludge_puddle_ttls;
+                self.vacuum_truck_drives = state.vacuum_truck_drives;
+                self.vacuum_truck_turns = state.vacuum_truck_turns;
+                self.vacuum_truck_spawns = state.vacuum_truck_spawns;
+                self.vacuum_truck_drops = state.vacuum_truck_drops;
+                self.vacuum_truck_sludge_puddle_expiries = state.vacuum_truck_sludge_puddle_expiries;
+                self.vacuum_truck_suction_stops = state.vacuum_truck_suction_stops;
+                self.vacuum_truck_paused = state.vacuum_truck_paused;
+                self.vacuum_truck_emptying_runs = state.vacuum_truck_emptying_runs;
+                self.vacuum_truck_clears = state.vacuum_truck_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12233,6 +12285,8 @@ impl Game {
             || self.fuel_tankers.contains(&p)
             || self.water_truck_wet_patches.contains(&p)
             || self.fuel_tanker_fuel_slicks.contains(&p)
+            || self.vacuum_trucks.contains(&p)
+            || self.vacuum_truck_sludge_puddles.contains(&p)
         {
             return false;
         }
@@ -13058,6 +13112,8 @@ impl Game {
                 || self.fuel_tankers.contains(p)
                 || self.water_truck_wet_patches.contains(p)
                 || self.fuel_tanker_fuel_slicks.contains(p)
+                || self.vacuum_trucks.contains(p)
+                || self.vacuum_truck_sludge_puddles.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -18878,6 +18934,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A fuel tanker rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn vacuum_truck_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn vacuum_truck_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn vacuum_truck_sludge_puddle_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_vacuum_truck(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.vacuum_trucks.push(p);
+            self.vacuum_truck_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.vacuum_truck_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_vacuum_trucks(&mut self) {
+        self.vacuum_trucks.clear();
+        self.vacuum_truck_dirs.clear();
+        self.vacuum_truck_sludge_puddles.clear();
+        self.vacuum_truck_sludge_puddle_ttls.clear();
+        self.vacuum_truck_drives = 0;
+        self.vacuum_truck_turns = 0;
+        self.vacuum_truck_spawns = 0;
+        self.vacuum_truck_drops = 0;
+        self.vacuum_truck_sludge_puddle_expiries = 0;
+        self.vacuum_truck_suction_stops = 0;
+        self.vacuum_truck_paused = 0;
+        self.vacuum_truck_emptying_runs = 0;
+        self.vacuum_truck_clears = 0;
+        for _ in 0..self.vacuum_truck_initial_count() {
+            self.spawn_vacuum_truck();
+        }
+    }
+    const fn vacuum_truck_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn vacuum_truck_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_vacuum_trucks(&mut self) {
+        if self.mode != GameMode::VacuumTruck {
+            return;
+        }
+        // The skies stay clear so the vacuum trucks and sludge puddles stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop vacuum_trucks/sludge puddles whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.vacuum_truck_dirs.resize(self.vacuum_trucks.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (vacuum_truck, dir) in self
+            .vacuum_trucks
+            .iter()
+            .copied()
+            .zip(self.vacuum_truck_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&vacuum_truck) {
+                kept.push(vacuum_truck);
+                kept_dirs.push(dir);
+            }
+        }
+        self.vacuum_trucks = kept;
+        self.vacuum_truck_dirs = kept_dirs;
+        self.vacuum_truck_sludge_puddle_ttls
+            .resize(self.vacuum_truck_sludge_puddles.len(), Self::VACUUM_TRUCK_SLUDGE_PUDDLE_TTL);
+        let mut kept_sludge_puddles = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (sludge_puddle_cell, ttl) in self
+            .vacuum_truck_sludge_puddles
+            .iter()
+            .copied()
+            .zip(self.vacuum_truck_sludge_puddle_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&sludge_puddle_cell) && !self.vacuum_trucks.contains(&sludge_puddle_cell) {
+                kept_sludge_puddles.push(sludge_puddle_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.vacuum_truck_sludge_puddles = kept_sludge_puddles;
+        self.vacuum_truck_sludge_puddle_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every vacuum_truck
+        // leaves for a emptying run and the site is cleaned up of sludge puddles;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.vacuum_trucks);
+            self.vacuum_truck_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let sludge_puddles: Vec<Point> = std::mem::take(&mut self.vacuum_truck_sludge_puddles);
+            self.vacuum_truck_sludge_puddle_ttls.clear();
+            for p in &sludge_puddles {
+                self.obstacles.remove(p);
+            }
+            self.vacuum_truck_paused = 0;
+            if !departed.is_empty() {
+                self.vacuum_truck_emptying_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Emptying run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Sludge puddles expire a little every tick (even while the vacuum trucks are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.vacuum_truck_sludge_puddles.len() {
+            if self.vacuum_truck_sludge_puddle_ttls[i] <= 1 {
+                let expired = self.vacuum_truck_sludge_puddles.remove(i);
+                self.vacuum_truck_sludge_puddle_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.vacuum_truck_sludge_puddle_expiries += 1;
+            } else {
+                self.vacuum_truck_sludge_puddle_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.vacuum_truck_paused > 0 {
+            self.vacuum_truck_paused -= 1;
+            return;
+        }
+        // Drive: every VACUUM_TRUCK_DRIVE_PERIOD ticks each vacuum truck rolls
+        // one cell in its heading, turning clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::VACUUM_TRUCK_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.vacuum_trucks.len() {
+                let dir = self.vacuum_truck_dirs[i];
+                let headings = [
+                    dir,
+                    Self::vacuum_truck_clockwise(dir),
+                    Self::vacuum_truck_reverse(Self::vacuum_truck_clockwise(dir)),
+                    Self::vacuum_truck_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.vacuum_trucks[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.vacuum_truck_turns += 1;
+                    }
+                    let old = self.vacuum_trucks[i];
+                    self.obstacles.remove(&old);
+                    self.vacuum_trucks[i] = dest;
+                    self.vacuum_truck_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.vacuum_truck_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.vacuum_truck_dirs[i] = Self::vacuum_truck_clockwise(dir);
+                    self.vacuum_truck_turns += 1;
+                }
+            }
+        }
+        // Drop: every VACUUM_TRUCK_DROP_PERIOD ticks each vacuum truck drops a sludge puddle
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped sludge puddles are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::VACUUM_TRUCK_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.vacuum_trucks.len() {
+                if self.vacuum_truck_sludge_puddles.len() >= self.vacuum_truck_sludge_puddle_cap() {
+                    break;
+                }
+                let behind = Self::vacuum_truck_reverse(self.vacuum_truck_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.vacuum_trucks[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.vacuum_truck_sludge_puddles.contains(&dest)
+                {
+                    self.vacuum_truck_sludge_puddles.push(dest);
+                    self.vacuum_truck_sludge_puddle_ttls.push(Self::VACUUM_TRUCK_SLUDGE_PUDDLE_TTL);
+                    self.obstacles.insert(dest);
+                    self.vacuum_truck_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Sludge puddle dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh vacuum truck rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::VACUUM_TRUCK_SPAWN_PERIOD)
+            && self.vacuum_trucks.len() < self.vacuum_truck_cap()
+            && self.spawn_vacuum_truck()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A vacuum truck rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -31062,7 +31359,8 @@ impl Game {
             | GameMode::BackhoeLoader
             | GameMode::MotorGrader
             | GameMode::WaterTruck
-            | GameMode::FuelTanker => {
+            | GameMode::FuelTanker
+            | GameMode::VacuumTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -31458,6 +31756,7 @@ impl Game {
         || self.mode == GameMode::MotorGrader
         || self.mode == GameMode::WaterTruck
         || self.mode == GameMode::FuelTanker
+        || self.mode == GameMode::VacuumTruck
         {
             &self.snake
         } else {
@@ -32128,6 +32427,19 @@ impl Game {
         self.fuel_tanker_paused = 0;
         self.fuel_tanker_refuel_runs = 0;
         self.fuel_tanker_clears = 0;
+        self.vacuum_trucks = Vec::new();
+        self.vacuum_truck_dirs = Vec::new();
+        self.vacuum_truck_sludge_puddles = Vec::new();
+        self.vacuum_truck_sludge_puddle_ttls = Vec::new();
+        self.vacuum_truck_drives = 0;
+        self.vacuum_truck_turns = 0;
+        self.vacuum_truck_spawns = 0;
+        self.vacuum_truck_drops = 0;
+        self.vacuum_truck_sludge_puddle_expiries = 0;
+        self.vacuum_truck_suction_stops = 0;
+        self.vacuum_truck_paused = 0;
+        self.vacuum_truck_emptying_runs = 0;
+        self.vacuum_truck_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -33114,6 +33426,9 @@ impl Game {
         if self.mode == GameMode::FuelTanker {
             self.spawn_fuel_tankers();
         }
+        if self.mode == GameMode::VacuumTruck {
+            self.spawn_vacuum_trucks();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -33399,6 +33714,10 @@ impl Game {
         }
         if self.mode == GameMode::FuelTanker {
             // The skies stay clear in Fuel Tanker so the fuel tankers stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::VacuumTruck {
+            // The skies stay clear in Vacuum Truck so the vacuum trucks stay visible
             self.weather = Weather::Clear;
         }
 
@@ -34174,7 +34493,8 @@ impl Game {
             | GameMode::BackhoeLoader
             | GameMode::MotorGrader
             | GameMode::WaterTruck
-            | GameMode::FuelTanker => {
+            | GameMode::FuelTanker
+            | GameMode::VacuumTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -35464,6 +35784,19 @@ impl Game {
             self.fuel_tanker_paused = state.fuel_tanker_paused;
             self.fuel_tanker_refuel_runs = state.fuel_tanker_refuel_runs;
             self.fuel_tanker_clears = state.fuel_tanker_clears;
+            self.vacuum_trucks = state.vacuum_trucks;
+            self.vacuum_truck_dirs = state.vacuum_truck_dirs;
+            self.vacuum_truck_sludge_puddles = state.vacuum_truck_sludge_puddles;
+            self.vacuum_truck_sludge_puddle_ttls = state.vacuum_truck_sludge_puddle_ttls;
+            self.vacuum_truck_drives = state.vacuum_truck_drives;
+            self.vacuum_truck_turns = state.vacuum_truck_turns;
+            self.vacuum_truck_spawns = state.vacuum_truck_spawns;
+            self.vacuum_truck_drops = state.vacuum_truck_drops;
+            self.vacuum_truck_sludge_puddle_expiries = state.vacuum_truck_sludge_puddle_expiries;
+            self.vacuum_truck_suction_stops = state.vacuum_truck_suction_stops;
+            self.vacuum_truck_paused = state.vacuum_truck_paused;
+            self.vacuum_truck_emptying_runs = state.vacuum_truck_emptying_runs;
+            self.vacuum_truck_clears = state.vacuum_truck_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -36332,6 +36665,19 @@ impl Game {
             fuel_tanker_paused: self.fuel_tanker_paused,
             fuel_tanker_refuel_runs: self.fuel_tanker_refuel_runs,
             fuel_tanker_clears: self.fuel_tanker_clears,
+            vacuum_trucks: self.vacuum_trucks.clone(),
+            vacuum_truck_dirs: self.vacuum_truck_dirs.clone(),
+            vacuum_truck_sludge_puddles: self.vacuum_truck_sludge_puddles.clone(),
+            vacuum_truck_sludge_puddle_ttls: self.vacuum_truck_sludge_puddle_ttls.clone(),
+            vacuum_truck_drives: self.vacuum_truck_drives,
+            vacuum_truck_turns: self.vacuum_truck_turns,
+            vacuum_truck_spawns: self.vacuum_truck_spawns,
+            vacuum_truck_drops: self.vacuum_truck_drops,
+            vacuum_truck_sludge_puddle_expiries: self.vacuum_truck_sludge_puddle_expiries,
+            vacuum_truck_suction_stops: self.vacuum_truck_suction_stops,
+            vacuum_truck_paused: self.vacuum_truck_paused,
+            vacuum_truck_emptying_runs: self.vacuum_truck_emptying_runs,
+            vacuum_truck_clears: self.vacuum_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -39444,6 +39790,7 @@ impl Game {
             && self.mode != GameMode::MotorGrader
             && self.mode != GameMode::WaterTruck
             && self.mode != GameMode::FuelTanker
+            && self.mode != GameMode::VacuumTruck
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -40500,6 +40847,7 @@ impl Game {
         self.manage_motor_graders();
         self.manage_water_trucks();
         self.manage_fuel_tankers();
+        self.manage_vacuum_trucks();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -42281,6 +42629,7 @@ impl Game {
             || self.mode == GameMode::MotorGrader
             || self.mode == GameMode::WaterTruck
             || self.mode == GameMode::FuelTanker
+            || self.mode == GameMode::VacuumTruck
             {
                 self.handle_death("You Died!");
             } else {
@@ -44578,6 +44927,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Hose stop! Fuel tankers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::VacuumTruck {
+            // Eating food triggers the suction stop: every vacuum truck pauses
+            // and the dropped sludge puddles are hauled away.
+            self.vacuum_truck_paused = Self::VACUUM_TRUCK_SUCTION_STOP_TICKS;
+            self.vacuum_truck_suction_stops += 1;
+            let sludge_puddles: Vec<Point> = std::mem::take(&mut self.vacuum_truck_sludge_puddles);
+            self.vacuum_truck_sludge_puddle_ttls.clear();
+            for p in &sludge_puddles {
+                self.obstacles.remove(p);
+            }
+            self.vacuum_truck_clears += u32::try_from(sludge_puddles.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Suction stop! Vacuum trucks paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -48059,6 +48426,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Vacuum trucks and their sludge puddles are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::VacuumTruck
+                && (self.vacuum_trucks.contains(&final_p)
+                    || self.vacuum_truck_sludge_puddles.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -48863,6 +49238,16 @@ if self.mode == GameMode::Sludge {
     pub const FUEL_TANKER_SPAWN_PERIOD: u32 = 179;
     /// Ticks eating food pauses the fuel tankers in Fuel Tanker mode
     pub const FUEL_TANKER_HOSE_STOP_TICKS: u32 = 78;
+    /// Ticks between vacuum truck drives in Vacuum Truck mode
+    pub const VACUUM_TRUCK_DRIVE_PERIOD: u32 = 26;
+    /// Ticks between sludge puddle drops in Vacuum Truck mode
+    pub const VACUUM_TRUCK_DROP_PERIOD: u32 = 53;
+    /// Ticks a dropped sludge puddle lasts in Vacuum Truck mode
+    pub const VACUUM_TRUCK_SLUDGE_PUDDLE_TTL: u32 = 318;
+    /// Ticks between extra vacuum trucks in Vacuum Truck mode
+    pub const VACUUM_TRUCK_SPAWN_PERIOD: u32 = 181;
+    /// Ticks eating food pauses the vacuum trucks in Vacuum Truck mode
+    pub const VACUUM_TRUCK_SUCTION_STOP_TICKS: u32 = 81;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -50509,6 +50894,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.fuel_tankers.iter().copied());
             blocked.extend(self.fuel_tanker_fuel_slicks.iter().copied());
+        }
+        if self.mode == GameMode::VacuumTruck {
+            // Vacuum trucks and sludge puddles are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.vacuum_trucks.iter().copied());
+            blocked.extend(self.vacuum_truck_sludge_puddles.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

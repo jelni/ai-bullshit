@@ -194,4 +194,5 @@ define_game_modes! {
     MotorGrader,
     WaterTruck,
     FuelTanker,
+    VacuumTruck,
 }
