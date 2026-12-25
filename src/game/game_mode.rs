@@ -189,4 +189,5 @@ define_game_modes! {
     DumpTruck,
     AsphaltPaver,
     WheelLoader,
+    SkidSteerLoader,
 }
