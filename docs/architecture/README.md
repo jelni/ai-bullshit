@@ -13,7 +13,7 @@ content data. Tests are cataloged in [Testing](../testing.md); build/CI tooling 
 - **Entry Point:** `src/main.rs` parses CLI arguments (such as `--bot`), initializes persistent game state, and runs the main event loop. It imports the `snake_game` library rather than compiling a second copy of the engine modules.
 - **Library Root:** `src/lib.rs` exports the shared engine, terminal UI, and WASM modules behind their respective features.
 - **Game Engine:** `src/game/` handles all logic related to state progression, scoring, pathfinding, and interactions.
-- **Menu Catalog:** `src/game/menu.rs` provides the shared 215-entry label/action catalog, case-insensitive search, bounded pagination, and front-end-independent menu input/activation used by both terminal and web UIs.
+- **Menu Catalog:** `src/game/menu.rs` provides the shared 216-entry label/action catalog, case-insensitive search, bounded pagination, and front-end-independent menu input/activation used by both terminal and web UIs.
 - **UI & Rendering:** `src/ui.rs` manages drawing elements on the terminal via the `crossterm` crate and renders the shared catalog's bounded pages.
 - **Wall handling:** `calculate_final_heads` and `get_final_p` use the same lethal border-ring rule in non-wrapping games: coordinates on row/column `0` or `width - 1`/`height - 1` are rejected. Wrapping and Ricochet behavior remain explicit exceptions (see [Ricochet Mode](../mechanics/README.md#ricochet-mode)).
 

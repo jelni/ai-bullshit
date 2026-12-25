@@ -825,6 +825,19 @@ pub struct Game {
     pub scraper_paused: u32,
     pub scraper_haul_runs: u32,
     pub scraper_clears: u32,
+    pub telehandlers: Vec<Point>,
+    pub telehandler_dirs: Vec<Direction>,
+    pub telehandler_pallets: Vec<Point>,
+    pub telehandler_pallet_ttls: Vec<u32>,
+    pub telehandler_drives: u32,
+    pub telehandler_turns: u32,
+    pub telehandler_spawns: u32,
+    pub telehandler_drops: u32,
+    pub telehandler_pallet_expiries: u32,
+    pub telehandler_fork_stops: u32,
+    pub telehandler_paused: u32,
+    pub telehandler_lift_runs: u32,
+    pub telehandler_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2128,6 +2141,19 @@ impl Game {
             scraper_paused: 0,
             scraper_haul_runs: 0,
             scraper_clears: 0,
+            telehandlers: Vec::new(),
+            telehandler_dirs: Vec::new(),
+            telehandler_pallets: Vec::new(),
+            telehandler_pallet_ttls: Vec::new(),
+            telehandler_drives: 0,
+            telehandler_turns: 0,
+            telehandler_spawns: 0,
+            telehandler_drops: 0,
+            telehandler_pallet_expiries: 0,
+            telehandler_fork_stops: 0,
+            telehandler_paused: 0,
+            telehandler_lift_runs: 0,
+            telehandler_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3183,6 +3209,19 @@ impl Game {
             scraper_paused: self.scraper_paused,
             scraper_haul_runs: self.scraper_haul_runs,
             scraper_clears: self.scraper_clears,
+            telehandlers: self.telehandlers.clone(),
+            telehandler_dirs: self.telehandler_dirs.clone(),
+            telehandler_pallets: self.telehandler_pallets.clone(),
+            telehandler_pallet_ttls: self.telehandler_pallet_ttls.clone(),
+            telehandler_drives: self.telehandler_drives,
+            telehandler_turns: self.telehandler_turns,
+            telehandler_spawns: self.telehandler_spawns,
+            telehandler_drops: self.telehandler_drops,
+            telehandler_pallet_expiries: self.telehandler_pallet_expiries,
+            telehandler_fork_stops: self.telehandler_fork_stops,
+            telehandler_paused: self.telehandler_paused,
+            telehandler_lift_runs: self.telehandler_lift_runs,
+            telehandler_clears: self.telehandler_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4143,6 +4182,19 @@ impl Game {
                 self.scraper_paused = state.scraper_paused;
                 self.scraper_haul_runs = state.scraper_haul_runs;
                 self.scraper_clears = state.scraper_clears;
+                self.telehandlers = state.telehandlers;
+                self.telehandler_dirs = state.telehandler_dirs;
+                self.telehandler_pallets = state.telehandler_pallets;
+                self.telehandler_pallet_ttls = state.telehandler_pallet_ttls;
+                self.telehandler_drives = state.telehandler_drives;
+                self.telehandler_turns = state.telehandler_turns;
+                self.telehandler_spawns = state.telehandler_spawns;
+                self.telehandler_drops = state.telehandler_drops;
+                self.telehandler_pallet_expiries = state.telehandler_pallet_expiries;
+                self.telehandler_fork_stops = state.telehandler_fork_stops;
+                self.telehandler_paused = state.telehandler_paused;
+                self.telehandler_lift_runs = state.telehandler_lift_runs;
+                self.telehandler_clears = state.telehandler_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12503,6 +12555,8 @@ impl Game {
             || self.trencher_trenches.contains(&p)
             || self.scrapers.contains(&p)
             || self.scraper_strips.contains(&p)
+            || self.telehandlers.contains(&p)
+            || self.telehandler_pallets.contains(&p)
         {
             return false;
         }
@@ -13338,6 +13392,8 @@ impl Game {
                 || self.trencher_trenches.contains(p)
                 || self.scrapers.contains(p)
                 || self.scraper_strips.contains(p)
+                || self.telehandlers.contains(p)
+                || self.telehandler_pallets.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -20363,6 +20419,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A scraper rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn telehandler_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn telehandler_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn telehandler_pallet_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_telehandler(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.telehandlers.push(p);
+            self.telehandler_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.telehandler_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_telehandlers(&mut self) {
+        self.telehandlers.clear();
+        self.telehandler_dirs.clear();
+        self.telehandler_pallets.clear();
+        self.telehandler_pallet_ttls.clear();
+        self.telehandler_drives = 0;
+        self.telehandler_turns = 0;
+        self.telehandler_spawns = 0;
+        self.telehandler_drops = 0;
+        self.telehandler_pallet_expiries = 0;
+        self.telehandler_fork_stops = 0;
+        self.telehandler_paused = 0;
+        self.telehandler_lift_runs = 0;
+        self.telehandler_clears = 0;
+        for _ in 0..self.telehandler_initial_count() {
+            self.spawn_telehandler();
+        }
+    }
+    const fn telehandler_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn telehandler_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_telehandlers(&mut self) {
+        if self.mode != GameMode::Telehandler {
+            return;
+        }
+        // The skies stay clear so the telehandlers and pallet stacks stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop telehandlers/pallet stacks whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.telehandler_dirs.resize(self.telehandlers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (telehandler, dir) in self
+            .telehandlers
+            .iter()
+            .copied()
+            .zip(self.telehandler_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&telehandler) {
+                kept.push(telehandler);
+                kept_dirs.push(dir);
+            }
+        }
+        self.telehandlers = kept;
+        self.telehandler_dirs = kept_dirs;
+        self.telehandler_pallet_ttls
+            .resize(self.telehandler_pallets.len(), Self::TELEHANDLER_PALLET_TTL);
+        let mut kept_pallets = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (pallet_cell, ttl) in self
+            .telehandler_pallets
+            .iter()
+            .copied()
+            .zip(self.telehandler_pallet_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&pallet_cell) && !self.telehandlers.contains(&pallet_cell) {
+                kept_pallets.push(pallet_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.telehandler_pallets = kept_pallets;
+        self.telehandler_pallet_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every telehandler
+        // leaves for a lift run and the site is cleaned up of pallet stacks;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.telehandlers);
+            self.telehandler_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let pallets: Vec<Point> = std::mem::take(&mut self.telehandler_pallets);
+            self.telehandler_pallet_ttls.clear();
+            for p in &pallets {
+                self.obstacles.remove(p);
+            }
+            self.telehandler_paused = 0;
+            if !departed.is_empty() {
+                self.telehandler_lift_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Lift run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Pallet stacks expire a little every tick (even while the telehandlers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.telehandler_pallets.len() {
+            if self.telehandler_pallet_ttls[i] <= 1 {
+                let expired = self.telehandler_pallets.remove(i);
+                self.telehandler_pallet_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.telehandler_pallet_expiries += 1;
+            } else {
+                self.telehandler_pallet_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.telehandler_paused > 0 {
+            self.telehandler_paused -= 1;
+            return;
+        }
+        // Drive: every TELEHANDLER_DRIVE_PERIOD ticks each telehandler rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::TELEHANDLER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.telehandlers.len() {
+                let dir = self.telehandler_dirs[i];
+                let headings = [
+                    dir,
+                    Self::telehandler_counter_clockwise(dir),
+                    Self::telehandler_reverse(Self::telehandler_counter_clockwise(dir)),
+                    Self::telehandler_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.telehandlers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.telehandler_turns += 1;
+                    }
+                    let old = self.telehandlers[i];
+                    self.obstacles.remove(&old);
+                    self.telehandlers[i] = dest;
+                    self.telehandler_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.telehandler_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.telehandler_dirs[i] = Self::telehandler_counter_clockwise(dir);
+                    self.telehandler_turns += 1;
+                }
+            }
+        }
+        // Drop: every TELEHANDLER_DROP_PERIOD ticks each telehandler stacks a pallet
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped pallet stacks are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::TELEHANDLER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.telehandlers.len() {
+                if self.telehandler_pallets.len() >= self.telehandler_pallet_cap() {
+                    break;
+                }
+                let behind = Self::telehandler_reverse(self.telehandler_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.telehandlers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.telehandler_pallets.contains(&dest)
+                {
+                    self.telehandler_pallets.push(dest);
+                    self.telehandler_pallet_ttls.push(Self::TELEHANDLER_PALLET_TTL);
+                    self.obstacles.insert(dest);
+                    self.telehandler_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Pallet stacked!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh telehandler rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::TELEHANDLER_SPAWN_PERIOD)
+            && self.telehandlers.len() < self.telehandler_cap()
+            && self.spawn_telehandler()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A telehandler rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -32552,7 +32849,8 @@ impl Game {
             | GameMode::ConcretePump
             | GameMode::PileDriver
             | GameMode::Trencher
-            | GameMode::Scraper => {
+            | GameMode::Scraper
+            | GameMode::Telehandler => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -32953,6 +33251,7 @@ impl Game {
         || self.mode == GameMode::PileDriver
         || self.mode == GameMode::Trencher
         || self.mode == GameMode::Scraper
+        || self.mode == GameMode::Telehandler
         {
             &self.snake
         } else {
@@ -33688,6 +33987,19 @@ impl Game {
         self.scraper_paused = 0;
         self.scraper_haul_runs = 0;
         self.scraper_clears = 0;
+        self.telehandlers = Vec::new();
+        self.telehandler_dirs = Vec::new();
+        self.telehandler_pallets = Vec::new();
+        self.telehandler_pallet_ttls = Vec::new();
+        self.telehandler_drives = 0;
+        self.telehandler_turns = 0;
+        self.telehandler_spawns = 0;
+        self.telehandler_drops = 0;
+        self.telehandler_pallet_expiries = 0;
+        self.telehandler_fork_stops = 0;
+        self.telehandler_paused = 0;
+        self.telehandler_lift_runs = 0;
+        self.telehandler_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -34689,6 +35001,9 @@ impl Game {
         if self.mode == GameMode::Scraper {
             self.spawn_scrapers();
         }
+        if self.mode == GameMode::Telehandler {
+            self.spawn_telehandlers();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -34994,6 +35309,10 @@ impl Game {
         }
         if self.mode == GameMode::Scraper {
             // The skies stay clear in Scraper so the scrapers stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Telehandler {
+            // The skies stay clear in Telehandler so the telehandlers stay visible
             self.weather = Weather::Clear;
         }
 
@@ -35774,7 +36093,8 @@ impl Game {
             | GameMode::ConcretePump
             | GameMode::PileDriver
             | GameMode::Trencher
-            | GameMode::Scraper => {
+            | GameMode::Scraper
+            | GameMode::Telehandler => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -37129,6 +37449,19 @@ impl Game {
             self.scraper_paused = state.scraper_paused;
             self.scraper_haul_runs = state.scraper_haul_runs;
             self.scraper_clears = state.scraper_clears;
+            self.telehandlers = state.telehandlers;
+            self.telehandler_dirs = state.telehandler_dirs;
+            self.telehandler_pallets = state.telehandler_pallets;
+            self.telehandler_pallet_ttls = state.telehandler_pallet_ttls;
+            self.telehandler_drives = state.telehandler_drives;
+            self.telehandler_turns = state.telehandler_turns;
+            self.telehandler_spawns = state.telehandler_spawns;
+            self.telehandler_drops = state.telehandler_drops;
+            self.telehandler_pallet_expiries = state.telehandler_pallet_expiries;
+            self.telehandler_fork_stops = state.telehandler_fork_stops;
+            self.telehandler_paused = state.telehandler_paused;
+            self.telehandler_lift_runs = state.telehandler_lift_runs;
+            self.telehandler_clears = state.telehandler_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -38062,6 +38395,19 @@ impl Game {
             scraper_paused: self.scraper_paused,
             scraper_haul_runs: self.scraper_haul_runs,
             scraper_clears: self.scraper_clears,
+            telehandlers: self.telehandlers.clone(),
+            telehandler_dirs: self.telehandler_dirs.clone(),
+            telehandler_pallets: self.telehandler_pallets.clone(),
+            telehandler_pallet_ttls: self.telehandler_pallet_ttls.clone(),
+            telehandler_drives: self.telehandler_drives,
+            telehandler_turns: self.telehandler_turns,
+            telehandler_spawns: self.telehandler_spawns,
+            telehandler_drops: self.telehandler_drops,
+            telehandler_pallet_expiries: self.telehandler_pallet_expiries,
+            telehandler_fork_stops: self.telehandler_fork_stops,
+            telehandler_paused: self.telehandler_paused,
+            telehandler_lift_runs: self.telehandler_lift_runs,
+            telehandler_clears: self.telehandler_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -41179,6 +41525,7 @@ impl Game {
             && self.mode != GameMode::PileDriver
             && self.mode != GameMode::Trencher
             && self.mode != GameMode::Scraper
+            && self.mode != GameMode::Telehandler
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -42240,6 +42587,7 @@ impl Game {
         self.manage_pile_drivers();
         self.manage_trenchers();
         self.manage_scrapers();
+        self.manage_telehandlers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -44030,6 +44378,8 @@ impl Game {
         || self.mode == GameMode::Trencher
             || self.mode == GameMode::Scraper
         || self.mode == GameMode::Scraper
+            || self.mode == GameMode::Telehandler
+        || self.mode == GameMode::Telehandler
             {
                 self.handle_death("You Died!");
             } else {
@@ -46417,6 +46767,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Bowl stop! Scrapers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::Telehandler {
+            // Eating food triggers the fork stop: every telehandler pauses
+            // and the pallet stacks are lifted away.
+            self.telehandler_paused = Self::TELEHANDLER_FORK_STOP_TICKS;
+            self.telehandler_fork_stops += 1;
+            let pallets: Vec<Point> = std::mem::take(&mut self.telehandler_pallets);
+            self.telehandler_pallet_ttls.clear();
+            for p in &pallets {
+                self.obstacles.remove(p);
+            }
+            self.telehandler_clears += u32::try_from(pallets.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Fork stop! Telehandlers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -49938,6 +50306,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Telehandlers and their pallet stacks are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Telehandler
+                && (self.telehandlers.contains(&final_p)
+                    || self.telehandler_pallets.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -50792,6 +51168,16 @@ if self.mode == GameMode::Sludge {
     pub const SCRAPER_SPAWN_PERIOD: u32 = 189;
     /// Ticks eating food pauses the scrapers in Scraper mode
     pub const SCRAPER_BOWL_STOP_TICKS: u32 = 93;
+    /// Ticks between telehandler drives in Telehandler mode
+    pub const TELEHANDLER_DRIVE_PERIOD: u32 = 31;
+    /// Ticks between pallet stack drops in Telehandler mode
+    pub const TELEHANDLER_DROP_PERIOD: u32 = 63;
+    /// Ticks a pallet stack lasts in Telehandler mode
+    pub const TELEHANDLER_PALLET_TTL: u32 = 378;
+    /// Ticks between extra telehandlers in Telehandler mode
+    pub const TELEHANDLER_SPAWN_PERIOD: u32 = 191;
+    /// Ticks eating food pauses the telehandlers in Telehandler mode
+    pub const TELEHANDLER_FORK_STOP_TICKS: u32 = 96;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -52468,6 +52854,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.scrapers.iter().copied());
             blocked.extend(self.scraper_strips.iter().copied());
+        }
+        if self.mode == GameMode::Telehandler {
+            // Telehandlers and pallet stacks are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.telehandlers.iter().copied());
+            blocked.extend(self.telehandler_pallets.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

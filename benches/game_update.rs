@@ -70,6 +70,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("pile_driver", GameMode::PileDriver),
         ("trencher", GameMode::Trencher),
         ("scraper", GameMode::Scraper),
+        ("telehandler", GameMode::Telehandler),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

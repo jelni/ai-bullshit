@@ -1,7 +1,7 @@
 # Testing
 
 The project has two test layers: unit tests inside the crate and a large integration
-suite in `tests/` (224 files).
+suite in `tests/` (225 files).
 
 ## Running
 

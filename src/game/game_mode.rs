@@ -199,4 +199,5 @@ define_game_modes! {
     PileDriver,
     Trencher,
     Scraper,
+    Telehandler,
 }

@@ -1217,6 +1217,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub scraper_clears: u32,
     #[serde(default)]
+    pub telehandlers: Vec<Point>,
+    #[serde(default)]
+    pub telehandler_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub telehandler_pallets: Vec<Point>,
+    #[serde(default)]
+    pub telehandler_pallet_ttls: Vec<u32>,
+    #[serde(default)]
+    pub telehandler_drives: u32,
+    #[serde(default)]
+    pub telehandler_turns: u32,
+    #[serde(default)]
+    pub telehandler_spawns: u32,
+    #[serde(default)]
+    pub telehandler_drops: u32,
+    #[serde(default)]
+    pub telehandler_pallet_expiries: u32,
+    #[serde(default)]
+    pub telehandler_fork_stops: u32,
+    #[serde(default)]
+    pub telehandler_paused: u32,
+    #[serde(default)]
+    pub telehandler_lift_runs: u32,
+    #[serde(default)]
+    pub telehandler_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
