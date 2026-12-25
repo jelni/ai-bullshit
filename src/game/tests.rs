@@ -2378,6 +2378,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_trencher_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::Trencher;
+        game.reset();
+        game.trenchers = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.trencher_dirs = vec![Direction::Right, Direction::Down];
+        game.trencher_trenches = vec![Point { x: 7, y: 6 }];
+        game.trencher_trench_ttls = vec![42];
+        game.trencher_drives = 7;
+        game.trencher_turns = 3;
+        game.trencher_spawns = 5;
+        game.trencher_drops = 2;
+        game.trencher_trench_expiries = 1;
+        game.trencher_chain_stops = 4;
+        game.trencher_paused = 9;
+        game.trencher_ditch_runs = 6;
+        game.trencher_clears = 8;
+        let file_path = "savegame_test_trencher.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::Trencher);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.trenchers,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.trencher_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.trencher_trenches, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.trencher_trench_ttls, vec![42]);
+        assert_eq!(loaded.trencher_drives, 7);
+        assert_eq!(loaded.trencher_turns, 3);
+        assert_eq!(loaded.trencher_spawns, 5);
+        assert_eq!(loaded.trencher_drops, 2);
+        assert_eq!(loaded.trencher_trench_expiries, 1);
+        assert_eq!(loaded.trencher_chain_stops, 4);
+        assert_eq!(loaded.trencher_paused, 9);
+        assert_eq!(loaded.trencher_ditch_runs, 6);
+        assert_eq!(loaded.trencher_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

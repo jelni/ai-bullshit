@@ -799,6 +799,19 @@ pub struct Game {
     pub pile_driver_paused: u32,
     pub pile_driver_rig_runs: u32,
     pub pile_driver_clears: u32,
+    pub trenchers: Vec<Point>,
+    pub trencher_dirs: Vec<Direction>,
+    pub trencher_trenches: Vec<Point>,
+    pub trencher_trench_ttls: Vec<u32>,
+    pub trencher_drives: u32,
+    pub trencher_turns: u32,
+    pub trencher_spawns: u32,
+    pub trencher_drops: u32,
+    pub trencher_trench_expiries: u32,
+    pub trencher_chain_stops: u32,
+    pub trencher_paused: u32,
+    pub trencher_ditch_runs: u32,
+    pub trencher_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2076,6 +2089,19 @@ impl Game {
             pile_driver_paused: 0,
             pile_driver_rig_runs: 0,
             pile_driver_clears: 0,
+            trenchers: Vec::new(),
+            trencher_dirs: Vec::new(),
+            trencher_trenches: Vec::new(),
+            trencher_trench_ttls: Vec::new(),
+            trencher_drives: 0,
+            trencher_turns: 0,
+            trencher_spawns: 0,
+            trencher_drops: 0,
+            trencher_trench_expiries: 0,
+            trencher_chain_stops: 0,
+            trencher_paused: 0,
+            trencher_ditch_runs: 0,
+            trencher_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3105,6 +3131,19 @@ impl Game {
             pile_driver_paused: self.pile_driver_paused,
             pile_driver_rig_runs: self.pile_driver_rig_runs,
             pile_driver_clears: self.pile_driver_clears,
+            trenchers: self.trenchers.clone(),
+            trencher_dirs: self.trencher_dirs.clone(),
+            trencher_trenches: self.trencher_trenches.clone(),
+            trencher_trench_ttls: self.trencher_trench_ttls.clone(),
+            trencher_drives: self.trencher_drives,
+            trencher_turns: self.trencher_turns,
+            trencher_spawns: self.trencher_spawns,
+            trencher_drops: self.trencher_drops,
+            trencher_trench_expiries: self.trencher_trench_expiries,
+            trencher_chain_stops: self.trencher_chain_stops,
+            trencher_paused: self.trencher_paused,
+            trencher_ditch_runs: self.trencher_ditch_runs,
+            trencher_clears: self.trencher_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4039,6 +4078,19 @@ impl Game {
                 self.pile_driver_paused = state.pile_driver_paused;
                 self.pile_driver_rig_runs = state.pile_driver_rig_runs;
                 self.pile_driver_clears = state.pile_driver_clears;
+                self.trenchers = state.trenchers;
+                self.trencher_dirs = state.trencher_dirs;
+                self.trencher_trenches = state.trencher_trenches;
+                self.trencher_trench_ttls = state.trencher_trench_ttls;
+                self.trencher_drives = state.trencher_drives;
+                self.trencher_turns = state.trencher_turns;
+                self.trencher_spawns = state.trencher_spawns;
+                self.trencher_drops = state.trencher_drops;
+                self.trencher_trench_expiries = state.trencher_trench_expiries;
+                self.trencher_chain_stops = state.trencher_chain_stops;
+                self.trencher_paused = state.trencher_paused;
+                self.trencher_ditch_runs = state.trencher_ditch_runs;
+                self.trencher_clears = state.trencher_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12395,6 +12447,8 @@ impl Game {
             || self.concrete_pump_piles.contains(&p)
             || self.pile_drivers.contains(&p)
             || self.pile_driver_stakes.contains(&p)
+            || self.trenchers.contains(&p)
+            || self.trencher_trenches.contains(&p)
         {
             return false;
         }
@@ -13226,6 +13280,8 @@ impl Game {
                 || self.concrete_pump_piles.contains(p)
                 || self.pile_drivers.contains(p)
                 || self.pile_driver_stakes.contains(p)
+                || self.trenchers.contains(p)
+                || self.trencher_trenches.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -19769,6 +19825,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A pile driver rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn trencher_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn trencher_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn trencher_trench_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_trencher(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.trenchers.push(p);
+            self.trencher_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.trencher_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_trenchers(&mut self) {
+        self.trenchers.clear();
+        self.trencher_dirs.clear();
+        self.trencher_trenches.clear();
+        self.trencher_trench_ttls.clear();
+        self.trencher_drives = 0;
+        self.trencher_turns = 0;
+        self.trencher_spawns = 0;
+        self.trencher_drops = 0;
+        self.trencher_trench_expiries = 0;
+        self.trencher_chain_stops = 0;
+        self.trencher_paused = 0;
+        self.trencher_ditch_runs = 0;
+        self.trencher_clears = 0;
+        for _ in 0..self.trencher_initial_count() {
+            self.spawn_trencher();
+        }
+    }
+    const fn trencher_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn trencher_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_trenchers(&mut self) {
+        if self.mode != GameMode::Trencher {
+            return;
+        }
+        // The skies stay clear so the trenchers and open trenches stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop trenchers/open trenches whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.trencher_dirs.resize(self.trenchers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (trencher, dir) in self
+            .trenchers
+            .iter()
+            .copied()
+            .zip(self.trencher_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&trencher) {
+                kept.push(trencher);
+                kept_dirs.push(dir);
+            }
+        }
+        self.trenchers = kept;
+        self.trencher_dirs = kept_dirs;
+        self.trencher_trench_ttls
+            .resize(self.trencher_trenches.len(), Self::TRENCHER_TRENCH_TTL);
+        let mut kept_trenches = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (trench_cell, ttl) in self
+            .trencher_trenches
+            .iter()
+            .copied()
+            .zip(self.trencher_trench_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&trench_cell) && !self.trenchers.contains(&trench_cell) {
+                kept_trenches.push(trench_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.trencher_trenches = kept_trenches;
+        self.trencher_trench_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every trencher
+        // leaves for a ditch run and the site is cleaned up of open trenches;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.trenchers);
+            self.trencher_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let trenches: Vec<Point> = std::mem::take(&mut self.trencher_trenches);
+            self.trencher_trench_ttls.clear();
+            for p in &trenches {
+                self.obstacles.remove(p);
+            }
+            self.trencher_paused = 0;
+            if !departed.is_empty() {
+                self.trencher_ditch_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Ditch run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Open trenches expire a little every tick (even while the trenchers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.trencher_trenches.len() {
+            if self.trencher_trench_ttls[i] <= 1 {
+                let expired = self.trencher_trenches.remove(i);
+                self.trencher_trench_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.trencher_trench_expiries += 1;
+            } else {
+                self.trencher_trench_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.trencher_paused > 0 {
+            self.trencher_paused -= 1;
+            return;
+        }
+        // Drive: every TRENCHER_DRIVE_PERIOD ticks each trencher rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::TRENCHER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.trenchers.len() {
+                let dir = self.trencher_dirs[i];
+                let headings = [
+                    dir,
+                    Self::trencher_counter_clockwise(dir),
+                    Self::trencher_reverse(Self::trencher_counter_clockwise(dir)),
+                    Self::trencher_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.trenchers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.trencher_turns += 1;
+                    }
+                    let old = self.trenchers[i];
+                    self.obstacles.remove(&old);
+                    self.trenchers[i] = dest;
+                    self.trencher_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.trencher_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.trencher_dirs[i] = Self::trencher_counter_clockwise(dir);
+                    self.trencher_turns += 1;
+                }
+            }
+        }
+        // Drop: every TRENCHER_DROP_PERIOD ticks each trencher cuts a trench
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped open trenches are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::TRENCHER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.trenchers.len() {
+                if self.trencher_trenches.len() >= self.trencher_trench_cap() {
+                    break;
+                }
+                let behind = Self::trencher_reverse(self.trencher_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.trenchers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.trencher_trenches.contains(&dest)
+                {
+                    self.trencher_trenches.push(dest);
+                    self.trencher_trench_ttls.push(Self::TRENCHER_TRENCH_TTL);
+                    self.obstacles.insert(dest);
+                    self.trencher_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Trench cut!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh trencher rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::TRENCHER_SPAWN_PERIOD)
+            && self.trenchers.len() < self.trencher_cap()
+            && self.spawn_trencher()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A trencher rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -31956,7 +32253,8 @@ impl Game {
             | GameMode::FuelTanker
             | GameMode::VacuumTruck
             | GameMode::ConcretePump
-            | GameMode::PileDriver => {
+            | GameMode::PileDriver
+            | GameMode::Trencher => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -32355,6 +32653,7 @@ impl Game {
         || self.mode == GameMode::VacuumTruck
         || self.mode == GameMode::ConcretePump
         || self.mode == GameMode::PileDriver
+        || self.mode == GameMode::Trencher
         {
             &self.snake
         } else {
@@ -33064,6 +33363,19 @@ impl Game {
         self.pile_driver_paused = 0;
         self.pile_driver_rig_runs = 0;
         self.pile_driver_clears = 0;
+        self.trenchers = Vec::new();
+        self.trencher_dirs = Vec::new();
+        self.trencher_trenches = Vec::new();
+        self.trencher_trench_ttls = Vec::new();
+        self.trencher_drives = 0;
+        self.trencher_turns = 0;
+        self.trencher_spawns = 0;
+        self.trencher_drops = 0;
+        self.trencher_trench_expiries = 0;
+        self.trencher_chain_stops = 0;
+        self.trencher_paused = 0;
+        self.trencher_ditch_runs = 0;
+        self.trencher_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -34059,6 +34371,9 @@ impl Game {
         if self.mode == GameMode::PileDriver {
             self.spawn_pile_drivers();
         }
+        if self.mode == GameMode::Trencher {
+            self.spawn_trenchers();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -34356,6 +34671,10 @@ impl Game {
         }
         if self.mode == GameMode::PileDriver {
             // The skies stay clear in Pile Driver so the pile drivers stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::Trencher {
+            // The skies stay clear in Trencher so the trenchers stay visible
             self.weather = Weather::Clear;
         }
 
@@ -35134,7 +35453,8 @@ impl Game {
             | GameMode::FuelTanker
             | GameMode::VacuumTruck
             | GameMode::ConcretePump
-            | GameMode::PileDriver => {
+            | GameMode::PileDriver
+            | GameMode::Trencher => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -36463,6 +36783,19 @@ impl Game {
             self.pile_driver_paused = state.pile_driver_paused;
             self.pile_driver_rig_runs = state.pile_driver_rig_runs;
             self.pile_driver_clears = state.pile_driver_clears;
+            self.trenchers = state.trenchers;
+            self.trencher_dirs = state.trencher_dirs;
+            self.trencher_trenches = state.trencher_trenches;
+            self.trencher_trench_ttls = state.trencher_trench_ttls;
+            self.trencher_drives = state.trencher_drives;
+            self.trencher_turns = state.trencher_turns;
+            self.trencher_spawns = state.trencher_spawns;
+            self.trencher_drops = state.trencher_drops;
+            self.trencher_trench_expiries = state.trencher_trench_expiries;
+            self.trencher_chain_stops = state.trencher_chain_stops;
+            self.trencher_paused = state.trencher_paused;
+            self.trencher_ditch_runs = state.trencher_ditch_runs;
+            self.trencher_clears = state.trencher_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -37370,6 +37703,19 @@ impl Game {
             pile_driver_paused: self.pile_driver_paused,
             pile_driver_rig_runs: self.pile_driver_rig_runs,
             pile_driver_clears: self.pile_driver_clears,
+            trenchers: self.trenchers.clone(),
+            trencher_dirs: self.trencher_dirs.clone(),
+            trencher_trenches: self.trencher_trenches.clone(),
+            trencher_trench_ttls: self.trencher_trench_ttls.clone(),
+            trencher_drives: self.trencher_drives,
+            trencher_turns: self.trencher_turns,
+            trencher_spawns: self.trencher_spawns,
+            trencher_drops: self.trencher_drops,
+            trencher_trench_expiries: self.trencher_trench_expiries,
+            trencher_chain_stops: self.trencher_chain_stops,
+            trencher_paused: self.trencher_paused,
+            trencher_ditch_runs: self.trencher_ditch_runs,
+            trencher_clears: self.trencher_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -40485,6 +40831,7 @@ impl Game {
             && self.mode != GameMode::VacuumTruck
             && self.mode != GameMode::ConcretePump
             && self.mode != GameMode::PileDriver
+            && self.mode != GameMode::Trencher
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -41544,6 +41891,7 @@ impl Game {
         self.manage_vacuum_trucks();
         self.manage_concrete_pumps();
         self.manage_pile_drivers();
+        self.manage_trenchers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -43330,6 +43678,8 @@ impl Game {
         || self.mode == GameMode::ConcretePump
             || self.mode == GameMode::PileDriver
         || self.mode == GameMode::PileDriver
+            || self.mode == GameMode::Trencher
+        || self.mode == GameMode::Trencher
             {
                 self.handle_death("You Died!");
             } else {
@@ -45681,6 +46031,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Hammer stop! Pile drivers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::Trencher {
+            // Eating food triggers the chain stop: every trencher pauses
+            // and the open trenches are hauled away.
+            self.trencher_paused = Self::TRENCHER_CHAIN_STOP_TICKS;
+            self.trencher_chain_stops += 1;
+            let trenches: Vec<Point> = std::mem::take(&mut self.trencher_trenches);
+            self.trencher_trench_ttls.clear();
+            for p in &trenches {
+                self.obstacles.remove(p);
+            }
+            self.trencher_clears += u32::try_from(trenches.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Chain stop! Trenchers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -49186,6 +49554,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Trenchers and their open trenches are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::Trencher
+                && (self.trenchers.contains(&final_p)
+                    || self.trencher_trenches.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -50020,6 +50396,16 @@ if self.mode == GameMode::Sludge {
     pub const PILE_DRIVER_SPAWN_PERIOD: u32 = 185;
     /// Ticks eating food pauses the pile drivers in Pile Driver mode
     pub const PILE_DRIVER_HAMMER_STOP_TICKS: u32 = 87;
+    /// Ticks between trencher drives in Trencher mode
+    pub const TRENCHER_DRIVE_PERIOD: u32 = 29;
+    /// Ticks between open trench drops in Trencher mode
+    pub const TRENCHER_DROP_PERIOD: u32 = 59;
+    /// Ticks a open trench lasts in Trencher mode
+    pub const TRENCHER_TRENCH_TTL: u32 = 354;
+    /// Ticks between extra trenchers in Trencher mode
+    pub const TRENCHER_SPAWN_PERIOD: u32 = 187;
+    /// Ticks eating food pauses the trenchers in Trencher mode
+    pub const TRENCHER_CHAIN_STOP_TICKS: u32 = 90;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -51684,6 +52070,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.pile_drivers.iter().copied());
             blocked.extend(self.pile_driver_stakes.iter().copied());
+        }
+        if self.mode == GameMode::Trencher {
+            // Trenchers and open trenches are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.trenchers.iter().copied());
+            blocked.extend(self.trencher_trenches.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

@@ -1165,6 +1165,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub pile_driver_clears: u32,
     #[serde(default)]
+    pub trenchers: Vec<Point>,
+    #[serde(default)]
+    pub trencher_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub trencher_trenches: Vec<Point>,
+    #[serde(default)]
+    pub trencher_trench_ttls: Vec<u32>,
+    #[serde(default)]
+    pub trencher_drives: u32,
+    #[serde(default)]
+    pub trencher_turns: u32,
+    #[serde(default)]
+    pub trencher_spawns: u32,
+    #[serde(default)]
+    pub trencher_drops: u32,
+    #[serde(default)]
+    pub trencher_trench_expiries: u32,
+    #[serde(default)]
+    pub trencher_chain_stops: u32,
+    #[serde(default)]
+    pub trencher_paused: u32,
+    #[serde(default)]
+    pub trencher_ditch_runs: u32,
+    #[serde(default)]
+    pub trencher_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

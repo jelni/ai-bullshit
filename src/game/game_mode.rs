@@ -197,4 +197,5 @@ define_game_modes! {
     VacuumTruck,
     ConcretePump,
     PileDriver,
+    Trencher,
 }
