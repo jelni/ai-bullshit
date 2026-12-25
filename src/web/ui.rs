@@ -3493,6 +3493,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw fuel slicks and fuel tankers (Fuel Tanker mode): amber fuel slicks,
+    // red fuel tankers, grey while paused
+    if game.mode == crate::game::GameMode::FuelTanker {
+        ctx.set_fill_style_str("#FFCC80");
+        for p in &game.fuel_tanker_fuel_slicks {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.fuel_tanker_paused > 0 {
+            "#808080"
+        } else {
+            "#E53935"
+        });
+        for p in &game.fuel_tankers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

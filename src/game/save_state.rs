@@ -1061,6 +1061,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub water_truck_clears: u32,
     #[serde(default)]
+    pub fuel_tankers: Vec<Point>,
+    #[serde(default)]
+    pub fuel_tanker_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub fuel_tanker_fuel_slicks: Vec<Point>,
+    #[serde(default)]
+    pub fuel_tanker_fuel_slick_ttls: Vec<u32>,
+    #[serde(default)]
+    pub fuel_tanker_drives: u32,
+    #[serde(default)]
+    pub fuel_tanker_turns: u32,
+    #[serde(default)]
+    pub fuel_tanker_spawns: u32,
+    #[serde(default)]
+    pub fuel_tanker_drops: u32,
+    #[serde(default)]
+    pub fuel_tanker_fuel_slick_expiries: u32,
+    #[serde(default)]
+    pub fuel_tanker_hose_stops: u32,
+    #[serde(default)]
+    pub fuel_tanker_paused: u32,
+    #[serde(default)]
+    pub fuel_tanker_refuel_runs: u32,
+    #[serde(default)]
+    pub fuel_tanker_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

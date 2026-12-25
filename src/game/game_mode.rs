@@ -193,4 +193,5 @@ define_game_modes! {
     BackhoeLoader,
     MotorGrader,
     WaterTruck,
+    FuelTanker,
 }
