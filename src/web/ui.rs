@@ -3567,6 +3567,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw concrete piles and concrete pumps (Concrete Pump mode): grey concrete piles,
+    // slate concrete pumps, grey while paused
+    if game.mode == crate::game::GameMode::ConcretePump {
+        ctx.set_fill_style_str("#9E9E9E");
+        for p in &game.concrete_pump_piles {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.concrete_pump_paused > 0 {
+            "#808080"
+        } else {
+            "#546E7A"
+        });
+        for p in &game.concrete_pumps {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

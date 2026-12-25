@@ -195,4 +195,5 @@ define_game_modes! {
     WaterTruck,
     FuelTanker,
     VacuumTruck,
+    ConcretePump,
 }

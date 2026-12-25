@@ -31,7 +31,7 @@ Input handling (raw-mode keyboard events) lives in `src/main.rs`'s `run_game` lo
 
 ## Searchable main menu
 
-`src/game/menu.rs` is the single source of truth for the main menu's 211 entries: 179
+`src/game/menu.rs` is the single source of truth for the main menu's 212 entries: 180
 playable modes and 32 utility actions. `MenuEntry` (`MenuItem` as the search-oriented
 alias) couples each label to its `MenuAction` and search aliases, so rendering and
 activation cannot drift into separate lists. `MENU_ITEMS` and `MENU_ENTRIES` reference

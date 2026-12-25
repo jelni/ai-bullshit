@@ -1113,6 +1113,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub vacuum_truck_clears: u32,
     #[serde(default)]
+    pub concrete_pumps: Vec<Point>,
+    #[serde(default)]
+    pub concrete_pump_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub concrete_pump_piles: Vec<Point>,
+    #[serde(default)]
+    pub concrete_pump_pile_ttls: Vec<u32>,
+    #[serde(default)]
+    pub concrete_pump_drives: u32,
+    #[serde(default)]
+    pub concrete_pump_turns: u32,
+    #[serde(default)]
+    pub concrete_pump_spawns: u32,
+    #[serde(default)]
+    pub concrete_pump_drops: u32,
+    #[serde(default)]
+    pub concrete_pump_pile_expiries: u32,
+    #[serde(default)]
+    pub concrete_pump_boom_stops: u32,
+    #[serde(default)]
+    pub concrete_pump_paused: u32,
+    #[serde(default)]
+    pub concrete_pump_hopper_runs: u32,
+    #[serde(default)]
+    pub concrete_pump_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

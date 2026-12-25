@@ -66,6 +66,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("water_truck", GameMode::WaterTruck),
         ("fuel_tanker", GameMode::FuelTanker),
         ("vacuum_truck", GameMode::VacuumTruck),
+        ("concrete_pump", GameMode::ConcretePump),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

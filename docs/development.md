@@ -62,7 +62,7 @@ src/game/                                        # engine and shared menu regist
 src/game/menu.rs                                 # menu labels, actions, search, and navigation
 src/web/                                         # WASM UI
 benches/                                         # Criterion benchmarks
-tests/                                           # 220 integration test files
+tests/                                           # 221 integration test files
 docs/                                            # this documentation
 index.html                                       # web host page
 ```

@@ -773,6 +773,19 @@ pub struct Game {
     pub vacuum_truck_paused: u32,
     pub vacuum_truck_emptying_runs: u32,
     pub vacuum_truck_clears: u32,
+    pub concrete_pumps: Vec<Point>,
+    pub concrete_pump_dirs: Vec<Direction>,
+    pub concrete_pump_piles: Vec<Point>,
+    pub concrete_pump_pile_ttls: Vec<u32>,
+    pub concrete_pump_drives: u32,
+    pub concrete_pump_turns: u32,
+    pub concrete_pump_spawns: u32,
+    pub concrete_pump_drops: u32,
+    pub concrete_pump_pile_expiries: u32,
+    pub concrete_pump_boom_stops: u32,
+    pub concrete_pump_paused: u32,
+    pub concrete_pump_hopper_runs: u32,
+    pub concrete_pump_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2024,6 +2037,19 @@ impl Game {
             vacuum_truck_paused: 0,
             vacuum_truck_emptying_runs: 0,
             vacuum_truck_clears: 0,
+            concrete_pumps: Vec::new(),
+            concrete_pump_dirs: Vec::new(),
+            concrete_pump_piles: Vec::new(),
+            concrete_pump_pile_ttls: Vec::new(),
+            concrete_pump_drives: 0,
+            concrete_pump_turns: 0,
+            concrete_pump_spawns: 0,
+            concrete_pump_drops: 0,
+            concrete_pump_pile_expiries: 0,
+            concrete_pump_boom_stops: 0,
+            concrete_pump_paused: 0,
+            concrete_pump_hopper_runs: 0,
+            concrete_pump_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3027,6 +3053,19 @@ impl Game {
             vacuum_truck_paused: self.vacuum_truck_paused,
             vacuum_truck_emptying_runs: self.vacuum_truck_emptying_runs,
             vacuum_truck_clears: self.vacuum_truck_clears,
+            concrete_pumps: self.concrete_pumps.clone(),
+            concrete_pump_dirs: self.concrete_pump_dirs.clone(),
+            concrete_pump_piles: self.concrete_pump_piles.clone(),
+            concrete_pump_pile_ttls: self.concrete_pump_pile_ttls.clone(),
+            concrete_pump_drives: self.concrete_pump_drives,
+            concrete_pump_turns: self.concrete_pump_turns,
+            concrete_pump_spawns: self.concrete_pump_spawns,
+            concrete_pump_drops: self.concrete_pump_drops,
+            concrete_pump_pile_expiries: self.concrete_pump_pile_expiries,
+            concrete_pump_boom_stops: self.concrete_pump_boom_stops,
+            concrete_pump_paused: self.concrete_pump_paused,
+            concrete_pump_hopper_runs: self.concrete_pump_hopper_runs,
+            concrete_pump_clears: self.concrete_pump_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3935,6 +3974,19 @@ impl Game {
                 self.vacuum_truck_paused = state.vacuum_truck_paused;
                 self.vacuum_truck_emptying_runs = state.vacuum_truck_emptying_runs;
                 self.vacuum_truck_clears = state.vacuum_truck_clears;
+                self.concrete_pumps = state.concrete_pumps;
+                self.concrete_pump_dirs = state.concrete_pump_dirs;
+                self.concrete_pump_piles = state.concrete_pump_piles;
+                self.concrete_pump_pile_ttls = state.concrete_pump_pile_ttls;
+                self.concrete_pump_drives = state.concrete_pump_drives;
+                self.concrete_pump_turns = state.concrete_pump_turns;
+                self.concrete_pump_spawns = state.concrete_pump_spawns;
+                self.concrete_pump_drops = state.concrete_pump_drops;
+                self.concrete_pump_pile_expiries = state.concrete_pump_pile_expiries;
+                self.concrete_pump_boom_stops = state.concrete_pump_boom_stops;
+                self.concrete_pump_paused = state.concrete_pump_paused;
+                self.concrete_pump_hopper_runs = state.concrete_pump_hopper_runs;
+                self.concrete_pump_clears = state.concrete_pump_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12287,6 +12339,8 @@ impl Game {
             || self.fuel_tanker_fuel_slicks.contains(&p)
             || self.vacuum_trucks.contains(&p)
             || self.vacuum_truck_sludge_puddles.contains(&p)
+            || self.concrete_pumps.contains(&p)
+            || self.concrete_pump_piles.contains(&p)
         {
             return false;
         }
@@ -13114,6 +13168,8 @@ impl Game {
                 || self.fuel_tanker_fuel_slicks.contains(p)
                 || self.vacuum_trucks.contains(p)
                 || self.vacuum_truck_sludge_puddles.contains(p)
+                || self.concrete_pumps.contains(p)
+                || self.concrete_pump_piles.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -19175,6 +19231,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A vacuum truck rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn concrete_pump_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn concrete_pump_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn concrete_pump_pile_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_concrete_pump(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.concrete_pumps.push(p);
+            self.concrete_pump_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.concrete_pump_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_concrete_pumps(&mut self) {
+        self.concrete_pumps.clear();
+        self.concrete_pump_dirs.clear();
+        self.concrete_pump_piles.clear();
+        self.concrete_pump_pile_ttls.clear();
+        self.concrete_pump_drives = 0;
+        self.concrete_pump_turns = 0;
+        self.concrete_pump_spawns = 0;
+        self.concrete_pump_drops = 0;
+        self.concrete_pump_pile_expiries = 0;
+        self.concrete_pump_boom_stops = 0;
+        self.concrete_pump_paused = 0;
+        self.concrete_pump_hopper_runs = 0;
+        self.concrete_pump_clears = 0;
+        for _ in 0..self.concrete_pump_initial_count() {
+            self.spawn_concrete_pump();
+        }
+    }
+    const fn concrete_pump_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn concrete_pump_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_concrete_pumps(&mut self) {
+        if self.mode != GameMode::ConcretePump {
+            return;
+        }
+        // The skies stay clear so the concrete pumps and concrete piles stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop concrete_pumps/concrete piles whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.concrete_pump_dirs.resize(self.concrete_pumps.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (concrete_pump, dir) in self
+            .concrete_pumps
+            .iter()
+            .copied()
+            .zip(self.concrete_pump_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&concrete_pump) {
+                kept.push(concrete_pump);
+                kept_dirs.push(dir);
+            }
+        }
+        self.concrete_pumps = kept;
+        self.concrete_pump_dirs = kept_dirs;
+        self.concrete_pump_pile_ttls
+            .resize(self.concrete_pump_piles.len(), Self::CONCRETE_PUMP_PILE_TTL);
+        let mut kept_piles = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (pile_cell, ttl) in self
+            .concrete_pump_piles
+            .iter()
+            .copied()
+            .zip(self.concrete_pump_pile_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&pile_cell) && !self.concrete_pumps.contains(&pile_cell) {
+                kept_piles.push(pile_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.concrete_pump_piles = kept_piles;
+        self.concrete_pump_pile_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every concrete_pump
+        // leaves for a hopper run and the site is cleaned up of concrete piles;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.concrete_pumps);
+            self.concrete_pump_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let piles: Vec<Point> = std::mem::take(&mut self.concrete_pump_piles);
+            self.concrete_pump_pile_ttls.clear();
+            for p in &piles {
+                self.obstacles.remove(p);
+            }
+            self.concrete_pump_paused = 0;
+            if !departed.is_empty() {
+                self.concrete_pump_hopper_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Hopper run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Concrete piles expire a little every tick (even while the concrete pumps are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.concrete_pump_piles.len() {
+            if self.concrete_pump_pile_ttls[i] <= 1 {
+                let expired = self.concrete_pump_piles.remove(i);
+                self.concrete_pump_pile_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.concrete_pump_pile_expiries += 1;
+            } else {
+                self.concrete_pump_pile_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.concrete_pump_paused > 0 {
+            self.concrete_pump_paused -= 1;
+            return;
+        }
+        // Drive: every CONCRETE_PUMP_DRIVE_PERIOD ticks each concrete pump rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::CONCRETE_PUMP_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.concrete_pumps.len() {
+                let dir = self.concrete_pump_dirs[i];
+                let headings = [
+                    dir,
+                    Self::concrete_pump_counter_clockwise(dir),
+                    Self::concrete_pump_reverse(Self::concrete_pump_counter_clockwise(dir)),
+                    Self::concrete_pump_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.concrete_pumps[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.concrete_pump_turns += 1;
+                    }
+                    let old = self.concrete_pumps[i];
+                    self.obstacles.remove(&old);
+                    self.concrete_pumps[i] = dest;
+                    self.concrete_pump_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.concrete_pump_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.concrete_pump_dirs[i] = Self::concrete_pump_counter_clockwise(dir);
+                    self.concrete_pump_turns += 1;
+                }
+            }
+        }
+        // Drop: every CONCRETE_PUMP_DROP_PERIOD ticks each concrete pump drops a concrete pile
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped concrete piles are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::CONCRETE_PUMP_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.concrete_pumps.len() {
+                if self.concrete_pump_piles.len() >= self.concrete_pump_pile_cap() {
+                    break;
+                }
+                let behind = Self::concrete_pump_reverse(self.concrete_pump_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.concrete_pumps[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.concrete_pump_piles.contains(&dest)
+                {
+                    self.concrete_pump_piles.push(dest);
+                    self.concrete_pump_pile_ttls.push(Self::CONCRETE_PUMP_PILE_TTL);
+                    self.obstacles.insert(dest);
+                    self.concrete_pump_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Concrete pile dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh concrete pump rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::CONCRETE_PUMP_SPAWN_PERIOD)
+            && self.concrete_pumps.len() < self.concrete_pump_cap()
+            && self.spawn_concrete_pump()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A concrete pump rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -31360,7 +31657,8 @@ impl Game {
             | GameMode::MotorGrader
             | GameMode::WaterTruck
             | GameMode::FuelTanker
-            | GameMode::VacuumTruck => {
+            | GameMode::VacuumTruck
+            | GameMode::ConcretePump => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -31757,6 +32055,7 @@ impl Game {
         || self.mode == GameMode::WaterTruck
         || self.mode == GameMode::FuelTanker
         || self.mode == GameMode::VacuumTruck
+        || self.mode == GameMode::ConcretePump
         {
             &self.snake
         } else {
@@ -32440,6 +32739,19 @@ impl Game {
         self.vacuum_truck_paused = 0;
         self.vacuum_truck_emptying_runs = 0;
         self.vacuum_truck_clears = 0;
+        self.concrete_pumps = Vec::new();
+        self.concrete_pump_dirs = Vec::new();
+        self.concrete_pump_piles = Vec::new();
+        self.concrete_pump_pile_ttls = Vec::new();
+        self.concrete_pump_drives = 0;
+        self.concrete_pump_turns = 0;
+        self.concrete_pump_spawns = 0;
+        self.concrete_pump_drops = 0;
+        self.concrete_pump_pile_expiries = 0;
+        self.concrete_pump_boom_stops = 0;
+        self.concrete_pump_paused = 0;
+        self.concrete_pump_hopper_runs = 0;
+        self.concrete_pump_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -33429,6 +33741,9 @@ impl Game {
         if self.mode == GameMode::VacuumTruck {
             self.spawn_vacuum_trucks();
         }
+        if self.mode == GameMode::ConcretePump {
+            self.spawn_concrete_pumps();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -33718,6 +34033,10 @@ impl Game {
         }
         if self.mode == GameMode::VacuumTruck {
             // The skies stay clear in Vacuum Truck so the vacuum trucks stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::ConcretePump {
+            // The skies stay clear in Concrete Pump so the concrete pumps stay visible
             self.weather = Weather::Clear;
         }
 
@@ -34494,7 +34813,8 @@ impl Game {
             | GameMode::MotorGrader
             | GameMode::WaterTruck
             | GameMode::FuelTanker
-            | GameMode::VacuumTruck => {
+            | GameMode::VacuumTruck
+            | GameMode::ConcretePump => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -35797,6 +36117,19 @@ impl Game {
             self.vacuum_truck_paused = state.vacuum_truck_paused;
             self.vacuum_truck_emptying_runs = state.vacuum_truck_emptying_runs;
             self.vacuum_truck_clears = state.vacuum_truck_clears;
+            self.concrete_pumps = state.concrete_pumps;
+            self.concrete_pump_dirs = state.concrete_pump_dirs;
+            self.concrete_pump_piles = state.concrete_pump_piles;
+            self.concrete_pump_pile_ttls = state.concrete_pump_pile_ttls;
+            self.concrete_pump_drives = state.concrete_pump_drives;
+            self.concrete_pump_turns = state.concrete_pump_turns;
+            self.concrete_pump_spawns = state.concrete_pump_spawns;
+            self.concrete_pump_drops = state.concrete_pump_drops;
+            self.concrete_pump_pile_expiries = state.concrete_pump_pile_expiries;
+            self.concrete_pump_boom_stops = state.concrete_pump_boom_stops;
+            self.concrete_pump_paused = state.concrete_pump_paused;
+            self.concrete_pump_hopper_runs = state.concrete_pump_hopper_runs;
+            self.concrete_pump_clears = state.concrete_pump_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -36678,6 +37011,19 @@ impl Game {
             vacuum_truck_paused: self.vacuum_truck_paused,
             vacuum_truck_emptying_runs: self.vacuum_truck_emptying_runs,
             vacuum_truck_clears: self.vacuum_truck_clears,
+            concrete_pumps: self.concrete_pumps.clone(),
+            concrete_pump_dirs: self.concrete_pump_dirs.clone(),
+            concrete_pump_piles: self.concrete_pump_piles.clone(),
+            concrete_pump_pile_ttls: self.concrete_pump_pile_ttls.clone(),
+            concrete_pump_drives: self.concrete_pump_drives,
+            concrete_pump_turns: self.concrete_pump_turns,
+            concrete_pump_spawns: self.concrete_pump_spawns,
+            concrete_pump_drops: self.concrete_pump_drops,
+            concrete_pump_pile_expiries: self.concrete_pump_pile_expiries,
+            concrete_pump_boom_stops: self.concrete_pump_boom_stops,
+            concrete_pump_paused: self.concrete_pump_paused,
+            concrete_pump_hopper_runs: self.concrete_pump_hopper_runs,
+            concrete_pump_clears: self.concrete_pump_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -39791,6 +40137,7 @@ impl Game {
             && self.mode != GameMode::WaterTruck
             && self.mode != GameMode::FuelTanker
             && self.mode != GameMode::VacuumTruck
+            && self.mode != GameMode::ConcretePump
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -40848,6 +41195,7 @@ impl Game {
         self.manage_water_trucks();
         self.manage_fuel_tankers();
         self.manage_vacuum_trucks();
+        self.manage_concrete_pumps();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -42630,6 +42978,8 @@ impl Game {
             || self.mode == GameMode::WaterTruck
             || self.mode == GameMode::FuelTanker
             || self.mode == GameMode::VacuumTruck
+            || self.mode == GameMode::ConcretePump
+        || self.mode == GameMode::ConcretePump
             {
                 self.handle_death("You Died!");
             } else {
@@ -44945,6 +45295,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Suction stop! Vacuum trucks paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::ConcretePump {
+            // Eating food triggers the boom stop: every concrete pump pauses
+            // and the dropped concrete piles are hauled away.
+            self.concrete_pump_paused = Self::CONCRETE_PUMP_BOOM_STOP_TICKS;
+            self.concrete_pump_boom_stops += 1;
+            let piles: Vec<Point> = std::mem::take(&mut self.concrete_pump_piles);
+            self.concrete_pump_pile_ttls.clear();
+            for p in &piles {
+                self.obstacles.remove(p);
+            }
+            self.concrete_pump_clears += u32::try_from(piles.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Boom stop! Concrete pumps paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -48434,6 +48802,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Concrete pumps and their concrete piles are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::ConcretePump
+                && (self.concrete_pumps.contains(&final_p)
+                    || self.concrete_pump_piles.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -49248,6 +49624,16 @@ if self.mode == GameMode::Sludge {
     pub const VACUUM_TRUCK_SPAWN_PERIOD: u32 = 181;
     /// Ticks eating food pauses the vacuum trucks in Vacuum Truck mode
     pub const VACUUM_TRUCK_SUCTION_STOP_TICKS: u32 = 81;
+    /// Ticks between concrete pump drives in Concrete Pump mode
+    pub const CONCRETE_PUMP_DRIVE_PERIOD: u32 = 27;
+    /// Ticks between concrete pile drops in Concrete Pump mode
+    pub const CONCRETE_PUMP_DROP_PERIOD: u32 = 55;
+    /// Ticks a dropped concrete pile lasts in Concrete Pump mode
+    pub const CONCRETE_PUMP_PILE_TTL: u32 = 330;
+    /// Ticks between extra concrete pumps in Concrete Pump mode
+    pub const CONCRETE_PUMP_SPAWN_PERIOD: u32 = 183;
+    /// Ticks eating food pauses the concrete pumps in Concrete Pump mode
+    pub const CONCRETE_PUMP_BOOM_STOP_TICKS: u32 = 84;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -50900,6 +51286,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.vacuum_trucks.iter().copied());
             blocked.extend(self.vacuum_truck_sludge_puddles.iter().copied());
+        }
+        if self.mode == GameMode::ConcretePump {
+            // Concrete pumps and concrete piles are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.concrete_pumps.iter().copied());
+            blocked.extend(self.concrete_pump_piles.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
