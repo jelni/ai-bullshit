@@ -1009,6 +1009,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub backhoe_loader_clears: u32,
     #[serde(default)]
+    pub motor_graders: Vec<Point>,
+    #[serde(default)]
+    pub motor_grader_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub motor_grader_windrows: Vec<Point>,
+    #[serde(default)]
+    pub motor_grader_windrow_ttls: Vec<u32>,
+    #[serde(default)]
+    pub motor_grader_drives: u32,
+    #[serde(default)]
+    pub motor_grader_turns: u32,
+    #[serde(default)]
+    pub motor_grader_spawns: u32,
+    #[serde(default)]
+    pub motor_grader_drops: u32,
+    #[serde(default)]
+    pub motor_grader_windrow_expiries: u32,
+    #[serde(default)]
+    pub motor_grader_moldboard_stops: u32,
+    #[serde(default)]
+    pub motor_grader_paused: u32,
+    #[serde(default)]
+    pub motor_grader_grading_runs: u32,
+    #[serde(default)]
+    pub motor_grader_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

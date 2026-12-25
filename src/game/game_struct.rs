@@ -721,6 +721,19 @@ pub struct Game {
     pub backhoe_loader_paused: u32,
     pub backhoe_loader_trenching_runs: u32,
     pub backhoe_loader_clears: u32,
+    pub motor_graders: Vec<Point>,
+    pub motor_grader_dirs: Vec<Direction>,
+    pub motor_grader_windrows: Vec<Point>,
+    pub motor_grader_windrow_ttls: Vec<u32>,
+    pub motor_grader_drives: u32,
+    pub motor_grader_turns: u32,
+    pub motor_grader_spawns: u32,
+    pub motor_grader_drops: u32,
+    pub motor_grader_windrow_expiries: u32,
+    pub motor_grader_moldboard_stops: u32,
+    pub motor_grader_paused: u32,
+    pub motor_grader_grading_runs: u32,
+    pub motor_grader_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1920,6 +1933,19 @@ impl Game {
             backhoe_loader_paused: 0,
             backhoe_loader_trenching_runs: 0,
             backhoe_loader_clears: 0,
+            motor_graders: Vec::new(),
+            motor_grader_dirs: Vec::new(),
+            motor_grader_windrows: Vec::new(),
+            motor_grader_windrow_ttls: Vec::new(),
+            motor_grader_drives: 0,
+            motor_grader_turns: 0,
+            motor_grader_spawns: 0,
+            motor_grader_drops: 0,
+            motor_grader_windrow_expiries: 0,
+            motor_grader_moldboard_stops: 0,
+            motor_grader_paused: 0,
+            motor_grader_grading_runs: 0,
+            motor_grader_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2871,6 +2897,19 @@ impl Game {
             backhoe_loader_paused: self.backhoe_loader_paused,
             backhoe_loader_trenching_runs: self.backhoe_loader_trenching_runs,
             backhoe_loader_clears: self.backhoe_loader_clears,
+            motor_graders: self.motor_graders.clone(),
+            motor_grader_dirs: self.motor_grader_dirs.clone(),
+            motor_grader_windrows: self.motor_grader_windrows.clone(),
+            motor_grader_windrow_ttls: self.motor_grader_windrow_ttls.clone(),
+            motor_grader_drives: self.motor_grader_drives,
+            motor_grader_turns: self.motor_grader_turns,
+            motor_grader_spawns: self.motor_grader_spawns,
+            motor_grader_drops: self.motor_grader_drops,
+            motor_grader_windrow_expiries: self.motor_grader_windrow_expiries,
+            motor_grader_moldboard_stops: self.motor_grader_moldboard_stops,
+            motor_grader_paused: self.motor_grader_paused,
+            motor_grader_grading_runs: self.motor_grader_grading_runs,
+            motor_grader_clears: self.motor_grader_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3727,6 +3766,19 @@ impl Game {
                 self.backhoe_loader_paused = state.backhoe_loader_paused;
                 self.backhoe_loader_trenching_runs = state.backhoe_loader_trenching_runs;
                 self.backhoe_loader_clears = state.backhoe_loader_clears;
+                self.motor_graders = state.motor_graders;
+                self.motor_grader_dirs = state.motor_grader_dirs;
+                self.motor_grader_windrows = state.motor_grader_windrows;
+                self.motor_grader_windrow_ttls = state.motor_grader_windrow_ttls;
+                self.motor_grader_drives = state.motor_grader_drives;
+                self.motor_grader_turns = state.motor_grader_turns;
+                self.motor_grader_spawns = state.motor_grader_spawns;
+                self.motor_grader_drops = state.motor_grader_drops;
+                self.motor_grader_windrow_expiries = state.motor_grader_windrow_expiries;
+                self.motor_grader_moldboard_stops = state.motor_grader_moldboard_stops;
+                self.motor_grader_paused = state.motor_grader_paused;
+                self.motor_grader_grading_runs = state.motor_grader_grading_runs;
+                self.motor_grader_clears = state.motor_grader_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12071,6 +12123,8 @@ impl Game {
             || self.skid_steer_loader_topsoil_piles.contains(&p)
             || self.backhoe_loaders.contains(&p)
             || self.backhoe_loader_spoil_heaps.contains(&p)
+            || self.motor_graders.contains(&p)
+            || self.motor_grader_windrows.contains(&p)
         {
             return false;
         }
@@ -12890,6 +12944,8 @@ impl Game {
                 || self.skid_steer_loader_topsoil_piles.contains(p)
                 || self.backhoe_loaders.contains(p)
                 || self.backhoe_loader_spoil_heaps.contains(p)
+                || self.motor_graders.contains(p)
+                || self.motor_grader_windrows.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -17987,6 +18043,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A backhoe loader digs in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn motor_grader_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn motor_grader_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn motor_grader_windrow_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_motor_grader(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.motor_graders.push(p);
+            self.motor_grader_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.motor_grader_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_motor_graders(&mut self) {
+        self.motor_graders.clear();
+        self.motor_grader_dirs.clear();
+        self.motor_grader_windrows.clear();
+        self.motor_grader_windrow_ttls.clear();
+        self.motor_grader_drives = 0;
+        self.motor_grader_turns = 0;
+        self.motor_grader_spawns = 0;
+        self.motor_grader_drops = 0;
+        self.motor_grader_windrow_expiries = 0;
+        self.motor_grader_moldboard_stops = 0;
+        self.motor_grader_paused = 0;
+        self.motor_grader_grading_runs = 0;
+        self.motor_grader_clears = 0;
+        for _ in 0..self.motor_grader_initial_count() {
+            self.spawn_motor_grader();
+        }
+    }
+    const fn motor_grader_counterclockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn motor_grader_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_motor_graders(&mut self) {
+        if self.mode != GameMode::MotorGrader {
+            return;
+        }
+        // The skies stay clear so the motor graders and windrows stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop motor_graders/windrows whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.motor_grader_dirs.resize(self.motor_graders.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (motor_grader, dir) in self
+            .motor_graders
+            .iter()
+            .copied()
+            .zip(self.motor_grader_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&motor_grader) {
+                kept.push(motor_grader);
+                kept_dirs.push(dir);
+            }
+        }
+        self.motor_graders = kept;
+        self.motor_grader_dirs = kept_dirs;
+        self.motor_grader_windrow_ttls
+            .resize(self.motor_grader_windrows.len(), Self::MOTOR_GRADER_WINDROW_TTL);
+        let mut kept_windrows = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (windrow_cell, ttl) in self
+            .motor_grader_windrows
+            .iter()
+            .copied()
+            .zip(self.motor_grader_windrow_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&windrow_cell) && !self.motor_graders.contains(&windrow_cell) {
+                kept_windrows.push(windrow_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.motor_grader_windrows = kept_windrows;
+        self.motor_grader_windrow_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every motor_grader
+        // leaves for a grading run and the site is cleaned up of windrows;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.motor_graders);
+            self.motor_grader_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let windrows: Vec<Point> = std::mem::take(&mut self.motor_grader_windrows);
+            self.motor_grader_windrow_ttls.clear();
+            for p in &windrows {
+                self.obstacles.remove(p);
+            }
+            self.motor_grader_paused = 0;
+            if !departed.is_empty() {
+                self.motor_grader_grading_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Grading run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Windrows expire a little every tick (even while the motor graders are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.motor_grader_windrows.len() {
+            if self.motor_grader_windrow_ttls[i] <= 1 {
+                let expired = self.motor_grader_windrows.remove(i);
+                self.motor_grader_windrow_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.motor_grader_windrow_expiries += 1;
+            } else {
+                self.motor_grader_windrow_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.motor_grader_paused > 0 {
+            self.motor_grader_paused -= 1;
+            return;
+        }
+        // Drive: every MOTOR_GRADER_DRIVE_PERIOD ticks each motor grader rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MOTOR_GRADER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.motor_graders.len() {
+                let dir = self.motor_grader_dirs[i];
+                let headings = [
+                    dir,
+                    Self::motor_grader_counterclockwise(dir),
+                    Self::motor_grader_reverse(Self::motor_grader_counterclockwise(dir)),
+                    Self::motor_grader_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.motor_graders[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.motor_grader_turns += 1;
+                    }
+                    let old = self.motor_graders[i];
+                    self.obstacles.remove(&old);
+                    self.motor_graders[i] = dest;
+                    self.motor_grader_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.motor_grader_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.motor_grader_dirs[i] = Self::motor_grader_counterclockwise(dir);
+                    self.motor_grader_turns += 1;
+                }
+            }
+        }
+        // Drop: every MOTOR_GRADER_DROP_PERIOD ticks each motor grader drops a windrow
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped windrows are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MOTOR_GRADER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.motor_graders.len() {
+                if self.motor_grader_windrows.len() >= self.motor_grader_windrow_cap() {
+                    break;
+                }
+                let behind = Self::motor_grader_reverse(self.motor_grader_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.motor_graders[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.motor_grader_windrows.contains(&dest)
+                {
+                    self.motor_grader_windrows.push(dest);
+                    self.motor_grader_windrow_ttls.push(Self::MOTOR_GRADER_WINDROW_TTL);
+                    self.obstacles.insert(dest);
+                    self.motor_grader_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Windrow dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh motor grader rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::MOTOR_GRADER_SPAWN_PERIOD)
+            && self.motor_graders.len() < self.motor_grader_cap()
+            && self.spawn_motor_grader()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A motor grader rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -30168,7 +30465,8 @@ impl Game {
             | GameMode::AsphaltPaver
             | GameMode::WheelLoader
             | GameMode::SkidSteerLoader
-            | GameMode::BackhoeLoader => {
+            | GameMode::BackhoeLoader
+            | GameMode::MotorGrader => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -30561,6 +30859,7 @@ impl Game {
         || self.mode == GameMode::WheelLoader
         || self.mode == GameMode::SkidSteerLoader
         || self.mode == GameMode::BackhoeLoader
+        || self.mode == GameMode::MotorGrader
         {
             &self.snake
         } else {
@@ -31192,6 +31491,19 @@ impl Game {
         self.backhoe_loader_paused = 0;
         self.backhoe_loader_trenching_runs = 0;
         self.backhoe_loader_clears = 0;
+        self.motor_graders = Vec::new();
+        self.motor_grader_dirs = Vec::new();
+        self.motor_grader_windrows = Vec::new();
+        self.motor_grader_windrow_ttls = Vec::new();
+        self.motor_grader_drives = 0;
+        self.motor_grader_turns = 0;
+        self.motor_grader_spawns = 0;
+        self.motor_grader_drops = 0;
+        self.motor_grader_windrow_expiries = 0;
+        self.motor_grader_moldboard_stops = 0;
+        self.motor_grader_paused = 0;
+        self.motor_grader_grading_runs = 0;
+        self.motor_grader_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -32169,6 +32481,9 @@ impl Game {
         if self.mode == GameMode::BackhoeLoader {
             self.spawn_backhoe_loaders();
         }
+        if self.mode == GameMode::MotorGrader {
+            self.spawn_motor_graders();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -32442,6 +32757,10 @@ impl Game {
         }
         if self.mode == GameMode::BackhoeLoader {
             // The skies stay clear in Backhoe Loader so the backhoe loaders stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::MotorGrader {
+            // The skies stay clear in Motor Grader so the motor graders stay visible
             self.weather = Weather::Clear;
         }
 
@@ -33214,7 +33533,8 @@ impl Game {
             | GameMode::AsphaltPaver
             | GameMode::WheelLoader
             | GameMode::SkidSteerLoader
-            | GameMode::BackhoeLoader => {
+            | GameMode::BackhoeLoader
+            | GameMode::MotorGrader => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -34465,6 +34785,19 @@ impl Game {
             self.backhoe_loader_paused = state.backhoe_loader_paused;
             self.backhoe_loader_trenching_runs = state.backhoe_loader_trenching_runs;
             self.backhoe_loader_clears = state.backhoe_loader_clears;
+            self.motor_graders = state.motor_graders;
+            self.motor_grader_dirs = state.motor_grader_dirs;
+            self.motor_grader_windrows = state.motor_grader_windrows;
+            self.motor_grader_windrow_ttls = state.motor_grader_windrow_ttls;
+            self.motor_grader_drives = state.motor_grader_drives;
+            self.motor_grader_turns = state.motor_grader_turns;
+            self.motor_grader_spawns = state.motor_grader_spawns;
+            self.motor_grader_drops = state.motor_grader_drops;
+            self.motor_grader_windrow_expiries = state.motor_grader_windrow_expiries;
+            self.motor_grader_moldboard_stops = state.motor_grader_moldboard_stops;
+            self.motor_grader_paused = state.motor_grader_paused;
+            self.motor_grader_grading_runs = state.motor_grader_grading_runs;
+            self.motor_grader_clears = state.motor_grader_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -35294,6 +35627,19 @@ impl Game {
             backhoe_loader_paused: self.backhoe_loader_paused,
             backhoe_loader_trenching_runs: self.backhoe_loader_trenching_runs,
             backhoe_loader_clears: self.backhoe_loader_clears,
+            motor_graders: self.motor_graders.clone(),
+            motor_grader_dirs: self.motor_grader_dirs.clone(),
+            motor_grader_windrows: self.motor_grader_windrows.clone(),
+            motor_grader_windrow_ttls: self.motor_grader_windrow_ttls.clone(),
+            motor_grader_drives: self.motor_grader_drives,
+            motor_grader_turns: self.motor_grader_turns,
+            motor_grader_spawns: self.motor_grader_spawns,
+            motor_grader_drops: self.motor_grader_drops,
+            motor_grader_windrow_expiries: self.motor_grader_windrow_expiries,
+            motor_grader_moldboard_stops: self.motor_grader_moldboard_stops,
+            motor_grader_paused: self.motor_grader_paused,
+            motor_grader_grading_runs: self.motor_grader_grading_runs,
+            motor_grader_clears: self.motor_grader_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -38403,6 +38749,7 @@ impl Game {
             && self.mode != GameMode::WheelLoader
             && self.mode != GameMode::SkidSteerLoader
             && self.mode != GameMode::BackhoeLoader
+            && self.mode != GameMode::MotorGrader
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -39456,6 +39803,7 @@ impl Game {
         self.manage_wheel_loaders();
         self.manage_skid_steer_loaders();
         self.manage_backhoe_loaders();
+        self.manage_motor_graders();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -41233,6 +41581,8 @@ impl Game {
             || self.mode == GameMode::WheelLoader
             || self.mode == GameMode::SkidSteerLoader
             || self.mode == GameMode::BackhoeLoader
+            || self.mode == GameMode::MotorGrader
+            || self.mode == GameMode::MotorGrader
             {
                 self.handle_death("You Died!");
             } else {
@@ -43476,6 +43826,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Boom stop! Backhoe loaders paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::MotorGrader {
+            // Eating food triggers the moldboard stop: every motor grader pauses
+            // and the dropped windrows are hauled away.
+            self.motor_grader_paused = Self::MOTOR_GRADER_MOLDBOARD_STOP_TICKS;
+            self.motor_grader_moldboard_stops += 1;
+            let windrows: Vec<Point> = std::mem::take(&mut self.motor_grader_windrows);
+            self.motor_grader_windrow_ttls.clear();
+            for p in &windrows {
+                self.obstacles.remove(p);
+            }
+            self.motor_grader_clears += u32::try_from(windrows.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Moldboard stop! Motor graders paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -46933,6 +47301,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Motor graders and their windrows are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::MotorGrader
+                && (self.motor_graders.contains(&final_p)
+                    || self.motor_grader_windrows.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -47707,6 +48083,16 @@ if self.mode == GameMode::Sludge {
     pub const BACKHOE_LOADER_SPAWN_PERIOD: u32 = 163;
     /// Ticks eating food pauses the backhoe loaders in Backhoe Loader mode
     pub const BACKHOE_LOADER_BOOM_STOP_TICKS: u32 = 69;
+    /// Ticks between motor grader drives in Motor Grader mode
+    pub const MOTOR_GRADER_DRIVE_PERIOD: u32 = 23;
+    /// Ticks between windrow drops in Motor Grader mode
+    pub const MOTOR_GRADER_DROP_PERIOD: u32 = 47;
+    /// Ticks a dropped windrow lasts in Motor Grader mode
+    pub const MOTOR_GRADER_WINDROW_TTL: u32 = 282;
+    /// Ticks between extra motor graders in Motor Grader mode
+    pub const MOTOR_GRADER_SPAWN_PERIOD: u32 = 167;
+    /// Ticks eating food pauses the motor graders in Motor Grader mode
+    pub const MOTOR_GRADER_MOLDBOARD_STOP_TICKS: u32 = 72;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -49335,6 +49721,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.backhoe_loaders.iter().copied());
             blocked.extend(self.backhoe_loader_spoil_heaps.iter().copied());
+        }
+        if self.mode == GameMode::MotorGrader {
+            // Motor graders and windrows are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.motor_graders.iter().copied());
+            blocked.extend(self.motor_grader_windrows.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
