@@ -931,6 +931,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub asphalt_paver_clears: u32,
     #[serde(default)]
+    pub wheel_loaders: Vec<Point>,
+    #[serde(default)]
+    pub wheel_loader_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub wheel_loader_aggregate_piles: Vec<Point>,
+    #[serde(default)]
+    pub wheel_loader_aggregate_pile_ttls: Vec<u32>,
+    #[serde(default)]
+    pub wheel_loader_drives: u32,
+    #[serde(default)]
+    pub wheel_loader_turns: u32,
+    #[serde(default)]
+    pub wheel_loader_spawns: u32,
+    #[serde(default)]
+    pub wheel_loader_drops: u32,
+    #[serde(default)]
+    pub wheel_loader_aggregate_pile_expiries: u32,
+    #[serde(default)]
+    pub wheel_loader_bucket_stops: u32,
+    #[serde(default)]
+    pub wheel_loader_paused: u32,
+    #[serde(default)]
+    pub wheel_loader_stockpile_runs: u32,
+    #[serde(default)]
+    pub wheel_loader_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

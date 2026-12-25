@@ -3308,6 +3308,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw aggregate piles and wheel loaders (Wheel Loader mode): blue-grey aggregate piles,
+    // pale amber wheel loaders, grey while paused
+    if game.mode == crate::game::GameMode::WheelLoader {
+        ctx.set_fill_style_str("#546E7A");
+        for p in &game.wheel_loader_aggregate_piles {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.wheel_loader_paused > 0 {
+            "#808080"
+        } else {
+            "#FFD54F"
+        });
+        for p in &game.wheel_loaders {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

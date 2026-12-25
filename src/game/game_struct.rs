@@ -682,6 +682,19 @@ pub struct Game {
     pub asphalt_paver_paused: u32,
     pub asphalt_paver_plant_runs: u32,
     pub asphalt_paver_clears: u32,
+    pub wheel_loaders: Vec<Point>,
+    pub wheel_loader_dirs: Vec<Direction>,
+    pub wheel_loader_aggregate_piles: Vec<Point>,
+    pub wheel_loader_aggregate_pile_ttls: Vec<u32>,
+    pub wheel_loader_drives: u32,
+    pub wheel_loader_turns: u32,
+    pub wheel_loader_spawns: u32,
+    pub wheel_loader_drops: u32,
+    pub wheel_loader_aggregate_pile_expiries: u32,
+    pub wheel_loader_bucket_stops: u32,
+    pub wheel_loader_paused: u32,
+    pub wheel_loader_stockpile_runs: u32,
+    pub wheel_loader_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1842,6 +1855,19 @@ impl Game {
             asphalt_paver_paused: 0,
             asphalt_paver_plant_runs: 0,
             asphalt_paver_clears: 0,
+            wheel_loaders: Vec::new(),
+            wheel_loader_dirs: Vec::new(),
+            wheel_loader_aggregate_piles: Vec::new(),
+            wheel_loader_aggregate_pile_ttls: Vec::new(),
+            wheel_loader_drives: 0,
+            wheel_loader_turns: 0,
+            wheel_loader_spawns: 0,
+            wheel_loader_drops: 0,
+            wheel_loader_aggregate_pile_expiries: 0,
+            wheel_loader_bucket_stops: 0,
+            wheel_loader_paused: 0,
+            wheel_loader_stockpile_runs: 0,
+            wheel_loader_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2754,6 +2780,19 @@ impl Game {
             asphalt_paver_paused: self.asphalt_paver_paused,
             asphalt_paver_plant_runs: self.asphalt_paver_plant_runs,
             asphalt_paver_clears: self.asphalt_paver_clears,
+            wheel_loaders: self.wheel_loaders.clone(),
+            wheel_loader_dirs: self.wheel_loader_dirs.clone(),
+            wheel_loader_aggregate_piles: self.wheel_loader_aggregate_piles.clone(),
+            wheel_loader_aggregate_pile_ttls: self.wheel_loader_aggregate_pile_ttls.clone(),
+            wheel_loader_drives: self.wheel_loader_drives,
+            wheel_loader_turns: self.wheel_loader_turns,
+            wheel_loader_spawns: self.wheel_loader_spawns,
+            wheel_loader_drops: self.wheel_loader_drops,
+            wheel_loader_aggregate_pile_expiries: self.wheel_loader_aggregate_pile_expiries,
+            wheel_loader_bucket_stops: self.wheel_loader_bucket_stops,
+            wheel_loader_paused: self.wheel_loader_paused,
+            wheel_loader_stockpile_runs: self.wheel_loader_stockpile_runs,
+            wheel_loader_clears: self.wheel_loader_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3571,6 +3610,19 @@ impl Game {
                 self.asphalt_paver_paused = state.asphalt_paver_paused;
                 self.asphalt_paver_plant_runs = state.asphalt_paver_plant_runs;
                 self.asphalt_paver_clears = state.asphalt_paver_clears;
+                self.wheel_loaders = state.wheel_loaders;
+                self.wheel_loader_dirs = state.wheel_loader_dirs;
+                self.wheel_loader_aggregate_piles = state.wheel_loader_aggregate_piles;
+                self.wheel_loader_aggregate_pile_ttls = state.wheel_loader_aggregate_pile_ttls;
+                self.wheel_loader_drives = state.wheel_loader_drives;
+                self.wheel_loader_turns = state.wheel_loader_turns;
+                self.wheel_loader_spawns = state.wheel_loader_spawns;
+                self.wheel_loader_drops = state.wheel_loader_drops;
+                self.wheel_loader_aggregate_pile_expiries = state.wheel_loader_aggregate_pile_expiries;
+                self.wheel_loader_bucket_stops = state.wheel_loader_bucket_stops;
+                self.wheel_loader_paused = state.wheel_loader_paused;
+                self.wheel_loader_stockpile_runs = state.wheel_loader_stockpile_runs;
+                self.wheel_loader_clears = state.wheel_loader_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11909,6 +11961,8 @@ impl Game {
             || self.dump_truck_gravel_piles.contains(&p)
             || self.asphalt_pavers.contains(&p)
             || self.asphalt_paver_asphalt_mats.contains(&p)
+            || self.wheel_loaders.contains(&p)
+            || self.wheel_loader_aggregate_piles.contains(&p)
         {
             return false;
         }
@@ -12722,6 +12776,8 @@ impl Game {
                 || self.dump_truck_gravel_piles.contains(p)
                 || self.asphalt_pavers.contains(p)
                 || self.asphalt_paver_asphalt_mats.contains(p)
+                || self.wheel_loaders.contains(p)
+                || self.wheel_loader_aggregate_piles.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -16284,7 +16340,7 @@ impl Game {
         }
         // Drive: every EXCAVATOR_DRIVE_PERIOD ticks each excavator rumbles
         // one cell in its heading, turning clockwise (then
-        // clockwise, then reversing) when blocked. It only ever
+        // counter-clockwise, then reversing) when blocked. It only ever
         // drives onto a fair cell, so it can never cheap-kill.
         if self.tick_counter > 0
             && self.tick_counter.is_multiple_of(Self::EXCAVATOR_DRIVE_PERIOD)
@@ -16766,7 +16822,7 @@ impl Game {
         }
         // Drive: every DUMP_TRUCK_DRIVE_PERIOD ticks each dump truck hauls
         // one cell in its heading, turning clockwise (then
-        // clockwise, then reversing) when blocked. It only ever
+        // counter-clockwise, then reversing) when blocked. It only ever
         // drives onto a fair cell, so it can never cheap-kill.
         if self.tick_counter > 0
             && self.tick_counter.is_multiple_of(Self::DUMP_TRUCK_DRIVE_PERIOD)
@@ -17096,6 +17152,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "An asphalt paver rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn wheel_loader_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn wheel_loader_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn wheel_loader_aggregate_pile_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_wheel_loader(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.wheel_loaders.push(p);
+            self.wheel_loader_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.wheel_loader_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_wheel_loaders(&mut self) {
+        self.wheel_loaders.clear();
+        self.wheel_loader_dirs.clear();
+        self.wheel_loader_aggregate_piles.clear();
+        self.wheel_loader_aggregate_pile_ttls.clear();
+        self.wheel_loader_drives = 0;
+        self.wheel_loader_turns = 0;
+        self.wheel_loader_spawns = 0;
+        self.wheel_loader_drops = 0;
+        self.wheel_loader_aggregate_pile_expiries = 0;
+        self.wheel_loader_bucket_stops = 0;
+        self.wheel_loader_paused = 0;
+        self.wheel_loader_stockpile_runs = 0;
+        self.wheel_loader_clears = 0;
+        for _ in 0..self.wheel_loader_initial_count() {
+            self.spawn_wheel_loader();
+        }
+    }
+    const fn wheel_loader_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn wheel_loader_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_wheel_loaders(&mut self) {
+        if self.mode != GameMode::WheelLoader {
+            return;
+        }
+        // The skies stay clear so the wheel loaders and aggregate piles stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop wheel_loaders/aggregate piles whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.wheel_loader_dirs.resize(self.wheel_loaders.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (wheel_loader, dir) in self
+            .wheel_loaders
+            .iter()
+            .copied()
+            .zip(self.wheel_loader_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&wheel_loader) {
+                kept.push(wheel_loader);
+                kept_dirs.push(dir);
+            }
+        }
+        self.wheel_loaders = kept;
+        self.wheel_loader_dirs = kept_dirs;
+        self.wheel_loader_aggregate_pile_ttls
+            .resize(self.wheel_loader_aggregate_piles.len(), Self::WHEEL_LOADER_AGGREGATE_PILE_TTL);
+        let mut kept_aggregate_piles = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (aggregate_pile_cell, ttl) in self
+            .wheel_loader_aggregate_piles
+            .iter()
+            .copied()
+            .zip(self.wheel_loader_aggregate_pile_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&aggregate_pile_cell) && !self.wheel_loaders.contains(&aggregate_pile_cell) {
+                kept_aggregate_piles.push(aggregate_pile_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.wheel_loader_aggregate_piles = kept_aggregate_piles;
+        self.wheel_loader_aggregate_pile_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every wheel_loader
+        // leaves for a stockpile run and the site is cleaned up of aggregate piles;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.wheel_loaders);
+            self.wheel_loader_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let aggregate_piles: Vec<Point> = std::mem::take(&mut self.wheel_loader_aggregate_piles);
+            self.wheel_loader_aggregate_pile_ttls.clear();
+            for p in &aggregate_piles {
+                self.obstacles.remove(p);
+            }
+            self.wheel_loader_paused = 0;
+            if !departed.is_empty() {
+                self.wheel_loader_stockpile_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Stockpile run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Aggregate piles expire a little every tick (even while the wheel loaders are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.wheel_loader_aggregate_piles.len() {
+            if self.wheel_loader_aggregate_pile_ttls[i] <= 1 {
+                let expired = self.wheel_loader_aggregate_piles.remove(i);
+                self.wheel_loader_aggregate_pile_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.wheel_loader_aggregate_pile_expiries += 1;
+            } else {
+                self.wheel_loader_aggregate_pile_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.wheel_loader_paused > 0 {
+            self.wheel_loader_paused -= 1;
+            return;
+        }
+        // Drive: every WHEEL_LOADER_DRIVE_PERIOD ticks each wheel loader rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::WHEEL_LOADER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.wheel_loaders.len() {
+                let dir = self.wheel_loader_dirs[i];
+                let headings = [
+                    dir,
+                    Self::wheel_loader_clockwise(dir),
+                    Self::wheel_loader_reverse(Self::wheel_loader_clockwise(dir)),
+                    Self::wheel_loader_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.wheel_loaders[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.wheel_loader_turns += 1;
+                    }
+                    let old = self.wheel_loaders[i];
+                    self.obstacles.remove(&old);
+                    self.wheel_loaders[i] = dest;
+                    self.wheel_loader_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.wheel_loader_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.wheel_loader_dirs[i] = Self::wheel_loader_clockwise(dir);
+                    self.wheel_loader_turns += 1;
+                }
+            }
+        }
+        // Drop: every WHEEL_LOADER_DROP_PERIOD ticks each wheel loader drops an aggregate pile
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped aggregate piles are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::WHEEL_LOADER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.wheel_loaders.len() {
+                if self.wheel_loader_aggregate_piles.len() >= self.wheel_loader_aggregate_pile_cap() {
+                    break;
+                }
+                let behind = Self::wheel_loader_reverse(self.wheel_loader_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.wheel_loaders[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.wheel_loader_aggregate_piles.contains(&dest)
+                {
+                    self.wheel_loader_aggregate_piles.push(dest);
+                    self.wheel_loader_aggregate_pile_ttls.push(Self::WHEEL_LOADER_AGGREGATE_PILE_TTL);
+                    self.obstacles.insert(dest);
+                    self.wheel_loader_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Aggregate pile dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh wheel loader rumbles in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::WHEEL_LOADER_SPAWN_PERIOD)
+            && self.wheel_loaders.len() < self.wheel_loader_cap()
+            && self.spawn_wheel_loader()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A wheel loader rumbles in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -29274,7 +29571,8 @@ impl Game {
             | GameMode::Excavator
             | GameMode::Crane
             | GameMode::DumpTruck
-            | GameMode::AsphaltPaver => {
+            | GameMode::AsphaltPaver
+            | GameMode::WheelLoader => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -29486,6 +29784,7 @@ impl Game {
             || self.mode == GameMode::Crane
             || self.mode == GameMode::DumpTruck
             || self.mode == GameMode::AsphaltPaver
+            || self.mode == GameMode::WheelLoader
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -29661,6 +29960,7 @@ impl Game {
         || self.mode == GameMode::Crane
         || self.mode == GameMode::DumpTruck
         || self.mode == GameMode::AsphaltPaver
+        || self.mode == GameMode::WheelLoader
         {
             &self.snake
         } else {
@@ -30253,6 +30553,19 @@ impl Game {
         self.asphalt_paver_paused = 0;
         self.asphalt_paver_plant_runs = 0;
         self.asphalt_paver_clears = 0;
+        self.wheel_loaders = Vec::new();
+        self.wheel_loader_dirs = Vec::new();
+        self.wheel_loader_aggregate_piles = Vec::new();
+        self.wheel_loader_aggregate_pile_ttls = Vec::new();
+        self.wheel_loader_drives = 0;
+        self.wheel_loader_turns = 0;
+        self.wheel_loader_spawns = 0;
+        self.wheel_loader_drops = 0;
+        self.wheel_loader_aggregate_pile_expiries = 0;
+        self.wheel_loader_bucket_stops = 0;
+        self.wheel_loader_paused = 0;
+        self.wheel_loader_stockpile_runs = 0;
+        self.wheel_loader_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -31221,6 +31534,9 @@ impl Game {
         if self.mode == GameMode::AsphaltPaver {
             self.spawn_asphalt_pavers();
         }
+        if self.mode == GameMode::WheelLoader {
+            self.spawn_wheel_loaders();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -31482,6 +31798,10 @@ impl Game {
         }
         if self.mode == GameMode::AsphaltPaver {
             // The skies stay clear in Asphalt Paver so the asphalt pavers stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::WheelLoader {
+            // The skies stay clear in Wheel Loader so the wheel loaders stay visible
             self.weather = Weather::Clear;
         }
 
@@ -32251,7 +32571,8 @@ impl Game {
             | GameMode::Excavator
             | GameMode::Crane
             | GameMode::DumpTruck
-            | GameMode::AsphaltPaver => {
+            | GameMode::AsphaltPaver
+            | GameMode::WheelLoader => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -33463,6 +33784,19 @@ impl Game {
             self.asphalt_paver_paused = state.asphalt_paver_paused;
             self.asphalt_paver_plant_runs = state.asphalt_paver_plant_runs;
             self.asphalt_paver_clears = state.asphalt_paver_clears;
+            self.wheel_loaders = state.wheel_loaders;
+            self.wheel_loader_dirs = state.wheel_loader_dirs;
+            self.wheel_loader_aggregate_piles = state.wheel_loader_aggregate_piles;
+            self.wheel_loader_aggregate_pile_ttls = state.wheel_loader_aggregate_pile_ttls;
+            self.wheel_loader_drives = state.wheel_loader_drives;
+            self.wheel_loader_turns = state.wheel_loader_turns;
+            self.wheel_loader_spawns = state.wheel_loader_spawns;
+            self.wheel_loader_drops = state.wheel_loader_drops;
+            self.wheel_loader_aggregate_pile_expiries = state.wheel_loader_aggregate_pile_expiries;
+            self.wheel_loader_bucket_stops = state.wheel_loader_bucket_stops;
+            self.wheel_loader_paused = state.wheel_loader_paused;
+            self.wheel_loader_stockpile_runs = state.wheel_loader_stockpile_runs;
+            self.wheel_loader_clears = state.wheel_loader_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -34253,6 +34587,19 @@ impl Game {
             asphalt_paver_paused: self.asphalt_paver_paused,
             asphalt_paver_plant_runs: self.asphalt_paver_plant_runs,
             asphalt_paver_clears: self.asphalt_paver_clears,
+            wheel_loaders: self.wheel_loaders.clone(),
+            wheel_loader_dirs: self.wheel_loader_dirs.clone(),
+            wheel_loader_aggregate_piles: self.wheel_loader_aggregate_piles.clone(),
+            wheel_loader_aggregate_pile_ttls: self.wheel_loader_aggregate_pile_ttls.clone(),
+            wheel_loader_drives: self.wheel_loader_drives,
+            wheel_loader_turns: self.wheel_loader_turns,
+            wheel_loader_spawns: self.wheel_loader_spawns,
+            wheel_loader_drops: self.wheel_loader_drops,
+            wheel_loader_aggregate_pile_expiries: self.wheel_loader_aggregate_pile_expiries,
+            wheel_loader_bucket_stops: self.wheel_loader_bucket_stops,
+            wheel_loader_paused: self.wheel_loader_paused,
+            wheel_loader_stockpile_runs: self.wheel_loader_stockpile_runs,
+            wheel_loader_clears: self.wheel_loader_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -37359,6 +37706,7 @@ impl Game {
             && self.mode != GameMode::Crane
             && self.mode != GameMode::DumpTruck
             && self.mode != GameMode::AsphaltPaver
+            && self.mode != GameMode::WheelLoader
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -38409,6 +38757,7 @@ impl Game {
         self.manage_cranes();
         self.manage_dump_trucks();
         self.manage_asphalt_pavers();
+        self.manage_wheel_loaders();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -40183,6 +40532,7 @@ impl Game {
             || self.mode == GameMode::Crane
             || self.mode == GameMode::DumpTruck
             || self.mode == GameMode::AsphaltPaver
+            || self.mode == GameMode::WheelLoader
             {
                 self.handle_death("You Died!");
             } else {
@@ -42372,6 +42722,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Screed stop! Asphalt pavers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::WheelLoader {
+            // Eating food triggers the bucket stop: every wheel loader pauses
+            // and the dropped aggregate piles are hauled away.
+            self.wheel_loader_paused = Self::WHEEL_LOADER_BUCKET_STOP_TICKS;
+            self.wheel_loader_bucket_stops += 1;
+            let aggregate_piles: Vec<Point> = std::mem::take(&mut self.wheel_loader_aggregate_piles);
+            self.wheel_loader_aggregate_pile_ttls.clear();
+            for p in &aggregate_piles {
+                self.obstacles.remove(p);
+            }
+            self.wheel_loader_clears += u32::try_from(aggregate_piles.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Bucket stop! Wheel loaders paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -45805,6 +46173,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Wheel loaders and their aggregate piles are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::WheelLoader
+                && (self.wheel_loaders.contains(&final_p)
+                    || self.wheel_loader_aggregate_piles.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -46549,6 +46925,16 @@ if self.mode == GameMode::Sludge {
     pub const ASPHALT_PAVER_SPAWN_PERIOD: u32 = 149;
     /// Ticks eating food pauses the asphalt pavers in Asphalt Paver mode
     pub const ASPHALT_PAVER_SCREED_STOP_TICKS: u32 = 60;
+    /// Ticks between wheel loader drives in Wheel Loader mode
+    pub const WHEEL_LOADER_DRIVE_PERIOD: u32 = 20;
+    /// Ticks between aggregate pile drops in Wheel Loader mode
+    pub const WHEEL_LOADER_DROP_PERIOD: u32 = 41;
+    /// Ticks a dropped aggregate pile lasts in Wheel Loader mode
+    pub const WHEEL_LOADER_AGGREGATE_PILE_TTL: u32 = 246;
+    /// Ticks between extra wheel loaders in Wheel Loader mode
+    pub const WHEEL_LOADER_SPAWN_PERIOD: u32 = 151;
+    /// Ticks eating food pauses the wheel loaders in Wheel Loader mode
+    pub const WHEEL_LOADER_BUCKET_STOP_TICKS: u32 = 63;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -48159,6 +48545,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.asphalt_pavers.iter().copied());
             blocked.extend(self.asphalt_paver_asphalt_mats.iter().copied());
+        }
+        if self.mode == GameMode::WheelLoader {
+            // Wheel loaders and aggregate piles are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.wheel_loaders.iter().copied());
+            blocked.extend(self.wheel_loader_aggregate_piles.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
