@@ -3604,6 +3604,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw driven stakes and pile drivers (Pile Driver mode): brown driven stakes,
+    // orange pile drivers, grey while paused
+    if game.mode == crate::game::GameMode::PileDriver {
+        ctx.set_fill_style_str("#8D6E63");
+        for p in &game.pile_driver_stakes {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.pile_driver_paused > 0 {
+            "#808080"
+        } else {
+            "#FF8F00"
+        });
+        for p in &game.pile_drivers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

@@ -2335,6 +2335,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_pile_driver_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::PileDriver;
+        game.reset();
+        game.pile_drivers = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.pile_driver_dirs = vec![Direction::Right, Direction::Down];
+        game.pile_driver_stakes = vec![Point { x: 7, y: 6 }];
+        game.pile_driver_stake_ttls = vec![42];
+        game.pile_driver_drives = 7;
+        game.pile_driver_turns = 3;
+        game.pile_driver_spawns = 5;
+        game.pile_driver_drops = 2;
+        game.pile_driver_stake_expiries = 1;
+        game.pile_driver_hammer_stops = 4;
+        game.pile_driver_paused = 9;
+        game.pile_driver_rig_runs = 6;
+        game.pile_driver_clears = 8;
+        let file_path = "savegame_test_pile_driver.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::PileDriver);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.pile_drivers,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.pile_driver_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.pile_driver_stakes, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.pile_driver_stake_ttls, vec![42]);
+        assert_eq!(loaded.pile_driver_drives, 7);
+        assert_eq!(loaded.pile_driver_turns, 3);
+        assert_eq!(loaded.pile_driver_spawns, 5);
+        assert_eq!(loaded.pile_driver_drops, 2);
+        assert_eq!(loaded.pile_driver_stake_expiries, 1);
+        assert_eq!(loaded.pile_driver_hammer_stops, 4);
+        assert_eq!(loaded.pile_driver_paused, 9);
+        assert_eq!(loaded.pile_driver_rig_runs, 6);
+        assert_eq!(loaded.pile_driver_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

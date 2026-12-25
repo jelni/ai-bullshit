@@ -1139,6 +1139,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub concrete_pump_clears: u32,
     #[serde(default)]
+    pub pile_drivers: Vec<Point>,
+    #[serde(default)]
+    pub pile_driver_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub pile_driver_stakes: Vec<Point>,
+    #[serde(default)]
+    pub pile_driver_stake_ttls: Vec<u32>,
+    #[serde(default)]
+    pub pile_driver_drives: u32,
+    #[serde(default)]
+    pub pile_driver_turns: u32,
+    #[serde(default)]
+    pub pile_driver_spawns: u32,
+    #[serde(default)]
+    pub pile_driver_drops: u32,
+    #[serde(default)]
+    pub pile_driver_stake_expiries: u32,
+    #[serde(default)]
+    pub pile_driver_hammer_stops: u32,
+    #[serde(default)]
+    pub pile_driver_paused: u32,
+    #[serde(default)]
+    pub pile_driver_rig_runs: u32,
+    #[serde(default)]
+    pub pile_driver_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

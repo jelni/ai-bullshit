@@ -196,4 +196,5 @@ define_game_modes! {
     FuelTanker,
     VacuumTruck,
     ConcretePump,
+    PileDriver,
 }
