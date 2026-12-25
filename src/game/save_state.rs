@@ -1035,6 +1035,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub motor_grader_clears: u32,
     #[serde(default)]
+    pub water_trucks: Vec<Point>,
+    #[serde(default)]
+    pub water_truck_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub water_truck_wet_patches: Vec<Point>,
+    #[serde(default)]
+    pub water_truck_wet_patch_ttls: Vec<u32>,
+    #[serde(default)]
+    pub water_truck_drives: u32,
+    #[serde(default)]
+    pub water_truck_turns: u32,
+    #[serde(default)]
+    pub water_truck_spawns: u32,
+    #[serde(default)]
+    pub water_truck_drops: u32,
+    #[serde(default)]
+    pub water_truck_wet_patch_expiries: u32,
+    #[serde(default)]
+    pub water_truck_spray_stops: u32,
+    #[serde(default)]
+    pub water_truck_paused: u32,
+    #[serde(default)]
+    pub water_truck_watering_runs: u32,
+    #[serde(default)]
+    pub water_truck_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

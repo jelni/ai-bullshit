@@ -3456,6 +3456,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw wet patches and water trucks (Water Truck mode): pale-blue wet patches,
+    // sky-blue water trucks, grey while paused
+    if game.mode == crate::game::GameMode::WaterTruck {
+        ctx.set_fill_style_str("#81D4FA");
+        for p in &game.water_truck_wet_patches {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.water_truck_paused > 0 {
+            "#808080"
+        } else {
+            "#29B6F6"
+        });
+        for p in &game.water_trucks {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

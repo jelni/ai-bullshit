@@ -734,6 +734,19 @@ pub struct Game {
     pub motor_grader_paused: u32,
     pub motor_grader_grading_runs: u32,
     pub motor_grader_clears: u32,
+    pub water_trucks: Vec<Point>,
+    pub water_truck_dirs: Vec<Direction>,
+    pub water_truck_wet_patches: Vec<Point>,
+    pub water_truck_wet_patch_ttls: Vec<u32>,
+    pub water_truck_drives: u32,
+    pub water_truck_turns: u32,
+    pub water_truck_spawns: u32,
+    pub water_truck_drops: u32,
+    pub water_truck_wet_patch_expiries: u32,
+    pub water_truck_spray_stops: u32,
+    pub water_truck_paused: u32,
+    pub water_truck_watering_runs: u32,
+    pub water_truck_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1946,6 +1959,19 @@ impl Game {
             motor_grader_paused: 0,
             motor_grader_grading_runs: 0,
             motor_grader_clears: 0,
+            water_trucks: Vec::new(),
+            water_truck_dirs: Vec::new(),
+            water_truck_wet_patches: Vec::new(),
+            water_truck_wet_patch_ttls: Vec::new(),
+            water_truck_drives: 0,
+            water_truck_turns: 0,
+            water_truck_spawns: 0,
+            water_truck_drops: 0,
+            water_truck_wet_patch_expiries: 0,
+            water_truck_spray_stops: 0,
+            water_truck_paused: 0,
+            water_truck_watering_runs: 0,
+            water_truck_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2910,6 +2936,19 @@ impl Game {
             motor_grader_paused: self.motor_grader_paused,
             motor_grader_grading_runs: self.motor_grader_grading_runs,
             motor_grader_clears: self.motor_grader_clears,
+            water_trucks: self.water_trucks.clone(),
+            water_truck_dirs: self.water_truck_dirs.clone(),
+            water_truck_wet_patches: self.water_truck_wet_patches.clone(),
+            water_truck_wet_patch_ttls: self.water_truck_wet_patch_ttls.clone(),
+            water_truck_drives: self.water_truck_drives,
+            water_truck_turns: self.water_truck_turns,
+            water_truck_spawns: self.water_truck_spawns,
+            water_truck_drops: self.water_truck_drops,
+            water_truck_wet_patch_expiries: self.water_truck_wet_patch_expiries,
+            water_truck_spray_stops: self.water_truck_spray_stops,
+            water_truck_paused: self.water_truck_paused,
+            water_truck_watering_runs: self.water_truck_watering_runs,
+            water_truck_clears: self.water_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3779,6 +3818,19 @@ impl Game {
                 self.motor_grader_paused = state.motor_grader_paused;
                 self.motor_grader_grading_runs = state.motor_grader_grading_runs;
                 self.motor_grader_clears = state.motor_grader_clears;
+                self.water_trucks = state.water_trucks;
+                self.water_truck_dirs = state.water_truck_dirs;
+                self.water_truck_wet_patches = state.water_truck_wet_patches;
+                self.water_truck_wet_patch_ttls = state.water_truck_wet_patch_ttls;
+                self.water_truck_drives = state.water_truck_drives;
+                self.water_truck_turns = state.water_truck_turns;
+                self.water_truck_spawns = state.water_truck_spawns;
+                self.water_truck_drops = state.water_truck_drops;
+                self.water_truck_wet_patch_expiries = state.water_truck_wet_patch_expiries;
+                self.water_truck_spray_stops = state.water_truck_spray_stops;
+                self.water_truck_paused = state.water_truck_paused;
+                self.water_truck_watering_runs = state.water_truck_watering_runs;
+                self.water_truck_clears = state.water_truck_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12125,6 +12177,8 @@ impl Game {
             || self.backhoe_loader_spoil_heaps.contains(&p)
             || self.motor_graders.contains(&p)
             || self.motor_grader_windrows.contains(&p)
+            || self.water_trucks.contains(&p)
+            || self.water_truck_wet_patches.contains(&p)
         {
             return false;
         }
@@ -12946,6 +13000,8 @@ impl Game {
                 || self.backhoe_loader_spoil_heaps.contains(p)
                 || self.motor_graders.contains(p)
                 || self.motor_grader_windrows.contains(p)
+                || self.water_trucks.contains(p)
+                || self.water_truck_wet_patches.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -18284,6 +18340,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A motor grader rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn water_truck_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn water_truck_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn water_truck_wet_patch_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_water_truck(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.water_trucks.push(p);
+            self.water_truck_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.water_truck_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_water_trucks(&mut self) {
+        self.water_trucks.clear();
+        self.water_truck_dirs.clear();
+        self.water_truck_wet_patches.clear();
+        self.water_truck_wet_patch_ttls.clear();
+        self.water_truck_drives = 0;
+        self.water_truck_turns = 0;
+        self.water_truck_spawns = 0;
+        self.water_truck_drops = 0;
+        self.water_truck_wet_patch_expiries = 0;
+        self.water_truck_spray_stops = 0;
+        self.water_truck_paused = 0;
+        self.water_truck_watering_runs = 0;
+        self.water_truck_clears = 0;
+        for _ in 0..self.water_truck_initial_count() {
+            self.spawn_water_truck();
+        }
+    }
+    const fn water_truck_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn water_truck_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_water_trucks(&mut self) {
+        if self.mode != GameMode::WaterTruck {
+            return;
+        }
+        // The skies stay clear so the water trucks and wet patches stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop water_trucks/wet patches whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.water_truck_dirs.resize(self.water_trucks.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (water_truck, dir) in self
+            .water_trucks
+            .iter()
+            .copied()
+            .zip(self.water_truck_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&water_truck) {
+                kept.push(water_truck);
+                kept_dirs.push(dir);
+            }
+        }
+        self.water_trucks = kept;
+        self.water_truck_dirs = kept_dirs;
+        self.water_truck_wet_patch_ttls
+            .resize(self.water_truck_wet_patches.len(), Self::WATER_TRUCK_WET_PATCH_TTL);
+        let mut kept_wet_patches = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (wet_patch_cell, ttl) in self
+            .water_truck_wet_patches
+            .iter()
+            .copied()
+            .zip(self.water_truck_wet_patch_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&wet_patch_cell) && !self.water_trucks.contains(&wet_patch_cell) {
+                kept_wet_patches.push(wet_patch_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.water_truck_wet_patches = kept_wet_patches;
+        self.water_truck_wet_patch_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every water_truck
+        // leaves for a watering run and the site is cleaned up of wet patches;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.water_trucks);
+            self.water_truck_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let wet_patches: Vec<Point> = std::mem::take(&mut self.water_truck_wet_patches);
+            self.water_truck_wet_patch_ttls.clear();
+            for p in &wet_patches {
+                self.obstacles.remove(p);
+            }
+            self.water_truck_paused = 0;
+            if !departed.is_empty() {
+                self.water_truck_watering_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Watering run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Wet patches expire a little every tick (even while the water trucks are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.water_truck_wet_patches.len() {
+            if self.water_truck_wet_patch_ttls[i] <= 1 {
+                let expired = self.water_truck_wet_patches.remove(i);
+                self.water_truck_wet_patch_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.water_truck_wet_patch_expiries += 1;
+            } else {
+                self.water_truck_wet_patch_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.water_truck_paused > 0 {
+            self.water_truck_paused -= 1;
+            return;
+        }
+        // Drive: every WATER_TRUCK_DRIVE_PERIOD ticks each water truck rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::WATER_TRUCK_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.water_trucks.len() {
+                let dir = self.water_truck_dirs[i];
+                let headings = [
+                    dir,
+                    Self::water_truck_clockwise(dir),
+                    Self::water_truck_reverse(Self::water_truck_clockwise(dir)),
+                    Self::water_truck_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.water_trucks[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.water_truck_turns += 1;
+                    }
+                    let old = self.water_trucks[i];
+                    self.obstacles.remove(&old);
+                    self.water_trucks[i] = dest;
+                    self.water_truck_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.water_truck_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.water_truck_dirs[i] = Self::water_truck_clockwise(dir);
+                    self.water_truck_turns += 1;
+                }
+            }
+        }
+        // Drop: every WATER_TRUCK_DROP_PERIOD ticks each water truck drops a wet patch
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped wet patches are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::WATER_TRUCK_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.water_trucks.len() {
+                if self.water_truck_wet_patches.len() >= self.water_truck_wet_patch_cap() {
+                    break;
+                }
+                let behind = Self::water_truck_reverse(self.water_truck_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.water_trucks[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.water_truck_wet_patches.contains(&dest)
+                {
+                    self.water_truck_wet_patches.push(dest);
+                    self.water_truck_wet_patch_ttls.push(Self::WATER_TRUCK_WET_PATCH_TTL);
+                    self.obstacles.insert(dest);
+                    self.water_truck_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Wet patch dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh water truck rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::WATER_TRUCK_SPAWN_PERIOD)
+            && self.water_trucks.len() < self.water_truck_cap()
+            && self.spawn_water_truck()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A water truck rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -30466,7 +30763,8 @@ impl Game {
             | GameMode::WheelLoader
             | GameMode::SkidSteerLoader
             | GameMode::BackhoeLoader
-            | GameMode::MotorGrader => {
+            | GameMode::MotorGrader
+            | GameMode::WaterTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -30860,6 +31158,7 @@ impl Game {
         || self.mode == GameMode::SkidSteerLoader
         || self.mode == GameMode::BackhoeLoader
         || self.mode == GameMode::MotorGrader
+        || self.mode == GameMode::WaterTruck
         {
             &self.snake
         } else {
@@ -31504,6 +31803,19 @@ impl Game {
         self.motor_grader_paused = 0;
         self.motor_grader_grading_runs = 0;
         self.motor_grader_clears = 0;
+        self.water_trucks = Vec::new();
+        self.water_truck_dirs = Vec::new();
+        self.water_truck_wet_patches = Vec::new();
+        self.water_truck_wet_patch_ttls = Vec::new();
+        self.water_truck_drives = 0;
+        self.water_truck_turns = 0;
+        self.water_truck_spawns = 0;
+        self.water_truck_drops = 0;
+        self.water_truck_wet_patch_expiries = 0;
+        self.water_truck_spray_stops = 0;
+        self.water_truck_paused = 0;
+        self.water_truck_watering_runs = 0;
+        self.water_truck_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -32484,6 +32796,9 @@ impl Game {
         if self.mode == GameMode::MotorGrader {
             self.spawn_motor_graders();
         }
+        if self.mode == GameMode::WaterTruck {
+            self.spawn_water_trucks();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -32761,6 +33076,10 @@ impl Game {
         }
         if self.mode == GameMode::MotorGrader {
             // The skies stay clear in Motor Grader so the motor graders stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::WaterTruck {
+            // The skies stay clear in Water Truck so the water trucks stay visible
             self.weather = Weather::Clear;
         }
 
@@ -33534,7 +33853,8 @@ impl Game {
             | GameMode::WheelLoader
             | GameMode::SkidSteerLoader
             | GameMode::BackhoeLoader
-            | GameMode::MotorGrader => {
+            | GameMode::MotorGrader
+            | GameMode::WaterTruck => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -34798,6 +35118,19 @@ impl Game {
             self.motor_grader_paused = state.motor_grader_paused;
             self.motor_grader_grading_runs = state.motor_grader_grading_runs;
             self.motor_grader_clears = state.motor_grader_clears;
+            self.water_trucks = state.water_trucks;
+            self.water_truck_dirs = state.water_truck_dirs;
+            self.water_truck_wet_patches = state.water_truck_wet_patches;
+            self.water_truck_wet_patch_ttls = state.water_truck_wet_patch_ttls;
+            self.water_truck_drives = state.water_truck_drives;
+            self.water_truck_turns = state.water_truck_turns;
+            self.water_truck_spawns = state.water_truck_spawns;
+            self.water_truck_drops = state.water_truck_drops;
+            self.water_truck_wet_patch_expiries = state.water_truck_wet_patch_expiries;
+            self.water_truck_spray_stops = state.water_truck_spray_stops;
+            self.water_truck_paused = state.water_truck_paused;
+            self.water_truck_watering_runs = state.water_truck_watering_runs;
+            self.water_truck_clears = state.water_truck_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -35640,6 +35973,19 @@ impl Game {
             motor_grader_paused: self.motor_grader_paused,
             motor_grader_grading_runs: self.motor_grader_grading_runs,
             motor_grader_clears: self.motor_grader_clears,
+            water_trucks: self.water_trucks.clone(),
+            water_truck_dirs: self.water_truck_dirs.clone(),
+            water_truck_wet_patches: self.water_truck_wet_patches.clone(),
+            water_truck_wet_patch_ttls: self.water_truck_wet_patch_ttls.clone(),
+            water_truck_drives: self.water_truck_drives,
+            water_truck_turns: self.water_truck_turns,
+            water_truck_spawns: self.water_truck_spawns,
+            water_truck_drops: self.water_truck_drops,
+            water_truck_wet_patch_expiries: self.water_truck_wet_patch_expiries,
+            water_truck_spray_stops: self.water_truck_spray_stops,
+            water_truck_paused: self.water_truck_paused,
+            water_truck_watering_runs: self.water_truck_watering_runs,
+            water_truck_clears: self.water_truck_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -38750,6 +39096,7 @@ impl Game {
             && self.mode != GameMode::SkidSteerLoader
             && self.mode != GameMode::BackhoeLoader
             && self.mode != GameMode::MotorGrader
+            && self.mode != GameMode::WaterTruck
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -39804,6 +40151,7 @@ impl Game {
         self.manage_skid_steer_loaders();
         self.manage_backhoe_loaders();
         self.manage_motor_graders();
+        self.manage_water_trucks();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -41583,6 +41931,7 @@ impl Game {
             || self.mode == GameMode::BackhoeLoader
             || self.mode == GameMode::MotorGrader
             || self.mode == GameMode::MotorGrader
+            || self.mode == GameMode::WaterTruck
             {
                 self.handle_death("You Died!");
             } else {
@@ -43844,6 +44193,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Moldboard stop! Motor graders paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::WaterTruck {
+            // Eating food triggers the spray stop: every water truck pauses
+            // and the dropped wet patches are hauled away.
+            self.water_truck_paused = Self::WATER_TRUCK_SPRAY_STOP_TICKS;
+            self.water_truck_spray_stops += 1;
+            let wet_patches: Vec<Point> = std::mem::take(&mut self.water_truck_wet_patches);
+            self.water_truck_wet_patch_ttls.clear();
+            for p in &wet_patches {
+                self.obstacles.remove(p);
+            }
+            self.water_truck_clears += u32::try_from(wet_patches.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Spray stop! Water trucks paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -47309,6 +47676,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Water trucks and their wet patches are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::WaterTruck
+                && (self.water_trucks.contains(&final_p)
+                    || self.water_truck_wet_patches.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -48093,6 +48468,16 @@ if self.mode == GameMode::Sludge {
     pub const MOTOR_GRADER_SPAWN_PERIOD: u32 = 167;
     /// Ticks eating food pauses the motor graders in Motor Grader mode
     pub const MOTOR_GRADER_MOLDBOARD_STOP_TICKS: u32 = 72;
+    /// Ticks between water truck drives in Water Truck mode
+    pub const WATER_TRUCK_DRIVE_PERIOD: u32 = 23;
+    /// Ticks between wet patch drops in Water Truck mode
+    pub const WATER_TRUCK_DROP_PERIOD: u32 = 47;
+    /// Ticks a dropped wet patch lasts in Water Truck mode
+    pub const WATER_TRUCK_WET_PATCH_TTL: u32 = 294;
+    /// Ticks between extra water trucks in Water Truck mode
+    pub const WATER_TRUCK_SPAWN_PERIOD: u32 = 173;
+    /// Ticks eating food pauses the water trucks in Water Truck mode
+    pub const WATER_TRUCK_SPRAY_STOP_TICKS: u32 = 75;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -49727,6 +50112,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.motor_graders.iter().copied());
             blocked.extend(self.motor_grader_windrows.iter().copied());
+        }
+        if self.mode == GameMode::WaterTruck {
+            // Water trucks and wet patches are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.water_trucks.iter().copied());
+            blocked.extend(self.water_truck_wet_patches.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
