@@ -61,6 +61,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("asphalt_paver", GameMode::AsphaltPaver),
         ("wheel_loader", GameMode::WheelLoader),
         ("skid_steer_loader", GameMode::SkidSteerLoader),
+        ("backhoe_loader", GameMode::BackhoeLoader),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

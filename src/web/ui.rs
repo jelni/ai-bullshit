@@ -3382,6 +3382,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw spoil heaps and backhoe loaders (Backhoe Loader mode): tan spoil heaps,
+    // amber backhoe loaders, grey while paused
+    if game.mode == crate::game::GameMode::BackhoeLoader {
+        ctx.set_fill_style_str("#8D6E63");
+        for p in &game.backhoe_loader_spoil_heaps {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.backhoe_loader_paused > 0 {
+            "#808080"
+        } else {
+            "#F9A825"
+        });
+        for p in &game.backhoe_loaders {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

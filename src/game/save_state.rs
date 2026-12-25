@@ -983,6 +983,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub skid_steer_loader_clears: u32,
     #[serde(default)]
+    pub backhoe_loaders: Vec<Point>,
+    #[serde(default)]
+    pub backhoe_loader_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub backhoe_loader_spoil_heaps: Vec<Point>,
+    #[serde(default)]
+    pub backhoe_loader_spoil_heap_ttls: Vec<u32>,
+    #[serde(default)]
+    pub backhoe_loader_drives: u32,
+    #[serde(default)]
+    pub backhoe_loader_turns: u32,
+    #[serde(default)]
+    pub backhoe_loader_spawns: u32,
+    #[serde(default)]
+    pub backhoe_loader_drops: u32,
+    #[serde(default)]
+    pub backhoe_loader_spoil_heap_expiries: u32,
+    #[serde(default)]
+    pub backhoe_loader_boom_stops: u32,
+    #[serde(default)]
+    pub backhoe_loader_paused: u32,
+    #[serde(default)]
+    pub backhoe_loader_trenching_runs: u32,
+    #[serde(default)]
+    pub backhoe_loader_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

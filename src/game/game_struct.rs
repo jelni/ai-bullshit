@@ -708,6 +708,19 @@ pub struct Game {
     pub skid_steer_loader_paused: u32,
     pub skid_steer_loader_landscaping_runs: u32,
     pub skid_steer_loader_clears: u32,
+    pub backhoe_loaders: Vec<Point>,
+    pub backhoe_loader_dirs: Vec<Direction>,
+    pub backhoe_loader_spoil_heaps: Vec<Point>,
+    pub backhoe_loader_spoil_heap_ttls: Vec<u32>,
+    pub backhoe_loader_drives: u32,
+    pub backhoe_loader_turns: u32,
+    pub backhoe_loader_spawns: u32,
+    pub backhoe_loader_drops: u32,
+    pub backhoe_loader_spoil_heap_expiries: u32,
+    pub backhoe_loader_boom_stops: u32,
+    pub backhoe_loader_paused: u32,
+    pub backhoe_loader_trenching_runs: u32,
+    pub backhoe_loader_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1894,6 +1907,19 @@ impl Game {
             skid_steer_loader_paused: 0,
             skid_steer_loader_landscaping_runs: 0,
             skid_steer_loader_clears: 0,
+            backhoe_loaders: Vec::new(),
+            backhoe_loader_dirs: Vec::new(),
+            backhoe_loader_spoil_heaps: Vec::new(),
+            backhoe_loader_spoil_heap_ttls: Vec::new(),
+            backhoe_loader_drives: 0,
+            backhoe_loader_turns: 0,
+            backhoe_loader_spawns: 0,
+            backhoe_loader_drops: 0,
+            backhoe_loader_spoil_heap_expiries: 0,
+            backhoe_loader_boom_stops: 0,
+            backhoe_loader_paused: 0,
+            backhoe_loader_trenching_runs: 0,
+            backhoe_loader_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2832,6 +2858,19 @@ impl Game {
             skid_steer_loader_paused: self.skid_steer_loader_paused,
             skid_steer_loader_landscaping_runs: self.skid_steer_loader_landscaping_runs,
             skid_steer_loader_clears: self.skid_steer_loader_clears,
+            backhoe_loaders: self.backhoe_loaders.clone(),
+            backhoe_loader_dirs: self.backhoe_loader_dirs.clone(),
+            backhoe_loader_spoil_heaps: self.backhoe_loader_spoil_heaps.clone(),
+            backhoe_loader_spoil_heap_ttls: self.backhoe_loader_spoil_heap_ttls.clone(),
+            backhoe_loader_drives: self.backhoe_loader_drives,
+            backhoe_loader_turns: self.backhoe_loader_turns,
+            backhoe_loader_spawns: self.backhoe_loader_spawns,
+            backhoe_loader_drops: self.backhoe_loader_drops,
+            backhoe_loader_spoil_heap_expiries: self.backhoe_loader_spoil_heap_expiries,
+            backhoe_loader_boom_stops: self.backhoe_loader_boom_stops,
+            backhoe_loader_paused: self.backhoe_loader_paused,
+            backhoe_loader_trenching_runs: self.backhoe_loader_trenching_runs,
+            backhoe_loader_clears: self.backhoe_loader_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3675,6 +3714,19 @@ impl Game {
                 self.skid_steer_loader_paused = state.skid_steer_loader_paused;
                 self.skid_steer_loader_landscaping_runs = state.skid_steer_loader_landscaping_runs;
                 self.skid_steer_loader_clears = state.skid_steer_loader_clears;
+                self.backhoe_loaders = state.backhoe_loaders;
+                self.backhoe_loader_dirs = state.backhoe_loader_dirs;
+                self.backhoe_loader_spoil_heaps = state.backhoe_loader_spoil_heaps;
+                self.backhoe_loader_spoil_heap_ttls = state.backhoe_loader_spoil_heap_ttls;
+                self.backhoe_loader_drives = state.backhoe_loader_drives;
+                self.backhoe_loader_turns = state.backhoe_loader_turns;
+                self.backhoe_loader_spawns = state.backhoe_loader_spawns;
+                self.backhoe_loader_drops = state.backhoe_loader_drops;
+                self.backhoe_loader_spoil_heap_expiries = state.backhoe_loader_spoil_heap_expiries;
+                self.backhoe_loader_boom_stops = state.backhoe_loader_boom_stops;
+                self.backhoe_loader_paused = state.backhoe_loader_paused;
+                self.backhoe_loader_trenching_runs = state.backhoe_loader_trenching_runs;
+                self.backhoe_loader_clears = state.backhoe_loader_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12017,6 +12069,8 @@ impl Game {
             || self.wheel_loader_aggregate_piles.contains(&p)
             || self.skid_steer_loaders.contains(&p)
             || self.skid_steer_loader_topsoil_piles.contains(&p)
+            || self.backhoe_loaders.contains(&p)
+            || self.backhoe_loader_spoil_heaps.contains(&p)
         {
             return false;
         }
@@ -12834,6 +12888,8 @@ impl Game {
                 || self.wheel_loader_aggregate_piles.contains(p)
                 || self.skid_steer_loaders.contains(p)
                 || self.skid_steer_loader_topsoil_piles.contains(p)
+                || self.backhoe_loaders.contains(p)
+                || self.backhoe_loader_spoil_heaps.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -17690,6 +17746,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A skid steer loader skids in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn backhoe_loader_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn backhoe_loader_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn backhoe_loader_spoil_heap_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_backhoe_loader(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.backhoe_loaders.push(p);
+            self.backhoe_loader_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.backhoe_loader_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_backhoe_loaders(&mut self) {
+        self.backhoe_loaders.clear();
+        self.backhoe_loader_dirs.clear();
+        self.backhoe_loader_spoil_heaps.clear();
+        self.backhoe_loader_spoil_heap_ttls.clear();
+        self.backhoe_loader_drives = 0;
+        self.backhoe_loader_turns = 0;
+        self.backhoe_loader_spawns = 0;
+        self.backhoe_loader_drops = 0;
+        self.backhoe_loader_spoil_heap_expiries = 0;
+        self.backhoe_loader_boom_stops = 0;
+        self.backhoe_loader_paused = 0;
+        self.backhoe_loader_trenching_runs = 0;
+        self.backhoe_loader_clears = 0;
+        for _ in 0..self.backhoe_loader_initial_count() {
+            self.spawn_backhoe_loader();
+        }
+    }
+    const fn backhoe_loader_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn backhoe_loader_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_backhoe_loaders(&mut self) {
+        if self.mode != GameMode::BackhoeLoader {
+            return;
+        }
+        // The skies stay clear so the backhoe loaders and spoil heaps stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop backhoe_loaders/spoil heaps whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.backhoe_loader_dirs.resize(self.backhoe_loaders.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (backhoe_loader, dir) in self
+            .backhoe_loaders
+            .iter()
+            .copied()
+            .zip(self.backhoe_loader_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&backhoe_loader) {
+                kept.push(backhoe_loader);
+                kept_dirs.push(dir);
+            }
+        }
+        self.backhoe_loaders = kept;
+        self.backhoe_loader_dirs = kept_dirs;
+        self.backhoe_loader_spoil_heap_ttls
+            .resize(self.backhoe_loader_spoil_heaps.len(), Self::BACKHOE_LOADER_SPOIL_HEAP_TTL);
+        let mut kept_spoil_heaps = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (spoil_heap_cell, ttl) in self
+            .backhoe_loader_spoil_heaps
+            .iter()
+            .copied()
+            .zip(self.backhoe_loader_spoil_heap_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&spoil_heap_cell) && !self.backhoe_loaders.contains(&spoil_heap_cell) {
+                kept_spoil_heaps.push(spoil_heap_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.backhoe_loader_spoil_heaps = kept_spoil_heaps;
+        self.backhoe_loader_spoil_heap_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every backhoe_loader
+        // leaves for a trenching run and the site is cleaned up of spoil heaps;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.backhoe_loaders);
+            self.backhoe_loader_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let spoil_heaps: Vec<Point> = std::mem::take(&mut self.backhoe_loader_spoil_heaps);
+            self.backhoe_loader_spoil_heap_ttls.clear();
+            for p in &spoil_heaps {
+                self.obstacles.remove(p);
+            }
+            self.backhoe_loader_paused = 0;
+            if !departed.is_empty() {
+                self.backhoe_loader_trenching_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Trenching run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Spoil heaps expire a little every tick (even while the backhoe loaders are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.backhoe_loader_spoil_heaps.len() {
+            if self.backhoe_loader_spoil_heap_ttls[i] <= 1 {
+                let expired = self.backhoe_loader_spoil_heaps.remove(i);
+                self.backhoe_loader_spoil_heap_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.backhoe_loader_spoil_heap_expiries += 1;
+            } else {
+                self.backhoe_loader_spoil_heap_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.backhoe_loader_paused > 0 {
+            self.backhoe_loader_paused -= 1;
+            return;
+        }
+        // Drive: every BACKHOE_LOADER_DRIVE_PERIOD ticks each backhoe loader rolls
+        // one cell in its heading, turning clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::BACKHOE_LOADER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.backhoe_loaders.len() {
+                let dir = self.backhoe_loader_dirs[i];
+                let headings = [
+                    dir,
+                    Self::backhoe_loader_clockwise(dir),
+                    Self::backhoe_loader_reverse(Self::backhoe_loader_clockwise(dir)),
+                    Self::backhoe_loader_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.backhoe_loaders[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.backhoe_loader_turns += 1;
+                    }
+                    let old = self.backhoe_loaders[i];
+                    self.obstacles.remove(&old);
+                    self.backhoe_loaders[i] = dest;
+                    self.backhoe_loader_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.backhoe_loader_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.backhoe_loader_dirs[i] = Self::backhoe_loader_clockwise(dir);
+                    self.backhoe_loader_turns += 1;
+                }
+            }
+        }
+        // Drop: every BACKHOE_LOADER_DROP_PERIOD ticks each backhoe loader drops a spoil heap
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped spoil heaps are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::BACKHOE_LOADER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.backhoe_loaders.len() {
+                if self.backhoe_loader_spoil_heaps.len() >= self.backhoe_loader_spoil_heap_cap() {
+                    break;
+                }
+                let behind = Self::backhoe_loader_reverse(self.backhoe_loader_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.backhoe_loaders[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.backhoe_loader_spoil_heaps.contains(&dest)
+                {
+                    self.backhoe_loader_spoil_heaps.push(dest);
+                    self.backhoe_loader_spoil_heap_ttls.push(Self::BACKHOE_LOADER_SPOIL_HEAP_TTL);
+                    self.obstacles.insert(dest);
+                    self.backhoe_loader_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Spoil heap dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh backhoe loader digs in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::BACKHOE_LOADER_SPAWN_PERIOD)
+            && self.backhoe_loaders.len() < self.backhoe_loader_cap()
+            && self.spawn_backhoe_loader()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A backhoe loader digs in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -29870,7 +30167,8 @@ impl Game {
             | GameMode::DumpTruck
             | GameMode::AsphaltPaver
             | GameMode::WheelLoader
-            | GameMode::SkidSteerLoader => {
+            | GameMode::SkidSteerLoader
+            | GameMode::BackhoeLoader => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -30084,6 +30382,7 @@ impl Game {
             || self.mode == GameMode::AsphaltPaver
             || self.mode == GameMode::WheelLoader
             || self.mode == GameMode::SkidSteerLoader
+            || self.mode == GameMode::BackhoeLoader
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -30261,6 +30560,7 @@ impl Game {
         || self.mode == GameMode::AsphaltPaver
         || self.mode == GameMode::WheelLoader
         || self.mode == GameMode::SkidSteerLoader
+        || self.mode == GameMode::BackhoeLoader
         {
             &self.snake
         } else {
@@ -30879,6 +31179,19 @@ impl Game {
         self.skid_steer_loader_paused = 0;
         self.skid_steer_loader_landscaping_runs = 0;
         self.skid_steer_loader_clears = 0;
+        self.backhoe_loaders = Vec::new();
+        self.backhoe_loader_dirs = Vec::new();
+        self.backhoe_loader_spoil_heaps = Vec::new();
+        self.backhoe_loader_spoil_heap_ttls = Vec::new();
+        self.backhoe_loader_drives = 0;
+        self.backhoe_loader_turns = 0;
+        self.backhoe_loader_spawns = 0;
+        self.backhoe_loader_drops = 0;
+        self.backhoe_loader_spoil_heap_expiries = 0;
+        self.backhoe_loader_boom_stops = 0;
+        self.backhoe_loader_paused = 0;
+        self.backhoe_loader_trenching_runs = 0;
+        self.backhoe_loader_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -31853,6 +32166,9 @@ impl Game {
         if self.mode == GameMode::SkidSteerLoader {
             self.spawn_skid_steer_loaders();
         }
+        if self.mode == GameMode::BackhoeLoader {
+            self.spawn_backhoe_loaders();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -32122,6 +32438,10 @@ impl Game {
         }
         if self.mode == GameMode::SkidSteerLoader {
             // The skies stay clear in Skid Steer Loader so the skid steer loaders stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::BackhoeLoader {
+            // The skies stay clear in Backhoe Loader so the backhoe loaders stay visible
             self.weather = Weather::Clear;
         }
 
@@ -32893,7 +33213,8 @@ impl Game {
             | GameMode::DumpTruck
             | GameMode::AsphaltPaver
             | GameMode::WheelLoader
-            | GameMode::SkidSteerLoader => {
+            | GameMode::SkidSteerLoader
+            | GameMode::BackhoeLoader => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -34131,6 +34452,19 @@ impl Game {
             self.skid_steer_loader_paused = state.skid_steer_loader_paused;
             self.skid_steer_loader_landscaping_runs = state.skid_steer_loader_landscaping_runs;
             self.skid_steer_loader_clears = state.skid_steer_loader_clears;
+            self.backhoe_loaders = state.backhoe_loaders;
+            self.backhoe_loader_dirs = state.backhoe_loader_dirs;
+            self.backhoe_loader_spoil_heaps = state.backhoe_loader_spoil_heaps;
+            self.backhoe_loader_spoil_heap_ttls = state.backhoe_loader_spoil_heap_ttls;
+            self.backhoe_loader_drives = state.backhoe_loader_drives;
+            self.backhoe_loader_turns = state.backhoe_loader_turns;
+            self.backhoe_loader_spawns = state.backhoe_loader_spawns;
+            self.backhoe_loader_drops = state.backhoe_loader_drops;
+            self.backhoe_loader_spoil_heap_expiries = state.backhoe_loader_spoil_heap_expiries;
+            self.backhoe_loader_boom_stops = state.backhoe_loader_boom_stops;
+            self.backhoe_loader_paused = state.backhoe_loader_paused;
+            self.backhoe_loader_trenching_runs = state.backhoe_loader_trenching_runs;
+            self.backhoe_loader_clears = state.backhoe_loader_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -34947,6 +35281,19 @@ impl Game {
             skid_steer_loader_paused: self.skid_steer_loader_paused,
             skid_steer_loader_landscaping_runs: self.skid_steer_loader_landscaping_runs,
             skid_steer_loader_clears: self.skid_steer_loader_clears,
+            backhoe_loaders: self.backhoe_loaders.clone(),
+            backhoe_loader_dirs: self.backhoe_loader_dirs.clone(),
+            backhoe_loader_spoil_heaps: self.backhoe_loader_spoil_heaps.clone(),
+            backhoe_loader_spoil_heap_ttls: self.backhoe_loader_spoil_heap_ttls.clone(),
+            backhoe_loader_drives: self.backhoe_loader_drives,
+            backhoe_loader_turns: self.backhoe_loader_turns,
+            backhoe_loader_spawns: self.backhoe_loader_spawns,
+            backhoe_loader_drops: self.backhoe_loader_drops,
+            backhoe_loader_spoil_heap_expiries: self.backhoe_loader_spoil_heap_expiries,
+            backhoe_loader_boom_stops: self.backhoe_loader_boom_stops,
+            backhoe_loader_paused: self.backhoe_loader_paused,
+            backhoe_loader_trenching_runs: self.backhoe_loader_trenching_runs,
+            backhoe_loader_clears: self.backhoe_loader_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -38055,6 +38402,7 @@ impl Game {
             && self.mode != GameMode::AsphaltPaver
             && self.mode != GameMode::WheelLoader
             && self.mode != GameMode::SkidSteerLoader
+            && self.mode != GameMode::BackhoeLoader
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -39107,6 +39455,7 @@ impl Game {
         self.manage_asphalt_pavers();
         self.manage_wheel_loaders();
         self.manage_skid_steer_loaders();
+        self.manage_backhoe_loaders();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -40883,6 +41232,7 @@ impl Game {
             || self.mode == GameMode::AsphaltPaver
             || self.mode == GameMode::WheelLoader
             || self.mode == GameMode::SkidSteerLoader
+            || self.mode == GameMode::BackhoeLoader
             {
                 self.handle_death("You Died!");
             } else {
@@ -43108,6 +43458,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Arm stop! Skid steer loaders paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::BackhoeLoader {
+            // Eating food triggers the boom stop: every backhoe loader pauses
+            // and the dropped spoil heaps are hauled away.
+            self.backhoe_loader_paused = Self::BACKHOE_LOADER_BOOM_STOP_TICKS;
+            self.backhoe_loader_boom_stops += 1;
+            let spoil_heaps: Vec<Point> = std::mem::take(&mut self.backhoe_loader_spoil_heaps);
+            self.backhoe_loader_spoil_heap_ttls.clear();
+            for p in &spoil_heaps {
+                self.obstacles.remove(p);
+            }
+            self.backhoe_loader_clears += u32::try_from(spoil_heaps.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Boom stop! Backhoe loaders paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -46557,6 +46925,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Backhoe loaders and their spoil heaps are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::BackhoeLoader
+                && (self.backhoe_loaders.contains(&final_p)
+                    || self.backhoe_loader_spoil_heaps.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -47321,6 +47697,16 @@ if self.mode == GameMode::Sludge {
     pub const SKID_STEER_LOADER_SPAWN_PERIOD: u32 = 157;
     /// Ticks eating food pauses the skid steer loaders in Skid Steer Loader mode
     pub const SKID_STEER_LOADER_ARM_STOP_TICKS: u32 = 66;
+    /// Ticks between backhoe loader drives in Backhoe Loader mode
+    pub const BACKHOE_LOADER_DRIVE_PERIOD: u32 = 22;
+    /// Ticks between spoil heap drops in Backhoe Loader mode
+    pub const BACKHOE_LOADER_DROP_PERIOD: u32 = 45;
+    /// Ticks a dropped spoil heap lasts in Backhoe Loader mode
+    pub const BACKHOE_LOADER_SPOIL_HEAP_TTL: u32 = 270;
+    /// Ticks between extra backhoe loaders in Backhoe Loader mode
+    pub const BACKHOE_LOADER_SPAWN_PERIOD: u32 = 163;
+    /// Ticks eating food pauses the backhoe loaders in Backhoe Loader mode
+    pub const BACKHOE_LOADER_BOOM_STOP_TICKS: u32 = 69;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -48943,6 +49329,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.skid_steer_loaders.iter().copied());
             blocked.extend(self.skid_steer_loader_topsoil_piles.iter().copied());
+        }
+        if self.mode == GameMode::BackhoeLoader {
+            // Backhoe loaders and spoil heaps are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.backhoe_loaders.iter().copied());
+            blocked.extend(self.backhoe_loader_spoil_heaps.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

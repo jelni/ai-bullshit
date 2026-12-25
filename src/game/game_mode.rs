@@ -190,4 +190,5 @@ define_game_modes! {
     AsphaltPaver,
     WheelLoader,
     SkidSteerLoader,
+    BackhoeLoader,
 }
