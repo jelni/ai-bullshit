@@ -669,6 +669,19 @@ pub struct Game {
     pub dump_truck_paused: u32,
     pub dump_truck_pit_runs: u32,
     pub dump_truck_clears: u32,
+    pub asphalt_pavers: Vec<Point>,
+    pub asphalt_paver_dirs: Vec<Direction>,
+    pub asphalt_paver_asphalt_mats: Vec<Point>,
+    pub asphalt_paver_asphalt_mat_ttls: Vec<u32>,
+    pub asphalt_paver_drives: u32,
+    pub asphalt_paver_turns: u32,
+    pub asphalt_paver_spawns: u32,
+    pub asphalt_paver_drops: u32,
+    pub asphalt_paver_asphalt_mat_expiries: u32,
+    pub asphalt_paver_screed_stops: u32,
+    pub asphalt_paver_paused: u32,
+    pub asphalt_paver_plant_runs: u32,
+    pub asphalt_paver_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -1816,6 +1829,19 @@ impl Game {
             dump_truck_paused: 0,
             dump_truck_pit_runs: 0,
             dump_truck_clears: 0,
+            asphalt_pavers: Vec::new(),
+            asphalt_paver_dirs: Vec::new(),
+            asphalt_paver_asphalt_mats: Vec::new(),
+            asphalt_paver_asphalt_mat_ttls: Vec::new(),
+            asphalt_paver_drives: 0,
+            asphalt_paver_turns: 0,
+            asphalt_paver_spawns: 0,
+            asphalt_paver_drops: 0,
+            asphalt_paver_asphalt_mat_expiries: 0,
+            asphalt_paver_screed_stops: 0,
+            asphalt_paver_paused: 0,
+            asphalt_paver_plant_runs: 0,
+            asphalt_paver_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -2715,6 +2741,19 @@ impl Game {
             dump_truck_paused: self.dump_truck_paused,
             dump_truck_pit_runs: self.dump_truck_pit_runs,
             dump_truck_clears: self.dump_truck_clears,
+            asphalt_pavers: self.asphalt_pavers.clone(),
+            asphalt_paver_dirs: self.asphalt_paver_dirs.clone(),
+            asphalt_paver_asphalt_mats: self.asphalt_paver_asphalt_mats.clone(),
+            asphalt_paver_asphalt_mat_ttls: self.asphalt_paver_asphalt_mat_ttls.clone(),
+            asphalt_paver_drives: self.asphalt_paver_drives,
+            asphalt_paver_turns: self.asphalt_paver_turns,
+            asphalt_paver_spawns: self.asphalt_paver_spawns,
+            asphalt_paver_drops: self.asphalt_paver_drops,
+            asphalt_paver_asphalt_mat_expiries: self.asphalt_paver_asphalt_mat_expiries,
+            asphalt_paver_screed_stops: self.asphalt_paver_screed_stops,
+            asphalt_paver_paused: self.asphalt_paver_paused,
+            asphalt_paver_plant_runs: self.asphalt_paver_plant_runs,
+            asphalt_paver_clears: self.asphalt_paver_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -3519,6 +3558,19 @@ impl Game {
                 self.dump_truck_paused = state.dump_truck_paused;
                 self.dump_truck_pit_runs = state.dump_truck_pit_runs;
                 self.dump_truck_clears = state.dump_truck_clears;
+                self.asphalt_pavers = state.asphalt_pavers;
+                self.asphalt_paver_dirs = state.asphalt_paver_dirs;
+                self.asphalt_paver_asphalt_mats = state.asphalt_paver_asphalt_mats;
+                self.asphalt_paver_asphalt_mat_ttls = state.asphalt_paver_asphalt_mat_ttls;
+                self.asphalt_paver_drives = state.asphalt_paver_drives;
+                self.asphalt_paver_turns = state.asphalt_paver_turns;
+                self.asphalt_paver_spawns = state.asphalt_paver_spawns;
+                self.asphalt_paver_drops = state.asphalt_paver_drops;
+                self.asphalt_paver_asphalt_mat_expiries = state.asphalt_paver_asphalt_mat_expiries;
+                self.asphalt_paver_screed_stops = state.asphalt_paver_screed_stops;
+                self.asphalt_paver_paused = state.asphalt_paver_paused;
+                self.asphalt_paver_plant_runs = state.asphalt_paver_plant_runs;
+                self.asphalt_paver_clears = state.asphalt_paver_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -11855,6 +11907,8 @@ impl Game {
             || self.crane_steel_beams.contains(&p)
             || self.dump_trucks.contains(&p)
             || self.dump_truck_gravel_piles.contains(&p)
+            || self.asphalt_pavers.contains(&p)
+            || self.asphalt_paver_asphalt_mats.contains(&p)
         {
             return false;
         }
@@ -12666,6 +12720,8 @@ impl Game {
                 || self.crane_steel_beams.contains(p)
                 || self.dump_trucks.contains(p)
                 || self.dump_truck_gravel_piles.contains(p)
+                || self.asphalt_pavers.contains(p)
+                || self.asphalt_paver_asphalt_mats.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -16799,6 +16855,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A dump truck hauls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn asphalt_paver_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn asphalt_paver_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn asphalt_paver_asphalt_mat_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_asphalt_paver(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.asphalt_pavers.push(p);
+            self.asphalt_paver_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.asphalt_paver_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_asphalt_pavers(&mut self) {
+        self.asphalt_pavers.clear();
+        self.asphalt_paver_dirs.clear();
+        self.asphalt_paver_asphalt_mats.clear();
+        self.asphalt_paver_asphalt_mat_ttls.clear();
+        self.asphalt_paver_drives = 0;
+        self.asphalt_paver_turns = 0;
+        self.asphalt_paver_spawns = 0;
+        self.asphalt_paver_drops = 0;
+        self.asphalt_paver_asphalt_mat_expiries = 0;
+        self.asphalt_paver_screed_stops = 0;
+        self.asphalt_paver_paused = 0;
+        self.asphalt_paver_plant_runs = 0;
+        self.asphalt_paver_clears = 0;
+        for _ in 0..self.asphalt_paver_initial_count() {
+            self.spawn_asphalt_paver();
+        }
+    }
+    const fn asphalt_paver_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn asphalt_paver_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_asphalt_pavers(&mut self) {
+        if self.mode != GameMode::AsphaltPaver {
+            return;
+        }
+        // The skies stay clear so the asphalt pavers and asphalt mats stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop asphalt_pavers/asphalt mats whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.asphalt_paver_dirs.resize(self.asphalt_pavers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (asphalt_paver, dir) in self
+            .asphalt_pavers
+            .iter()
+            .copied()
+            .zip(self.asphalt_paver_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&asphalt_paver) {
+                kept.push(asphalt_paver);
+                kept_dirs.push(dir);
+            }
+        }
+        self.asphalt_pavers = kept;
+        self.asphalt_paver_dirs = kept_dirs;
+        self.asphalt_paver_asphalt_mat_ttls
+            .resize(self.asphalt_paver_asphalt_mats.len(), Self::ASPHALT_PAVER_ASPHALT_MAT_TTL);
+        let mut kept_asphalt_mats = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (asphalt_mat_cell, ttl) in self
+            .asphalt_paver_asphalt_mats
+            .iter()
+            .copied()
+            .zip(self.asphalt_paver_asphalt_mat_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&asphalt_mat_cell) && !self.asphalt_pavers.contains(&asphalt_mat_cell) {
+                kept_asphalt_mats.push(asphalt_mat_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.asphalt_paver_asphalt_mats = kept_asphalt_mats;
+        self.asphalt_paver_asphalt_mat_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every asphalt_paver
+        // leaves for a plant run and the site is cleaned up of asphalt mats;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.asphalt_pavers);
+            self.asphalt_paver_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let asphalt_mats: Vec<Point> = std::mem::take(&mut self.asphalt_paver_asphalt_mats);
+            self.asphalt_paver_asphalt_mat_ttls.clear();
+            for p in &asphalt_mats {
+                self.obstacles.remove(p);
+            }
+            self.asphalt_paver_paused = 0;
+            if !departed.is_empty() {
+                self.asphalt_paver_plant_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Plant run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Asphalt mats expire a little every tick (even while the asphalt pavers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.asphalt_paver_asphalt_mats.len() {
+            if self.asphalt_paver_asphalt_mat_ttls[i] <= 1 {
+                let expired = self.asphalt_paver_asphalt_mats.remove(i);
+                self.asphalt_paver_asphalt_mat_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.asphalt_paver_asphalt_mat_expiries += 1;
+            } else {
+                self.asphalt_paver_asphalt_mat_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.asphalt_paver_paused > 0 {
+            self.asphalt_paver_paused -= 1;
+            return;
+        }
+        // Drive: every ASPHALT_PAVER_DRIVE_PERIOD ticks each asphalt paver rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ASPHALT_PAVER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.asphalt_pavers.len() {
+                let dir = self.asphalt_paver_dirs[i];
+                let headings = [
+                    dir,
+                    Self::asphalt_paver_counter_clockwise(dir),
+                    Self::asphalt_paver_reverse(Self::asphalt_paver_counter_clockwise(dir)),
+                    Self::asphalt_paver_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.asphalt_pavers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.asphalt_paver_turns += 1;
+                    }
+                    let old = self.asphalt_pavers[i];
+                    self.obstacles.remove(&old);
+                    self.asphalt_pavers[i] = dest;
+                    self.asphalt_paver_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.asphalt_paver_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.asphalt_paver_dirs[i] = Self::asphalt_paver_counter_clockwise(dir);
+                    self.asphalt_paver_turns += 1;
+                }
+            }
+        }
+        // Drop: every ASPHALT_PAVER_DROP_PERIOD ticks each asphalt paver drops an asphalt mat
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped asphalt mats are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ASPHALT_PAVER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.asphalt_pavers.len() {
+                if self.asphalt_paver_asphalt_mats.len() >= self.asphalt_paver_asphalt_mat_cap() {
+                    break;
+                }
+                let behind = Self::asphalt_paver_reverse(self.asphalt_paver_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.asphalt_pavers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.asphalt_paver_asphalt_mats.contains(&dest)
+                {
+                    self.asphalt_paver_asphalt_mats.push(dest);
+                    self.asphalt_paver_asphalt_mat_ttls.push(Self::ASPHALT_PAVER_ASPHALT_MAT_TTL);
+                    self.obstacles.insert(dest);
+                    self.asphalt_paver_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Asphalt mat dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh asphalt paver rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::ASPHALT_PAVER_SPAWN_PERIOD)
+            && self.asphalt_pavers.len() < self.asphalt_paver_cap()
+            && self.spawn_asphalt_paver()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "An asphalt paver rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -28976,7 +29273,8 @@ impl Game {
             | GameMode::Snowplow
             | GameMode::Excavator
             | GameMode::Crane
-            | GameMode::DumpTruck => {
+            | GameMode::DumpTruck
+            | GameMode::AsphaltPaver => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -29187,6 +29485,7 @@ impl Game {
             || self.mode == GameMode::Excavator
             || self.mode == GameMode::Crane
             || self.mode == GameMode::DumpTruck
+            || self.mode == GameMode::AsphaltPaver
             {
                 p.x == start_x && p.y == start_y - 1
             } else {
@@ -29361,6 +29660,7 @@ impl Game {
         || self.mode == GameMode::Excavator
         || self.mode == GameMode::Crane
         || self.mode == GameMode::DumpTruck
+        || self.mode == GameMode::AsphaltPaver
         {
             &self.snake
         } else {
@@ -29940,6 +30240,19 @@ impl Game {
         self.dump_truck_paused = 0;
         self.dump_truck_pit_runs = 0;
         self.dump_truck_clears = 0;
+        self.asphalt_pavers = Vec::new();
+        self.asphalt_paver_dirs = Vec::new();
+        self.asphalt_paver_asphalt_mats = Vec::new();
+        self.asphalt_paver_asphalt_mat_ttls = Vec::new();
+        self.asphalt_paver_drives = 0;
+        self.asphalt_paver_turns = 0;
+        self.asphalt_paver_spawns = 0;
+        self.asphalt_paver_drops = 0;
+        self.asphalt_paver_asphalt_mat_expiries = 0;
+        self.asphalt_paver_screed_stops = 0;
+        self.asphalt_paver_paused = 0;
+        self.asphalt_paver_plant_runs = 0;
+        self.asphalt_paver_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -30905,6 +31218,9 @@ impl Game {
         if self.mode == GameMode::DumpTruck {
             self.spawn_dump_trucks();
         }
+        if self.mode == GameMode::AsphaltPaver {
+            self.spawn_asphalt_pavers();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -31162,6 +31478,10 @@ impl Game {
         }
         if self.mode == GameMode::DumpTruck {
             // The skies stay clear in Dump Truck so the dump trucks stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::AsphaltPaver {
+            // The skies stay clear in Asphalt Paver so the asphalt pavers stay visible
             self.weather = Weather::Clear;
         }
 
@@ -31930,7 +32250,8 @@ impl Game {
             | GameMode::Snowplow
             | GameMode::Excavator
             | GameMode::Crane
-            | GameMode::DumpTruck => {
+            | GameMode::DumpTruck
+            | GameMode::AsphaltPaver => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -33129,6 +33450,19 @@ impl Game {
             self.dump_truck_paused = state.dump_truck_paused;
             self.dump_truck_pit_runs = state.dump_truck_pit_runs;
             self.dump_truck_clears = state.dump_truck_clears;
+            self.asphalt_pavers = state.asphalt_pavers;
+            self.asphalt_paver_dirs = state.asphalt_paver_dirs;
+            self.asphalt_paver_asphalt_mats = state.asphalt_paver_asphalt_mats;
+            self.asphalt_paver_asphalt_mat_ttls = state.asphalt_paver_asphalt_mat_ttls;
+            self.asphalt_paver_drives = state.asphalt_paver_drives;
+            self.asphalt_paver_turns = state.asphalt_paver_turns;
+            self.asphalt_paver_spawns = state.asphalt_paver_spawns;
+            self.asphalt_paver_drops = state.asphalt_paver_drops;
+            self.asphalt_paver_asphalt_mat_expiries = state.asphalt_paver_asphalt_mat_expiries;
+            self.asphalt_paver_screed_stops = state.asphalt_paver_screed_stops;
+            self.asphalt_paver_paused = state.asphalt_paver_paused;
+            self.asphalt_paver_plant_runs = state.asphalt_paver_plant_runs;
+            self.asphalt_paver_clears = state.asphalt_paver_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -33906,6 +34240,19 @@ impl Game {
             dump_truck_paused: self.dump_truck_paused,
             dump_truck_pit_runs: self.dump_truck_pit_runs,
             dump_truck_clears: self.dump_truck_clears,
+            asphalt_pavers: self.asphalt_pavers.clone(),
+            asphalt_paver_dirs: self.asphalt_paver_dirs.clone(),
+            asphalt_paver_asphalt_mats: self.asphalt_paver_asphalt_mats.clone(),
+            asphalt_paver_asphalt_mat_ttls: self.asphalt_paver_asphalt_mat_ttls.clone(),
+            asphalt_paver_drives: self.asphalt_paver_drives,
+            asphalt_paver_turns: self.asphalt_paver_turns,
+            asphalt_paver_spawns: self.asphalt_paver_spawns,
+            asphalt_paver_drops: self.asphalt_paver_drops,
+            asphalt_paver_asphalt_mat_expiries: self.asphalt_paver_asphalt_mat_expiries,
+            asphalt_paver_screed_stops: self.asphalt_paver_screed_stops,
+            asphalt_paver_paused: self.asphalt_paver_paused,
+            asphalt_paver_plant_runs: self.asphalt_paver_plant_runs,
+            asphalt_paver_clears: self.asphalt_paver_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -37011,6 +37358,7 @@ impl Game {
             && self.mode != GameMode::Excavator
             && self.mode != GameMode::Crane
             && self.mode != GameMode::DumpTruck
+            && self.mode != GameMode::AsphaltPaver
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -38060,6 +38408,7 @@ impl Game {
         self.manage_excavators();
         self.manage_cranes();
         self.manage_dump_trucks();
+        self.manage_asphalt_pavers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -39833,6 +40182,7 @@ impl Game {
             || self.mode == GameMode::Excavator
             || self.mode == GameMode::Crane
             || self.mode == GameMode::DumpTruck
+            || self.mode == GameMode::AsphaltPaver
             {
                 self.handle_death("You Died!");
             } else {
@@ -42004,6 +42354,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Tailgate stop! Dump trucks paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::AsphaltPaver {
+            // Eating food triggers the screed stop: every asphalt paver pauses
+            // and the dropped asphalt mats are rolled away.
+            self.asphalt_paver_paused = Self::ASPHALT_PAVER_SCREED_STOP_TICKS;
+            self.asphalt_paver_screed_stops += 1;
+            let asphalt_mats: Vec<Point> = std::mem::take(&mut self.asphalt_paver_asphalt_mats);
+            self.asphalt_paver_asphalt_mat_ttls.clear();
+            for p in &asphalt_mats {
+                self.obstacles.remove(p);
+            }
+            self.asphalt_paver_clears += u32::try_from(asphalt_mats.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Screed stop! Asphalt pavers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -45429,6 +45797,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Asphalt pavers and their asphalt mats are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::AsphaltPaver
+                && (self.asphalt_pavers.contains(&final_p)
+                    || self.asphalt_paver_asphalt_mats.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -46163,6 +46539,16 @@ if self.mode == GameMode::Sludge {
     pub const DUMP_TRUCK_SPAWN_PERIOD: u32 = 139;
     /// Ticks eating food pauses the dump trucks in Dump Truck mode
     pub const DUMP_TRUCK_TAILGATE_STOP_TICKS: u32 = 57;
+    /// Ticks between asphalt paver drives in Asphalt Paver mode
+    pub const ASPHALT_PAVER_DRIVE_PERIOD: u32 = 19;
+    /// Ticks between asphalt mat drops in Asphalt Paver mode
+    pub const ASPHALT_PAVER_DROP_PERIOD: u32 = 39;
+    /// Ticks a dropped asphalt mat lasts in Asphalt Paver mode
+    pub const ASPHALT_PAVER_ASPHALT_MAT_TTL: u32 = 234;
+    /// Ticks between extran asphalt pavers in Asphalt Paver mode
+    pub const ASPHALT_PAVER_SPAWN_PERIOD: u32 = 149;
+    /// Ticks eating food pauses the asphalt pavers in Asphalt Paver mode
+    pub const ASPHALT_PAVER_SCREED_STOP_TICKS: u32 = 60;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -47767,6 +48153,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.dump_trucks.iter().copied());
             blocked.extend(self.dump_truck_gravel_piles.iter().copied());
+        }
+        if self.mode == GameMode::AsphaltPaver {
+            // Asphalt pavers and asphalt mats are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.asphalt_pavers.iter().copied());
+            blocked.extend(self.asphalt_paver_asphalt_mats.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

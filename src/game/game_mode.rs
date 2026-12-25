@@ -187,4 +187,5 @@ define_game_modes! {
     Excavator,
     Crane,
     DumpTruck,
+    AsphaltPaver,
 }

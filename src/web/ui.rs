@@ -3271,6 +3271,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw asphalt mats and asphalt pavers (Asphalt Paver mode): slate asphalt mats,
+    // amber asphalt pavers, grey while paused
+    if game.mode == crate::game::GameMode::AsphaltPaver {
+        ctx.set_fill_style_str("#37474F");
+        for p in &game.asphalt_paver_asphalt_mats {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.asphalt_paver_paused > 0 {
+            "#808080"
+        } else {
+            "#FFB300"
+        });
+        for p in &game.asphalt_pavers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange
