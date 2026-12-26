@@ -8,12 +8,16 @@
 
 use super::lighting::{vignette, Light, Lighting};
 use super::palette::{legacy_rgb, Rgb, ThemePalette};
+use crate::accessibility::VisionMode;
 use crate::game::{Game, Particle, TimeOfDay, Weather};
 
 /// Everything needed to shade one frame.
 #[derive(Clone, Debug)]
 pub struct Scene {
     pub palette: ThemePalette,
+    /// Vision adaptation applied to this frame (see
+    /// `crate::accessibility`); renderers adapt legacy colors with it.
+    pub vision: VisionMode,
     pub lighting: Lighting,
     /// Seconds since the run started; drives pulses and shimmer.
     pub phase: f32,
@@ -24,7 +28,8 @@ pub struct Scene {
 impl Scene {
     #[must_use]
     pub fn from_game(game: &Game) -> Self {
-        let palette = ThemePalette::for_theme(game.theme);
+        let vision = game.stats.accessibility.vision;
+        let palette = vision.adapt_palette(ThemePalette::for_theme(game.theme));
         #[expect(
             clippy::cast_possible_truncation,
             reason = "Animation phase does not need f64 precision"
@@ -103,6 +108,7 @@ impl Scene {
 
         Self {
             palette,
+            vision,
             lighting,
             phase,
             width: game.width,
@@ -210,6 +216,8 @@ impl Scene {
         } else {
             0.0
         };
-        legacy_rgb(particle.color).scale(0.95f32.mul_add(frac, 0.25))
+        self.vision
+            .adapt_rgb(legacy_rgb(particle.color))
+            .scale(0.95f32.mul_add(frac, 0.25))
     }
 }

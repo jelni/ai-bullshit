@@ -128,6 +128,8 @@ pub struct Game {
     pub ghost: crate::game::GhostRival,
     /// Rotating run-contract objective (see `contracts.rs`).
     pub contracts: crate::game::ContractDirector,
+    /// Narration log of run events (see `crate::accessibility`).
+    pub announcer: crate::accessibility::Announcer,
     pub is_sprinting: bool,
     pub xp: u32,
     pub player_level: u32,
@@ -1577,6 +1579,7 @@ impl Game {
             goblin: None,
             ghost: crate::game::GhostRival::default(),
             contracts: crate::game::ContractDirector::default(),
+            announcer: crate::accessibility::Announcer::default(),
             is_sprinting: false,
             xp: 0,
             player_level: 1,
@@ -38696,6 +38699,7 @@ impl Game {
         self.director.reset();
         self.arena.reset();
         self.contracts.reset();
+        self.announcer.reset();
         self.anim.snap(&self.snake.body);
         self.last_food_time = None;
         self.chat_log.clear();
@@ -42820,6 +42824,7 @@ impl Game {
         let fx_food_before = self.food_eaten_session;
         let fx_level_before = self.player_level;
         let fx_shifts_before = self.arena.shifts;
+        let deaths_before = self.director.deaths;
         self.just_died = self.director.on_tick();
         self.combo = self.director.combo.chain;
         self.update_tick();
@@ -42845,8 +42850,21 @@ impl Game {
                 f32::from(head.y),
                 split.delta_ticks >= 0,
             );
+            self.announcer.push(
+                self.tick_counter,
+                crate::accessibility::AnnouncementKind::Ghost,
+                if split.delta_ticks >= 0 {
+                    format!("Ghost split: {} ticks ahead of your best", split.delta_ticks)
+                } else {
+                    format!(
+                        "Ghost split: {} ticks behind your best",
+                        split.delta_ticks.unsigned_abs()
+                    )
+                },
+            );
         }
         self.update_particles_fx(fx_food_before, fx_level_before, fx_shifts_before);
+        self.announce_tick_events(fx_food_before, fx_level_before, deaths_before);
         self.director.reconcile(self.score);
         self.update_quest_progress(crate::game::QuestType::ReachScore, self.score);
         self.emit_sound_changes(sound_before);
@@ -42949,6 +42967,41 @@ impl Game {
         }
     }
 
+    /// Narration hooks (see `crate::accessibility`): diff the run
+    /// state across this tick and narrate the beats a player who
+    /// cannot watch every glyph still needs — deaths, level-ups,
+    /// and hot combo milestones. Contract/arena/ghost events narrate
+    /// at their own sites, where the details are known.
+    fn announce_tick_events(&mut self, food_before: u32, level_before: u32, deaths_before: u32) {
+        use crate::accessibility::AnnouncementKind;
+        if self.director.deaths > deaths_before {
+            self.announcer.push(
+                self.tick_counter,
+                AnnouncementKind::Death,
+                format!(
+                    "You died. {} {} left.",
+                    self.lives,
+                    if self.lives == 1 { "life" } else { "lives" }
+                ),
+            );
+        }
+        if self.player_level > level_before {
+            self.announcer.push(
+                self.tick_counter,
+                AnnouncementKind::LevelUp,
+                format!("Level {} reached", self.player_level),
+            );
+        }
+        let chain = self.director.combo.chain;
+        if self.food_eaten_session > food_before && chain >= 5 && chain.is_multiple_of(5) {
+            self.announcer.push(
+                self.tick_counter,
+                AnnouncementKind::Food,
+                format!("Combo chain x{chain}"),
+            );
+        }
+    }
+
     /// Particle-engine event hooks (see `particles.rs`): diff the
     /// run state across this tick and fire the matching emitter —
     /// eat bursts scaled by combo chain, death shatter along the
@@ -43020,6 +43073,7 @@ impl Game {
             }
             self.contracts.issue(kind, snapshot, beacon);
             if let Some(contract) = &self.contracts.active {
+                let (kind_name, target) = (contract.kind.name(), contract.target);
                 self.spawn_floating_text(
                     f32::from(self.width) / 2.0,
                     f32::from(self.height) / 3.0,
@@ -43029,6 +43083,11 @@ impl Game {
                         contract.target
                     ),
                     crate::color::Color::Yellow,
+                );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Contract,
+                    format!("New contract: {kind_name} {target}"),
                 );
             }
             return;
@@ -43059,6 +43118,11 @@ impl Game {
                     format!("CONTRACT DONE +{coins} coins"),
                     crate::color::Color::Yellow,
                 );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Contract,
+                    format!("Contract complete: +{coins} coins, streak {streak}"),
+                );
             }
             Some(ContractOutcome::Failed { kind }) => {
                 self.emit_audio(crate::audio::AudioEvent::ContractFailed);
@@ -43070,6 +43134,11 @@ impl Game {
                     f32::from(self.height) / 3.0,
                     format!("CONTRACT LOST: {}", kind.name()),
                     crate::color::Color::Red,
+                );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Contract,
+                    format!("Contract failed: {}", kind.name()),
                 );
             }
             None => {}
@@ -43200,6 +43269,15 @@ impl Game {
                 f32::from(self.height) / 2.0,
                 format!("ARENA SHIFT: {}", pattern.name()),
                 crate::color::Color::Yellow,
+            );
+            self.announcer.push(
+                self.tick_counter,
+                crate::accessibility::AnnouncementKind::Arena,
+                format!(
+                    "Arena shift incoming: {} (phase {})",
+                    pattern.name(),
+                    self.arena.phase
+                ),
             );
         }
     }

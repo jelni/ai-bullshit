@@ -100,4 +100,8 @@ pub struct Statistics {
     pub tournaments_played: u32,
     #[serde(default)]
     pub tournaments_won: u32,
+    /// Accessibility preferences (vision mode, glyph coding, narration,
+    /// assist speed, reduced motion); see `crate::accessibility`.
+    #[serde(default)]
+    pub accessibility: crate::accessibility::AccessibilitySettings,
 }

@@ -43,6 +43,11 @@ struct Args {
     /// Disable synthesized sound effects and adaptive music
     #[arg(long, default_value_t = false)]
     no_audio: bool,
+
+    /// Color-vision adaptation: standard, deuteranopia, protanopia,
+    /// tritanopia, monochrome, or high-contrast
+    #[arg(long)]
+    vision: Option<String>,
 }
 
 fn main() -> io::Result<()> {
@@ -110,9 +115,16 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
     );
 
     let mut audio = AudioPlayer::new(!args.no_audio);
-    if std::env::var_os("SNAKE_REDUCED_MOTION").is_some() {
-        game.anim.reduced_motion = true;
+    game.stats
+        .accessibility
+        .apply_env(|key| std::env::var(key).ok());
+    if let Some(raw) = &args.vision {
+        match snake_game::accessibility::VisionMode::from_env_str(raw) {
+            Some(vision) => game.stats.accessibility.vision = vision,
+            None => eprintln!("Unknown --vision value: {raw} (keeping saved setting)"),
+        }
     }
+    game.anim.reduced_motion = game.stats.accessibility.reduced_motion;
 
     if args.bot {
         game.auto_pilot = true;
@@ -257,6 +269,11 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
             }
         }
 
+        // Accessibility assist speed scales the final tick rate
+        // without touching difficulty, score, or seeded gameplay.
+        current_tick_rate = current_tick_rate
+            .mul_f32(1.0 / game.stats.accessibility.assist_speed.factor());
+
         let mut timeout = current_tick_rate
             .checked_sub(last_tick.elapsed())
             .unwrap_or_else(|| Duration::from_secs(0));
@@ -273,6 +290,8 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
                         && matches!(game.state, GameState::Playing | GameState::Paused)
                     {
                         game.anim.reduced_motion = !game.anim.reduced_motion;
+                        game.stats.accessibility.reduced_motion = game.anim.reduced_motion;
+                        game.save_stats();
                         game.chat_log.push_back((
                             if game.anim.reduced_motion {
                                 "Reduced motion on (J to re-enable juice).".to_string()
@@ -1410,6 +1429,37 @@ fn handle_nft_shop_input(code: KeyCode, game: &mut Game) -> bool {
     true
 }
 
+/// Settings rows 4-8: vision mode, glyph coding, narration, assist
+/// speed, reduced motion. Every change persists immediately so an
+/// accessibility preference never has to be set twice.
+fn adjust_accessibility_setting(game: &mut Game, selection: usize, forward: bool) {
+    let settings = &mut game.stats.accessibility;
+    match selection {
+        4 => {
+            settings.vision = if forward {
+                settings.vision.next()
+            } else {
+                settings.vision.prev()
+            };
+        },
+        5 => settings.glyph_coding = !settings.glyph_coding,
+        6 => settings.narration = !settings.narration,
+        7 => {
+            settings.assist_speed = if forward {
+                settings.assist_speed.next()
+            } else {
+                settings.assist_speed.prev()
+            };
+        },
+        8 => {
+            settings.reduced_motion = !settings.reduced_motion;
+            game.anim.reduced_motion = settings.reduced_motion;
+        },
+        _ => return,
+    }
+    game.save_stats();
+}
+
 fn handle_settings_input(code: KeyCode, game: &mut Game) -> bool {
     match code {
         KeyCode::Char('q' | 'Q') | KeyCode::Esc | KeyCode::Backspace => {
@@ -1419,11 +1469,13 @@ fn handle_settings_input(code: KeyCode, game: &mut Game) -> bool {
             if game.settings_selection > 0 {
                 game.settings_selection -= 1;
             } else {
-                game.settings_selection = 3; // Difficulty, Theme, Wrap, Skin
+                // Difficulty, Theme, Wrap, Skin, Vision, Glyph Coding,
+                // Narration, Assist Speed, Reduced Motion
+                game.settings_selection = 8;
             }
         },
         KeyCode::Down | KeyCode::Char('s' | 'S') => {
-            if game.settings_selection < 3 {
+            if game.settings_selection < 8 {
                 game.settings_selection += 1;
             } else {
                 game.settings_selection = 0;
@@ -1455,7 +1507,7 @@ fn handle_settings_input(code: KeyCode, game: &mut Game) -> bool {
                 };
                 game.skin = skins[prev_idx];
             },
-            _ => {},
+            selection => adjust_accessibility_setting(game, selection, false),
         },
         KeyCode::Right | KeyCode::Enter | KeyCode::Char(' ' | 'd' | 'D') => {
             match game.settings_selection {
@@ -1476,7 +1528,7 @@ fn handle_settings_input(code: KeyCode, game: &mut Game) -> bool {
                     let next_idx = (current_idx + 1) % skins.len();
                     game.skin = skins[next_idx];
                 },
-                _ => {},
+                selection => adjust_accessibility_setting(game, selection, true),
             }
         },
         _ => {},

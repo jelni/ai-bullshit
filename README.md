@@ -183,6 +183,36 @@ stages a mid-celebration frame, and the playtest example reports
 live/peak/spawned particles per run. Covered by
 `tests/test_particles.rs`.
 
+## ♿ Accessibility Engine (vision modes, glyphs, narration, assist)
+
+The board used to be a color-vision trap: Classic is a green snake
+chasing red food, Retro/Matrix/Hacker are all-green (under
+deuteranopia simulation the Retro snake head and food sit 33 RGB
+units apart), Neon's food and border share the identical magenta,
+and poison food shared the obstacle glyph `X`. Settings offered
+nothing but Difficulty/Theme/Wrap/Skin. A dedicated engine
+(`src/accessibility.rs`) now remaps the palette's critical roles —
+snake, food, obstacle, border — per vision mode: deuteranopia and
+protanopia get a blue snake and orange food, tritanopia a teal snake
+and red food, monochrome a luminance ladder, high contrast a black
+floor with white border and saturated primaries. The guarantee is
+measured, not vibes: Machado-matrix simulation of every adapted
+palette keeps the worst critical pair above 90 RGB units apart for
+every theme (authored palettes score as low as 0), pinned by tests.
+Glyph coding gives poison its own skull (`☠`) so shape carries
+meaning alongside color, an announcer narrates contracts, arena
+shifts, ghost splits, level-ups, deaths, and hot combos into a HUD
+ticker, and assist speed scales the tick rate 0.5x-1.25x without
+touching difficulty or score. Everything lives on the Settings
+screen (Vision, Glyph Coding, Narration, Assist Speed, Reduced
+Motion), persists in `stats.json`, and can be forced with
+`--vision deuteranopia` or `SNAKE_VISION` / `SNAKE_NARRATION` /
+`SNAKE_ASSIST_SPEED`. Judge it headlessly:
+`cargo run --example screenshot -- out.ppm vision retro` stages the
+adapted board and prints authored vs adapted critical distances,
+and the playtest example reports both per palette plus narration
+events per run. Covered by `tests/test_accessibility.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

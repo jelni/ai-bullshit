@@ -1,3 +1,4 @@
+pub mod accessibility;
 pub mod anim;
 pub mod audio;
 pub mod color;

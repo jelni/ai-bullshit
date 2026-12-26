@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision] [theme]`
+//! `vision` stages the accessibility engine: deuteranopia-adapted
+//! palette (blue snake, orange food), skull-glyph poison, narration on.
 //! `ghost` stages a ghost-rival race: the translucent spectral snake
 //! of a recorded best run replaying under the player.
 //! `arena` stages a phase-4 Fort living-arena layout with the next
@@ -139,6 +141,8 @@ fn main() {
         "cyberpunk" => Theme::Cyberpunk,
         "solar" => Theme::Solar,
         "matrix" => Theme::Matrix,
+        "retro" => Theme::Retro,
+        "dark" => Theme::Dark,
         _ => Theme::Classic,
     };
     let mut game = staged_game(theme);
@@ -305,6 +309,26 @@ fn main() {
             game.particles.len(),
             game.particles.peak,
             game.particles.spawned_total
+        );
+    }
+    if mode == "vision" {
+        use snake_game::accessibility::VisionMode;
+        use snake_game::render::ThemePalette;
+        game.stats.accessibility.vision = VisionMode::Deuteranopia;
+        game.stats.accessibility.narration = true;
+        game.poison_food = Some((Point { x: 30, y: 12 }, game.start_time));
+        game.bonus_food = Some((Point { x: 14, y: 15 }, game.start_time));
+        game.announcer.push(
+            0,
+            snake_game::accessibility::AnnouncementKind::System,
+            "Vision: Deuteranopia — blue snake, orange food, skull poison".to_string(),
+        );
+        let authored = ThemePalette::for_theme(theme);
+        let adapted = VisionMode::Deuteranopia.adapt_palette(authored);
+        eprintln!(
+            "vision frame: mode=Deuteranopia theme={theme:?} critical_min_distance authored={:.0} adapted={:.0}",
+            VisionMode::Deuteranopia.critical_min_distance(&authored),
+            VisionMode::Deuteranopia.critical_min_distance(&adapted),
         );
     }
     let (w, h, px) = if mode == "legacy" {

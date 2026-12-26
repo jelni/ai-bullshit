@@ -105,6 +105,12 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.particles.spawned_total
     );
     println!(
+        "  a11y: narration_total={} narration_kept={} latest={:?}",
+        game.announcer.total,
+        game.announcer.len(),
+        game.announcer.latest().map(|a| a.text.as_str()),
+    );
+    println!(
         "  ghost: tick={} recorded_frames={} splits={} best={:?} overtakes={} last_split={:?} hud={:?}",
         game.ghost.tick,
         game.ghost
@@ -173,7 +179,27 @@ fn ghost_race() {
     );
 }
 
+/// Accessibility evidence: worst simulated critical-pair distance for
+/// authored vs adapted palettes, per vision mode and theme.
+fn accessibility_report() {
+    use snake_game::accessibility::VisionMode;
+    use snake_game::render::ThemePalette;
+    for vision in VisionMode::ALL {
+        for theme in [Theme::Classic, Theme::Retro, Theme::Neon, Theme::Matrix] {
+            let authored = ThemePalette::for_theme(theme);
+            let adapted = vision.adapt_palette(authored);
+            println!(
+                "a11y palette: vision={} theme={theme:?} critical_min authored={:.0} adapted={:.0}",
+                vision.name(),
+                vision.critical_min_distance(&authored),
+                vision.critical_min_distance(&adapted),
+            );
+        }
+    }
+}
+
 fn main() {
+    accessibility_report();
     let args: Vec<String> = std::env::args().collect();
     let ticks: u32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(20_000);
     let seeds: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(5);

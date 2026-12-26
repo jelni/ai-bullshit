@@ -4329,19 +4329,35 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         );
     }
 
-    // Draw poison food
+    // Draw poison food: skull glyph when glyph coding is on, so shape
+    // (not just the magenta fill) separates poison from obstacles.
     if let Some((poison_p, _)) = game.poison_food {
-        ctx.set_fill_style_str("#800080"); // DarkMagenta
+        ctx.set_fill_style_str(
+            &scene
+                .vision
+                .adapt_rgb(crate::render::Rgb::new(128, 0, 128))
+                .to_css(),
+        );
         if poison_p.x < game.width
             && poison_p.y < game.height
             && is_visible(f64::from(poison_p.x), f64::from(poison_p.y))
         {
-            ctx.fill_rect(
-                f64::from(poison_p.x) * cell_size,
-                f64::from(poison_p.y) * cell_size,
-                cell_size,
-                cell_size,
-            );
+            if game.stats.accessibility.glyph_coding {
+                ctx.set_font(&format!("{}px monospace", cell_size * 0.9));
+                ctx.set_text_align("center");
+                let _ = ctx.fill_text(
+                    game.stats.accessibility.poison_glyph(),
+                    f64::from(poison_p.x).mul_add(cell_size, cell_size / 2.0),
+                    f64::from(poison_p.y).mul_add(cell_size, cell_size * 0.85),
+                );
+            } else {
+                ctx.fill_rect(
+                    f64::from(poison_p.x) * cell_size,
+                    f64::from(poison_p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
         }
     }
 
@@ -5031,6 +5047,16 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         combo.push_str("  ");
         combo.push_str(&contract);
     }
+    if let Some(vision) = game.stats.accessibility.vision.hud_label() {
+        combo.push_str("  ");
+        combo.push_str(vision);
+    }
+    if game.stats.accessibility.narration
+        && let Some(ticker) = game.announcer.hud_label()
+    {
+        combo.push_str("  ");
+        combo.push_str(&ticker);
+    }
     let _ = ctx.fill_text(
         &format!("Score: {}  Lives: {}{offers}{combo}", game.score, game.lives),
         cell_size,
@@ -5052,6 +5078,9 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             let mut summary = game.director.summary_lines(game.score);
             summary.extend(game.ghost.summary_lines(game.score));
             summary.extend(game.contracts.summary_lines());
+            if game.stats.accessibility.narration {
+                summary.extend(game.announcer.summary_lines());
+            }
             for (i, line) in summary.iter().enumerate() {
                 let offset = -46.0 + f64::from(u16::try_from(i).unwrap_or(0)) * 20.0;
                 let _ = ctx.fill_text(line, center_x, center_y + offset);

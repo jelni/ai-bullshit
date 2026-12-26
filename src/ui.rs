@@ -1032,18 +1032,18 @@ fn draw_settings<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         .queue(cursor::MoveTo((game.width / 2).saturating_sub(title_len / 2), game.height / 4))?;
     write!(stdout, "{title}")?;
 
+    let a11y = game.stats.accessibility;
+    let on_off = |on: bool| if on { "On" } else { "Off" };
     let settings_items = [
         format!("Difficulty: {:?}", game.difficulty),
         format!("Theme: {:?}", game.theme),
-        format!(
-            "Wrap Mode: {}",
-            if game.wrap_mode {
-                "On"
-            } else {
-                "Off"
-            }
-        ),
+        format!("Wrap Mode: {}", on_off(game.wrap_mode)),
         format!("Skin: {}", game.skin),
+        format!("Vision: {}", a11y.vision.name()),
+        format!("Glyph Coding: {}", on_off(a11y.glyph_coding)),
+        format!("Narration: {}", on_off(a11y.narration)),
+        format!("Assist Speed: {}", a11y.assist_speed.label()),
+        format!("Reduced Motion: {}", on_off(a11y.reduced_motion)),
     ];
 
     for (i, item) in settings_items.iter().enumerate() {
@@ -1053,14 +1053,14 @@ fn draw_settings<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 (game.width / 2)
                     .saturating_sub(u16::try_from(item.len()).unwrap_or(0) / 2)
                     .saturating_sub(2),
-                game.height / 2 - 2 + u16::try_from(i).unwrap_or(0) * 2,
+                game.height / 2 - 4 + u16::try_from(i).unwrap_or(0),
             ))?;
             write!(stdout, "> {item} <")?;
         } else {
             stdout.queue(SetForegroundColor(Color::White))?;
             stdout.queue(cursor::MoveTo(
                 (game.width / 2).saturating_sub(u16::try_from(item.len()).unwrap_or(0) / 2),
-                game.height / 2 - 2 + u16::try_from(i).unwrap_or(0) * 2,
+                game.height / 2 - 4 + u16::try_from(i).unwrap_or(0),
             ))?;
             write!(stdout, "{item}")?;
         }
@@ -2085,7 +2085,7 @@ fn draw_entities<W: Write>(
             stdout.queue(cursor::MoveTo(obs.x, obs.y))?;
             if game.arena.walls.contains(obs) {
                 stdout.queue(SetForegroundColor(
-                    crate::render::Rgb::new(255, 170, 60).to_crossterm(),
+                    scene.vision.adapt_rgb(crate::render::Rgb::new(255, 170, 60)).to_crossterm(),
                 ))?;
                 write!(stdout, "\u{2593}")?;
             } else {
@@ -2100,7 +2100,7 @@ fn draw_entities<W: Write>(
     // Telegraph: incoming arena walls blink as ghosts before they rise.
     if game.arena.is_telegraphing() && (game.tick_counter / 3).is_multiple_of(2) {
         stdout.queue(SetForegroundColor(
-            crate::render::Rgb::new(255, 210, 110).to_crossterm(),
+            scene.vision.adapt_rgb(crate::render::Rgb::new(255, 210, 110)).to_crossterm(),
         ))?;
         for cell in &game.arena.telegraph {
             if is_visible(cell.x, cell.y) {
@@ -5056,8 +5056,14 @@ fn draw_entities<W: Write>(
         && is_visible(poison_p.x, poison_p.y)
     {
         stdout.queue(cursor::MoveTo(poison_p.x, poison_p.y))?;
-        stdout.queue(SetForegroundColor(Color::DarkMagenta))?;
-        write!(stdout, "X")?;
+        stdout.queue(SetForegroundColor(
+            game.stats
+                .accessibility
+                .vision
+                .adapt_rgb(crate::render::legacy_rgb(crate::color::Color::DarkMagenta))
+                .to_crossterm(),
+        ))?;
+        write!(stdout, "{}", game.stats.accessibility.poison_glyph())?;
     }
 
     if let Some(power_up) = &game.power_up
@@ -5502,6 +5508,10 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     if let Some(contract) = game.contracts.hud_label(game.snake.head()) {
         combo_str.push_str(" | ");
         combo_str.push_str(&contract);
+    }
+    if let Some(vision) = game.stats.accessibility.vision.hud_label() {
+        combo_str.push_str(" | ");
+        combo_str.push_str(vision);
     }
     let snow_str = if game.mode == crate::game::GameMode::Blizzard {
         format!(" | Snow: {}", game.snow_tiles.len())
@@ -7737,6 +7747,15 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         .copied()
         .unwrap_or(0);
 
+    if game.stats.accessibility.narration
+        && let Some(ticker) = game.announcer.hud_label()
+    {
+        stdout.queue(cursor::MoveTo(0, game.height + 2))?;
+        stdout.queue(SetForegroundColor(Color::Cyan))?;
+        write!(stdout, "{ticker}")?;
+        stdout.queue(SetForegroundColor(Color::Reset))?;
+    }
+
     if potions > 0 || walls > 0 || apples > 0 || swords > 0 {
         stdout.queue(cursor::MoveTo(0, game.height + 1))?;
         stdout.queue(SetForegroundColor(Color::Cyan))?;
@@ -7773,6 +7792,9 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         let mut summary = game.director.summary_lines(game.score);
         summary.extend(game.ghost.summary_lines(game.score));
         summary.extend(game.contracts.summary_lines());
+        if game.stats.accessibility.narration {
+            summary.extend(game.announcer.summary_lines());
+        }
         for line in summary {
             let len = u16::try_from(line.len()).unwrap_or(0);
             let x = (game.width / 2).saturating_sub(len / 2);
