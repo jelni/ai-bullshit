@@ -877,6 +877,19 @@ pub struct Game {
     pub sewer_jetter_paused: u32,
     pub sewer_jetter_jetting_runs: u32,
     pub sewer_jetter_clears: u32,
+    pub directional_drills: Vec<Point>,
+    pub directional_drill_dirs: Vec<Direction>,
+    pub directional_drill_mud_pits: Vec<Point>,
+    pub directional_drill_mud_pit_ttls: Vec<u32>,
+    pub directional_drill_drives: u32,
+    pub directional_drill_turns: u32,
+    pub directional_drill_spawns: u32,
+    pub directional_drill_drops: u32,
+    pub directional_drill_mud_pit_expiries: u32,
+    pub directional_drill_reamer_stops: u32,
+    pub directional_drill_paused: u32,
+    pub directional_drill_boring_runs: u32,
+    pub directional_drill_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2232,6 +2245,19 @@ impl Game {
             sewer_jetter_paused: 0,
             sewer_jetter_jetting_runs: 0,
             sewer_jetter_clears: 0,
+            directional_drills: Vec::new(),
+            directional_drill_dirs: Vec::new(),
+            directional_drill_mud_pits: Vec::new(),
+            directional_drill_mud_pit_ttls: Vec::new(),
+            directional_drill_drives: 0,
+            directional_drill_turns: 0,
+            directional_drill_spawns: 0,
+            directional_drill_drops: 0,
+            directional_drill_mud_pit_expiries: 0,
+            directional_drill_reamer_stops: 0,
+            directional_drill_paused: 0,
+            directional_drill_boring_runs: 0,
+            directional_drill_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3339,6 +3365,19 @@ impl Game {
             sewer_jetter_paused: self.sewer_jetter_paused,
             sewer_jetter_jetting_runs: self.sewer_jetter_jetting_runs,
             sewer_jetter_clears: self.sewer_jetter_clears,
+            directional_drills: self.directional_drills.clone(),
+            directional_drill_dirs: self.directional_drill_dirs.clone(),
+            directional_drill_mud_pits: self.directional_drill_mud_pits.clone(),
+            directional_drill_mud_pit_ttls: self.directional_drill_mud_pit_ttls.clone(),
+            directional_drill_drives: self.directional_drill_drives,
+            directional_drill_turns: self.directional_drill_turns,
+            directional_drill_spawns: self.directional_drill_spawns,
+            directional_drill_drops: self.directional_drill_drops,
+            directional_drill_mud_pit_expiries: self.directional_drill_mud_pit_expiries,
+            directional_drill_reamer_stops: self.directional_drill_reamer_stops,
+            directional_drill_paused: self.directional_drill_paused,
+            directional_drill_boring_runs: self.directional_drill_boring_runs,
+            directional_drill_clears: self.directional_drill_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4351,6 +4390,19 @@ impl Game {
                 self.sewer_jetter_paused = state.sewer_jetter_paused;
                 self.sewer_jetter_jetting_runs = state.sewer_jetter_jetting_runs;
                 self.sewer_jetter_clears = state.sewer_jetter_clears;
+                self.directional_drills = state.directional_drills;
+                self.directional_drill_dirs = state.directional_drill_dirs;
+                self.directional_drill_mud_pits = state.directional_drill_mud_pits;
+                self.directional_drill_mud_pit_ttls = state.directional_drill_mud_pit_ttls;
+                self.directional_drill_drives = state.directional_drill_drives;
+                self.directional_drill_turns = state.directional_drill_turns;
+                self.directional_drill_spawns = state.directional_drill_spawns;
+                self.directional_drill_drops = state.directional_drill_drops;
+                self.directional_drill_mud_pit_expiries = state.directional_drill_mud_pit_expiries;
+                self.directional_drill_reamer_stops = state.directional_drill_reamer_stops;
+                self.directional_drill_paused = state.directional_drill_paused;
+                self.directional_drill_boring_runs = state.directional_drill_boring_runs;
+                self.directional_drill_clears = state.directional_drill_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12719,6 +12771,8 @@ impl Game {
             || self.boom_lift_harness_kits.contains(&p)
             || self.sewer_jetters.contains(&p)
             || self.sewer_jetter_hose_coils.contains(&p)
+            || self.directional_drills.contains(&p)
+            || self.directional_drill_mud_pits.contains(&p)
         {
             return false;
         }
@@ -13562,6 +13616,8 @@ impl Game {
                 || self.boom_lift_harness_kits.contains(p)
                 || self.sewer_jetters.contains(p)
                 || self.sewer_jetter_hose_coils.contains(p)
+                || self.directional_drills.contains(p)
+                || self.directional_drill_mud_pits.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -21551,6 +21607,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A sewer jetter rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn directional_drill_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn directional_drill_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn directional_drill_mud_pit_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_directional_drill(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.directional_drills.push(p);
+            self.directional_drill_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.directional_drill_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_directional_drills(&mut self) {
+        self.directional_drills.clear();
+        self.directional_drill_dirs.clear();
+        self.directional_drill_mud_pits.clear();
+        self.directional_drill_mud_pit_ttls.clear();
+        self.directional_drill_drives = 0;
+        self.directional_drill_turns = 0;
+        self.directional_drill_spawns = 0;
+        self.directional_drill_drops = 0;
+        self.directional_drill_mud_pit_expiries = 0;
+        self.directional_drill_reamer_stops = 0;
+        self.directional_drill_paused = 0;
+        self.directional_drill_boring_runs = 0;
+        self.directional_drill_clears = 0;
+        for _ in 0..self.directional_drill_initial_count() {
+            self.spawn_directional_drill();
+        }
+    }
+    const fn directional_drill_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn directional_drill_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_directional_drills(&mut self) {
+        if self.mode != GameMode::DirectionalDrill {
+            return;
+        }
+        // The skies stay clear so the directional drills and mud pits stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop directional drills/mud pits whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.directional_drill_dirs.resize(self.directional_drills.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (directional_drill, dir) in self
+            .directional_drills
+            .iter()
+            .copied()
+            .zip(self.directional_drill_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&directional_drill) {
+                kept.push(directional_drill);
+                kept_dirs.push(dir);
+            }
+        }
+        self.directional_drills = kept;
+        self.directional_drill_dirs = kept_dirs;
+        self.directional_drill_mud_pit_ttls
+            .resize(self.directional_drill_mud_pits.len(), Self::DIRECTIONAL_DRILL_MUD_PIT_TTL);
+        let mut kept_mud_pits = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (mud_pit_cell, ttl) in self
+            .directional_drill_mud_pits
+            .iter()
+            .copied()
+            .zip(self.directional_drill_mud_pit_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&mud_pit_cell) && !self.directional_drills.contains(&mud_pit_cell) {
+                kept_mud_pits.push(mud_pit_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.directional_drill_mud_pits = kept_mud_pits;
+        self.directional_drill_mud_pit_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every directional drill
+        // leaves for a boring run and the site is cleaned up of mud pits;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.directional_drills);
+            self.directional_drill_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let mud_pits: Vec<Point> = std::mem::take(&mut self.directional_drill_mud_pits);
+            self.directional_drill_mud_pit_ttls.clear();
+            for p in &mud_pits {
+                self.obstacles.remove(p);
+            }
+            self.directional_drill_paused = 0;
+            if !departed.is_empty() {
+                self.directional_drill_boring_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Boring run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Mud pits expire a little every tick (even while the directional drills are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.directional_drill_mud_pits.len() {
+            if self.directional_drill_mud_pit_ttls[i] <= 1 {
+                let expired = self.directional_drill_mud_pits.remove(i);
+                self.directional_drill_mud_pit_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.directional_drill_mud_pit_expiries += 1;
+            } else {
+                self.directional_drill_mud_pit_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.directional_drill_paused > 0 {
+            self.directional_drill_paused -= 1;
+            return;
+        }
+        // Drive: every DIRECTIONAL_DRILL_DRIVE_PERIOD ticks each directional drill rolls
+        // one cell in its heading, turning clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::DIRECTIONAL_DRILL_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.directional_drills.len() {
+                let dir = self.directional_drill_dirs[i];
+                let headings = [
+                    dir,
+                    Self::directional_drill_counter_clockwise(dir),
+                    Self::directional_drill_reverse(Self::directional_drill_counter_clockwise(dir)),
+                    Self::directional_drill_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.directional_drills[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.directional_drill_turns += 1;
+                    }
+                    let old = self.directional_drills[i];
+                    self.obstacles.remove(&old);
+                    self.directional_drills[i] = dest;
+                    self.directional_drill_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.directional_drill_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.directional_drill_dirs[i] = Self::directional_drill_counter_clockwise(dir);
+                    self.directional_drill_turns += 1;
+                }
+            }
+        }
+        // Drop: every DIRECTIONAL_DRILL_DROP_PERIOD ticks each directional drill drops a mud pit
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped mud pits are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::DIRECTIONAL_DRILL_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.directional_drills.len() {
+                if self.directional_drill_mud_pits.len() >= self.directional_drill_mud_pit_cap() {
+                    break;
+                }
+                let behind = Self::directional_drill_reverse(self.directional_drill_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.directional_drills[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.directional_drill_mud_pits.contains(&dest)
+                {
+                    self.directional_drill_mud_pits.push(dest);
+                    self.directional_drill_mud_pit_ttls.push(Self::DIRECTIONAL_DRILL_MUD_PIT_TTL);
+                    self.obstacles.insert(dest);
+                    self.directional_drill_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Mud pit dug!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh directional drill rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::DIRECTIONAL_DRILL_SPAWN_PERIOD)
+            && self.directional_drills.len() < self.directional_drill_cap()
+            && self.spawn_directional_drill()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A directional drill rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -33744,7 +34041,8 @@ impl Game {
             | GameMode::Telehandler
             | GameMode::ScissorLift
             | GameMode::BoomLift
-            | GameMode::SewerJetter => {
+            | GameMode::SewerJetter
+            | GameMode::DirectionalDrill => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -34149,6 +34447,7 @@ impl Game {
         || self.mode == GameMode::ScissorLift
         || self.mode == GameMode::BoomLift
         || self.mode == GameMode::SewerJetter
+        || self.mode == GameMode::DirectionalDrill
         {
             &self.snake
         } else {
@@ -34936,6 +35235,19 @@ impl Game {
         self.sewer_jetter_paused = 0;
         self.sewer_jetter_jetting_runs = 0;
         self.sewer_jetter_clears = 0;
+        self.directional_drills = Vec::new();
+        self.directional_drill_dirs = Vec::new();
+        self.directional_drill_mud_pits = Vec::new();
+        self.directional_drill_mud_pit_ttls = Vec::new();
+        self.directional_drill_drives = 0;
+        self.directional_drill_turns = 0;
+        self.directional_drill_spawns = 0;
+        self.directional_drill_drops = 0;
+        self.directional_drill_mud_pit_expiries = 0;
+        self.directional_drill_reamer_stops = 0;
+        self.directional_drill_paused = 0;
+        self.directional_drill_boring_runs = 0;
+        self.directional_drill_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -35713,6 +36025,10 @@ impl Game {
         if self.mode == GameMode::Elevator {
             self.spawn_elevators();
         }
+        if self.mode == GameMode::DirectionalDrill {
+            // The skies stay clear in Directional Drill so the directional drills stay visible
+            self.weather = Weather::Clear;
+        }
 
 
 
@@ -35948,6 +36264,9 @@ impl Game {
         }
         if self.mode == GameMode::SewerJetter {
             self.spawn_sewer_jetters();
+        }
+        if self.mode == GameMode::DirectionalDrill {
+            self.spawn_directional_drills();
         }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
@@ -37054,7 +37373,8 @@ impl Game {
             | GameMode::Telehandler
             | GameMode::ScissorLift
             | GameMode::BoomLift
-            | GameMode::SewerJetter => {
+            | GameMode::SewerJetter
+            | GameMode::DirectionalDrill => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -38461,6 +38781,19 @@ impl Game {
             self.sewer_jetter_paused = state.sewer_jetter_paused;
             self.sewer_jetter_jetting_runs = state.sewer_jetter_jetting_runs;
             self.sewer_jetter_clears = state.sewer_jetter_clears;
+            self.directional_drills = state.directional_drills;
+            self.directional_drill_dirs = state.directional_drill_dirs;
+            self.directional_drill_mud_pits = state.directional_drill_mud_pits;
+            self.directional_drill_mud_pit_ttls = state.directional_drill_mud_pit_ttls;
+            self.directional_drill_drives = state.directional_drill_drives;
+            self.directional_drill_turns = state.directional_drill_turns;
+            self.directional_drill_spawns = state.directional_drill_spawns;
+            self.directional_drill_drops = state.directional_drill_drops;
+            self.directional_drill_mud_pit_expiries = state.directional_drill_mud_pit_expiries;
+            self.directional_drill_reamer_stops = state.directional_drill_reamer_stops;
+            self.directional_drill_paused = state.directional_drill_paused;
+            self.directional_drill_boring_runs = state.directional_drill_boring_runs;
+            self.directional_drill_clears = state.directional_drill_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -39446,6 +39779,19 @@ impl Game {
             sewer_jetter_paused: self.sewer_jetter_paused,
             sewer_jetter_jetting_runs: self.sewer_jetter_jetting_runs,
             sewer_jetter_clears: self.sewer_jetter_clears,
+            directional_drills: self.directional_drills.clone(),
+            directional_drill_dirs: self.directional_drill_dirs.clone(),
+            directional_drill_mud_pits: self.directional_drill_mud_pits.clone(),
+            directional_drill_mud_pit_ttls: self.directional_drill_mud_pit_ttls.clone(),
+            directional_drill_drives: self.directional_drill_drives,
+            directional_drill_turns: self.directional_drill_turns,
+            directional_drill_spawns: self.directional_drill_spawns,
+            directional_drill_drops: self.directional_drill_drops,
+            directional_drill_mud_pit_expiries: self.directional_drill_mud_pit_expiries,
+            directional_drill_reamer_stops: self.directional_drill_reamer_stops,
+            directional_drill_paused: self.directional_drill_paused,
+            directional_drill_boring_runs: self.directional_drill_boring_runs,
+            directional_drill_clears: self.directional_drill_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -42567,6 +42913,7 @@ impl Game {
             && self.mode != GameMode::ScissorLift
             && self.mode != GameMode::BoomLift
             && self.mode != GameMode::SewerJetter
+            && self.mode != GameMode::DirectionalDrill
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -43632,6 +43979,7 @@ impl Game {
         self.manage_scissor_lifts();
         self.manage_boom_lifts();
         self.manage_sewer_jetters();
+        self.manage_directional_drills();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -45430,6 +45778,8 @@ impl Game {
         || self.mode == GameMode::BoomLift
             || self.mode == GameMode::SewerJetter
         || self.mode == GameMode::SewerJetter
+            || self.mode == GameMode::DirectionalDrill
+        || self.mode == GameMode::DirectionalDrill
             {
                 self.handle_death("You Died!");
             } else {
@@ -47889,6 +48239,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Nozzle stop! Sewer jetters paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::DirectionalDrill {
+            // Eating food triggers the reamer stop: every directional drill pauses
+            // and the mud pits are lifted away.
+            self.directional_drill_paused = Self::DIRECTIONAL_DRILL_REAMER_STOP_TICKS;
+            self.directional_drill_reamer_stops += 1;
+            let mud_pits: Vec<Point> = std::mem::take(&mut self.directional_drill_mud_pits);
+            self.directional_drill_mud_pit_ttls.clear();
+            for p in &mud_pits {
+                self.obstacles.remove(p);
+            }
+            self.directional_drill_clears += u32::try_from(mud_pits.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Reamer stop! Directional drills paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -51442,6 +51810,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Directional drills and their mud pits are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::DirectionalDrill
+                && (self.directional_drills.contains(&final_p)
+                    || self.directional_drill_mud_pits.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -52336,6 +52712,16 @@ if self.mode == GameMode::Sludge {
     pub const SEWER_JETTER_SPAWN_PERIOD: u32 = 197;
     /// Ticks eating food pauses the sewer jetters in Sewer Jetter mode
     pub const SEWER_JETTER_NOZZLE_STOP_TICKS: u32 = 105;
+    /// Ticks between directional drill drives in Directional Drill mode
+    pub const DIRECTIONAL_DRILL_DRIVE_PERIOD: u32 = 35;
+    /// Ticks between mud pit drops in Directional Drill mode
+    pub const DIRECTIONAL_DRILL_DROP_PERIOD: u32 = 71;
+    /// Ticks a mud pit lasts in Directional Drill mode
+    pub const DIRECTIONAL_DRILL_MUD_PIT_TTL: u32 = 426;
+    /// Ticks between extra directional drills in Directional Drill mode
+    pub const DIRECTIONAL_DRILL_SPAWN_PERIOD: u32 = 199;
+    /// Ticks eating food pauses the directional drills in Directional Drill mode
+    pub const DIRECTIONAL_DRILL_REAMER_STOP_TICKS: u32 = 108;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -54036,6 +54422,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.sewer_jetters.iter().copied());
             blocked.extend(self.sewer_jetter_hose_coils.iter().copied());
+        }
+        if self.mode == GameMode::DirectionalDrill {
+            // Directional drills and mud pits are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.directional_drills.iter().copied());
+            blocked.extend(self.directional_drill_mud_pits.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

@@ -1321,6 +1321,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub sewer_jetter_clears: u32,
     #[serde(default)]
+    pub directional_drills: Vec<Point>,
+    #[serde(default)]
+    pub directional_drill_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub directional_drill_mud_pits: Vec<Point>,
+    #[serde(default)]
+    pub directional_drill_mud_pit_ttls: Vec<u32>,
+    #[serde(default)]
+    pub directional_drill_drives: u32,
+    #[serde(default)]
+    pub directional_drill_turns: u32,
+    #[serde(default)]
+    pub directional_drill_spawns: u32,
+    #[serde(default)]
+    pub directional_drill_drops: u32,
+    #[serde(default)]
+    pub directional_drill_mud_pit_expiries: u32,
+    #[serde(default)]
+    pub directional_drill_reamer_stops: u32,
+    #[serde(default)]
+    pub directional_drill_paused: u32,
+    #[serde(default)]
+    pub directional_drill_boring_runs: u32,
+    #[serde(default)]
+    pub directional_drill_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
