@@ -1295,6 +1295,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub boom_lift_clears: u32,
     #[serde(default)]
+    pub sewer_jetters: Vec<Point>,
+    #[serde(default)]
+    pub sewer_jetter_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub sewer_jetter_hose_coils: Vec<Point>,
+    #[serde(default)]
+    pub sewer_jetter_hose_coil_ttls: Vec<u32>,
+    #[serde(default)]
+    pub sewer_jetter_drives: u32,
+    #[serde(default)]
+    pub sewer_jetter_turns: u32,
+    #[serde(default)]
+    pub sewer_jetter_spawns: u32,
+    #[serde(default)]
+    pub sewer_jetter_drops: u32,
+    #[serde(default)]
+    pub sewer_jetter_hose_coil_expiries: u32,
+    #[serde(default)]
+    pub sewer_jetter_nozzle_stops: u32,
+    #[serde(default)]
+    pub sewer_jetter_paused: u32,
+    #[serde(default)]
+    pub sewer_jetter_jetting_runs: u32,
+    #[serde(default)]
+    pub sewer_jetter_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

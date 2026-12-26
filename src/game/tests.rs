@@ -2593,6 +2593,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_sewer_jetter_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::SewerJetter;
+        game.reset();
+        game.sewer_jetters = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.sewer_jetter_dirs = vec![Direction::Right, Direction::Down];
+        game.sewer_jetter_hose_coils = vec![Point { x: 7, y: 6 }];
+        game.sewer_jetter_hose_coil_ttls = vec![42];
+        game.sewer_jetter_drives = 7;
+        game.sewer_jetter_turns = 3;
+        game.sewer_jetter_spawns = 5;
+        game.sewer_jetter_drops = 2;
+        game.sewer_jetter_hose_coil_expiries = 1;
+        game.sewer_jetter_nozzle_stops = 4;
+        game.sewer_jetter_paused = 9;
+        game.sewer_jetter_jetting_runs = 6;
+        game.sewer_jetter_clears = 8;
+        let file_path = "savegame_test_sewer_jetter.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::SewerJetter);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.sewer_jetters,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.sewer_jetter_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.sewer_jetter_hose_coils, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.sewer_jetter_hose_coil_ttls, vec![42]);
+        assert_eq!(loaded.sewer_jetter_drives, 7);
+        assert_eq!(loaded.sewer_jetter_turns, 3);
+        assert_eq!(loaded.sewer_jetter_spawns, 5);
+        assert_eq!(loaded.sewer_jetter_drops, 2);
+        assert_eq!(loaded.sewer_jetter_hose_coil_expiries, 1);
+        assert_eq!(loaded.sewer_jetter_nozzle_stops, 4);
+        assert_eq!(loaded.sewer_jetter_paused, 9);
+        assert_eq!(loaded.sewer_jetter_jetting_runs, 6);
+        assert_eq!(loaded.sewer_jetter_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

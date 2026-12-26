@@ -115,6 +115,7 @@ fn formerly_misaligned_entries_select_their_visible_modes() {
         (214, "Telehandler", GameMode::Telehandler),
         (215, "Scissor Lift", GameMode::ScissorLift),
         (216, "Boom Lift", GameMode::BoomLift),
+        (217, "Sewer Jetter", GameMode::SewerJetter),
     ];
     for (index, label, mode) in expected {
         let entry = menu_entry(index).expect("registered menu entry");
@@ -170,7 +171,7 @@ fn special_entries_preserve_screen_specific_setup() {
     assert!(!game.is_fishing);
     assert_eq!(game.fishing_progress, 0);
 
-    assert!(activate(&mut game, 217));
+    assert!(activate(&mut game, 218));
     assert_eq!(game.previous_state, Some(GameState::Menu));
     assert_eq!(game.state, GameState::ConfirmQuit);
     assert!(!activate(&mut game, MENU_ENTRIES.len()));

@@ -64,10 +64,10 @@ Key method groups on `impl Game`:
 
 ## `src/game/game_mode.rs`
 
-`pub enum GameMode` — all 186 game modes (SinglePlayer, Campaign, Tournament,
+`pub enum GameMode` — all 187 game modes (SinglePlayer, Campaign, Tournament,
 challenge modes from DailyChallenge to EonChallenge, and the large hazard-mode
 family: Blizzard … HornetNest, SpiderWeb, RatNest, LocustSwarm, Hailstorm, Greenhouse, Crusher, Siren, Tumbleweed, Overgrowth, Knightfall, ExpressTrain, Roomba, Lawnmower, Forklift, Zamboni, Harvester, Bulldozer, CementMixer, GarbageTruck, StreetSweeper, FireTruck, Ambulance, PoliceCar, IceCreamTruck). A declarative macro generates both the enum and
-family: Blizzard … HornetNest, SpiderWeb, RatNest, LocustSwarm, Hailstorm, Greenhouse, Crusher, Siren, Tumbleweed, Overgrowth, Knightfall, ExpressTrain, Roomba, Lawnmower, Forklift, Zamboni, Harvester, Bulldozer, CementMixer, GarbageTruck, StreetSweeper, FireTruck, Ambulance, PoliceCar, IceCreamTruck, MailTruck, TowTruck, Snowplow, Excavator, Crane, DumpTruck, AsphaltPaver, WheelLoader, SkidSteerLoader, BackhoeLoader, MotorGrader, WaterTruck, FuelTanker, VacuumTruck, ConcretePump, PileDriver, Trencher, Scraper, Telehandler, ScissorLift, BoomLift). A declarative macro generates both the enum and
+family: Blizzard … HornetNest, SpiderWeb, RatNest, LocustSwarm, Hailstorm, Greenhouse, Crusher, Siren, Tumbleweed, Overgrowth, Knightfall, ExpressTrain, Roomba, Lawnmower, Forklift, Zamboni, Harvester, Bulldozer, CementMixer, GarbageTruck, StreetSweeper, FireTruck, Ambulance, PoliceCar, IceCreamTruck, MailTruck, TowTruck, Snowplow, Excavator, Crane, DumpTruck, AsphaltPaver, WheelLoader, SkidSteerLoader, BackhoeLoader, MotorGrader, WaterTruck, FuelTanker, VacuumTruck, ConcretePump, PileDriver, Trencher, Scraper, Telehandler, ScissorLift, BoomLift, SewerJetter). A declarative macro generates both the enum and
 `GameMode::ALL`, which the menu registry tests use to detect missing entries. Each
 mode's rules are documented in [mechanics](../mechanics/README.md) and verified by
 the per-mode files in [tests/](../../tests/).

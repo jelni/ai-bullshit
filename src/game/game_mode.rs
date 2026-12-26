@@ -202,4 +202,5 @@ define_game_modes! {
     Telehandler,
     ScissorLift,
     BoomLift,
+    SewerJetter,
 }

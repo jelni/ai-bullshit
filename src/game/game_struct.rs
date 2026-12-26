@@ -864,6 +864,19 @@ pub struct Game {
     pub boom_lift_paused: u32,
     pub boom_lift_aerial_runs: u32,
     pub boom_lift_clears: u32,
+    pub sewer_jetters: Vec<Point>,
+    pub sewer_jetter_dirs: Vec<Direction>,
+    pub sewer_jetter_hose_coils: Vec<Point>,
+    pub sewer_jetter_hose_coil_ttls: Vec<u32>,
+    pub sewer_jetter_drives: u32,
+    pub sewer_jetter_turns: u32,
+    pub sewer_jetter_spawns: u32,
+    pub sewer_jetter_drops: u32,
+    pub sewer_jetter_hose_coil_expiries: u32,
+    pub sewer_jetter_nozzle_stops: u32,
+    pub sewer_jetter_paused: u32,
+    pub sewer_jetter_jetting_runs: u32,
+    pub sewer_jetter_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2206,6 +2219,19 @@ impl Game {
             boom_lift_paused: 0,
             boom_lift_aerial_runs: 0,
             boom_lift_clears: 0,
+            sewer_jetters: Vec::new(),
+            sewer_jetter_dirs: Vec::new(),
+            sewer_jetter_hose_coils: Vec::new(),
+            sewer_jetter_hose_coil_ttls: Vec::new(),
+            sewer_jetter_drives: 0,
+            sewer_jetter_turns: 0,
+            sewer_jetter_spawns: 0,
+            sewer_jetter_drops: 0,
+            sewer_jetter_hose_coil_expiries: 0,
+            sewer_jetter_nozzle_stops: 0,
+            sewer_jetter_paused: 0,
+            sewer_jetter_jetting_runs: 0,
+            sewer_jetter_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3300,6 +3326,19 @@ impl Game {
             boom_lift_paused: self.boom_lift_paused,
             boom_lift_aerial_runs: self.boom_lift_aerial_runs,
             boom_lift_clears: self.boom_lift_clears,
+            sewer_jetters: self.sewer_jetters.clone(),
+            sewer_jetter_dirs: self.sewer_jetter_dirs.clone(),
+            sewer_jetter_hose_coils: self.sewer_jetter_hose_coils.clone(),
+            sewer_jetter_hose_coil_ttls: self.sewer_jetter_hose_coil_ttls.clone(),
+            sewer_jetter_drives: self.sewer_jetter_drives,
+            sewer_jetter_turns: self.sewer_jetter_turns,
+            sewer_jetter_spawns: self.sewer_jetter_spawns,
+            sewer_jetter_drops: self.sewer_jetter_drops,
+            sewer_jetter_hose_coil_expiries: self.sewer_jetter_hose_coil_expiries,
+            sewer_jetter_nozzle_stops: self.sewer_jetter_nozzle_stops,
+            sewer_jetter_paused: self.sewer_jetter_paused,
+            sewer_jetter_jetting_runs: self.sewer_jetter_jetting_runs,
+            sewer_jetter_clears: self.sewer_jetter_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4299,6 +4338,19 @@ impl Game {
                 self.boom_lift_paused = state.boom_lift_paused;
                 self.boom_lift_aerial_runs = state.boom_lift_aerial_runs;
                 self.boom_lift_clears = state.boom_lift_clears;
+                self.sewer_jetters = state.sewer_jetters;
+                self.sewer_jetter_dirs = state.sewer_jetter_dirs;
+                self.sewer_jetter_hose_coils = state.sewer_jetter_hose_coils;
+                self.sewer_jetter_hose_coil_ttls = state.sewer_jetter_hose_coil_ttls;
+                self.sewer_jetter_drives = state.sewer_jetter_drives;
+                self.sewer_jetter_turns = state.sewer_jetter_turns;
+                self.sewer_jetter_spawns = state.sewer_jetter_spawns;
+                self.sewer_jetter_drops = state.sewer_jetter_drops;
+                self.sewer_jetter_hose_coil_expiries = state.sewer_jetter_hose_coil_expiries;
+                self.sewer_jetter_nozzle_stops = state.sewer_jetter_nozzle_stops;
+                self.sewer_jetter_paused = state.sewer_jetter_paused;
+                self.sewer_jetter_jetting_runs = state.sewer_jetter_jetting_runs;
+                self.sewer_jetter_clears = state.sewer_jetter_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12665,6 +12717,8 @@ impl Game {
             || self.scissor_lift_toolboxes.contains(&p)
             || self.boom_lifts.contains(&p)
             || self.boom_lift_harness_kits.contains(&p)
+            || self.sewer_jetters.contains(&p)
+            || self.sewer_jetter_hose_coils.contains(&p)
         {
             return false;
         }
@@ -13506,6 +13560,8 @@ impl Game {
                 || self.scissor_lift_toolboxes.contains(p)
                 || self.boom_lifts.contains(p)
                 || self.boom_lift_harness_kits.contains(p)
+                || self.sewer_jetters.contains(p)
+                || self.sewer_jetter_hose_coils.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -21254,6 +21310,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A boom lift rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn sewer_jetter_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn sewer_jetter_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn sewer_jetter_hose_coil_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_sewer_jetter(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.sewer_jetters.push(p);
+            self.sewer_jetter_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.sewer_jetter_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_sewer_jetters(&mut self) {
+        self.sewer_jetters.clear();
+        self.sewer_jetter_dirs.clear();
+        self.sewer_jetter_hose_coils.clear();
+        self.sewer_jetter_hose_coil_ttls.clear();
+        self.sewer_jetter_drives = 0;
+        self.sewer_jetter_turns = 0;
+        self.sewer_jetter_spawns = 0;
+        self.sewer_jetter_drops = 0;
+        self.sewer_jetter_hose_coil_expiries = 0;
+        self.sewer_jetter_nozzle_stops = 0;
+        self.sewer_jetter_paused = 0;
+        self.sewer_jetter_jetting_runs = 0;
+        self.sewer_jetter_clears = 0;
+        for _ in 0..self.sewer_jetter_initial_count() {
+            self.spawn_sewer_jetter();
+        }
+    }
+    const fn sewer_jetter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Left => Direction::Up,
+            Direction::Down => Direction::Left,
+            Direction::Right => Direction::Down,
+        }
+    }
+    const fn sewer_jetter_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_sewer_jetters(&mut self) {
+        if self.mode != GameMode::SewerJetter {
+            return;
+        }
+        // The skies stay clear so the sewer jetters and hose coils stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop sewer jetters/hose coils whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.sewer_jetter_dirs.resize(self.sewer_jetters.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (sewer_jetter, dir) in self
+            .sewer_jetters
+            .iter()
+            .copied()
+            .zip(self.sewer_jetter_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&sewer_jetter) {
+                kept.push(sewer_jetter);
+                kept_dirs.push(dir);
+            }
+        }
+        self.sewer_jetters = kept;
+        self.sewer_jetter_dirs = kept_dirs;
+        self.sewer_jetter_hose_coil_ttls
+            .resize(self.sewer_jetter_hose_coils.len(), Self::SEWER_JETTER_HOSE_COIL_TTL);
+        let mut kept_hose_coils = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (hose_coil_cell, ttl) in self
+            .sewer_jetter_hose_coils
+            .iter()
+            .copied()
+            .zip(self.sewer_jetter_hose_coil_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&hose_coil_cell) && !self.sewer_jetters.contains(&hose_coil_cell) {
+                kept_hose_coils.push(hose_coil_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.sewer_jetter_hose_coils = kept_hose_coils;
+        self.sewer_jetter_hose_coil_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every sewer jetter
+        // leaves for a jetting run and the site is cleaned up of hose coils;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.sewer_jetters);
+            self.sewer_jetter_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let hose_coils: Vec<Point> = std::mem::take(&mut self.sewer_jetter_hose_coils);
+            self.sewer_jetter_hose_coil_ttls.clear();
+            for p in &hose_coils {
+                self.obstacles.remove(p);
+            }
+            self.sewer_jetter_paused = 0;
+            if !departed.is_empty() {
+                self.sewer_jetter_jetting_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Jetting run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Hose coils expire a little every tick (even while the sewer jetters are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.sewer_jetter_hose_coils.len() {
+            if self.sewer_jetter_hose_coil_ttls[i] <= 1 {
+                let expired = self.sewer_jetter_hose_coils.remove(i);
+                self.sewer_jetter_hose_coil_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.sewer_jetter_hose_coil_expiries += 1;
+            } else {
+                self.sewer_jetter_hose_coil_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.sewer_jetter_paused > 0 {
+            self.sewer_jetter_paused -= 1;
+            return;
+        }
+        // Drive: every SEWER_JETTER_DRIVE_PERIOD ticks each sewer jetter rolls
+        // one cell in its heading, turning clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SEWER_JETTER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.sewer_jetters.len() {
+                let dir = self.sewer_jetter_dirs[i];
+                let headings = [
+                    dir,
+                    Self::sewer_jetter_clockwise(dir),
+                    Self::sewer_jetter_reverse(Self::sewer_jetter_clockwise(dir)),
+                    Self::sewer_jetter_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.sewer_jetters[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.sewer_jetter_turns += 1;
+                    }
+                    let old = self.sewer_jetters[i];
+                    self.obstacles.remove(&old);
+                    self.sewer_jetters[i] = dest;
+                    self.sewer_jetter_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.sewer_jetter_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.sewer_jetter_dirs[i] = Self::sewer_jetter_clockwise(dir);
+                    self.sewer_jetter_turns += 1;
+                }
+            }
+        }
+        // Drop: every SEWER_JETTER_DROP_PERIOD ticks each sewer jetter drops a hose coil
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped hose coils are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SEWER_JETTER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.sewer_jetters.len() {
+                if self.sewer_jetter_hose_coils.len() >= self.sewer_jetter_hose_coil_cap() {
+                    break;
+                }
+                let behind = Self::sewer_jetter_reverse(self.sewer_jetter_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.sewer_jetters[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.sewer_jetter_hose_coils.contains(&dest)
+                {
+                    self.sewer_jetter_hose_coils.push(dest);
+                    self.sewer_jetter_hose_coil_ttls.push(Self::SEWER_JETTER_HOSE_COIL_TTL);
+                    self.obstacles.insert(dest);
+                    self.sewer_jetter_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Coil dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh sewer jetter rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SEWER_JETTER_SPAWN_PERIOD)
+            && self.sewer_jetters.len() < self.sewer_jetter_cap()
+            && self.spawn_sewer_jetter()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A sewer jetter rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -33446,7 +33743,8 @@ impl Game {
             | GameMode::Scraper
             | GameMode::Telehandler
             | GameMode::ScissorLift
-            | GameMode::BoomLift => {
+            | GameMode::BoomLift
+            | GameMode::SewerJetter => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -33850,6 +34148,7 @@ impl Game {
         || self.mode == GameMode::Telehandler
         || self.mode == GameMode::ScissorLift
         || self.mode == GameMode::BoomLift
+        || self.mode == GameMode::SewerJetter
         {
             &self.snake
         } else {
@@ -34624,6 +34923,19 @@ impl Game {
         self.boom_lift_paused = 0;
         self.boom_lift_aerial_runs = 0;
         self.boom_lift_clears = 0;
+        self.sewer_jetters = Vec::new();
+        self.sewer_jetter_dirs = Vec::new();
+        self.sewer_jetter_hose_coils = Vec::new();
+        self.sewer_jetter_hose_coil_ttls = Vec::new();
+        self.sewer_jetter_drives = 0;
+        self.sewer_jetter_turns = 0;
+        self.sewer_jetter_spawns = 0;
+        self.sewer_jetter_drops = 0;
+        self.sewer_jetter_hose_coil_expiries = 0;
+        self.sewer_jetter_nozzle_stops = 0;
+        self.sewer_jetter_paused = 0;
+        self.sewer_jetter_jetting_runs = 0;
+        self.sewer_jetter_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -35634,6 +35946,9 @@ impl Game {
         if self.mode == GameMode::BoomLift {
             self.spawn_boom_lifts();
         }
+        if self.mode == GameMode::SewerJetter {
+            self.spawn_sewer_jetters();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -35951,6 +36266,10 @@ impl Game {
         }
         if self.mode == GameMode::BoomLift {
             // The skies stay clear in Boom Lift so the boom lifts stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::SewerJetter {
+            // The skies stay clear in Sewer Jetter so the sewer jetters stay visible
             self.weather = Weather::Clear;
         }
 
@@ -36734,7 +37053,8 @@ impl Game {
             | GameMode::Scraper
             | GameMode::Telehandler
             | GameMode::ScissorLift
-            | GameMode::BoomLift => {
+            | GameMode::BoomLift
+            | GameMode::SewerJetter => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -38128,6 +38448,19 @@ impl Game {
             self.boom_lift_paused = state.boom_lift_paused;
             self.boom_lift_aerial_runs = state.boom_lift_aerial_runs;
             self.boom_lift_clears = state.boom_lift_clears;
+            self.sewer_jetters = state.sewer_jetters;
+            self.sewer_jetter_dirs = state.sewer_jetter_dirs;
+            self.sewer_jetter_hose_coils = state.sewer_jetter_hose_coils;
+            self.sewer_jetter_hose_coil_ttls = state.sewer_jetter_hose_coil_ttls;
+            self.sewer_jetter_drives = state.sewer_jetter_drives;
+            self.sewer_jetter_turns = state.sewer_jetter_turns;
+            self.sewer_jetter_spawns = state.sewer_jetter_spawns;
+            self.sewer_jetter_drops = state.sewer_jetter_drops;
+            self.sewer_jetter_hose_coil_expiries = state.sewer_jetter_hose_coil_expiries;
+            self.sewer_jetter_nozzle_stops = state.sewer_jetter_nozzle_stops;
+            self.sewer_jetter_paused = state.sewer_jetter_paused;
+            self.sewer_jetter_jetting_runs = state.sewer_jetter_jetting_runs;
+            self.sewer_jetter_clears = state.sewer_jetter_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -39100,6 +39433,19 @@ impl Game {
             boom_lift_paused: self.boom_lift_paused,
             boom_lift_aerial_runs: self.boom_lift_aerial_runs,
             boom_lift_clears: self.boom_lift_clears,
+            sewer_jetters: self.sewer_jetters.clone(),
+            sewer_jetter_dirs: self.sewer_jetter_dirs.clone(),
+            sewer_jetter_hose_coils: self.sewer_jetter_hose_coils.clone(),
+            sewer_jetter_hose_coil_ttls: self.sewer_jetter_hose_coil_ttls.clone(),
+            sewer_jetter_drives: self.sewer_jetter_drives,
+            sewer_jetter_turns: self.sewer_jetter_turns,
+            sewer_jetter_spawns: self.sewer_jetter_spawns,
+            sewer_jetter_drops: self.sewer_jetter_drops,
+            sewer_jetter_hose_coil_expiries: self.sewer_jetter_hose_coil_expiries,
+            sewer_jetter_nozzle_stops: self.sewer_jetter_nozzle_stops,
+            sewer_jetter_paused: self.sewer_jetter_paused,
+            sewer_jetter_jetting_runs: self.sewer_jetter_jetting_runs,
+            sewer_jetter_clears: self.sewer_jetter_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -42220,6 +42566,7 @@ impl Game {
             && self.mode != GameMode::Telehandler
             && self.mode != GameMode::ScissorLift
             && self.mode != GameMode::BoomLift
+            && self.mode != GameMode::SewerJetter
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -43284,6 +43631,7 @@ impl Game {
         self.manage_telehandlers();
         self.manage_scissor_lifts();
         self.manage_boom_lifts();
+        self.manage_sewer_jetters();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -45080,6 +45428,8 @@ impl Game {
         || self.mode == GameMode::ScissorLift
             || self.mode == GameMode::BoomLift
         || self.mode == GameMode::BoomLift
+            || self.mode == GameMode::SewerJetter
+        || self.mode == GameMode::SewerJetter
             {
                 self.handle_death("You Died!");
             } else {
@@ -47521,6 +47871,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Basket stop! Boom lifts paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::SewerJetter {
+            // Eating food triggers the nozzle stop: every sewer jetter pauses
+            // and the hose coils are lifted away.
+            self.sewer_jetter_paused = Self::SEWER_JETTER_NOZZLE_STOP_TICKS;
+            self.sewer_jetter_nozzle_stops += 1;
+            let hose_coils: Vec<Point> = std::mem::take(&mut self.sewer_jetter_hose_coils);
+            self.sewer_jetter_hose_coil_ttls.clear();
+            for p in &hose_coils {
+                self.obstacles.remove(p);
+            }
+            self.sewer_jetter_clears += u32::try_from(hose_coils.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Nozzle stop! Sewer jetters paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -51066,6 +51434,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Sewer jetters and their hose coils are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::SewerJetter
+                && (self.sewer_jetters.contains(&final_p)
+                    || self.sewer_jetter_hose_coils.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -51950,6 +52326,16 @@ if self.mode == GameMode::Sludge {
     pub const BOOM_LIFT_SPAWN_PERIOD: u32 = 195;
     /// Ticks eating food pauses the boom lifts in Boom Lift mode
     pub const BOOM_LIFT_BASKET_STOP_TICKS: u32 = 102;
+    /// Ticks between sewer jetter drives in Sewer Jetter mode
+    pub const SEWER_JETTER_DRIVE_PERIOD: u32 = 34;
+    /// Ticks between hose coil drops in Sewer Jetter mode
+    pub const SEWER_JETTER_DROP_PERIOD: u32 = 69;
+    /// Ticks a hose coil lasts in Sewer Jetter mode
+    pub const SEWER_JETTER_HOSE_COIL_TTL: u32 = 414;
+    /// Ticks between extra sewer jetters in Sewer Jetter mode
+    pub const SEWER_JETTER_SPAWN_PERIOD: u32 = 197;
+    /// Ticks eating food pauses the sewer jetters in Sewer Jetter mode
+    pub const SEWER_JETTER_NOZZLE_STOP_TICKS: u32 = 105;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -53644,6 +54030,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.boom_lifts.iter().copied());
             blocked.extend(self.boom_lift_harness_kits.iter().copied());
+        }
+        if self.mode == GameMode::SewerJetter {
+            // Sewer jetters and hose coils are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.sewer_jetters.iter().copied());
+            blocked.extend(self.sewer_jetter_hose_coils.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
