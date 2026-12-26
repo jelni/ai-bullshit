@@ -334,6 +334,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Slipform Paver", GameMode::SlipformPaver, "slipform paver curb section mold stop paving roadworks hazard"),
     alias("Line Striper", GameMode::LineStriper, "line striper paint stripe spray stop striping roadworks hazard"),
     alias("Guardrail Installer", GameMode::GuardrailInstaller, "guardrail installer rail section post stop fitting roadworks hazard"),
+    alias("Pothole Patcher", GameMode::PotholePatcher, "pothole patcher asphalt patch tamp stop patching roadworks hazard"),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -580,8 +581,8 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 225);
-        assert_eq!(GameMode::ALL.len(), 193);
+        assert_eq!(MENU_ITEMS.len(), 226);
+        assert_eq!(GameMode::ALL.len(), 194);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();
@@ -739,6 +740,7 @@ mod tests {
             ("Slipform Paver", GameMode::SlipformPaver),
             ("Line Striper", GameMode::LineStriper),
             ("Guardrail Installer", GameMode::GuardrailInstaller),
+            ("Pothole Patcher", GameMode::PotholePatcher),
         ];
         for (label, mode) in expected {
             assert_eq!(action_for(label), MenuAction::Start(mode), "{label}");

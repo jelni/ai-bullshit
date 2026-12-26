@@ -80,6 +80,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("slipform_paver", GameMode::SlipformPaver),
         ("line_striper", GameMode::LineStriper),
         ("guardrail_installer", GameMode::GuardrailInstaller),
+        ("pothole_patcher", GameMode::PotholePatcher),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

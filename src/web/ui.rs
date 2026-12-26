@@ -4085,6 +4085,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw asphalt patches and pothole patchers (Pothole Patcher mode): dark grey asphalt patches,
+    // orange pothole patchers, grey while paused
+    if game.mode == crate::game::GameMode::PotholePatcher {
+        ctx.set_fill_style_str("#616161");
+        for p in &game.pothole_patcher_asphalt_patches {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.pothole_patcher_paused > 0 {
+            "#808080"
+        } else {
+            "#FF8C00"
+        });
+        for p in &game.pothole_patchers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

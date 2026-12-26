@@ -955,6 +955,19 @@ pub struct Game {
     pub guardrail_installer_paused: u32,
     pub guardrail_installer_fitting_runs: u32,
     pub guardrail_installer_clears: u32,
+    pub pothole_patchers: Vec<Point>,
+    pub pothole_patcher_dirs: Vec<Direction>,
+    pub pothole_patcher_asphalt_patches: Vec<Point>,
+    pub pothole_patcher_asphalt_patch_ttls: Vec<u32>,
+    pub pothole_patcher_drives: u32,
+    pub pothole_patcher_turns: u32,
+    pub pothole_patcher_spawns: u32,
+    pub pothole_patcher_drops: u32,
+    pub pothole_patcher_asphalt_patch_expiries: u32,
+    pub pothole_patcher_tamp_stops: u32,
+    pub pothole_patcher_paused: u32,
+    pub pothole_patcher_patching_runs: u32,
+    pub pothole_patcher_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2388,6 +2401,19 @@ impl Game {
             guardrail_installer_paused: 0,
             guardrail_installer_fitting_runs: 0,
             guardrail_installer_clears: 0,
+            pothole_patchers: Vec::new(),
+            pothole_patcher_dirs: Vec::new(),
+            pothole_patcher_asphalt_patches: Vec::new(),
+            pothole_patcher_asphalt_patch_ttls: Vec::new(),
+            pothole_patcher_drives: 0,
+            pothole_patcher_turns: 0,
+            pothole_patcher_spawns: 0,
+            pothole_patcher_drops: 0,
+            pothole_patcher_asphalt_patch_expiries: 0,
+            pothole_patcher_tamp_stops: 0,
+            pothole_patcher_paused: 0,
+            pothole_patcher_patching_runs: 0,
+            pothole_patcher_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3573,6 +3599,19 @@ impl Game {
             guardrail_installer_paused: self.guardrail_installer_paused,
             guardrail_installer_fitting_runs: self.guardrail_installer_fitting_runs,
             guardrail_installer_clears: self.guardrail_installer_clears,
+            pothole_patchers: self.pothole_patchers.clone(),
+            pothole_patcher_dirs: self.pothole_patcher_dirs.clone(),
+            pothole_patcher_asphalt_patches: self.pothole_patcher_asphalt_patches.clone(),
+            pothole_patcher_asphalt_patch_ttls: self.pothole_patcher_asphalt_patch_ttls.clone(),
+            pothole_patcher_drives: self.pothole_patcher_drives,
+            pothole_patcher_turns: self.pothole_patcher_turns,
+            pothole_patcher_spawns: self.pothole_patcher_spawns,
+            pothole_patcher_drops: self.pothole_patcher_drops,
+            pothole_patcher_asphalt_patch_expiries: self.pothole_patcher_asphalt_patch_expiries,
+            pothole_patcher_tamp_stops: self.pothole_patcher_tamp_stops,
+            pothole_patcher_paused: self.pothole_patcher_paused,
+            pothole_patcher_patching_runs: self.pothole_patcher_patching_runs,
+            pothole_patcher_clears: self.pothole_patcher_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4663,6 +4702,19 @@ impl Game {
                 self.guardrail_installer_paused = state.guardrail_installer_paused;
                 self.guardrail_installer_fitting_runs = state.guardrail_installer_fitting_runs;
                 self.guardrail_installer_clears = state.guardrail_installer_clears;
+                self.pothole_patchers = state.pothole_patchers;
+                self.pothole_patcher_dirs = state.pothole_patcher_dirs;
+                self.pothole_patcher_asphalt_patches = state.pothole_patcher_asphalt_patches;
+                self.pothole_patcher_asphalt_patch_ttls = state.pothole_patcher_asphalt_patch_ttls;
+                self.pothole_patcher_drives = state.pothole_patcher_drives;
+                self.pothole_patcher_turns = state.pothole_patcher_turns;
+                self.pothole_patcher_spawns = state.pothole_patcher_spawns;
+                self.pothole_patcher_drops = state.pothole_patcher_drops;
+                self.pothole_patcher_asphalt_patch_expiries = state.pothole_patcher_asphalt_patch_expiries;
+                self.pothole_patcher_tamp_stops = state.pothole_patcher_tamp_stops;
+                self.pothole_patcher_paused = state.pothole_patcher_paused;
+                self.pothole_patcher_patching_runs = state.pothole_patcher_patching_runs;
+                self.pothole_patcher_clears = state.pothole_patcher_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -13043,6 +13095,8 @@ impl Game {
             || self.line_striper_paint_stripes.contains(&p)
             || self.guardrail_installers.contains(&p)
             || self.guardrail_installer_rail_sections.contains(&p)
+            || self.pothole_patchers.contains(&p)
+            || self.pothole_patcher_asphalt_patches.contains(&p)
         {
             return false;
         }
@@ -13898,6 +13952,8 @@ impl Game {
                 || self.line_striper_paint_stripes.contains(p)
                 || self.guardrail_installers.contains(p)
                 || self.guardrail_installer_rail_sections.contains(p)
+                || self.pothole_patchers.contains(p)
+                || self.pothole_patcher_asphalt_patches.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -23333,6 +23389,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A guardrail installer rolls in!".to_string(),
+                crate::color::Color::Green,
+            );
+        }
+    }
+    fn pothole_patcher_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn pothole_patcher_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn pothole_patcher_asphalt_patch_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_pothole_patcher(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.pothole_patchers.push(p);
+            self.pothole_patcher_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.pothole_patcher_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_pothole_patchers(&mut self) {
+        self.pothole_patchers.clear();
+        self.pothole_patcher_dirs.clear();
+        self.pothole_patcher_asphalt_patches.clear();
+        self.pothole_patcher_asphalt_patch_ttls.clear();
+        self.pothole_patcher_drives = 0;
+        self.pothole_patcher_turns = 0;
+        self.pothole_patcher_spawns = 0;
+        self.pothole_patcher_drops = 0;
+        self.pothole_patcher_asphalt_patch_expiries = 0;
+        self.pothole_patcher_tamp_stops = 0;
+        self.pothole_patcher_paused = 0;
+        self.pothole_patcher_patching_runs = 0;
+        self.pothole_patcher_clears = 0;
+        for _ in 0..self.pothole_patcher_initial_count() {
+            self.spawn_pothole_patcher();
+        }
+    }
+    const fn pothole_patcher_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn pothole_patcher_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_pothole_patchers(&mut self) {
+        if self.mode != GameMode::PotholePatcher {
+            return;
+        }
+        // The skies stay clear so the pothole patchers and asphalt patches stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop pothole patchers/asphalt patches whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.pothole_patcher_dirs.resize(self.pothole_patchers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (pothole_patcher, dir) in self
+            .pothole_patchers
+            .iter()
+            .copied()
+            .zip(self.pothole_patcher_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&pothole_patcher) {
+                kept.push(pothole_patcher);
+                kept_dirs.push(dir);
+            }
+        }
+        self.pothole_patchers = kept;
+        self.pothole_patcher_dirs = kept_dirs;
+        self.pothole_patcher_asphalt_patch_ttls
+            .resize(self.pothole_patcher_asphalt_patches.len(), Self::POTHOLE_PATCHER_ASPHALT_PATCH_TTL);
+        let mut kept_asphalt_patches = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (asphalt_patch_cell, ttl) in self
+            .pothole_patcher_asphalt_patches
+            .iter()
+            .copied()
+            .zip(self.pothole_patcher_asphalt_patch_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&asphalt_patch_cell) && !self.pothole_patchers.contains(&asphalt_patch_cell) {
+                kept_asphalt_patches.push(asphalt_patch_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.pothole_patcher_asphalt_patches = kept_asphalt_patches;
+        self.pothole_patcher_asphalt_patch_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every pothole patcher
+        // leaves for a patching run and the site is cleaned up of asphalt patches;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.pothole_patchers);
+            self.pothole_patcher_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let asphalt_patches: Vec<Point> = std::mem::take(&mut self.pothole_patcher_asphalt_patches);
+            self.pothole_patcher_asphalt_patch_ttls.clear();
+            for p in &asphalt_patches {
+                self.obstacles.remove(p);
+            }
+            self.pothole_patcher_paused = 0;
+            if !departed.is_empty() {
+                self.pothole_patcher_patching_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Patching run!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+            return;
+        }
+        // Asphalt patches expire a little every tick (even while the pothole patchers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.pothole_patcher_asphalt_patches.len() {
+            if self.pothole_patcher_asphalt_patch_ttls[i] <= 1 {
+                let expired = self.pothole_patcher_asphalt_patches.remove(i);
+                self.pothole_patcher_asphalt_patch_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.pothole_patcher_asphalt_patch_expiries += 1;
+            } else {
+                self.pothole_patcher_asphalt_patch_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.pothole_patcher_paused > 0 {
+            self.pothole_patcher_paused -= 1;
+            return;
+        }
+        // Drive: every POTHOLE_PATCHER_DRIVE_PERIOD ticks each pothole patcher rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::POTHOLE_PATCHER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.pothole_patchers.len() {
+                let dir = self.pothole_patcher_dirs[i];
+                let headings = [
+                    dir,
+                    Self::pothole_patcher_counter_clockwise(dir),
+                    Self::pothole_patcher_reverse(Self::pothole_patcher_counter_clockwise(dir)),
+                    Self::pothole_patcher_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.pothole_patchers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.pothole_patcher_turns += 1;
+                    }
+                    let old = self.pothole_patchers[i];
+                    self.obstacles.remove(&old);
+                    self.pothole_patchers[i] = dest;
+                    self.pothole_patcher_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.pothole_patcher_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-counter-clockwise in place and try again.
+                    self.pothole_patcher_dirs[i] = Self::pothole_patcher_counter_clockwise(dir);
+                    self.pothole_patcher_turns += 1;
+                }
+            }
+        }
+        // Drop: every POTHOLE_PATCHER_DROP_PERIOD ticks each pothole patcher drops an asphalt patch
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped asphalt patches are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::POTHOLE_PATCHER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.pothole_patchers.len() {
+                if self.pothole_patcher_asphalt_patches.len() >= self.pothole_patcher_asphalt_patch_cap() {
+                    break;
+                }
+                let behind = Self::pothole_patcher_reverse(self.pothole_patcher_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.pothole_patchers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.pothole_patcher_asphalt_patches.contains(&dest)
+                {
+                    self.pothole_patcher_asphalt_patches.push(dest);
+                    self.pothole_patcher_asphalt_patch_ttls.push(Self::POTHOLE_PATCHER_ASPHALT_PATCH_TTL);
+                    self.obstacles.insert(dest);
+                    self.pothole_patcher_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Asphalt patch laid!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+        }
+        // A fresh pothole patcher rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::POTHOLE_PATCHER_SPAWN_PERIOD)
+            && self.pothole_patchers.len() < self.pothole_patcher_cap()
+            && self.spawn_pothole_patcher()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A pothole patcher rolls in!".to_string(),
                 crate::color::Color::Green,
             );
         }
@@ -35532,7 +35829,8 @@ impl Game {
             | GameMode::ColdPlaner
             | GameMode::SlipformPaver
             | GameMode::LineStriper
-            | GameMode::GuardrailInstaller => {
+            | GameMode::GuardrailInstaller
+            | GameMode::PotholePatcher => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -35943,6 +36241,7 @@ impl Game {
         || self.mode == GameMode::SlipformPaver
         || self.mode == GameMode::LineStriper
         || self.mode == GameMode::GuardrailInstaller
+        || self.mode == GameMode::PotholePatcher
         {
             &self.snake
         } else {
@@ -36808,6 +37107,19 @@ impl Game {
         self.guardrail_installer_paused = 0;
         self.guardrail_installer_fitting_runs = 0;
         self.guardrail_installer_clears = 0;
+        self.pothole_patchers = Vec::new();
+        self.pothole_patcher_dirs = Vec::new();
+        self.pothole_patcher_asphalt_patches = Vec::new();
+        self.pothole_patcher_asphalt_patch_ttls = Vec::new();
+        self.pothole_patcher_drives = 0;
+        self.pothole_patcher_turns = 0;
+        self.pothole_patcher_spawns = 0;
+        self.pothole_patcher_drops = 0;
+        self.pothole_patcher_asphalt_patch_expiries = 0;
+        self.pothole_patcher_tamp_stops = 0;
+        self.pothole_patcher_paused = 0;
+        self.pothole_patcher_patching_runs = 0;
+        self.pothole_patcher_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -37609,6 +37921,10 @@ impl Game {
             // The skies stay clear in Guardrail Installer so the guardrail installers stay visible
             self.weather = Weather::Clear;
         }
+        if self.mode == GameMode::PotholePatcher {
+            // The skies stay clear in Pothole Patcher so the pothole patchers stay visible
+            self.weather = Weather::Clear;
+        }
 
 
 
@@ -37862,6 +38178,9 @@ impl Game {
         }
         if self.mode == GameMode::GuardrailInstaller {
             self.spawn_guardrail_installers();
+        }
+        if self.mode == GameMode::PotholePatcher {
+            self.spawn_pothole_patchers();
         }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
@@ -38974,7 +39293,8 @@ impl Game {
             | GameMode::ColdPlaner
             | GameMode::SlipformPaver
             | GameMode::LineStriper
-            | GameMode::GuardrailInstaller => {
+            | GameMode::GuardrailInstaller
+            | GameMode::PotholePatcher => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -40459,6 +40779,19 @@ impl Game {
             self.guardrail_installer_paused = state.guardrail_installer_paused;
             self.guardrail_installer_fitting_runs = state.guardrail_installer_fitting_runs;
             self.guardrail_installer_clears = state.guardrail_installer_clears;
+            self.pothole_patchers = state.pothole_patchers;
+            self.pothole_patcher_dirs = state.pothole_patcher_dirs;
+            self.pothole_patcher_asphalt_patches = state.pothole_patcher_asphalt_patches;
+            self.pothole_patcher_asphalt_patch_ttls = state.pothole_patcher_asphalt_patch_ttls;
+            self.pothole_patcher_drives = state.pothole_patcher_drives;
+            self.pothole_patcher_turns = state.pothole_patcher_turns;
+            self.pothole_patcher_spawns = state.pothole_patcher_spawns;
+            self.pothole_patcher_drops = state.pothole_patcher_drops;
+            self.pothole_patcher_asphalt_patch_expiries = state.pothole_patcher_asphalt_patch_expiries;
+            self.pothole_patcher_tamp_stops = state.pothole_patcher_tamp_stops;
+            self.pothole_patcher_paused = state.pothole_patcher_paused;
+            self.pothole_patcher_patching_runs = state.pothole_patcher_patching_runs;
+            self.pothole_patcher_clears = state.pothole_patcher_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -41522,6 +41855,19 @@ impl Game {
             guardrail_installer_paused: self.guardrail_installer_paused,
             guardrail_installer_fitting_runs: self.guardrail_installer_fitting_runs,
             guardrail_installer_clears: self.guardrail_installer_clears,
+            pothole_patchers: self.pothole_patchers.clone(),
+            pothole_patcher_dirs: self.pothole_patcher_dirs.clone(),
+            pothole_patcher_asphalt_patches: self.pothole_patcher_asphalt_patches.clone(),
+            pothole_patcher_asphalt_patch_ttls: self.pothole_patcher_asphalt_patch_ttls.clone(),
+            pothole_patcher_drives: self.pothole_patcher_drives,
+            pothole_patcher_turns: self.pothole_patcher_turns,
+            pothole_patcher_spawns: self.pothole_patcher_spawns,
+            pothole_patcher_drops: self.pothole_patcher_drops,
+            pothole_patcher_asphalt_patch_expiries: self.pothole_patcher_asphalt_patch_expiries,
+            pothole_patcher_tamp_stops: self.pothole_patcher_tamp_stops,
+            pothole_patcher_paused: self.pothole_patcher_paused,
+            pothole_patcher_patching_runs: self.pothole_patcher_patching_runs,
+            pothole_patcher_clears: self.pothole_patcher_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -44649,6 +44995,7 @@ impl Game {
             && self.mode != GameMode::SlipformPaver
             && self.mode != GameMode::LineStriper
             && self.mode != GameMode::GuardrailInstaller
+            && self.mode != GameMode::PotholePatcher
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -45720,6 +46067,7 @@ impl Game {
         self.manage_slipform_pavers();
         self.manage_line_stripers();
         self.manage_guardrail_installers();
+        self.manage_pothole_patchers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -47526,6 +47874,7 @@ impl Game {
             || self.mode == GameMode::SlipformPaver
             || self.mode == GameMode::LineStriper
             || self.mode == GameMode::GuardrailInstaller
+            || self.mode == GameMode::PotholePatcher
             {
                 self.handle_death("You Died!");
             } else {
@@ -50093,6 +50442,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Post stop! Guardrail installers paused!".to_string(),
+                crate::color::Color::Green,
+            );
+        }
+        if self.mode == GameMode::PotholePatcher {
+            // Eating food triggers the tamp stop: every pothole patcher pauses
+            // and the asphalt patches are lifted away.
+            self.pothole_patcher_paused = Self::POTHOLE_PATCHER_TAMP_STOP_TICKS;
+            self.pothole_patcher_tamp_stops += 1;
+            let asphalt_patches: Vec<Point> = std::mem::take(&mut self.pothole_patcher_asphalt_patches);
+            self.pothole_patcher_asphalt_patch_ttls.clear();
+            for p in &asphalt_patches {
+                self.obstacles.remove(p);
+            }
+            self.pothole_patcher_clears += u32::try_from(asphalt_patches.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Tamp stop! Pothole patchers paused!".to_string(),
                 crate::color::Color::Green,
             );
         }
@@ -53694,6 +54061,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Pothole patchers and their asphalt patches are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::PotholePatcher
+                && (self.pothole_patchers.contains(&final_p)
+                    || self.pothole_patcher_asphalt_patches.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -54648,6 +55023,16 @@ if self.mode == GameMode::Sludge {
     pub const GUARDRAIL_INSTALLER_SPAWN_PERIOD: u32 = 209;
     /// Ticks eating food pauses the guardrail installers in Guardrail Installer mode
     pub const GUARDRAIL_INSTALLER_POST_STOP_TICKS: u32 = 123;
+    /// Ticks between pothole patcher drives in Pothole Patcher mode
+    pub const POTHOLE_PATCHER_DRIVE_PERIOD: u32 = 41;
+    /// Ticks between asphalt patch drops in Pothole Patcher mode
+    pub const POTHOLE_PATCHER_DROP_PERIOD: u32 = 83;
+    /// Ticks a asphalt patch lasts in Pothole Patcher mode
+    pub const POTHOLE_PATCHER_ASPHALT_PATCH_TTL: u32 = 498;
+    /// Ticks between extra pothole patchers in Pothole Patcher mode
+    pub const POTHOLE_PATCHER_SPAWN_PERIOD: u32 = 211;
+    /// Ticks eating food pauses the pothole patchers in Pothole Patcher mode
+    pub const POTHOLE_PATCHER_TAMP_STOP_TICKS: u32 = 126;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -56384,6 +56769,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.guardrail_installers.iter().copied());
             blocked.extend(self.guardrail_installer_rail_sections.iter().copied());
+        }
+        if self.mode == GameMode::PotholePatcher {
+            // Pothole patchers and asphalt patches are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.pothole_patchers.iter().copied());
+            blocked.extend(self.pothole_patcher_asphalt_patches.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

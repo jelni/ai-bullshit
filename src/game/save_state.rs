@@ -1477,6 +1477,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub guardrail_installer_clears: u32,
     #[serde(default)]
+    pub pothole_patchers: Vec<Point>,
+    #[serde(default)]
+    pub pothole_patcher_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub pothole_patcher_asphalt_patches: Vec<Point>,
+    #[serde(default)]
+    pub pothole_patcher_asphalt_patch_ttls: Vec<u32>,
+    #[serde(default)]
+    pub pothole_patcher_drives: u32,
+    #[serde(default)]
+    pub pothole_patcher_turns: u32,
+    #[serde(default)]
+    pub pothole_patcher_spawns: u32,
+    #[serde(default)]
+    pub pothole_patcher_drops: u32,
+    #[serde(default)]
+    pub pothole_patcher_asphalt_patch_expiries: u32,
+    #[serde(default)]
+    pub pothole_patcher_tamp_stops: u32,
+    #[serde(default)]
+    pub pothole_patcher_paused: u32,
+    #[serde(default)]
+    pub pothole_patcher_patching_runs: u32,
+    #[serde(default)]
+    pub pothole_patcher_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

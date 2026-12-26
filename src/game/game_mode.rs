@@ -209,4 +209,5 @@ define_game_modes! {
     SlipformPaver,
     LineStriper,
     GuardrailInstaller,
+    PotholePatcher,
 }
