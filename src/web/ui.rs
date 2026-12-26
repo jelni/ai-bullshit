@@ -4122,6 +4122,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw sealant strips and crack sealers (Crack Sealer mode): black sealant strips,
+    // cyan crack sealers, grey while paused
+    if game.mode == crate::game::GameMode::CrackSealer {
+        ctx.set_fill_style_str("#212121");
+        for p in &game.crack_sealer_sealant_strips {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.crack_sealer_paused > 0 {
+            "#808080"
+        } else {
+            "#00B8B8"
+        });
+        for p in &game.crack_sealers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

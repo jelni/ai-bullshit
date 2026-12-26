@@ -210,4 +210,5 @@ define_game_modes! {
     LineStriper,
     GuardrailInstaller,
     PotholePatcher,
+    CrackSealer,
 }

@@ -968,6 +968,19 @@ pub struct Game {
     pub pothole_patcher_paused: u32,
     pub pothole_patcher_patching_runs: u32,
     pub pothole_patcher_clears: u32,
+    pub crack_sealers: Vec<Point>,
+    pub crack_sealer_dirs: Vec<Direction>,
+    pub crack_sealer_sealant_strips: Vec<Point>,
+    pub crack_sealer_sealant_strip_ttls: Vec<u32>,
+    pub crack_sealer_drives: u32,
+    pub crack_sealer_turns: u32,
+    pub crack_sealer_spawns: u32,
+    pub crack_sealer_drops: u32,
+    pub crack_sealer_sealant_strip_expiries: u32,
+    pub crack_sealer_kettle_stops: u32,
+    pub crack_sealer_paused: u32,
+    pub crack_sealer_sealing_runs: u32,
+    pub crack_sealer_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2414,6 +2427,19 @@ impl Game {
             pothole_patcher_paused: 0,
             pothole_patcher_patching_runs: 0,
             pothole_patcher_clears: 0,
+            crack_sealers: Vec::new(),
+            crack_sealer_dirs: Vec::new(),
+            crack_sealer_sealant_strips: Vec::new(),
+            crack_sealer_sealant_strip_ttls: Vec::new(),
+            crack_sealer_drives: 0,
+            crack_sealer_turns: 0,
+            crack_sealer_spawns: 0,
+            crack_sealer_drops: 0,
+            crack_sealer_sealant_strip_expiries: 0,
+            crack_sealer_kettle_stops: 0,
+            crack_sealer_paused: 0,
+            crack_sealer_sealing_runs: 0,
+            crack_sealer_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3612,6 +3638,19 @@ impl Game {
             pothole_patcher_paused: self.pothole_patcher_paused,
             pothole_patcher_patching_runs: self.pothole_patcher_patching_runs,
             pothole_patcher_clears: self.pothole_patcher_clears,
+            crack_sealers: self.crack_sealers.clone(),
+            crack_sealer_dirs: self.crack_sealer_dirs.clone(),
+            crack_sealer_sealant_strips: self.crack_sealer_sealant_strips.clone(),
+            crack_sealer_sealant_strip_ttls: self.crack_sealer_sealant_strip_ttls.clone(),
+            crack_sealer_drives: self.crack_sealer_drives,
+            crack_sealer_turns: self.crack_sealer_turns,
+            crack_sealer_spawns: self.crack_sealer_spawns,
+            crack_sealer_drops: self.crack_sealer_drops,
+            crack_sealer_sealant_strip_expiries: self.crack_sealer_sealant_strip_expiries,
+            crack_sealer_kettle_stops: self.crack_sealer_kettle_stops,
+            crack_sealer_paused: self.crack_sealer_paused,
+            crack_sealer_sealing_runs: self.crack_sealer_sealing_runs,
+            crack_sealer_clears: self.crack_sealer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4715,6 +4754,19 @@ impl Game {
                 self.pothole_patcher_paused = state.pothole_patcher_paused;
                 self.pothole_patcher_patching_runs = state.pothole_patcher_patching_runs;
                 self.pothole_patcher_clears = state.pothole_patcher_clears;
+                self.crack_sealers = state.crack_sealers;
+                self.crack_sealer_dirs = state.crack_sealer_dirs;
+                self.crack_sealer_sealant_strips = state.crack_sealer_sealant_strips;
+                self.crack_sealer_sealant_strip_ttls = state.crack_sealer_sealant_strip_ttls;
+                self.crack_sealer_drives = state.crack_sealer_drives;
+                self.crack_sealer_turns = state.crack_sealer_turns;
+                self.crack_sealer_spawns = state.crack_sealer_spawns;
+                self.crack_sealer_drops = state.crack_sealer_drops;
+                self.crack_sealer_sealant_strip_expiries = state.crack_sealer_sealant_strip_expiries;
+                self.crack_sealer_kettle_stops = state.crack_sealer_kettle_stops;
+                self.crack_sealer_paused = state.crack_sealer_paused;
+                self.crack_sealer_sealing_runs = state.crack_sealer_sealing_runs;
+                self.crack_sealer_clears = state.crack_sealer_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -13097,6 +13149,8 @@ impl Game {
             || self.guardrail_installer_rail_sections.contains(&p)
             || self.pothole_patchers.contains(&p)
             || self.pothole_patcher_asphalt_patches.contains(&p)
+            || self.crack_sealers.contains(&p)
+            || self.crack_sealer_sealant_strips.contains(&p)
         {
             return false;
         }
@@ -13954,6 +14008,8 @@ impl Game {
                 || self.guardrail_installer_rail_sections.contains(p)
                 || self.pothole_patchers.contains(p)
                 || self.pothole_patcher_asphalt_patches.contains(p)
+                || self.crack_sealers.contains(p)
+                || self.crack_sealer_sealant_strips.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -23630,6 +23686,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A pothole patcher rolls in!".to_string(),
+                crate::color::Color::Green,
+            );
+        }
+    }
+    fn crack_sealer_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn crack_sealer_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn crack_sealer_sealant_strip_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_crack_sealer(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.crack_sealers.push(p);
+            self.crack_sealer_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.crack_sealer_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_crack_sealers(&mut self) {
+        self.crack_sealers.clear();
+        self.crack_sealer_dirs.clear();
+        self.crack_sealer_sealant_strips.clear();
+        self.crack_sealer_sealant_strip_ttls.clear();
+        self.crack_sealer_drives = 0;
+        self.crack_sealer_turns = 0;
+        self.crack_sealer_spawns = 0;
+        self.crack_sealer_drops = 0;
+        self.crack_sealer_sealant_strip_expiries = 0;
+        self.crack_sealer_kettle_stops = 0;
+        self.crack_sealer_paused = 0;
+        self.crack_sealer_sealing_runs = 0;
+        self.crack_sealer_clears = 0;
+        for _ in 0..self.crack_sealer_initial_count() {
+            self.spawn_crack_sealer();
+        }
+    }
+    const fn crack_sealer_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn crack_sealer_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_crack_sealers(&mut self) {
+        if self.mode != GameMode::CrackSealer {
+            return;
+        }
+        // The skies stay clear so the crack sealers and sealant strips stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop crack sealers/sealant strips whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.crack_sealer_dirs.resize(self.crack_sealers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (crack_sealer, dir) in self
+            .crack_sealers
+            .iter()
+            .copied()
+            .zip(self.crack_sealer_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&crack_sealer) {
+                kept.push(crack_sealer);
+                kept_dirs.push(dir);
+            }
+        }
+        self.crack_sealers = kept;
+        self.crack_sealer_dirs = kept_dirs;
+        self.crack_sealer_sealant_strip_ttls
+            .resize(self.crack_sealer_sealant_strips.len(), Self::CRACK_SEALER_SEALANT_STRIP_TTL);
+        let mut kept_sealant_strips = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (sealant_strip_cell, ttl) in self
+            .crack_sealer_sealant_strips
+            .iter()
+            .copied()
+            .zip(self.crack_sealer_sealant_strip_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&sealant_strip_cell) && !self.crack_sealers.contains(&sealant_strip_cell) {
+                kept_sealant_strips.push(sealant_strip_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.crack_sealer_sealant_strips = kept_sealant_strips;
+        self.crack_sealer_sealant_strip_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every crack sealer
+        // leaves for a sealing run and the site is cleaned up of sealant strips;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.crack_sealers);
+            self.crack_sealer_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let sealant_strips: Vec<Point> = std::mem::take(&mut self.crack_sealer_sealant_strips);
+            self.crack_sealer_sealant_strip_ttls.clear();
+            for p in &sealant_strips {
+                self.obstacles.remove(p);
+            }
+            self.crack_sealer_paused = 0;
+            if !departed.is_empty() {
+                self.crack_sealer_sealing_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Sealing run!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+            return;
+        }
+        // Sealant strips expire a little every tick (even while the crack sealers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.crack_sealer_sealant_strips.len() {
+            if self.crack_sealer_sealant_strip_ttls[i] <= 1 {
+                let expired = self.crack_sealer_sealant_strips.remove(i);
+                self.crack_sealer_sealant_strip_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.crack_sealer_sealant_strip_expiries += 1;
+            } else {
+                self.crack_sealer_sealant_strip_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.crack_sealer_paused > 0 {
+            self.crack_sealer_paused -= 1;
+            return;
+        }
+        // Drive: every CRACK_SEALER_DRIVE_PERIOD ticks each crack sealer rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::CRACK_SEALER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.crack_sealers.len() {
+                let dir = self.crack_sealer_dirs[i];
+                let headings = [
+                    dir,
+                    Self::crack_sealer_clockwise(dir),
+                    Self::crack_sealer_reverse(Self::crack_sealer_clockwise(dir)),
+                    Self::crack_sealer_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.crack_sealers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.crack_sealer_turns += 1;
+                    }
+                    let old = self.crack_sealers[i];
+                    self.obstacles.remove(&old);
+                    self.crack_sealers[i] = dest;
+                    self.crack_sealer_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.crack_sealer_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.crack_sealer_dirs[i] = Self::crack_sealer_clockwise(dir);
+                    self.crack_sealer_turns += 1;
+                }
+            }
+        }
+        // Drop: every CRACK_SEALER_DROP_PERIOD ticks each crack sealer drops a sealant strip
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped sealant strips are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::CRACK_SEALER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.crack_sealers.len() {
+                if self.crack_sealer_sealant_strips.len() >= self.crack_sealer_sealant_strip_cap() {
+                    break;
+                }
+                let behind = Self::crack_sealer_reverse(self.crack_sealer_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.crack_sealers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.crack_sealer_sealant_strips.contains(&dest)
+                {
+                    self.crack_sealer_sealant_strips.push(dest);
+                    self.crack_sealer_sealant_strip_ttls.push(Self::CRACK_SEALER_SEALANT_STRIP_TTL);
+                    self.obstacles.insert(dest);
+                    self.crack_sealer_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Sealant strip laid!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+        }
+        // A fresh crack sealer rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::CRACK_SEALER_SPAWN_PERIOD)
+            && self.crack_sealers.len() < self.crack_sealer_cap()
+            && self.spawn_crack_sealer()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A crack sealer rolls in!".to_string(),
                 crate::color::Color::Green,
             );
         }
@@ -35830,7 +36127,8 @@ impl Game {
             | GameMode::SlipformPaver
             | GameMode::LineStriper
             | GameMode::GuardrailInstaller
-            | GameMode::PotholePatcher => {
+            | GameMode::PotholePatcher
+            | GameMode::CrackSealer => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -36242,6 +36540,7 @@ impl Game {
         || self.mode == GameMode::LineStriper
         || self.mode == GameMode::GuardrailInstaller
         || self.mode == GameMode::PotholePatcher
+        || self.mode == GameMode::CrackSealer
         {
             &self.snake
         } else {
@@ -37120,6 +37419,19 @@ impl Game {
         self.pothole_patcher_paused = 0;
         self.pothole_patcher_patching_runs = 0;
         self.pothole_patcher_clears = 0;
+        self.crack_sealers = Vec::new();
+        self.crack_sealer_dirs = Vec::new();
+        self.crack_sealer_sealant_strips = Vec::new();
+        self.crack_sealer_sealant_strip_ttls = Vec::new();
+        self.crack_sealer_drives = 0;
+        self.crack_sealer_turns = 0;
+        self.crack_sealer_spawns = 0;
+        self.crack_sealer_drops = 0;
+        self.crack_sealer_sealant_strip_expiries = 0;
+        self.crack_sealer_kettle_stops = 0;
+        self.crack_sealer_paused = 0;
+        self.crack_sealer_sealing_runs = 0;
+        self.crack_sealer_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -37925,6 +38237,10 @@ impl Game {
             // The skies stay clear in Pothole Patcher so the pothole patchers stay visible
             self.weather = Weather::Clear;
         }
+        if self.mode == GameMode::CrackSealer {
+            // The skies stay clear in Crack Sealer so the crack sealers stay visible
+            self.weather = Weather::Clear;
+        }
 
 
 
@@ -38181,6 +38497,9 @@ impl Game {
         }
         if self.mode == GameMode::PotholePatcher {
             self.spawn_pothole_patchers();
+        }
+        if self.mode == GameMode::CrackSealer {
+            self.spawn_crack_sealers();
         }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
@@ -39294,7 +39613,8 @@ impl Game {
             | GameMode::SlipformPaver
             | GameMode::LineStriper
             | GameMode::GuardrailInstaller
-            | GameMode::PotholePatcher => {
+            | GameMode::PotholePatcher
+            | GameMode::CrackSealer => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -40792,6 +41112,19 @@ impl Game {
             self.pothole_patcher_paused = state.pothole_patcher_paused;
             self.pothole_patcher_patching_runs = state.pothole_patcher_patching_runs;
             self.pothole_patcher_clears = state.pothole_patcher_clears;
+            self.crack_sealers = state.crack_sealers;
+            self.crack_sealer_dirs = state.crack_sealer_dirs;
+            self.crack_sealer_sealant_strips = state.crack_sealer_sealant_strips;
+            self.crack_sealer_sealant_strip_ttls = state.crack_sealer_sealant_strip_ttls;
+            self.crack_sealer_drives = state.crack_sealer_drives;
+            self.crack_sealer_turns = state.crack_sealer_turns;
+            self.crack_sealer_spawns = state.crack_sealer_spawns;
+            self.crack_sealer_drops = state.crack_sealer_drops;
+            self.crack_sealer_sealant_strip_expiries = state.crack_sealer_sealant_strip_expiries;
+            self.crack_sealer_kettle_stops = state.crack_sealer_kettle_stops;
+            self.crack_sealer_paused = state.crack_sealer_paused;
+            self.crack_sealer_sealing_runs = state.crack_sealer_sealing_runs;
+            self.crack_sealer_clears = state.crack_sealer_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -41868,6 +42201,19 @@ impl Game {
             pothole_patcher_paused: self.pothole_patcher_paused,
             pothole_patcher_patching_runs: self.pothole_patcher_patching_runs,
             pothole_patcher_clears: self.pothole_patcher_clears,
+            crack_sealers: self.crack_sealers.clone(),
+            crack_sealer_dirs: self.crack_sealer_dirs.clone(),
+            crack_sealer_sealant_strips: self.crack_sealer_sealant_strips.clone(),
+            crack_sealer_sealant_strip_ttls: self.crack_sealer_sealant_strip_ttls.clone(),
+            crack_sealer_drives: self.crack_sealer_drives,
+            crack_sealer_turns: self.crack_sealer_turns,
+            crack_sealer_spawns: self.crack_sealer_spawns,
+            crack_sealer_drops: self.crack_sealer_drops,
+            crack_sealer_sealant_strip_expiries: self.crack_sealer_sealant_strip_expiries,
+            crack_sealer_kettle_stops: self.crack_sealer_kettle_stops,
+            crack_sealer_paused: self.crack_sealer_paused,
+            crack_sealer_sealing_runs: self.crack_sealer_sealing_runs,
+            crack_sealer_clears: self.crack_sealer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -44996,6 +45342,7 @@ impl Game {
             && self.mode != GameMode::LineStriper
             && self.mode != GameMode::GuardrailInstaller
             && self.mode != GameMode::PotholePatcher
+            && self.mode != GameMode::CrackSealer
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -46068,6 +46415,7 @@ impl Game {
         self.manage_line_stripers();
         self.manage_guardrail_installers();
         self.manage_pothole_patchers();
+        self.manage_crack_sealers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -47875,6 +48223,7 @@ impl Game {
             || self.mode == GameMode::LineStriper
             || self.mode == GameMode::GuardrailInstaller
             || self.mode == GameMode::PotholePatcher
+            || self.mode == GameMode::CrackSealer
             {
                 self.handle_death("You Died!");
             } else {
@@ -50460,6 +50809,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Tamp stop! Pothole patchers paused!".to_string(),
+                crate::color::Color::Green,
+            );
+        }
+        if self.mode == GameMode::CrackSealer {
+            // Eating food triggers the kettle stop: every crack sealer pauses
+            // and the sealant strips are lifted away.
+            self.crack_sealer_paused = Self::CRACK_SEALER_KETTLE_STOP_TICKS;
+            self.crack_sealer_kettle_stops += 1;
+            let sealant_strips: Vec<Point> = std::mem::take(&mut self.crack_sealer_sealant_strips);
+            self.crack_sealer_sealant_strip_ttls.clear();
+            for p in &sealant_strips {
+                self.obstacles.remove(p);
+            }
+            self.crack_sealer_clears += u32::try_from(sealant_strips.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Kettle stop! Crack sealers paused!".to_string(),
                 crate::color::Color::Green,
             );
         }
@@ -54069,6 +54436,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Crack sealers and their sealant strips are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::CrackSealer
+                && (self.crack_sealers.contains(&final_p)
+                    || self.crack_sealer_sealant_strips.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -55033,6 +55408,16 @@ if self.mode == GameMode::Sludge {
     pub const POTHOLE_PATCHER_SPAWN_PERIOD: u32 = 211;
     /// Ticks eating food pauses the pothole patchers in Pothole Patcher mode
     pub const POTHOLE_PATCHER_TAMP_STOP_TICKS: u32 = 126;
+    /// Ticks between crack sealer drives in Crack Sealer mode
+    pub const CRACK_SEALER_DRIVE_PERIOD: u32 = 42;
+    /// Ticks between sealant strip drops in Crack Sealer mode
+    pub const CRACK_SEALER_DROP_PERIOD: u32 = 85;
+    /// Ticks a sealant strip lasts in Crack Sealer mode
+    pub const CRACK_SEALER_SEALANT_STRIP_TTL: u32 = 510;
+    /// Ticks between extra crack sealers in Crack Sealer mode
+    pub const CRACK_SEALER_SPAWN_PERIOD: u32 = 213;
+    /// Ticks eating food pauses the crack sealers in Crack Sealer mode
+    pub const CRACK_SEALER_KETTLE_STOP_TICKS: u32 = 129;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -56775,6 +57160,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.pothole_patchers.iter().copied());
             blocked.extend(self.pothole_patcher_asphalt_patches.iter().copied());
+        }
+        if self.mode == GameMode::CrackSealer {
+            // Crack sealers and sealant strips are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.crack_sealers.iter().copied());
+            blocked.extend(self.crack_sealer_sealant_strips.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

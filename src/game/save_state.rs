@@ -1503,6 +1503,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub pothole_patcher_clears: u32,
     #[serde(default)]
+    pub crack_sealers: Vec<Point>,
+    #[serde(default)]
+    pub crack_sealer_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub crack_sealer_sealant_strips: Vec<Point>,
+    #[serde(default)]
+    pub crack_sealer_sealant_strip_ttls: Vec<u32>,
+    #[serde(default)]
+    pub crack_sealer_drives: u32,
+    #[serde(default)]
+    pub crack_sealer_turns: u32,
+    #[serde(default)]
+    pub crack_sealer_spawns: u32,
+    #[serde(default)]
+    pub crack_sealer_drops: u32,
+    #[serde(default)]
+    pub crack_sealer_sealant_strip_expiries: u32,
+    #[serde(default)]
+    pub crack_sealer_kettle_stops: u32,
+    #[serde(default)]
+    pub crack_sealer_paused: u32,
+    #[serde(default)]
+    pub crack_sealer_sealing_runs: u32,
+    #[serde(default)]
+    pub crack_sealer_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

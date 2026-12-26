@@ -81,6 +81,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("line_striper", GameMode::LineStriper),
         ("guardrail_installer", GameMode::GuardrailInstaller),
         ("pothole_patcher", GameMode::PotholePatcher),
+        ("crack_sealer", GameMode::CrackSealer),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

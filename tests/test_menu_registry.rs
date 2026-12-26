@@ -123,6 +123,7 @@ fn formerly_misaligned_entries_select_their_visible_modes() {
         (222, "Line Striper", GameMode::LineStriper),
         (223, "Guardrail Installer", GameMode::GuardrailInstaller),
         (224, "Pothole Patcher", GameMode::PotholePatcher),
+        (225, "Crack Sealer", GameMode::CrackSealer),
     ];
     for (index, label, mode) in expected {
         let entry = menu_entry(index).expect("registered menu entry");
@@ -178,7 +179,7 @@ fn special_entries_preserve_screen_specific_setup() {
     assert!(!game.is_fishing);
     assert_eq!(game.fishing_progress, 0);
 
-    assert!(activate(&mut game, 225));
+    assert!(activate(&mut game, 226));
     assert_eq!(game.previous_state, Some(GameState::Menu));
     assert_eq!(game.state, GameState::ConfirmQuit);
     assert!(!activate(&mut game, MENU_ENTRIES.len()));
