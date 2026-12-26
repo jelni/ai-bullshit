@@ -120,6 +120,7 @@ fn formerly_misaligned_entries_select_their_visible_modes() {
         (219, "Hydro Excavator", GameMode::HydroExcavator),
         (220, "Cold Planer", GameMode::ColdPlaner),
         (221, "Slipform Paver", GameMode::SlipformPaver),
+        (222, "Line Striper", GameMode::LineStriper),
     ];
     for (index, label, mode) in expected {
         let entry = menu_entry(index).expect("registered menu entry");
@@ -175,7 +176,7 @@ fn special_entries_preserve_screen_specific_setup() {
     assert!(!game.is_fishing);
     assert_eq!(game.fishing_progress, 0);
 
-    assert!(activate(&mut game, 222));
+    assert!(activate(&mut game, 223));
     assert_eq!(game.previous_state, Some(GameState::Menu));
     assert_eq!(game.state, GameState::ConfirmQuit);
     assert!(!activate(&mut game, MENU_ENTRIES.len()));

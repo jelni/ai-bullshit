@@ -1425,6 +1425,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub slipform_paver_clears: u32,
     #[serde(default)]
+    pub line_stripers: Vec<Point>,
+    #[serde(default)]
+    pub line_striper_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub line_striper_paint_stripes: Vec<Point>,
+    #[serde(default)]
+    pub line_striper_paint_stripe_ttls: Vec<u32>,
+    #[serde(default)]
+    pub line_striper_drives: u32,
+    #[serde(default)]
+    pub line_striper_turns: u32,
+    #[serde(default)]
+    pub line_striper_spawns: u32,
+    #[serde(default)]
+    pub line_striper_drops: u32,
+    #[serde(default)]
+    pub line_striper_paint_stripe_expiries: u32,
+    #[serde(default)]
+    pub line_striper_spray_stops: u32,
+    #[serde(default)]
+    pub line_striper_paused: u32,
+    #[serde(default)]
+    pub line_striper_striping_runs: u32,
+    #[serde(default)]
+    pub line_striper_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

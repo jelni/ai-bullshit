@@ -4011,6 +4011,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw paint stripes and line stripers (Line Striper mode): white paint stripes,
+    // yellow line stripers, grey while paused
+    if game.mode == crate::game::GameMode::LineStriper {
+        ctx.set_fill_style_str("#FFFFFF");
+        for p in &game.line_striper_paint_stripes {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.line_striper_paused > 0 {
+            "#808080"
+        } else {
+            "#FFEB3B"
+        });
+        for p in &game.line_stripers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

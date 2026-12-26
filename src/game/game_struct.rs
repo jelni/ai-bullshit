@@ -929,6 +929,19 @@ pub struct Game {
     pub slipform_paver_paused: u32,
     pub slipform_paver_paving_runs: u32,
     pub slipform_paver_clears: u32,
+    pub line_stripers: Vec<Point>,
+    pub line_striper_dirs: Vec<Direction>,
+    pub line_striper_paint_stripes: Vec<Point>,
+    pub line_striper_paint_stripe_ttls: Vec<u32>,
+    pub line_striper_drives: u32,
+    pub line_striper_turns: u32,
+    pub line_striper_spawns: u32,
+    pub line_striper_drops: u32,
+    pub line_striper_paint_stripe_expiries: u32,
+    pub line_striper_spray_stops: u32,
+    pub line_striper_paused: u32,
+    pub line_striper_striping_runs: u32,
+    pub line_striper_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2336,6 +2349,19 @@ impl Game {
             slipform_paver_paused: 0,
             slipform_paver_paving_runs: 0,
             slipform_paver_clears: 0,
+            line_stripers: Vec::new(),
+            line_striper_dirs: Vec::new(),
+            line_striper_paint_stripes: Vec::new(),
+            line_striper_paint_stripe_ttls: Vec::new(),
+            line_striper_drives: 0,
+            line_striper_turns: 0,
+            line_striper_spawns: 0,
+            line_striper_drops: 0,
+            line_striper_paint_stripe_expiries: 0,
+            line_striper_spray_stops: 0,
+            line_striper_paused: 0,
+            line_striper_striping_runs: 0,
+            line_striper_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3495,6 +3521,19 @@ impl Game {
             slipform_paver_paused: self.slipform_paver_paused,
             slipform_paver_paving_runs: self.slipform_paver_paving_runs,
             slipform_paver_clears: self.slipform_paver_clears,
+            line_stripers: self.line_stripers.clone(),
+            line_striper_dirs: self.line_striper_dirs.clone(),
+            line_striper_paint_stripes: self.line_striper_paint_stripes.clone(),
+            line_striper_paint_stripe_ttls: self.line_striper_paint_stripe_ttls.clone(),
+            line_striper_drives: self.line_striper_drives,
+            line_striper_turns: self.line_striper_turns,
+            line_striper_spawns: self.line_striper_spawns,
+            line_striper_drops: self.line_striper_drops,
+            line_striper_paint_stripe_expiries: self.line_striper_paint_stripe_expiries,
+            line_striper_spray_stops: self.line_striper_spray_stops,
+            line_striper_paused: self.line_striper_paused,
+            line_striper_striping_runs: self.line_striper_striping_runs,
+            line_striper_clears: self.line_striper_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4559,6 +4598,19 @@ impl Game {
                 self.slipform_paver_paused = state.slipform_paver_paused;
                 self.slipform_paver_paving_runs = state.slipform_paver_paving_runs;
                 self.slipform_paver_clears = state.slipform_paver_clears;
+                self.line_stripers = state.line_stripers;
+                self.line_striper_dirs = state.line_striper_dirs;
+                self.line_striper_paint_stripes = state.line_striper_paint_stripes;
+                self.line_striper_paint_stripe_ttls = state.line_striper_paint_stripe_ttls;
+                self.line_striper_drives = state.line_striper_drives;
+                self.line_striper_turns = state.line_striper_turns;
+                self.line_striper_spawns = state.line_striper_spawns;
+                self.line_striper_drops = state.line_striper_drops;
+                self.line_striper_paint_stripe_expiries = state.line_striper_paint_stripe_expiries;
+                self.line_striper_spray_stops = state.line_striper_spray_stops;
+                self.line_striper_paused = state.line_striper_paused;
+                self.line_striper_striping_runs = state.line_striper_striping_runs;
+                self.line_striper_clears = state.line_striper_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12935,6 +12987,8 @@ impl Game {
             || self.cold_planer_milled_strips.contains(&p)
             || self.slipform_pavers.contains(&p)
             || self.slipform_paver_curb_sections.contains(&p)
+            || self.line_stripers.contains(&p)
+            || self.line_striper_paint_stripes.contains(&p)
         {
             return false;
         }
@@ -13786,6 +13840,8 @@ impl Game {
                 || self.cold_planer_milled_strips.contains(p)
                 || self.slipform_pavers.contains(p)
                 || self.slipform_paver_curb_sections.contains(p)
+                || self.line_stripers.contains(p)
+                || self.line_striper_paint_stripes.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -22739,6 +22795,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A slipform paver rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn line_striper_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn line_striper_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn line_striper_paint_stripe_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_line_striper(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.line_stripers.push(p);
+            self.line_striper_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.line_striper_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_line_stripers(&mut self) {
+        self.line_stripers.clear();
+        self.line_striper_dirs.clear();
+        self.line_striper_paint_stripes.clear();
+        self.line_striper_paint_stripe_ttls.clear();
+        self.line_striper_drives = 0;
+        self.line_striper_turns = 0;
+        self.line_striper_spawns = 0;
+        self.line_striper_drops = 0;
+        self.line_striper_paint_stripe_expiries = 0;
+        self.line_striper_spray_stops = 0;
+        self.line_striper_paused = 0;
+        self.line_striper_striping_runs = 0;
+        self.line_striper_clears = 0;
+        for _ in 0..self.line_striper_initial_count() {
+            self.spawn_line_striper();
+        }
+    }
+    const fn line_striper_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn line_striper_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_line_stripers(&mut self) {
+        if self.mode != GameMode::LineStriper {
+            return;
+        }
+        // The skies stay clear so the line stripers and paint stripes stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop line stripers/paint stripes whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.line_striper_dirs.resize(self.line_stripers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (line_striper, dir) in self
+            .line_stripers
+            .iter()
+            .copied()
+            .zip(self.line_striper_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&line_striper) {
+                kept.push(line_striper);
+                kept_dirs.push(dir);
+            }
+        }
+        self.line_stripers = kept;
+        self.line_striper_dirs = kept_dirs;
+        self.line_striper_paint_stripe_ttls
+            .resize(self.line_striper_paint_stripes.len(), Self::LINE_STRIPER_PAINT_STRIPE_TTL);
+        let mut kept_paint_stripes = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (paint_stripe_cell, ttl) in self
+            .line_striper_paint_stripes
+            .iter()
+            .copied()
+            .zip(self.line_striper_paint_stripe_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&paint_stripe_cell) && !self.line_stripers.contains(&paint_stripe_cell) {
+                kept_paint_stripes.push(paint_stripe_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.line_striper_paint_stripes = kept_paint_stripes;
+        self.line_striper_paint_stripe_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every line striper
+        // leaves for a striping run and the site is cleaned up of paint stripes;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.line_stripers);
+            self.line_striper_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let paint_stripes: Vec<Point> = std::mem::take(&mut self.line_striper_paint_stripes);
+            self.line_striper_paint_stripe_ttls.clear();
+            for p in &paint_stripes {
+                self.obstacles.remove(p);
+            }
+            self.line_striper_paused = 0;
+            if !departed.is_empty() {
+                self.line_striper_striping_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Striping run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Paint stripes expire a little every tick (even while the line stripers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.line_striper_paint_stripes.len() {
+            if self.line_striper_paint_stripe_ttls[i] <= 1 {
+                let expired = self.line_striper_paint_stripes.remove(i);
+                self.line_striper_paint_stripe_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.line_striper_paint_stripe_expiries += 1;
+            } else {
+                self.line_striper_paint_stripe_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.line_striper_paused > 0 {
+            self.line_striper_paused -= 1;
+            return;
+        }
+        // Drive: every LINE_STRIPER_DRIVE_PERIOD ticks each line striper rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::LINE_STRIPER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.line_stripers.len() {
+                let dir = self.line_striper_dirs[i];
+                let headings = [
+                    dir,
+                    Self::line_striper_counter_clockwise(dir),
+                    Self::line_striper_reverse(Self::line_striper_counter_clockwise(dir)),
+                    Self::line_striper_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.line_stripers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.line_striper_turns += 1;
+                    }
+                    let old = self.line_stripers[i];
+                    self.obstacles.remove(&old);
+                    self.line_stripers[i] = dest;
+                    self.line_striper_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.line_striper_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.line_striper_dirs[i] = Self::line_striper_counter_clockwise(dir);
+                    self.line_striper_turns += 1;
+                }
+            }
+        }
+        // Drop: every LINE_STRIPER_DROP_PERIOD ticks each line striper drops a paint stripe
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped paint stripes are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::LINE_STRIPER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.line_stripers.len() {
+                if self.line_striper_paint_stripes.len() >= self.line_striper_paint_stripe_cap() {
+                    break;
+                }
+                let behind = Self::line_striper_reverse(self.line_striper_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.line_stripers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.line_striper_paint_stripes.contains(&dest)
+                {
+                    self.line_striper_paint_stripes.push(dest);
+                    self.line_striper_paint_stripe_ttls.push(Self::LINE_STRIPER_PAINT_STRIPE_TTL);
+                    self.obstacles.insert(dest);
+                    self.line_striper_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Paint stripe laid!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh line striper rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::LINE_STRIPER_SPAWN_PERIOD)
+            && self.line_stripers.len() < self.line_striper_cap()
+            && self.spawn_line_striper()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A line striper rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -34936,7 +35233,8 @@ impl Game {
             | GameMode::DirectionalDrill
             | GameMode::HydroExcavator
             | GameMode::ColdPlaner
-            | GameMode::SlipformPaver => {
+            | GameMode::SlipformPaver
+            | GameMode::LineStriper => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -35345,6 +35643,7 @@ impl Game {
         || self.mode == GameMode::HydroExcavator
         || self.mode == GameMode::ColdPlaner
         || self.mode == GameMode::SlipformPaver
+        || self.mode == GameMode::LineStriper
         {
             &self.snake
         } else {
@@ -36184,6 +36483,19 @@ impl Game {
         self.slipform_paver_paused = 0;
         self.slipform_paver_paving_runs = 0;
         self.slipform_paver_clears = 0;
+        self.line_stripers = Vec::new();
+        self.line_striper_dirs = Vec::new();
+        self.line_striper_paint_stripes = Vec::new();
+        self.line_striper_paint_stripe_ttls = Vec::new();
+        self.line_striper_drives = 0;
+        self.line_striper_turns = 0;
+        self.line_striper_spawns = 0;
+        self.line_striper_drops = 0;
+        self.line_striper_paint_stripe_expiries = 0;
+        self.line_striper_spray_stops = 0;
+        self.line_striper_paused = 0;
+        self.line_striper_striping_runs = 0;
+        self.line_striper_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -36977,6 +37289,10 @@ impl Game {
             // The skies stay clear in Slipform Paver so the slipform pavers stay visible
             self.weather = Weather::Clear;
         }
+        if self.mode == GameMode::LineStriper {
+            // The skies stay clear in Line Striper so the line stripers stay visible
+            self.weather = Weather::Clear;
+        }
 
 
 
@@ -37224,6 +37540,9 @@ impl Game {
         }
         if self.mode == GameMode::SlipformPaver {
             self.spawn_slipform_pavers();
+        }
+        if self.mode == GameMode::LineStriper {
+            self.spawn_line_stripers();
         }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
@@ -38334,7 +38653,8 @@ impl Game {
             | GameMode::DirectionalDrill
             | GameMode::HydroExcavator
             | GameMode::ColdPlaner
-            | GameMode::SlipformPaver => {
+            | GameMode::SlipformPaver
+            | GameMode::LineStriper => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -39793,6 +40113,19 @@ impl Game {
             self.slipform_paver_paused = state.slipform_paver_paused;
             self.slipform_paver_paving_runs = state.slipform_paver_paving_runs;
             self.slipform_paver_clears = state.slipform_paver_clears;
+            self.line_stripers = state.line_stripers;
+            self.line_striper_dirs = state.line_striper_dirs;
+            self.line_striper_paint_stripes = state.line_striper_paint_stripes;
+            self.line_striper_paint_stripe_ttls = state.line_striper_paint_stripe_ttls;
+            self.line_striper_drives = state.line_striper_drives;
+            self.line_striper_turns = state.line_striper_turns;
+            self.line_striper_spawns = state.line_striper_spawns;
+            self.line_striper_drops = state.line_striper_drops;
+            self.line_striper_paint_stripe_expiries = state.line_striper_paint_stripe_expiries;
+            self.line_striper_spray_stops = state.line_striper_spray_stops;
+            self.line_striper_paused = state.line_striper_paused;
+            self.line_striper_striping_runs = state.line_striper_striping_runs;
+            self.line_striper_clears = state.line_striper_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -40830,6 +41163,19 @@ impl Game {
             slipform_paver_paused: self.slipform_paver_paused,
             slipform_paver_paving_runs: self.slipform_paver_paving_runs,
             slipform_paver_clears: self.slipform_paver_clears,
+            line_stripers: self.line_stripers.clone(),
+            line_striper_dirs: self.line_striper_dirs.clone(),
+            line_striper_paint_stripes: self.line_striper_paint_stripes.clone(),
+            line_striper_paint_stripe_ttls: self.line_striper_paint_stripe_ttls.clone(),
+            line_striper_drives: self.line_striper_drives,
+            line_striper_turns: self.line_striper_turns,
+            line_striper_spawns: self.line_striper_spawns,
+            line_striper_drops: self.line_striper_drops,
+            line_striper_paint_stripe_expiries: self.line_striper_paint_stripe_expiries,
+            line_striper_spray_stops: self.line_striper_spray_stops,
+            line_striper_paused: self.line_striper_paused,
+            line_striper_striping_runs: self.line_striper_striping_runs,
+            line_striper_clears: self.line_striper_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -43955,6 +44301,7 @@ impl Game {
             && self.mode != GameMode::HydroExcavator
             && self.mode != GameMode::ColdPlaner
             && self.mode != GameMode::SlipformPaver
+            && self.mode != GameMode::LineStriper
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -45024,6 +45371,7 @@ impl Game {
         self.manage_hydro_excavators();
         self.manage_cold_planers();
         self.manage_slipform_pavers();
+        self.manage_line_stripers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -46828,6 +47176,7 @@ impl Game {
         || self.mode == GameMode::HydroExcavator
             || self.mode == GameMode::ColdPlaner
             || self.mode == GameMode::SlipformPaver
+            || self.mode == GameMode::LineStriper
             {
                 self.handle_death("You Died!");
             } else {
@@ -49359,6 +49708,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Mold stop! Slipform pavers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::LineStriper {
+            // Eating food triggers the spray stop: every line striper pauses
+            // and the paint stripes are lifted away.
+            self.line_striper_paused = Self::LINE_STRIPER_SPRAY_STOP_TICKS;
+            self.line_striper_spray_stops += 1;
+            let paint_stripes: Vec<Point> = std::mem::take(&mut self.line_striper_paint_stripes);
+            self.line_striper_paint_stripe_ttls.clear();
+            for p in &paint_stripes {
+                self.obstacles.remove(p);
+            }
+            self.line_striper_clears += u32::try_from(paint_stripes.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Spray stop! Line stripers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -52944,6 +53311,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Line stripers and their paint stripes are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::LineStriper
+                && (self.line_stripers.contains(&final_p)
+                    || self.line_striper_paint_stripes.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -53878,6 +54253,16 @@ if self.mode == GameMode::Sludge {
     pub const SLIPFORM_PAVER_SPAWN_PERIOD: u32 = 205;
     /// Ticks eating food pauses the slipform pavers in Slipform Paver mode
     pub const SLIPFORM_PAVER_MOLD_STOP_TICKS: u32 = 117;
+    /// Ticks between line striper drives in Line Striper mode
+    pub const LINE_STRIPER_DRIVE_PERIOD: u32 = 39;
+    /// Ticks between paint stripe drops in Line Striper mode
+    pub const LINE_STRIPER_DROP_PERIOD: u32 = 79;
+    /// Ticks a paint stripe lasts in Line Striper mode
+    pub const LINE_STRIPER_PAINT_STRIPE_TTL: u32 = 474;
+    /// Ticks between extra line stripers in Line Striper mode
+    pub const LINE_STRIPER_SPAWN_PERIOD: u32 = 207;
+    /// Ticks eating food pauses the line stripers in Line Striper mode
+    pub const LINE_STRIPER_SPRAY_STOP_TICKS: u32 = 120;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -55602,6 +55987,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.slipform_pavers.iter().copied());
             blocked.extend(self.slipform_paver_curb_sections.iter().copied());
+        }
+        if self.mode == GameMode::LineStriper {
+            // Line stripers and paint stripes are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.line_stripers.iter().copied());
+            blocked.extend(self.line_striper_paint_stripes.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

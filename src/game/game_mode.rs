@@ -207,4 +207,5 @@ define_game_modes! {
     HydroExcavator,
     ColdPlaner,
     SlipformPaver,
+    LineStriper,
 }
