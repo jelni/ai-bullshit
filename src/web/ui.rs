@@ -3974,6 +3974,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw curb sections and slipform pavers (Slipform Paver mode): slate curb sections,
+    // red slipform pavers, grey while paused
+    if game.mode == crate::game::GameMode::SlipformPaver {
+        ctx.set_fill_style_str("#607D8B");
+        for p in &game.slipform_paver_curb_sections {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.slipform_paver_paused > 0 {
+            "#808080"
+        } else {
+            "#F44336"
+        });
+        for p in &game.slipform_pavers {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

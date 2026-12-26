@@ -206,4 +206,5 @@ define_game_modes! {
     DirectionalDrill,
     HydroExcavator,
     ColdPlaner,
+    SlipformPaver,
 }

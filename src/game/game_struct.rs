@@ -916,6 +916,19 @@ pub struct Game {
     pub cold_planer_paused: u32,
     pub cold_planer_milling_runs: u32,
     pub cold_planer_clears: u32,
+    pub slipform_pavers: Vec<Point>,
+    pub slipform_paver_dirs: Vec<Direction>,
+    pub slipform_paver_curb_sections: Vec<Point>,
+    pub slipform_paver_curb_section_ttls: Vec<u32>,
+    pub slipform_paver_drives: u32,
+    pub slipform_paver_turns: u32,
+    pub slipform_paver_spawns: u32,
+    pub slipform_paver_drops: u32,
+    pub slipform_paver_curb_section_expiries: u32,
+    pub slipform_paver_mold_stops: u32,
+    pub slipform_paver_paused: u32,
+    pub slipform_paver_paving_runs: u32,
+    pub slipform_paver_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2310,6 +2323,19 @@ impl Game {
             cold_planer_paused: 0,
             cold_planer_milling_runs: 0,
             cold_planer_clears: 0,
+            slipform_pavers: Vec::new(),
+            slipform_paver_dirs: Vec::new(),
+            slipform_paver_curb_sections: Vec::new(),
+            slipform_paver_curb_section_ttls: Vec::new(),
+            slipform_paver_drives: 0,
+            slipform_paver_turns: 0,
+            slipform_paver_spawns: 0,
+            slipform_paver_drops: 0,
+            slipform_paver_curb_section_expiries: 0,
+            slipform_paver_mold_stops: 0,
+            slipform_paver_paused: 0,
+            slipform_paver_paving_runs: 0,
+            slipform_paver_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3456,6 +3482,19 @@ impl Game {
             cold_planer_paused: self.cold_planer_paused,
             cold_planer_milling_runs: self.cold_planer_milling_runs,
             cold_planer_clears: self.cold_planer_clears,
+            slipform_pavers: self.slipform_pavers.clone(),
+            slipform_paver_dirs: self.slipform_paver_dirs.clone(),
+            slipform_paver_curb_sections: self.slipform_paver_curb_sections.clone(),
+            slipform_paver_curb_section_ttls: self.slipform_paver_curb_section_ttls.clone(),
+            slipform_paver_drives: self.slipform_paver_drives,
+            slipform_paver_turns: self.slipform_paver_turns,
+            slipform_paver_spawns: self.slipform_paver_spawns,
+            slipform_paver_drops: self.slipform_paver_drops,
+            slipform_paver_curb_section_expiries: self.slipform_paver_curb_section_expiries,
+            slipform_paver_mold_stops: self.slipform_paver_mold_stops,
+            slipform_paver_paused: self.slipform_paver_paused,
+            slipform_paver_paving_runs: self.slipform_paver_paving_runs,
+            slipform_paver_clears: self.slipform_paver_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4507,6 +4546,19 @@ impl Game {
                 self.cold_planer_paused = state.cold_planer_paused;
                 self.cold_planer_milling_runs = state.cold_planer_milling_runs;
                 self.cold_planer_clears = state.cold_planer_clears;
+                self.slipform_pavers = state.slipform_pavers;
+                self.slipform_paver_dirs = state.slipform_paver_dirs;
+                self.slipform_paver_curb_sections = state.slipform_paver_curb_sections;
+                self.slipform_paver_curb_section_ttls = state.slipform_paver_curb_section_ttls;
+                self.slipform_paver_drives = state.slipform_paver_drives;
+                self.slipform_paver_turns = state.slipform_paver_turns;
+                self.slipform_paver_spawns = state.slipform_paver_spawns;
+                self.slipform_paver_drops = state.slipform_paver_drops;
+                self.slipform_paver_curb_section_expiries = state.slipform_paver_curb_section_expiries;
+                self.slipform_paver_mold_stops = state.slipform_paver_mold_stops;
+                self.slipform_paver_paused = state.slipform_paver_paused;
+                self.slipform_paver_paving_runs = state.slipform_paver_paving_runs;
+                self.slipform_paver_clears = state.slipform_paver_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12881,6 +12933,8 @@ impl Game {
             || self.hydro_excavator_slurry_pits.contains(&p)
             || self.cold_planers.contains(&p)
             || self.cold_planer_milled_strips.contains(&p)
+            || self.slipform_pavers.contains(&p)
+            || self.slipform_paver_curb_sections.contains(&p)
         {
             return false;
         }
@@ -13730,6 +13784,8 @@ impl Game {
                 || self.hydro_excavator_slurry_pits.contains(p)
                 || self.cold_planers.contains(p)
                 || self.cold_planer_milled_strips.contains(p)
+                || self.slipform_pavers.contains(p)
+                || self.slipform_paver_curb_sections.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -22442,6 +22498,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A cold planer rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn slipform_paver_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn slipform_paver_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn slipform_paver_curb_section_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_slipform_paver(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.slipform_pavers.push(p);
+            self.slipform_paver_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.slipform_paver_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_slipform_pavers(&mut self) {
+        self.slipform_pavers.clear();
+        self.slipform_paver_dirs.clear();
+        self.slipform_paver_curb_sections.clear();
+        self.slipform_paver_curb_section_ttls.clear();
+        self.slipform_paver_drives = 0;
+        self.slipform_paver_turns = 0;
+        self.slipform_paver_spawns = 0;
+        self.slipform_paver_drops = 0;
+        self.slipform_paver_curb_section_expiries = 0;
+        self.slipform_paver_mold_stops = 0;
+        self.slipform_paver_paused = 0;
+        self.slipform_paver_paving_runs = 0;
+        self.slipform_paver_clears = 0;
+        for _ in 0..self.slipform_paver_initial_count() {
+            self.spawn_slipform_paver();
+        }
+    }
+    const fn slipform_paver_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn slipform_paver_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_slipform_pavers(&mut self) {
+        if self.mode != GameMode::SlipformPaver {
+            return;
+        }
+        // The skies stay clear so the slipform pavers and curb sections stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop slipform pavers/curb sections whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.slipform_paver_dirs.resize(self.slipform_pavers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (slipform_paver, dir) in self
+            .slipform_pavers
+            .iter()
+            .copied()
+            .zip(self.slipform_paver_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&slipform_paver) {
+                kept.push(slipform_paver);
+                kept_dirs.push(dir);
+            }
+        }
+        self.slipform_pavers = kept;
+        self.slipform_paver_dirs = kept_dirs;
+        self.slipform_paver_curb_section_ttls
+            .resize(self.slipform_paver_curb_sections.len(), Self::SLIPFORM_PAVER_CURB_SECTION_TTL);
+        let mut kept_curb_sections = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (curb_section_cell, ttl) in self
+            .slipform_paver_curb_sections
+            .iter()
+            .copied()
+            .zip(self.slipform_paver_curb_section_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&curb_section_cell) && !self.slipform_pavers.contains(&curb_section_cell) {
+                kept_curb_sections.push(curb_section_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.slipform_paver_curb_sections = kept_curb_sections;
+        self.slipform_paver_curb_section_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every slipform paver
+        // leaves for a paving run and the site is cleaned up of curb sections;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.slipform_pavers);
+            self.slipform_paver_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let curb_sections: Vec<Point> = std::mem::take(&mut self.slipform_paver_curb_sections);
+            self.slipform_paver_curb_section_ttls.clear();
+            for p in &curb_sections {
+                self.obstacles.remove(p);
+            }
+            self.slipform_paver_paused = 0;
+            if !departed.is_empty() {
+                self.slipform_paver_paving_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Paving run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Curb sections expire a little every tick (even while the slipform pavers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.slipform_paver_curb_sections.len() {
+            if self.slipform_paver_curb_section_ttls[i] <= 1 {
+                let expired = self.slipform_paver_curb_sections.remove(i);
+                self.slipform_paver_curb_section_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.slipform_paver_curb_section_expiries += 1;
+            } else {
+                self.slipform_paver_curb_section_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.slipform_paver_paused > 0 {
+            self.slipform_paver_paused -= 1;
+            return;
+        }
+        // Drive: every SLIPFORM_PAVER_DRIVE_PERIOD ticks each slipform paver rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SLIPFORM_PAVER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.slipform_pavers.len() {
+                let dir = self.slipform_paver_dirs[i];
+                let headings = [
+                    dir,
+                    Self::slipform_paver_clockwise(dir),
+                    Self::slipform_paver_reverse(Self::slipform_paver_clockwise(dir)),
+                    Self::slipform_paver_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.slipform_pavers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.slipform_paver_turns += 1;
+                    }
+                    let old = self.slipform_pavers[i];
+                    self.obstacles.remove(&old);
+                    self.slipform_pavers[i] = dest;
+                    self.slipform_paver_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.slipform_paver_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.slipform_paver_dirs[i] = Self::slipform_paver_clockwise(dir);
+                    self.slipform_paver_turns += 1;
+                }
+            }
+        }
+        // Drop: every SLIPFORM_PAVER_DROP_PERIOD ticks each slipform paver drops a curb section
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped curb sections are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SLIPFORM_PAVER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.slipform_pavers.len() {
+                if self.slipform_paver_curb_sections.len() >= self.slipform_paver_curb_section_cap() {
+                    break;
+                }
+                let behind = Self::slipform_paver_reverse(self.slipform_paver_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.slipform_pavers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.slipform_paver_curb_sections.contains(&dest)
+                {
+                    self.slipform_paver_curb_sections.push(dest);
+                    self.slipform_paver_curb_section_ttls.push(Self::SLIPFORM_PAVER_CURB_SECTION_TTL);
+                    self.obstacles.insert(dest);
+                    self.slipform_paver_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Curb section laid!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh slipform paver rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SLIPFORM_PAVER_SPAWN_PERIOD)
+            && self.slipform_pavers.len() < self.slipform_paver_cap()
+            && self.spawn_slipform_paver()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A slipform paver rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -34638,7 +34935,8 @@ impl Game {
             | GameMode::SewerJetter
             | GameMode::DirectionalDrill
             | GameMode::HydroExcavator
-            | GameMode::ColdPlaner => {
+            | GameMode::ColdPlaner
+            | GameMode::SlipformPaver => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -35046,6 +35344,7 @@ impl Game {
         || self.mode == GameMode::DirectionalDrill
         || self.mode == GameMode::HydroExcavator
         || self.mode == GameMode::ColdPlaner
+        || self.mode == GameMode::SlipformPaver
         {
             &self.snake
         } else {
@@ -35872,6 +36171,19 @@ impl Game {
         self.cold_planer_paused = 0;
         self.cold_planer_milling_runs = 0;
         self.cold_planer_clears = 0;
+        self.slipform_pavers = Vec::new();
+        self.slipform_paver_dirs = Vec::new();
+        self.slipform_paver_curb_sections = Vec::new();
+        self.slipform_paver_curb_section_ttls = Vec::new();
+        self.slipform_paver_drives = 0;
+        self.slipform_paver_turns = 0;
+        self.slipform_paver_spawns = 0;
+        self.slipform_paver_drops = 0;
+        self.slipform_paver_curb_section_expiries = 0;
+        self.slipform_paver_mold_stops = 0;
+        self.slipform_paver_paused = 0;
+        self.slipform_paver_paving_runs = 0;
+        self.slipform_paver_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -36661,6 +36973,10 @@ impl Game {
             // The skies stay clear in Cold Planer so the cold planers stay visible
             self.weather = Weather::Clear;
         }
+        if self.mode == GameMode::SlipformPaver {
+            // The skies stay clear in Slipform Paver so the slipform pavers stay visible
+            self.weather = Weather::Clear;
+        }
 
 
 
@@ -36905,6 +37221,9 @@ impl Game {
         }
         if self.mode == GameMode::ColdPlaner {
             self.spawn_cold_planers();
+        }
+        if self.mode == GameMode::SlipformPaver {
+            self.spawn_slipform_pavers();
         }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
@@ -38014,7 +38333,8 @@ impl Game {
             | GameMode::SewerJetter
             | GameMode::DirectionalDrill
             | GameMode::HydroExcavator
-            | GameMode::ColdPlaner => {
+            | GameMode::ColdPlaner
+            | GameMode::SlipformPaver => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -39460,6 +39780,19 @@ impl Game {
             self.cold_planer_paused = state.cold_planer_paused;
             self.cold_planer_milling_runs = state.cold_planer_milling_runs;
             self.cold_planer_clears = state.cold_planer_clears;
+            self.slipform_pavers = state.slipform_pavers;
+            self.slipform_paver_dirs = state.slipform_paver_dirs;
+            self.slipform_paver_curb_sections = state.slipform_paver_curb_sections;
+            self.slipform_paver_curb_section_ttls = state.slipform_paver_curb_section_ttls;
+            self.slipform_paver_drives = state.slipform_paver_drives;
+            self.slipform_paver_turns = state.slipform_paver_turns;
+            self.slipform_paver_spawns = state.slipform_paver_spawns;
+            self.slipform_paver_drops = state.slipform_paver_drops;
+            self.slipform_paver_curb_section_expiries = state.slipform_paver_curb_section_expiries;
+            self.slipform_paver_mold_stops = state.slipform_paver_mold_stops;
+            self.slipform_paver_paused = state.slipform_paver_paused;
+            self.slipform_paver_paving_runs = state.slipform_paver_paving_runs;
+            self.slipform_paver_clears = state.slipform_paver_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -40484,6 +40817,19 @@ impl Game {
             cold_planer_paused: self.cold_planer_paused,
             cold_planer_milling_runs: self.cold_planer_milling_runs,
             cold_planer_clears: self.cold_planer_clears,
+            slipform_pavers: self.slipform_pavers.clone(),
+            slipform_paver_dirs: self.slipform_paver_dirs.clone(),
+            slipform_paver_curb_sections: self.slipform_paver_curb_sections.clone(),
+            slipform_paver_curb_section_ttls: self.slipform_paver_curb_section_ttls.clone(),
+            slipform_paver_drives: self.slipform_paver_drives,
+            slipform_paver_turns: self.slipform_paver_turns,
+            slipform_paver_spawns: self.slipform_paver_spawns,
+            slipform_paver_drops: self.slipform_paver_drops,
+            slipform_paver_curb_section_expiries: self.slipform_paver_curb_section_expiries,
+            slipform_paver_mold_stops: self.slipform_paver_mold_stops,
+            slipform_paver_paused: self.slipform_paver_paused,
+            slipform_paver_paving_runs: self.slipform_paver_paving_runs,
+            slipform_paver_clears: self.slipform_paver_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -43608,6 +43954,7 @@ impl Game {
             && self.mode != GameMode::DirectionalDrill
             && self.mode != GameMode::HydroExcavator
             && self.mode != GameMode::ColdPlaner
+            && self.mode != GameMode::SlipformPaver
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -44676,6 +45023,7 @@ impl Game {
         self.manage_directional_drills();
         self.manage_hydro_excavators();
         self.manage_cold_planers();
+        self.manage_slipform_pavers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -46479,6 +46827,7 @@ impl Game {
             || self.mode == GameMode::HydroExcavator
         || self.mode == GameMode::HydroExcavator
             || self.mode == GameMode::ColdPlaner
+            || self.mode == GameMode::SlipformPaver
             {
                 self.handle_death("You Died!");
             } else {
@@ -48992,6 +49341,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Drum stop! Cold planers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::SlipformPaver {
+            // Eating food triggers the mold stop: every slipform paver pauses
+            // and the curb sections are lifted away.
+            self.slipform_paver_paused = Self::SLIPFORM_PAVER_MOLD_STOP_TICKS;
+            self.slipform_paver_mold_stops += 1;
+            let curb_sections: Vec<Point> = std::mem::take(&mut self.slipform_paver_curb_sections);
+            self.slipform_paver_curb_section_ttls.clear();
+            for p in &curb_sections {
+                self.obstacles.remove(p);
+            }
+            self.slipform_paver_clears += u32::try_from(curb_sections.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Mold stop! Slipform pavers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -52569,6 +52936,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Slipform pavers and their curb sections are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::SlipformPaver
+                && (self.slipform_pavers.contains(&final_p)
+                    || self.slipform_paver_curb_sections.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -53493,6 +53868,16 @@ if self.mode == GameMode::Sludge {
     pub const COLD_PLANER_SPAWN_PERIOD: u32 = 203;
     /// Ticks eating food pauses the cold planers in Cold Planer mode
     pub const COLD_PLANER_DRUM_STOP_TICKS: u32 = 114;
+    /// Ticks between slipform paver drives in Slipform Paver mode
+    pub const SLIPFORM_PAVER_DRIVE_PERIOD: u32 = 38;
+    /// Ticks between curb section drops in Slipform Paver mode
+    pub const SLIPFORM_PAVER_DROP_PERIOD: u32 = 77;
+    /// Ticks a curb section lasts in Slipform Paver mode
+    pub const SLIPFORM_PAVER_CURB_SECTION_TTL: u32 = 462;
+    /// Ticks between extra slipform pavers in Slipform Paver mode
+    pub const SLIPFORM_PAVER_SPAWN_PERIOD: u32 = 205;
+    /// Ticks eating food pauses the slipform pavers in Slipform Paver mode
+    pub const SLIPFORM_PAVER_MOLD_STOP_TICKS: u32 = 117;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -55211,6 +55596,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.cold_planers.iter().copied());
             blocked.extend(self.cold_planer_milled_strips.iter().copied());
+        }
+        if self.mode == GameMode::SlipformPaver {
+            // Slipform pavers and curb sections are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.slipform_pavers.iter().copied());
+            blocked.extend(self.slipform_paver_curb_sections.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

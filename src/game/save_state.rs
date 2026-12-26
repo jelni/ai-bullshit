@@ -1399,6 +1399,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub cold_planer_clears: u32,
     #[serde(default)]
+    pub slipform_pavers: Vec<Point>,
+    #[serde(default)]
+    pub slipform_paver_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub slipform_paver_curb_sections: Vec<Point>,
+    #[serde(default)]
+    pub slipform_paver_curb_section_ttls: Vec<u32>,
+    #[serde(default)]
+    pub slipform_paver_drives: u32,
+    #[serde(default)]
+    pub slipform_paver_turns: u32,
+    #[serde(default)]
+    pub slipform_paver_spawns: u32,
+    #[serde(default)]
+    pub slipform_paver_drops: u32,
+    #[serde(default)]
+    pub slipform_paver_curb_section_expiries: u32,
+    #[serde(default)]
+    pub slipform_paver_mold_stops: u32,
+    #[serde(default)]
+    pub slipform_paver_paused: u32,
+    #[serde(default)]
+    pub slipform_paver_paving_runs: u32,
+    #[serde(default)]
+    pub slipform_paver_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
