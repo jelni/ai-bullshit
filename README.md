@@ -27,6 +27,23 @@ eyes, glowing food orb), and the headless screenshot rasterizer
 (`cargo run --example screenshot -- out.ppm new neon`) all paint from the same
 scene model.
 
+## 🔊 Audio Engine (synthesized SFX + adaptive music)
+
+The game finally sounds like something. A shared audio engine (`src/audio/`)
+synthesizes every sound at runtime — no audio files: oscillators and ADSR
+envelopes render stereo PCM that the terminal pipes to the system player
+(`paplay`/`aplay`/`ffplay`/`afplay`) and the web build plays through
+`WebAudio`. Each event has its own voice (eating climbs a pentatonic ladder
+with your combo, death falls, level-ups arpeggiate, banked offers chime,
+menus tick), replacing the old terminal bell that fired identically for
+everything and sprayed BEL bytes into headless runs. Adaptive procedural
+music scores the run: every theme has a root, scale, and tempo (neon runs
+fast and dorian, galactic drifts in whole tones), and pad/bass/arp/hat
+layers join as the snake grows, combos, and reaches its last life. Press
+**M** while playing to mute, pass `--no-audio` (or set `SNAKE_AUDIO=off`)
+to disable, and render a headless demo with
+`cargo run --release --example soundtrack -- out.wav neon`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

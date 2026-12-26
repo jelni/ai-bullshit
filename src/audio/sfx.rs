@@ -1,0 +1,222 @@
+//! Sound-effect recipes: every game event has a synthesized voice.
+//!
+//! Before this subsystem the game's entire soundscape was `print!("\x07")`
+//! — the terminal bell — fired identically for eating, dying, levelling
+//! up, and menu moves, and sprayed into stdout during headless runs.
+//! Now each [`AudioEvent`] renders to its own short synthesized phrase:
+//! eating climbs a pentatonic ladder with the combo counter, death falls,
+//! level-ups arpeggiate, offers chime. The same PCM feeds the terminal
+//! player and the web `WebAudio` backend.
+
+use super::synth::{Envelope, Note, PcmBuffer, Waveform, render_notes};
+
+/// Things that happened in the game and deserve a sound.
+///
+/// The game queues these (see `Game::drain_audio_events`); frontends
+/// render and play them. Headless runs simply never drain, so nothing
+/// leaks into stdout any more.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AudioEvent {
+    /// Ate food; `combo` is the current eat streak (pitch ladder).
+    Eat { combo: u32 },
+    /// Ate bonus food.
+    BonusEat,
+    /// Ate poison food / took damage without dying.
+    Hurt,
+    /// Picked up a power-up.
+    PowerUp,
+    /// A merchant visit or level-up choice was banked as an offer.
+    OfferBanked,
+    /// Opened a banked offer screen.
+    OfferOpened,
+    /// Gained a player level.
+    LevelUp,
+    /// Lost a life (respawn countdown follows).
+    Died,
+    /// Run over.
+    GameOver,
+    /// Won the run / cleared the level.
+    Victory,
+    /// Menu cursor moved.
+    UiMove,
+    /// Menu entry activated.
+    UiSelect,
+    /// Backed out of a screen.
+    UiBack,
+    /// Laser fired.
+    Shoot,
+    /// Something exploded.
+    Explosion,
+}
+
+impl AudioEvent {
+    /// Short stable name, for logs and the soundtrack example.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Eat { .. } => "eat",
+            Self::BonusEat => "bonus-eat",
+            Self::Hurt => "hurt",
+            Self::PowerUp => "power-up",
+            Self::OfferBanked => "offer-banked",
+            Self::OfferOpened => "offer-opened",
+            Self::LevelUp => "level-up",
+            Self::Died => "died",
+            Self::GameOver => "game-over",
+            Self::Victory => "victory",
+            Self::UiMove => "ui-move",
+            Self::UiSelect => "ui-select",
+            Self::UiBack => "ui-back",
+            Self::Shoot => "shoot",
+            Self::Explosion => "explosion",
+        }
+    }
+
+    /// Render this event to stereo PCM.
+    #[must_use]
+    pub fn render(self) -> PcmBuffer {
+        render_notes(&self.notes(), 0.0)
+    }
+
+    /// The note phrase behind the event. Exposed so tests (and curious
+    /// players) can inspect the composition without rendering audio.
+    #[must_use]
+    pub fn notes(self) -> Vec<Note> {
+        match self {
+            Self::Eat { combo } => eat_notes(combo),
+            Self::BonusEat => arpeggio(&[76.0, 81.0, 88.0, 93.0], 0.07, Waveform::Triangle, 0.5),
+            Self::Hurt => vec![
+                Note::new(0.0, 0.16, 55.0, Waveform::Sawtooth)
+                    .gliding_to(46.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.55),
+                Note::new(0.0, 0.08, 72.0, Waveform::Noise)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.25),
+            ],
+            Self::PowerUp => arpeggio(&[64.0, 71.0, 76.0, 83.0, 88.0], 0.06, Waveform::Square, 0.32),
+            Self::OfferBanked => vec![
+                Note::new(0.0, 0.22, 88.0, Waveform::Sine)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.4)
+                    .with_pan(-0.3),
+                Note::new(0.09, 0.3, 93.0, Waveform::Sine)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.4)
+                    .with_pan(0.3),
+            ],
+            Self::OfferOpened => arpeggio(&[69.0, 76.0, 81.0], 0.08, Waveform::Triangle, 0.45),
+            Self::LevelUp => {
+                let mut notes = arpeggio(&[60.0, 64.0, 67.0, 72.0, 76.0, 79.0], 0.09, Waveform::Triangle, 0.5);
+                notes.push(
+                    Note::new(0.54, 0.5, 84.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.45),
+                );
+                notes.push(
+                    Note::new(0.54, 0.5, 79.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.3),
+                );
+                notes
+            }
+            Self::Died => vec![
+                Note::new(0.0, 0.55, 67.0, Waveform::Triangle)
+                    .gliding_to(43.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.6),
+                Note::new(0.0, 0.25, 60.0, Waveform::Noise)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.3),
+            ],
+            Self::GameOver => {
+                let mut notes = Vec::new();
+                for (i, midi) in [64.0, 62.0, 60.0, 55.0].iter().enumerate() {
+                    #[expect(clippy::cast_precision_loss, reason = "tiny index")]
+                    let start = i as f32 * 0.24;
+                    notes.push(
+                        Note::new(start, 0.34, *midi, Waveform::Triangle)
+                            .with_envelope(Envelope::PAD)
+                            .with_gain(0.5),
+                    );
+                }
+                notes.push(
+                    Note::new(0.96, 0.9, 43.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.55),
+                );
+                notes
+            }
+            Self::Victory => {
+                let mut notes = arpeggio(&[72.0, 76.0, 79.0, 84.0], 0.12, Waveform::Triangle, 0.5);
+                for midi in [72.0, 79.0, 84.0, 88.0] {
+                    notes.push(
+                        Note::new(0.5, 0.8, midi, Waveform::Sine)
+                            .with_envelope(Envelope::PAD)
+                            .with_gain(0.32),
+                    );
+                }
+                notes
+            }
+            Self::UiMove => vec![
+                Note::new(0.0, 0.05, 81.0, Waveform::Sine)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.22),
+            ],
+            Self::UiSelect => arpeggio(&[76.0, 83.0], 0.06, Waveform::Triangle, 0.4),
+            Self::UiBack => arpeggio(&[71.0, 64.0], 0.06, Waveform::Triangle, 0.35),
+            Self::Shoot => vec![
+                Note::new(0.0, 0.12, 96.0, Waveform::Square)
+                    .gliding_to(72.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.2),
+            ],
+            Self::Explosion => vec![
+                Note::new(0.0, 0.5, 36.0, Waveform::Noise)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.8),
+                Note::new(0.0, 0.45, 41.0, Waveform::Sine)
+                    .gliding_to(29.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.7),
+            ],
+        }
+    }
+}
+
+/// Pentatonic ladder the eat blip climbs as the combo grows, wrapping
+/// into the next octave. Eating fast literally sounds like ascending.
+const PENTATONIC: [f32; 5] = [0.0, 2.0, 4.0, 7.0, 9.0];
+
+fn eat_notes(combo: u32) -> Vec<Note> {
+    let step = combo.min(24);
+    let octave = f32::from(u8::try_from(step / 5).unwrap_or(4)) * 12.0;
+    let degree = PENTATONIC[(step % 5) as usize];
+    let midi = 72.0 + octave + degree;
+    vec![
+        Note::new(0.0, 0.11, midi, Waveform::Triangle)
+            .gliding_to(midi + 5.0)
+            .with_envelope(Envelope::PLUCK)
+            .with_gain(0.55),
+        Note::new(0.0, 0.07, midi + 12.0, Waveform::Sine)
+            .with_envelope(Envelope::BLIP)
+            .with_gain(0.18),
+    ]
+}
+
+fn arpeggio(pitches: &[f32], step_seconds: f32, waveform: Waveform, gain: f32) -> Vec<Note> {
+    pitches
+        .iter()
+        .enumerate()
+        .map(|(i, midi)| {
+            #[expect(clippy::cast_precision_loss, reason = "tiny index")]
+            let start = i as f32 * step_seconds;
+            // Alternate slight panning so arpeggios move in stereo.
+            let pan = if i % 2 == 0 { -0.25 } else { 0.25 };
+            Note::new(start, step_seconds * 2.2, *midi, waveform)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(gain)
+                .with_pan(pan)
+        })
+        .collect()
+}

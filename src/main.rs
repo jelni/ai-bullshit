@@ -1,3 +1,4 @@
+use snake_game::audio::{self, AudioEvent, AudioPlayer};
 use snake_game::{color, game, snake, ui};
 
 use std::{
@@ -38,6 +39,10 @@ struct Args {
 
     #[arg(long, default_value_t = false)]
     bot: bool,
+
+    /// Disable synthesized sound effects and adaptive music
+    #[arg(long, default_value_t = false)]
+    no_audio: bool,
 }
 
 fn main() -> io::Result<()> {
@@ -104,6 +109,8 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
         diff,
     );
 
+    let mut audio = AudioPlayer::new(!args.no_audio);
+
     if args.bot {
         game.auto_pilot = true;
         game.used_bot_this_session = true;
@@ -118,6 +125,21 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
     let mut last_frame = Instant::now();
 
     'mainloop: loop {
+        for event in game.drain_audio_events() {
+            audio.play(event);
+        }
+        let music_intensity = match game.state {
+            GameState::Playing => Some(audio::run_intensity(
+                game.snake.body.len(),
+                game.combo,
+                game.lives,
+            )),
+            GameState::Menu => Some(0.12),
+            GameState::Paused => Some(0.05),
+            _ => None,
+        };
+        audio.set_music(game.theme, music_intensity);
+
         let mut base_tick_rate = match game.difficulty {
             game::Difficulty::Easy => Duration::from_millis(200),
             game::Difficulty::Normal => Duration::from_millis(150),
@@ -239,6 +261,30 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
             // Use match to avoid collapsible_if lint without unstable features
             match event::read()? {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
+                    if matches!(key.code, KeyCode::Char('m' | 'M'))
+                        && matches!(game.state, GameState::Playing | GameState::Paused)
+                    {
+                        let muted = audio.toggle_muted();
+                        game.chat_log.push_back((
+                            if muted {
+                                "Audio muted (M to unmute).".to_string()
+                            } else {
+                                "Audio on (M to mute).".to_string()
+                            },
+                            color::Color::Cyan,
+                        ));
+                    } else if game.state == GameState::Menu && !game.menu_search_active {
+                        match key.code {
+                            KeyCode::Up | KeyCode::Down | KeyCode::Char('w' | 'W' | 's' | 'S') => {
+                                audio.play(AudioEvent::UiMove);
+                            }
+                            KeyCode::Enter | KeyCode::Char(' ') => {
+                                audio.play(AudioEvent::UiSelect);
+                            }
+                            KeyCode::Esc => audio.play(AudioEvent::UiBack),
+                            _ => {}
+                        }
+                    }
                     match handle_key_event(key.code, &mut game, stdout) {
                         KeyAction::Quit => {
                             game.save_game();

@@ -45,6 +45,7 @@ pub mod planet;
 pub mod power_up;
 pub mod power_up_type;
 pub mod save_state;
+pub mod sound;
 pub mod saw;
 pub mod shop_item;
 pub mod statistics;

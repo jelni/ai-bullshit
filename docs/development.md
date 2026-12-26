@@ -30,6 +30,7 @@ cargo bench               # run all Criterion benchmarks
 cargo bench --bench menu_catalog  # menu filtering and pagination
 cargo run --release --example playtest 5000 5  # headless autopilot playtest
 cargo run --release --example screenshot -- /tmp/shot.ppm new neon  # headless render screenshot (PPM)
+cargo run --release --example soundtrack -- /tmp/soundtrack.wav neon  # headless audio demo (WAV)
 ```
 
 ## Playtesting
@@ -53,6 +54,20 @@ screenshots). Terminal `src/ui.rs` and web `src/web/ui.rs` ask the scene for
 colors instead of hard-coding flat ones. Visual changes should ship with
 before/after screenshots from `examples/screenshot.rs` (`legacy` mode
 reproduces the old flat rendering for comparison).
+
+## Audio engine
+
+`src/audio/` is the shared sound subsystem: `synth.rs` (oscillators, ADSR
+envelopes, stereo PCM rendering), `sfx.rs` (one synthesized voice per
+`AudioEvent`; eating climbs a pentatonic ladder with the combo), `music.rs`
+(seeded adaptive sequencer — per-theme root/scale/tempo, pad/bass/arp/hat
+layers by run intensity, deterministic loopable bars), `mixer.rs` (mixing +
+WAV export), and `player.rs` (terminal backend piping WAV to the system
+player on a thread). The web backend (`src/web/audio.rs`) plays the same PCM
+through `WebAudio`. The game only queues events (`src/game/sound.rs`,
+`Game::drain_audio_events`); it never touches a device, so headless runs
+stay silent — the old `beep()` terminal bell is retired. Audio changes
+should ship with `examples/soundtrack.rs` level measurements.
 
 ## Repository tooling
 

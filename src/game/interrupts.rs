@@ -15,6 +15,7 @@
 use std::collections::VecDeque;
 
 use super::{Game, GameState};
+use crate::audio::AudioEvent;
 use crate::color::Color;
 
 /// An offer banked during a run, to be opened when the player chooses.
@@ -94,6 +95,10 @@ impl Game {
     /// Bank an offer instead of interrupting the run, and tell the player.
     pub fn queue_interrupt(&mut self, interrupt: PendingInterrupt) {
         self.pending_interrupts.push(interrupt);
+        self.emit_audio(match interrupt {
+            PendingInterrupt::MerchantVisit => AudioEvent::OfferBanked,
+            PendingInterrupt::LevelUpChoice => AudioEvent::LevelUp,
+        });
         self.chat_log.push_back((
             format!(
                 "{} banked! Press V when you want it ({} waiting).",
@@ -108,7 +113,11 @@ impl Game {
     ///
     /// Returns `false` (and changes nothing) when no offer is waiting.
     pub fn open_next_interrupt(&mut self) -> bool {
-        match self.pending_interrupts.pop_next() {
+        let opened = self.pending_interrupts.pop_next();
+        if opened.is_some() {
+            self.emit_audio(AudioEvent::OfferOpened);
+        }
+        match opened {
             Some(PendingInterrupt::MerchantVisit) => {
                 self.state = GameState::MerchantShop;
                 true

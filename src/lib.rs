@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod color;
 pub mod render;
 pub mod game;

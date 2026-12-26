@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod ui;
 
 use crate::game::{Game, GameState, MenuInput};
@@ -78,14 +79,22 @@ pub fn run() -> Result<(), JsValue> {
     );
 
     let game = Rc::new(RefCell::new(game));
+    let web_audio = Rc::new(RefCell::new(audio::WebAudio::new()));
     let ctx = Rc::new(RefCell::new(ctx));
     let doc = Rc::new(RefCell::new(document));
 
     // Setup keyboard listener
     {
         let game = game.clone();
+        let web_audio = web_audio.clone();
         let closure = Closure::<dyn FnMut(_)>::new(move |event: web_sys::KeyboardEvent| {
+            web_audio.borrow_mut().unlock();
             let mut game = game.borrow_mut();
+            if matches!(event.key().as_str(), "m" | "M")
+                && matches!(game.state, GameState::Playing | GameState::Paused)
+            {
+                web_audio.borrow_mut().toggle_muted();
+            }
             if game.state == GameState::Menu {
                 handle_menu_key(&event, &mut game);
                 return;
@@ -154,6 +163,7 @@ pub fn run() -> Result<(), JsValue> {
     let g = f.clone();
 
     let mut last_time = window.performance().unwrap().now();
+    let frame_audio = web_audio.clone();
 
     *g.borrow_mut() = Some(Closure::wrap(Box::new(move |time: f64| {
         let mut game_ref = game.borrow_mut();
@@ -165,6 +175,7 @@ pub fn run() -> Result<(), JsValue> {
             if game_ref.state == GameState::Playing {
                 game_ref.update();
             }
+            frame_audio.borrow_mut().pump(&mut game_ref);
             ui::draw(&game_ref, &ctx_ref);
             last_time = time;
         }

@@ -57,6 +57,8 @@ pub struct Game {
     pub merchant: Option<Point>,
     /// Banked merchant visits / level-up choices, opened on demand (see interrupts.rs).
     pub pending_interrupts: crate::game::InterruptQueue,
+    /// Queued sound events for the frontend (see `sound.rs`).
+    pub audio_events: Vec<crate::audio::AudioEvent>,
     pub poison_food: Option<(Point, Instant)>,
     pub power_up: Option<PowerUp>,
     pub decoy: Option<(Point, u64)>,
@@ -1503,6 +1505,7 @@ impl Game {
             bonus_food: None,
             merchant: None,
             pending_interrupts: crate::game::InterruptQueue::new(),
+            audio_events: Vec::new(),
             poison_food: None,
             power_up: initial_power_up,
             decoy: None,
@@ -35916,6 +35919,7 @@ impl Game {
     #[doc = " Panics if the board is completely full and there's no room for food upon reset."]
     pub fn reset(&mut self) {
         self.pending_interrupts.clear();
+        self.audio_events.clear();
         // Initialize quests if none are active and none are completed (a simple way to populate initial quests)
         if self.stats.active_quests.is_empty() && self.stats.completed_quests.is_empty() {
             self.stats.active_quests.push(crate::game::Quest {
@@ -42765,12 +42769,14 @@ impl Game {
         if self.state != GameState::Playing {
             return;
         }
+        let sound_before = self.sound_snapshot();
         self.update_tick();
         self.update_bounty_progress(crate::game::BountyType::SurviveTime(0), 1);
         if self.is_sprinting && self.state == GameState::Playing {
             self.update_tick();
         }
         self.update_quest_progress(crate::game::QuestType::ReachScore, self.score);
+        self.emit_sound_changes(sound_before);
 
         if self.mana < self.max_mana && self.rng.gen_bool(0.1) {
             self.mana += 1;
