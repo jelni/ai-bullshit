@@ -158,6 +158,31 @@ through save/load and time-rewind. Judge it headlessly:
 Beacon contract, and the playtest example reports contracts per run.
 Covered by `tests/test_contracts.rs`.
 
+## ✨ Particle Engine (every event, physically)
+
+Feedback used to be an 11-line struct spraying uniform dots with no
+gravity, drag, or fade — and spawning consumed the gameplay RNG, so
+visuals could shift seeded food placement. A dedicated engine
+(`src/game/particles.rs`, kinds in `src/game/particle.rs`) now
+simulates every particle in the game on a **private RNG stream**
+(visuals can never perturb gameplay), with per-kind physics: sparks
+arc and fall, confetti flutters sideways, arena dust settles, ambient
+motes drift almost weightlessly, death fragments bounce off the floor,
+and glyphs shrink down a ladder (`✦` → `*` → `•` → `·`) as particles
+age. Event emitters fire from the run itself: eat bursts + rings scale
+with your combo chain, death shatters along the whole body, level-ups
+fountain, contract completions confetti harder with streak (failures
+puff grey), arena shifts kick dust off the new walls, ghost splits
+flash gold/cyan, a hot combo or a sprint leaves an ember trail behind
+the head, and motes keep empty board breathing between events. A hard
+cap evicts oldest-first, and reduced motion thins every emitter
+(trails/motes stand down) without touching gameplay. The 126 legacy
+`spawn_particles` call sites keep working through the engine. Judge
+it headlessly: `cargo run --example screenshot -- out.ppm fx neon`
+stages a mid-celebration frame, and the playtest example reports
+live/peak/spawned particles per run. Covered by
+`tests/test_particles.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

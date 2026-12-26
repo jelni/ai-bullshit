@@ -17,7 +17,7 @@
 use super::{
     AStarState, Achievement, Boss, BossType, Boulder, Comet, Companion, CompanionType, Difficulty, Direction,
     Duration, File, FloatingText, GameMode, GameState, Goblin, HashSet, HistoryState,
-    InGameUpgrade, Instant, LandslideRock, Laser, MatchOutcome, Meteor, Particle, Planet, Point,
+    InGameUpgrade, Instant, LandslideRock, Laser, MatchOutcome, Meteor, Planet, Point,
     PowerUp,
     PowerUpType, Read, Resource, Rng, SaveState, SawBlade, SeedableRng, Snake, Statistics, Theme, Tournament,
     Turret, Weather, beep, default_unlocked_themes,
@@ -100,7 +100,8 @@ pub struct Game {
     pub last_obstacle_spawn_time: Instant,
     pub history: std::collections::VecDeque<HistoryState>,
     pub editor_cursor: Option<Point>,
-    pub particles: Vec<Particle>,
+    /// Particle engine: bursts, trails, ambient motes (see `particles.rs`).
+    pub particles: crate::game::ParticleEngine,
     pub combo: u32,
     /// Tick-based combo/score/death economy (see `run_director.rs`).
     pub director: crate::game::RunDirector,
@@ -1554,7 +1555,7 @@ impl Game {
             last_obstacle_spawn_time: web_time::Instant::now(),
             history: std::collections::VecDeque::new(),
             editor_cursor: None,
-            particles: Vec::new(),
+            particles: crate::game::ParticleEngine::default(),
             combo: 0,
             director: crate::game::RunDirector::default(),
             arena: crate::game::ArenaDirector::default(),
@@ -38689,7 +38690,7 @@ impl Game {
         self.last_shrink_time = web_time::Instant::now();
         self.last_obstacle_spawn_time = web_time::Instant::now();
         self.history.clear();
-        self.particles.clear();
+        self.particles.reset();
         self.floating_texts.clear();
         self.combo = 0;
         self.director.reset();
@@ -42478,21 +42479,10 @@ impl Game {
         color: crate::color::Color,
         symbol: char,
     ) {
-        for _ in 0..count {
-            let angle = self.rng.gen_range(0.0..std::f32::consts::TAU);
-            let speed = self.rng.gen_range(0.2..1.5);
-            let lifetime = self.rng.gen_range(5.0..15.0);
-            self.particles.push(Particle {
-                x,
-                y,
-                vx: angle.cos() * speed,
-                vy: angle.sin() * speed,
-                lifetime,
-                max_lifetime: lifetime,
-                symbol,
-                color,
-            });
-        }
+        // Delegates to the particle engine, which runs on a private
+        // RNG stream: visual bursts must never consume `self.rng`
+        // and shift seeded gameplay spawns (see `particles.rs`).
+        self.particles.burst_legacy(x, y, count, color, symbol);
     }
     pub fn apply_gravity(&mut self) {
         if self.mode != GameMode::Gravity && self.mode != GameMode::Chaos {
@@ -42827,6 +42817,9 @@ impl Game {
             return;
         }
         let sound_before = self.sound_snapshot();
+        let fx_food_before = self.food_eaten_session;
+        let fx_level_before = self.player_level;
+        let fx_shifts_before = self.arena.shifts;
         self.just_died = self.director.on_tick();
         self.combo = self.director.combo.chain;
         self.update_tick();
@@ -42846,7 +42839,14 @@ impl Game {
             self.emit_audio(crate::audio::AudioEvent::GhostSplit {
                 delta_ticks: i32::try_from(split.delta_ticks).unwrap_or(i32::MAX),
             });
+            let head = self.snake.head();
+            self.particles.ghost_flash(
+                f32::from(head.x),
+                f32::from(head.y),
+                split.delta_ticks >= 0,
+            );
         }
+        self.update_particles_fx(fx_food_before, fx_level_before, fx_shifts_before);
         self.director.reconcile(self.score);
         self.update_quest_progress(crate::game::QuestType::ReachScore, self.score);
         self.emit_sound_changes(sound_before);
@@ -42949,6 +42949,45 @@ impl Game {
         }
     }
 
+    /// Particle-engine event hooks (see `particles.rs`): diff the
+    /// run state across this tick and fire the matching emitter —
+    /// eat bursts scaled by combo chain, death shatter along the
+    /// body, level-up fountain, arena-shift dust — plus the head
+    /// ember trail while hot/sprinting and ambient motes. Purely
+    /// visual: the engine runs on a private RNG stream.
+    fn update_particles_fx(&mut self, food_before: u32, level_before: u32, shifts_before: u32) {
+        self.particles.density = if self.anim.reduced_motion {
+            crate::game::REDUCED_MOTION_DENSITY
+        } else {
+            1.0
+        };
+        let head = self.snake.head();
+        let (hx, hy) = (f32::from(head.x), f32::from(head.y));
+        if self.food_eaten_session > food_before {
+            self.particles
+                .eat_burst(hx, hy, self.director.combo.chain);
+        }
+        if self.just_died {
+            let body: Vec<Point> = self.snake.body.iter().copied().collect();
+            self.particles
+                .death_shatter(&body, crate::color::Color::Green);
+        }
+        if self.player_level > level_before {
+            self.particles.level_up_fountain(hx, hy);
+        }
+        if self.arena.shifts > shifts_before {
+            let walls: Vec<Point> = self.arena.walls.iter().copied().collect();
+            self.particles.arena_dust(&walls);
+        }
+        let chain = self.director.combo.chain;
+        if self.state == GameState::Playing && (chain >= 3 || self.is_sprinting) {
+            self.particles.trail_ember(hx, hy, chain);
+        }
+        if self.state == GameState::Playing {
+            self.particles.ambient(self.width, self.height);
+        }
+    }
+
     /// Run-contract tick (see `contracts.rs`): issue the next
     /// contract when the cooldown lapses, observe the run, and apply
     /// rewards the moment one resolves.
@@ -43008,6 +43047,12 @@ impl Game {
                     .award(crate::game::ScoreSource::Bonus, score);
                 self.gain_xp(xp);
                 self.emit_audio(crate::audio::AudioEvent::ContractComplete { streak });
+                let head = self.snake.head();
+                self.particles.contract_confetti(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    streak,
+                );
                 self.spawn_floating_text(
                     f32::from(self.width) / 2.0,
                     f32::from(self.height) / 3.0,
@@ -43017,6 +43062,9 @@ impl Game {
             }
             Some(ContractOutcome::Failed { kind }) => {
                 self.emit_audio(crate::audio::AudioEvent::ContractFailed);
+                let head = self.snake.head();
+                self.particles
+                    .contract_puff(f32::from(head.x), f32::from(head.y));
                 self.spawn_floating_text(
                     f32::from(self.width) / 2.0,
                     f32::from(self.height) / 3.0,
@@ -45905,12 +45953,7 @@ impl Game {
             }
             self.last_chat_time = Some(web_time::Instant::now());
         }
-        for p in &mut self.particles {
-            p.x += p.vx;
-            p.y += p.vy;
-            p.lifetime -= 1.0;
-        }
-        self.particles.retain(|p| p.lifetime > 0.0);
+        self.particles.step(self.width, self.height);
         for t in &mut self.floating_texts {
             t.y -= 0.1;
             t.lifetime -= 1.0;

@@ -99,6 +99,12 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.contracts.hud_label(game.snake.head()),
     );
     println!(
+        "  fx: live={} peak={} spawned={}",
+        game.particles.len(),
+        game.particles.peak,
+        game.particles.spawned_total
+    );
+    println!(
         "  ghost: tick={} recorded_frames={} splits={} best={:?} overtakes={} last_split={:?} hud={:?}",
         game.ghost.tick,
         game.ghost

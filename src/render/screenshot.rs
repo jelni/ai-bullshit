@@ -303,7 +303,7 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         canvas.circle(
             (p.x + 0.5) * cellf,
             (p.y + 0.5) * cellf,
-            (cellf * 0.14).mul_add(frac, 1.0),
+            (cellf * 0.14 * p.size).mul_add(frac, 1.0),
             scene.particle_rgb(p),
             0.9 * frac,
         );

@@ -1,13 +1,15 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx] [theme]`
 //! `ghost` stages a ghost-rival race: the translucent spectral snake
 //! of a recorded best run replaying under the player.
 //! `arena` stages a phase-4 Fort living-arena layout with the next
 //! pattern telegraphed, so arena escalation can be judged on evidence.
 //! `contract` stages a live Beacon contract: golden diamond across
 //! the board, HUD tracker showing distance and deadline.
+//! `fx` stages the particle engine mid-celebration: eat burst +
+//! ring at the head, contract confetti, ember trail, ambient motes.
 //! `motion` stages a mid-glide frame (alpha=0.5, eat popup + squash +
 //! shake) so the animation engine can be judged on evidence too.
 //! `legacy` reproduces the old flat web rendering (black board, white square
@@ -51,16 +53,17 @@ fn staged_game(theme: Theme) -> Game {
     // A few mid-burst particles near the head, as after eating.
     for i in 0..14u16 {
         let angle = f32::from(i) * 0.45;
-        game.particles.push(Particle {
-            x: 26.0 + angle.cos() * 2.2,
-            y: 6.0 + angle.sin() * 1.6,
-            vx: angle.cos(),
-            vy: angle.sin(),
-            lifetime: 0.6,
-            max_lifetime: 1.0,
-            symbol: '*',
-            color: snake_game::color::Color::Yellow,
-        });
+        let mut p = Particle::new(
+            26.0 + angle.cos() * 2.2,
+            6.0 + angle.sin() * 1.6,
+            angle.cos(),
+            angle.sin(),
+            10.0,
+            snake_game::game::ParticleKind::Spark,
+            snake_game::color::Color::Yellow,
+        );
+        p.lifetime = 6.0;
+        game.particles.push(p);
     }
     game
 }
@@ -273,6 +276,35 @@ fn main() {
             "contract frame: beacon={:?} hud={:?}",
             game.contracts.beacon(),
             game.contracts.hud_label(game.snake.head())
+        );
+    }
+    if mode == "fx" {
+        // Stage the particle engine mid-celebration: eat burst +
+        // ring at the head, contract confetti volley, ember trail
+        // along the body, ambient motes — stepped a few ticks so
+        // gravity, flutter, and glyph aging are all visible.
+        let head = game.snake.head();
+        game.particles
+            .eat_burst(f32::from(head.x), f32::from(head.y), 14);
+        game.particles
+            .contract_confetti(f32::from(head.x), f32::from(head.y), 6);
+        game.particles
+            .level_up_fountain(f32::from(head.x) - 8.0, f32::from(head.y) + 4.0);
+        for segment in game.snake.body.iter().step_by(2) {
+            game.particles
+                .trail_ember(f32::from(segment.x), f32::from(segment.y), 12);
+        }
+        for _ in 0..30 {
+            game.particles.ambient(game.width, game.height);
+        }
+        for _ in 0..4 {
+            game.particles.step(game.width, game.height);
+        }
+        eprintln!(
+            "fx frame: live={} peak={} spawned={}",
+            game.particles.len(),
+            game.particles.peak,
+            game.particles.spawned_total
         );
     }
     let (w, h, px) = if mode == "legacy" {

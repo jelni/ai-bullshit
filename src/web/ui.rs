@@ -4808,7 +4808,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             let _ = ctx.arc(
                 (f64::from(p.x) + 0.5) * cell_size,
                 (f64::from(p.y) + 0.5) * cell_size,
-                cell_size * 0.16 * frac + 1.0,
+                cell_size * 0.16 * frac * f64::from(p.size) + 1.0,
                 0.0,
                 std::f64::consts::TAU,
             );
