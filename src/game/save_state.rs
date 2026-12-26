@@ -1269,6 +1269,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub scissor_lift_clears: u32,
     #[serde(default)]
+    pub boom_lifts: Vec<Point>,
+    #[serde(default)]
+    pub boom_lift_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub boom_lift_harness_kits: Vec<Point>,
+    #[serde(default)]
+    pub boom_lift_harness_kit_ttls: Vec<u32>,
+    #[serde(default)]
+    pub boom_lift_drives: u32,
+    #[serde(default)]
+    pub boom_lift_turns: u32,
+    #[serde(default)]
+    pub boom_lift_spawns: u32,
+    #[serde(default)]
+    pub boom_lift_drops: u32,
+    #[serde(default)]
+    pub boom_lift_harness_kit_expiries: u32,
+    #[serde(default)]
+    pub boom_lift_basket_stops: u32,
+    #[serde(default)]
+    pub boom_lift_paused: u32,
+    #[serde(default)]
+    pub boom_lift_aerial_runs: u32,
+    #[serde(default)]
+    pub boom_lift_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

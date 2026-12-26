@@ -2550,6 +2550,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_boom_lift_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::BoomLift;
+        game.reset();
+        game.boom_lifts = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.boom_lift_dirs = vec![Direction::Right, Direction::Down];
+        game.boom_lift_harness_kits = vec![Point { x: 7, y: 6 }];
+        game.boom_lift_harness_kit_ttls = vec![42];
+        game.boom_lift_drives = 7;
+        game.boom_lift_turns = 3;
+        game.boom_lift_spawns = 5;
+        game.boom_lift_drops = 2;
+        game.boom_lift_harness_kit_expiries = 1;
+        game.boom_lift_basket_stops = 4;
+        game.boom_lift_paused = 9;
+        game.boom_lift_aerial_runs = 6;
+        game.boom_lift_clears = 8;
+        let file_path = "savegame_test_boom_lift.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::BoomLift);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.boom_lifts,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.boom_lift_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.boom_lift_harness_kits, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.boom_lift_harness_kit_ttls, vec![42]);
+        assert_eq!(loaded.boom_lift_drives, 7);
+        assert_eq!(loaded.boom_lift_turns, 3);
+        assert_eq!(loaded.boom_lift_spawns, 5);
+        assert_eq!(loaded.boom_lift_drops, 2);
+        assert_eq!(loaded.boom_lift_harness_kit_expiries, 1);
+        assert_eq!(loaded.boom_lift_basket_stops, 4);
+        assert_eq!(loaded.boom_lift_paused, 9);
+        assert_eq!(loaded.boom_lift_aerial_runs, 6);
+        assert_eq!(loaded.boom_lift_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

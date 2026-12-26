@@ -3789,6 +3789,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw harness kits and boom lifts (Boom Lift mode): forest green harness kits,
+    // cyan boom lifts, grey while paused
+    if game.mode == crate::game::GameMode::BoomLift {
+        ctx.set_fill_style_str("#2E7D32");
+        for p in &game.boom_lift_harness_kits {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.boom_lift_paused > 0 {
+            "#808080"
+        } else {
+            "#00BCD4"
+        });
+        for p in &game.boom_lifts {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

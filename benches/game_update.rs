@@ -72,6 +72,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("scraper", GameMode::Scraper),
         ("telehandler", GameMode::Telehandler),
         ("scissor_lift", GameMode::ScissorLift),
+        ("boom_lift", GameMode::BoomLift),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

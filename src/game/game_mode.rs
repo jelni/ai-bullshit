@@ -201,4 +201,5 @@ define_game_modes! {
     Scraper,
     Telehandler,
     ScissorLift,
+    BoomLift,
 }

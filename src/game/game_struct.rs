@@ -851,6 +851,19 @@ pub struct Game {
     pub scissor_lift_paused: u32,
     pub scissor_lift_platform_runs: u32,
     pub scissor_lift_clears: u32,
+    pub boom_lifts: Vec<Point>,
+    pub boom_lift_dirs: Vec<Direction>,
+    pub boom_lift_harness_kits: Vec<Point>,
+    pub boom_lift_harness_kit_ttls: Vec<u32>,
+    pub boom_lift_drives: u32,
+    pub boom_lift_turns: u32,
+    pub boom_lift_spawns: u32,
+    pub boom_lift_drops: u32,
+    pub boom_lift_harness_kit_expiries: u32,
+    pub boom_lift_basket_stops: u32,
+    pub boom_lift_paused: u32,
+    pub boom_lift_aerial_runs: u32,
+    pub boom_lift_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2180,6 +2193,19 @@ impl Game {
             scissor_lift_paused: 0,
             scissor_lift_platform_runs: 0,
             scissor_lift_clears: 0,
+            boom_lifts: Vec::new(),
+            boom_lift_dirs: Vec::new(),
+            boom_lift_harness_kits: Vec::new(),
+            boom_lift_harness_kit_ttls: Vec::new(),
+            boom_lift_drives: 0,
+            boom_lift_turns: 0,
+            boom_lift_spawns: 0,
+            boom_lift_drops: 0,
+            boom_lift_harness_kit_expiries: 0,
+            boom_lift_basket_stops: 0,
+            boom_lift_paused: 0,
+            boom_lift_aerial_runs: 0,
+            boom_lift_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3261,6 +3287,19 @@ impl Game {
             scissor_lift_paused: self.scissor_lift_paused,
             scissor_lift_platform_runs: self.scissor_lift_platform_runs,
             scissor_lift_clears: self.scissor_lift_clears,
+            boom_lifts: self.boom_lifts.clone(),
+            boom_lift_dirs: self.boom_lift_dirs.clone(),
+            boom_lift_harness_kits: self.boom_lift_harness_kits.clone(),
+            boom_lift_harness_kit_ttls: self.boom_lift_harness_kit_ttls.clone(),
+            boom_lift_drives: self.boom_lift_drives,
+            boom_lift_turns: self.boom_lift_turns,
+            boom_lift_spawns: self.boom_lift_spawns,
+            boom_lift_drops: self.boom_lift_drops,
+            boom_lift_harness_kit_expiries: self.boom_lift_harness_kit_expiries,
+            boom_lift_basket_stops: self.boom_lift_basket_stops,
+            boom_lift_paused: self.boom_lift_paused,
+            boom_lift_aerial_runs: self.boom_lift_aerial_runs,
+            boom_lift_clears: self.boom_lift_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4247,6 +4286,19 @@ impl Game {
                 self.scissor_lift_paused = state.scissor_lift_paused;
                 self.scissor_lift_platform_runs = state.scissor_lift_platform_runs;
                 self.scissor_lift_clears = state.scissor_lift_clears;
+                self.boom_lifts = state.boom_lifts;
+                self.boom_lift_dirs = state.boom_lift_dirs;
+                self.boom_lift_harness_kits = state.boom_lift_harness_kits;
+                self.boom_lift_harness_kit_ttls = state.boom_lift_harness_kit_ttls;
+                self.boom_lift_drives = state.boom_lift_drives;
+                self.boom_lift_turns = state.boom_lift_turns;
+                self.boom_lift_spawns = state.boom_lift_spawns;
+                self.boom_lift_drops = state.boom_lift_drops;
+                self.boom_lift_harness_kit_expiries = state.boom_lift_harness_kit_expiries;
+                self.boom_lift_basket_stops = state.boom_lift_basket_stops;
+                self.boom_lift_paused = state.boom_lift_paused;
+                self.boom_lift_aerial_runs = state.boom_lift_aerial_runs;
+                self.boom_lift_clears = state.boom_lift_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12611,6 +12663,8 @@ impl Game {
             || self.telehandler_pallets.contains(&p)
             || self.scissor_lifts.contains(&p)
             || self.scissor_lift_toolboxes.contains(&p)
+            || self.boom_lifts.contains(&p)
+            || self.boom_lift_harness_kits.contains(&p)
         {
             return false;
         }
@@ -13450,6 +13504,8 @@ impl Game {
                 || self.telehandler_pallets.contains(p)
                 || self.scissor_lifts.contains(p)
                 || self.scissor_lift_toolboxes.contains(p)
+                || self.boom_lifts.contains(p)
+                || self.boom_lift_harness_kits.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -20957,6 +21013,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A scissor lift rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn boom_lift_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn boom_lift_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn boom_lift_harness_kit_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_boom_lift(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.boom_lifts.push(p);
+            self.boom_lift_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.boom_lift_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_boom_lifts(&mut self) {
+        self.boom_lifts.clear();
+        self.boom_lift_dirs.clear();
+        self.boom_lift_harness_kits.clear();
+        self.boom_lift_harness_kit_ttls.clear();
+        self.boom_lift_drives = 0;
+        self.boom_lift_turns = 0;
+        self.boom_lift_spawns = 0;
+        self.boom_lift_drops = 0;
+        self.boom_lift_harness_kit_expiries = 0;
+        self.boom_lift_basket_stops = 0;
+        self.boom_lift_paused = 0;
+        self.boom_lift_aerial_runs = 0;
+        self.boom_lift_clears = 0;
+        for _ in 0..self.boom_lift_initial_count() {
+            self.spawn_boom_lift();
+        }
+    }
+    const fn boom_lift_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn boom_lift_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_boom_lifts(&mut self) {
+        if self.mode != GameMode::BoomLift {
+            return;
+        }
+        // The skies stay clear so the boom lifts and harness kits stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop boom lifts/harness kits whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.boom_lift_dirs.resize(self.boom_lifts.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (boom_lift, dir) in self
+            .boom_lifts
+            .iter()
+            .copied()
+            .zip(self.boom_lift_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&boom_lift) {
+                kept.push(boom_lift);
+                kept_dirs.push(dir);
+            }
+        }
+        self.boom_lifts = kept;
+        self.boom_lift_dirs = kept_dirs;
+        self.boom_lift_harness_kit_ttls
+            .resize(self.boom_lift_harness_kits.len(), Self::BOOM_LIFT_HARNESS_KIT_TTL);
+        let mut kept_harness_kits = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (harness_kit_cell, ttl) in self
+            .boom_lift_harness_kits
+            .iter()
+            .copied()
+            .zip(self.boom_lift_harness_kit_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&harness_kit_cell) && !self.boom_lifts.contains(&harness_kit_cell) {
+                kept_harness_kits.push(harness_kit_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.boom_lift_harness_kits = kept_harness_kits;
+        self.boom_lift_harness_kit_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every boom lift
+        // leaves for a aerial run and the site is cleaned up of harness kits;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.boom_lifts);
+            self.boom_lift_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let harness_kits: Vec<Point> = std::mem::take(&mut self.boom_lift_harness_kits);
+            self.boom_lift_harness_kit_ttls.clear();
+            for p in &harness_kits {
+                self.obstacles.remove(p);
+            }
+            self.boom_lift_paused = 0;
+            if !departed.is_empty() {
+                self.boom_lift_aerial_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Aerial run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Harness kits expire a little every tick (even while the boom lifts are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.boom_lift_harness_kits.len() {
+            if self.boom_lift_harness_kit_ttls[i] <= 1 {
+                let expired = self.boom_lift_harness_kits.remove(i);
+                self.boom_lift_harness_kit_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.boom_lift_harness_kit_expiries += 1;
+            } else {
+                self.boom_lift_harness_kit_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.boom_lift_paused > 0 {
+            self.boom_lift_paused -= 1;
+            return;
+        }
+        // Drive: every BOOM_LIFT_DRIVE_PERIOD ticks each boom lift rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::BOOM_LIFT_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.boom_lifts.len() {
+                let dir = self.boom_lift_dirs[i];
+                let headings = [
+                    dir,
+                    Self::boom_lift_counter_clockwise(dir),
+                    Self::boom_lift_reverse(Self::boom_lift_counter_clockwise(dir)),
+                    Self::boom_lift_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.boom_lifts[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.boom_lift_turns += 1;
+                    }
+                    let old = self.boom_lifts[i];
+                    self.obstacles.remove(&old);
+                    self.boom_lifts[i] = dest;
+                    self.boom_lift_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.boom_lift_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.boom_lift_dirs[i] = Self::boom_lift_counter_clockwise(dir);
+                    self.boom_lift_turns += 1;
+                }
+            }
+        }
+        // Drop: every BOOM_LIFT_DROP_PERIOD ticks each boom lift drops a harness kit
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped harness kits are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::BOOM_LIFT_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.boom_lifts.len() {
+                if self.boom_lift_harness_kits.len() >= self.boom_lift_harness_kit_cap() {
+                    break;
+                }
+                let behind = Self::boom_lift_reverse(self.boom_lift_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.boom_lifts[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.boom_lift_harness_kits.contains(&dest)
+                {
+                    self.boom_lift_harness_kits.push(dest);
+                    self.boom_lift_harness_kit_ttls.push(Self::BOOM_LIFT_HARNESS_KIT_TTL);
+                    self.obstacles.insert(dest);
+                    self.boom_lift_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Kit dropped!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh boom lift rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::BOOM_LIFT_SPAWN_PERIOD)
+            && self.boom_lifts.len() < self.boom_lift_cap()
+            && self.spawn_boom_lift()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A boom lift rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -33148,7 +33445,8 @@ impl Game {
             | GameMode::Trencher
             | GameMode::Scraper
             | GameMode::Telehandler
-            | GameMode::ScissorLift => {
+            | GameMode::ScissorLift
+            | GameMode::BoomLift => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -33551,6 +33849,7 @@ impl Game {
         || self.mode == GameMode::Scraper
         || self.mode == GameMode::Telehandler
         || self.mode == GameMode::ScissorLift
+        || self.mode == GameMode::BoomLift
         {
             &self.snake
         } else {
@@ -34312,6 +34611,19 @@ impl Game {
         self.scissor_lift_paused = 0;
         self.scissor_lift_platform_runs = 0;
         self.scissor_lift_clears = 0;
+        self.boom_lifts = Vec::new();
+        self.boom_lift_dirs = Vec::new();
+        self.boom_lift_harness_kits = Vec::new();
+        self.boom_lift_harness_kit_ttls = Vec::new();
+        self.boom_lift_drives = 0;
+        self.boom_lift_turns = 0;
+        self.boom_lift_spawns = 0;
+        self.boom_lift_drops = 0;
+        self.boom_lift_harness_kit_expiries = 0;
+        self.boom_lift_basket_stops = 0;
+        self.boom_lift_paused = 0;
+        self.boom_lift_aerial_runs = 0;
+        self.boom_lift_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -35319,6 +35631,9 @@ impl Game {
         if self.mode == GameMode::ScissorLift {
             self.spawn_scissor_lifts();
         }
+        if self.mode == GameMode::BoomLift {
+            self.spawn_boom_lifts();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -35632,6 +35947,10 @@ impl Game {
         }
         if self.mode == GameMode::ScissorLift {
             // The skies stay clear in Scissor Lift so the scissor lifts stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::BoomLift {
+            // The skies stay clear in Boom Lift so the boom lifts stay visible
             self.weather = Weather::Clear;
         }
 
@@ -36414,7 +36733,8 @@ impl Game {
             | GameMode::Trencher
             | GameMode::Scraper
             | GameMode::Telehandler
-            | GameMode::ScissorLift => {
+            | GameMode::ScissorLift
+            | GameMode::BoomLift => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -37795,6 +38115,19 @@ impl Game {
             self.scissor_lift_paused = state.scissor_lift_paused;
             self.scissor_lift_platform_runs = state.scissor_lift_platform_runs;
             self.scissor_lift_clears = state.scissor_lift_clears;
+            self.boom_lifts = state.boom_lifts;
+            self.boom_lift_dirs = state.boom_lift_dirs;
+            self.boom_lift_harness_kits = state.boom_lift_harness_kits;
+            self.boom_lift_harness_kit_ttls = state.boom_lift_harness_kit_ttls;
+            self.boom_lift_drives = state.boom_lift_drives;
+            self.boom_lift_turns = state.boom_lift_turns;
+            self.boom_lift_spawns = state.boom_lift_spawns;
+            self.boom_lift_drops = state.boom_lift_drops;
+            self.boom_lift_harness_kit_expiries = state.boom_lift_harness_kit_expiries;
+            self.boom_lift_basket_stops = state.boom_lift_basket_stops;
+            self.boom_lift_paused = state.boom_lift_paused;
+            self.boom_lift_aerial_runs = state.boom_lift_aerial_runs;
+            self.boom_lift_clears = state.boom_lift_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -38754,6 +39087,19 @@ impl Game {
             scissor_lift_paused: self.scissor_lift_paused,
             scissor_lift_platform_runs: self.scissor_lift_platform_runs,
             scissor_lift_clears: self.scissor_lift_clears,
+            boom_lifts: self.boom_lifts.clone(),
+            boom_lift_dirs: self.boom_lift_dirs.clone(),
+            boom_lift_harness_kits: self.boom_lift_harness_kits.clone(),
+            boom_lift_harness_kit_ttls: self.boom_lift_harness_kit_ttls.clone(),
+            boom_lift_drives: self.boom_lift_drives,
+            boom_lift_turns: self.boom_lift_turns,
+            boom_lift_spawns: self.boom_lift_spawns,
+            boom_lift_drops: self.boom_lift_drops,
+            boom_lift_harness_kit_expiries: self.boom_lift_harness_kit_expiries,
+            boom_lift_basket_stops: self.boom_lift_basket_stops,
+            boom_lift_paused: self.boom_lift_paused,
+            boom_lift_aerial_runs: self.boom_lift_aerial_runs,
+            boom_lift_clears: self.boom_lift_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -41873,6 +42219,7 @@ impl Game {
             && self.mode != GameMode::Scraper
             && self.mode != GameMode::Telehandler
             && self.mode != GameMode::ScissorLift
+            && self.mode != GameMode::BoomLift
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -42936,6 +43283,7 @@ impl Game {
         self.manage_scrapers();
         self.manage_telehandlers();
         self.manage_scissor_lifts();
+        self.manage_boom_lifts();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -44730,6 +45078,8 @@ impl Game {
         || self.mode == GameMode::Telehandler
             || self.mode == GameMode::ScissorLift
         || self.mode == GameMode::ScissorLift
+            || self.mode == GameMode::BoomLift
+        || self.mode == GameMode::BoomLift
             {
                 self.handle_death("You Died!");
             } else {
@@ -47153,6 +47503,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Guardrail stop! Scissor lifts paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::BoomLift {
+            // Eating food triggers the basket stop: every boom lift pauses
+            // and the harness kits are lifted away.
+            self.boom_lift_paused = Self::BOOM_LIFT_BASKET_STOP_TICKS;
+            self.boom_lift_basket_stops += 1;
+            let harness_kits: Vec<Point> = std::mem::take(&mut self.boom_lift_harness_kits);
+            self.boom_lift_harness_kit_ttls.clear();
+            for p in &harness_kits {
+                self.obstacles.remove(p);
+            }
+            self.boom_lift_clears += u32::try_from(harness_kits.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Basket stop! Boom lifts paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -50690,6 +51058,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Boom lifts and their harness kits are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::BoomLift
+                && (self.boom_lifts.contains(&final_p)
+                    || self.boom_lift_harness_kits.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -51564,6 +51940,16 @@ if self.mode == GameMode::Sludge {
     pub const SCISSOR_LIFT_SPAWN_PERIOD: u32 = 193;
     /// Ticks eating food pauses the scissor lifts in Scissor Lift mode
     pub const SCISSOR_LIFT_GUARDRAIL_STOP_TICKS: u32 = 99;
+    /// Ticks between boom lift drives in Boom Lift mode
+    pub const BOOM_LIFT_DRIVE_PERIOD: u32 = 33;
+    /// Ticks between harness kit drops in Boom Lift mode
+    pub const BOOM_LIFT_DROP_PERIOD: u32 = 67;
+    /// Ticks a harness kit lasts in Boom Lift mode
+    pub const BOOM_LIFT_HARNESS_KIT_TTL: u32 = 402;
+    /// Ticks between extra boom lifts in Boom Lift mode
+    pub const BOOM_LIFT_SPAWN_PERIOD: u32 = 195;
+    /// Ticks eating food pauses the boom lifts in Boom Lift mode
+    pub const BOOM_LIFT_BASKET_STOP_TICKS: u32 = 102;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -53252,6 +53638,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.scissor_lifts.iter().copied());
             blocked.extend(self.scissor_lift_toolboxes.iter().copied());
+        }
+        if self.mode == GameMode::BoomLift {
+            // Boom lifts and harness kits are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.boom_lifts.iter().copied());
+            blocked.extend(self.boom_lift_harness_kits.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap
