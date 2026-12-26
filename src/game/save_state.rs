@@ -1451,6 +1451,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub line_striper_clears: u32,
     #[serde(default)]
+    pub guardrail_installers: Vec<Point>,
+    #[serde(default)]
+    pub guardrail_installer_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub guardrail_installer_rail_sections: Vec<Point>,
+    #[serde(default)]
+    pub guardrail_installer_rail_section_ttls: Vec<u32>,
+    #[serde(default)]
+    pub guardrail_installer_drives: u32,
+    #[serde(default)]
+    pub guardrail_installer_turns: u32,
+    #[serde(default)]
+    pub guardrail_installer_spawns: u32,
+    #[serde(default)]
+    pub guardrail_installer_drops: u32,
+    #[serde(default)]
+    pub guardrail_installer_rail_section_expiries: u32,
+    #[serde(default)]
+    pub guardrail_installer_post_stops: u32,
+    #[serde(default)]
+    pub guardrail_installer_paused: u32,
+    #[serde(default)]
+    pub guardrail_installer_fitting_runs: u32,
+    #[serde(default)]
+    pub guardrail_installer_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

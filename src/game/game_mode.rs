@@ -208,4 +208,5 @@ define_game_modes! {
     ColdPlaner,
     SlipformPaver,
     LineStriper,
+    GuardrailInstaller,
 }

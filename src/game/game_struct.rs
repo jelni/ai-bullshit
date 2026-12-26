@@ -942,6 +942,19 @@ pub struct Game {
     pub line_striper_paused: u32,
     pub line_striper_striping_runs: u32,
     pub line_striper_clears: u32,
+    pub guardrail_installers: Vec<Point>,
+    pub guardrail_installer_dirs: Vec<Direction>,
+    pub guardrail_installer_rail_sections: Vec<Point>,
+    pub guardrail_installer_rail_section_ttls: Vec<u32>,
+    pub guardrail_installer_drives: u32,
+    pub guardrail_installer_turns: u32,
+    pub guardrail_installer_spawns: u32,
+    pub guardrail_installer_drops: u32,
+    pub guardrail_installer_rail_section_expiries: u32,
+    pub guardrail_installer_post_stops: u32,
+    pub guardrail_installer_paused: u32,
+    pub guardrail_installer_fitting_runs: u32,
+    pub guardrail_installer_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2362,6 +2375,19 @@ impl Game {
             line_striper_paused: 0,
             line_striper_striping_runs: 0,
             line_striper_clears: 0,
+            guardrail_installers: Vec::new(),
+            guardrail_installer_dirs: Vec::new(),
+            guardrail_installer_rail_sections: Vec::new(),
+            guardrail_installer_rail_section_ttls: Vec::new(),
+            guardrail_installer_drives: 0,
+            guardrail_installer_turns: 0,
+            guardrail_installer_spawns: 0,
+            guardrail_installer_drops: 0,
+            guardrail_installer_rail_section_expiries: 0,
+            guardrail_installer_post_stops: 0,
+            guardrail_installer_paused: 0,
+            guardrail_installer_fitting_runs: 0,
+            guardrail_installer_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3534,6 +3560,19 @@ impl Game {
             line_striper_paused: self.line_striper_paused,
             line_striper_striping_runs: self.line_striper_striping_runs,
             line_striper_clears: self.line_striper_clears,
+            guardrail_installers: self.guardrail_installers.clone(),
+            guardrail_installer_dirs: self.guardrail_installer_dirs.clone(),
+            guardrail_installer_rail_sections: self.guardrail_installer_rail_sections.clone(),
+            guardrail_installer_rail_section_ttls: self.guardrail_installer_rail_section_ttls.clone(),
+            guardrail_installer_drives: self.guardrail_installer_drives,
+            guardrail_installer_turns: self.guardrail_installer_turns,
+            guardrail_installer_spawns: self.guardrail_installer_spawns,
+            guardrail_installer_drops: self.guardrail_installer_drops,
+            guardrail_installer_rail_section_expiries: self.guardrail_installer_rail_section_expiries,
+            guardrail_installer_post_stops: self.guardrail_installer_post_stops,
+            guardrail_installer_paused: self.guardrail_installer_paused,
+            guardrail_installer_fitting_runs: self.guardrail_installer_fitting_runs,
+            guardrail_installer_clears: self.guardrail_installer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4611,6 +4650,19 @@ impl Game {
                 self.line_striper_paused = state.line_striper_paused;
                 self.line_striper_striping_runs = state.line_striper_striping_runs;
                 self.line_striper_clears = state.line_striper_clears;
+                self.guardrail_installers = state.guardrail_installers;
+                self.guardrail_installer_dirs = state.guardrail_installer_dirs;
+                self.guardrail_installer_rail_sections = state.guardrail_installer_rail_sections;
+                self.guardrail_installer_rail_section_ttls = state.guardrail_installer_rail_section_ttls;
+                self.guardrail_installer_drives = state.guardrail_installer_drives;
+                self.guardrail_installer_turns = state.guardrail_installer_turns;
+                self.guardrail_installer_spawns = state.guardrail_installer_spawns;
+                self.guardrail_installer_drops = state.guardrail_installer_drops;
+                self.guardrail_installer_rail_section_expiries = state.guardrail_installer_rail_section_expiries;
+                self.guardrail_installer_post_stops = state.guardrail_installer_post_stops;
+                self.guardrail_installer_paused = state.guardrail_installer_paused;
+                self.guardrail_installer_fitting_runs = state.guardrail_installer_fitting_runs;
+                self.guardrail_installer_clears = state.guardrail_installer_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12989,6 +13041,8 @@ impl Game {
             || self.slipform_paver_curb_sections.contains(&p)
             || self.line_stripers.contains(&p)
             || self.line_striper_paint_stripes.contains(&p)
+            || self.guardrail_installers.contains(&p)
+            || self.guardrail_installer_rail_sections.contains(&p)
         {
             return false;
         }
@@ -13842,6 +13896,8 @@ impl Game {
                 || self.slipform_paver_curb_sections.contains(p)
                 || self.line_stripers.contains(p)
                 || self.line_striper_paint_stripes.contains(p)
+                || self.guardrail_installers.contains(p)
+                || self.guardrail_installer_rail_sections.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -23037,6 +23093,247 @@ impl Game {
                 f32::from(head.y),
                 "A line striper rolls in!".to_string(),
                 crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn guardrail_installer_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn guardrail_installer_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn guardrail_installer_rail_section_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_guardrail_installer(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.guardrail_installers.push(p);
+            self.guardrail_installer_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.guardrail_installer_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_guardrail_installers(&mut self) {
+        self.guardrail_installers.clear();
+        self.guardrail_installer_dirs.clear();
+        self.guardrail_installer_rail_sections.clear();
+        self.guardrail_installer_rail_section_ttls.clear();
+        self.guardrail_installer_drives = 0;
+        self.guardrail_installer_turns = 0;
+        self.guardrail_installer_spawns = 0;
+        self.guardrail_installer_drops = 0;
+        self.guardrail_installer_rail_section_expiries = 0;
+        self.guardrail_installer_post_stops = 0;
+        self.guardrail_installer_paused = 0;
+        self.guardrail_installer_fitting_runs = 0;
+        self.guardrail_installer_clears = 0;
+        for _ in 0..self.guardrail_installer_initial_count() {
+            self.spawn_guardrail_installer();
+        }
+    }
+    const fn guardrail_installer_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn guardrail_installer_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_guardrail_installers(&mut self) {
+        if self.mode != GameMode::GuardrailInstaller {
+            return;
+        }
+        // The skies stay clear so the guardrail installers and rail sections stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop guardrail installers/rail sections whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.guardrail_installer_dirs.resize(self.guardrail_installers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (guardrail_installer, dir) in self
+            .guardrail_installers
+            .iter()
+            .copied()
+            .zip(self.guardrail_installer_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&guardrail_installer) {
+                kept.push(guardrail_installer);
+                kept_dirs.push(dir);
+            }
+        }
+        self.guardrail_installers = kept;
+        self.guardrail_installer_dirs = kept_dirs;
+        self.guardrail_installer_rail_section_ttls
+            .resize(self.guardrail_installer_rail_sections.len(), Self::GUARDRAIL_INSTALLER_RAIL_SECTION_TTL);
+        let mut kept_rail_sections = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (rail_section_cell, ttl) in self
+            .guardrail_installer_rail_sections
+            .iter()
+            .copied()
+            .zip(self.guardrail_installer_rail_section_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&rail_section_cell) && !self.guardrail_installers.contains(&rail_section_cell) {
+                kept_rail_sections.push(rail_section_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.guardrail_installer_rail_sections = kept_rail_sections;
+        self.guardrail_installer_rail_section_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every guardrail installer
+        // leaves for a fitting run and the site is cleaned up of rail sections;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.guardrail_installers);
+            self.guardrail_installer_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let rail_sections: Vec<Point> = std::mem::take(&mut self.guardrail_installer_rail_sections);
+            self.guardrail_installer_rail_section_ttls.clear();
+            for p in &rail_sections {
+                self.obstacles.remove(p);
+            }
+            self.guardrail_installer_paused = 0;
+            if !departed.is_empty() {
+                self.guardrail_installer_fitting_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Fitting run!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+            return;
+        }
+        // Rail sections expire a little every tick (even while the guardrail installers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.guardrail_installer_rail_sections.len() {
+            if self.guardrail_installer_rail_section_ttls[i] <= 1 {
+                let expired = self.guardrail_installer_rail_sections.remove(i);
+                self.guardrail_installer_rail_section_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.guardrail_installer_rail_section_expiries += 1;
+            } else {
+                self.guardrail_installer_rail_section_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.guardrail_installer_paused > 0 {
+            self.guardrail_installer_paused -= 1;
+            return;
+        }
+        // Drive: every GUARDRAIL_INSTALLER_DRIVE_PERIOD ticks each guardrail installer rolls
+        // one cell in its heading, turning clockwise (then
+        // counter-clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::GUARDRAIL_INSTALLER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.guardrail_installers.len() {
+                let dir = self.guardrail_installer_dirs[i];
+                let headings = [
+                    dir,
+                    Self::guardrail_installer_clockwise(dir),
+                    Self::guardrail_installer_reverse(Self::guardrail_installer_clockwise(dir)),
+                    Self::guardrail_installer_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.guardrail_installers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.guardrail_installer_turns += 1;
+                    }
+                    let old = self.guardrail_installers[i];
+                    self.obstacles.remove(&old);
+                    self.guardrail_installers[i] = dest;
+                    self.guardrail_installer_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.guardrail_installer_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.guardrail_installer_dirs[i] = Self::guardrail_installer_clockwise(dir);
+                    self.guardrail_installer_turns += 1;
+                }
+            }
+        }
+        // Drop: every GUARDRAIL_INSTALLER_DROP_PERIOD ticks each guardrail installer drops a rail section
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped rail sections are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::GUARDRAIL_INSTALLER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.guardrail_installers.len() {
+                if self.guardrail_installer_rail_sections.len() >= self.guardrail_installer_rail_section_cap() {
+                    break;
+                }
+                let behind = Self::guardrail_installer_reverse(self.guardrail_installer_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.guardrail_installers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.guardrail_installer_rail_sections.contains(&dest)
+                {
+                    self.guardrail_installer_rail_sections.push(dest);
+                    self.guardrail_installer_rail_section_ttls.push(Self::GUARDRAIL_INSTALLER_RAIL_SECTION_TTL);
+                    self.obstacles.insert(dest);
+                    self.guardrail_installer_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Rail section laid!".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+        }
+        // A fresh guardrail installer rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::GUARDRAIL_INSTALLER_SPAWN_PERIOD)
+            && self.guardrail_installers.len() < self.guardrail_installer_cap()
+            && self.spawn_guardrail_installer()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A guardrail installer rolls in!".to_string(),
+                crate::color::Color::Green,
             );
         }
     }
@@ -35234,7 +35531,8 @@ impl Game {
             | GameMode::HydroExcavator
             | GameMode::ColdPlaner
             | GameMode::SlipformPaver
-            | GameMode::LineStriper => {
+            | GameMode::LineStriper
+            | GameMode::GuardrailInstaller => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -35644,6 +35942,7 @@ impl Game {
         || self.mode == GameMode::ColdPlaner
         || self.mode == GameMode::SlipformPaver
         || self.mode == GameMode::LineStriper
+        || self.mode == GameMode::GuardrailInstaller
         {
             &self.snake
         } else {
@@ -36496,6 +36795,19 @@ impl Game {
         self.line_striper_paused = 0;
         self.line_striper_striping_runs = 0;
         self.line_striper_clears = 0;
+        self.guardrail_installers = Vec::new();
+        self.guardrail_installer_dirs = Vec::new();
+        self.guardrail_installer_rail_sections = Vec::new();
+        self.guardrail_installer_rail_section_ttls = Vec::new();
+        self.guardrail_installer_drives = 0;
+        self.guardrail_installer_turns = 0;
+        self.guardrail_installer_spawns = 0;
+        self.guardrail_installer_drops = 0;
+        self.guardrail_installer_rail_section_expiries = 0;
+        self.guardrail_installer_post_stops = 0;
+        self.guardrail_installer_paused = 0;
+        self.guardrail_installer_fitting_runs = 0;
+        self.guardrail_installer_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -37293,6 +37605,10 @@ impl Game {
             // The skies stay clear in Line Striper so the line stripers stay visible
             self.weather = Weather::Clear;
         }
+        if self.mode == GameMode::GuardrailInstaller {
+            // The skies stay clear in Guardrail Installer so the guardrail installers stay visible
+            self.weather = Weather::Clear;
+        }
 
 
 
@@ -37543,6 +37859,9 @@ impl Game {
         }
         if self.mode == GameMode::LineStriper {
             self.spawn_line_stripers();
+        }
+        if self.mode == GameMode::GuardrailInstaller {
+            self.spawn_guardrail_installers();
         }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
@@ -38654,7 +38973,8 @@ impl Game {
             | GameMode::HydroExcavator
             | GameMode::ColdPlaner
             | GameMode::SlipformPaver
-            | GameMode::LineStriper => {
+            | GameMode::LineStriper
+            | GameMode::GuardrailInstaller => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -40126,6 +40446,19 @@ impl Game {
             self.line_striper_paused = state.line_striper_paused;
             self.line_striper_striping_runs = state.line_striper_striping_runs;
             self.line_striper_clears = state.line_striper_clears;
+            self.guardrail_installers = state.guardrail_installers;
+            self.guardrail_installer_dirs = state.guardrail_installer_dirs;
+            self.guardrail_installer_rail_sections = state.guardrail_installer_rail_sections;
+            self.guardrail_installer_rail_section_ttls = state.guardrail_installer_rail_section_ttls;
+            self.guardrail_installer_drives = state.guardrail_installer_drives;
+            self.guardrail_installer_turns = state.guardrail_installer_turns;
+            self.guardrail_installer_spawns = state.guardrail_installer_spawns;
+            self.guardrail_installer_drops = state.guardrail_installer_drops;
+            self.guardrail_installer_rail_section_expiries = state.guardrail_installer_rail_section_expiries;
+            self.guardrail_installer_post_stops = state.guardrail_installer_post_stops;
+            self.guardrail_installer_paused = state.guardrail_installer_paused;
+            self.guardrail_installer_fitting_runs = state.guardrail_installer_fitting_runs;
+            self.guardrail_installer_clears = state.guardrail_installer_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -41176,6 +41509,19 @@ impl Game {
             line_striper_paused: self.line_striper_paused,
             line_striper_striping_runs: self.line_striper_striping_runs,
             line_striper_clears: self.line_striper_clears,
+            guardrail_installers: self.guardrail_installers.clone(),
+            guardrail_installer_dirs: self.guardrail_installer_dirs.clone(),
+            guardrail_installer_rail_sections: self.guardrail_installer_rail_sections.clone(),
+            guardrail_installer_rail_section_ttls: self.guardrail_installer_rail_section_ttls.clone(),
+            guardrail_installer_drives: self.guardrail_installer_drives,
+            guardrail_installer_turns: self.guardrail_installer_turns,
+            guardrail_installer_spawns: self.guardrail_installer_spawns,
+            guardrail_installer_drops: self.guardrail_installer_drops,
+            guardrail_installer_rail_section_expiries: self.guardrail_installer_rail_section_expiries,
+            guardrail_installer_post_stops: self.guardrail_installer_post_stops,
+            guardrail_installer_paused: self.guardrail_installer_paused,
+            guardrail_installer_fitting_runs: self.guardrail_installer_fitting_runs,
+            guardrail_installer_clears: self.guardrail_installer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -44302,6 +44648,7 @@ impl Game {
             && self.mode != GameMode::ColdPlaner
             && self.mode != GameMode::SlipformPaver
             && self.mode != GameMode::LineStriper
+            && self.mode != GameMode::GuardrailInstaller
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -45372,6 +45719,7 @@ impl Game {
         self.manage_cold_planers();
         self.manage_slipform_pavers();
         self.manage_line_stripers();
+        self.manage_guardrail_installers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -47177,6 +47525,7 @@ impl Game {
             || self.mode == GameMode::ColdPlaner
             || self.mode == GameMode::SlipformPaver
             || self.mode == GameMode::LineStriper
+            || self.mode == GameMode::GuardrailInstaller
             {
                 self.handle_death("You Died!");
             } else {
@@ -49727,6 +50076,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.y),
                 "Spray stop! Line stripers paused!".to_string(),
                 crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::GuardrailInstaller {
+            // Eating food triggers the post stop: every guardrail installer pauses
+            // and the rail sections are lifted away.
+            self.guardrail_installer_paused = Self::GUARDRAIL_INSTALLER_POST_STOP_TICKS;
+            self.guardrail_installer_post_stops += 1;
+            let rail_sections: Vec<Point> = std::mem::take(&mut self.guardrail_installer_rail_sections);
+            self.guardrail_installer_rail_section_ttls.clear();
+            for p in &rail_sections {
+                self.obstacles.remove(p);
+            }
+            self.guardrail_installer_clears += u32::try_from(rail_sections.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Post stop! Guardrail installers paused!".to_string(),
+                crate::color::Color::Green,
             );
         }
         if self.mode == GameMode::Windmill && self.windmill_hub.is_some() {
@@ -53319,6 +53686,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Guardrail installers and their rail sections are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::GuardrailInstaller
+                && (self.guardrail_installers.contains(&final_p)
+                    || self.guardrail_installer_rail_sections.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -54263,6 +54638,16 @@ if self.mode == GameMode::Sludge {
     pub const LINE_STRIPER_SPAWN_PERIOD: u32 = 207;
     /// Ticks eating food pauses the line stripers in Line Striper mode
     pub const LINE_STRIPER_SPRAY_STOP_TICKS: u32 = 120;
+    /// Ticks between guardrail installer drives in Guardrail Installer mode
+    pub const GUARDRAIL_INSTALLER_DRIVE_PERIOD: u32 = 40;
+    /// Ticks between rail section drops in Guardrail Installer mode
+    pub const GUARDRAIL_INSTALLER_DROP_PERIOD: u32 = 81;
+    /// Ticks a rail section lasts in Guardrail Installer mode
+    pub const GUARDRAIL_INSTALLER_RAIL_SECTION_TTL: u32 = 486;
+    /// Ticks between extra guardrail installers in Guardrail Installer mode
+    pub const GUARDRAIL_INSTALLER_SPAWN_PERIOD: u32 = 209;
+    /// Ticks eating food pauses the guardrail installers in Guardrail Installer mode
+    pub const GUARDRAIL_INSTALLER_POST_STOP_TICKS: u32 = 123;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -55993,6 +56378,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.line_stripers.iter().copied());
             blocked.extend(self.line_striper_paint_stripes.iter().copied());
+        }
+        if self.mode == GameMode::GuardrailInstaller {
+            // Guardrail installers and rail sections are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.guardrail_installers.iter().copied());
+            blocked.extend(self.guardrail_installer_rail_sections.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

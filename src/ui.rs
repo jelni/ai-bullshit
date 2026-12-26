@@ -4280,6 +4280,29 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Draw rail sections and guardrail installers (Guardrail Installer mode): slate rail sections,
+    // green guardrail installers, dark grey while paused
+    if game.mode == crate::game::GameMode::GuardrailInstaller {
+        stdout.queue(SetForegroundColor(Color::Grey))?;
+        for p in &game.guardrail_installer_rail_sections {
+            if is_visible(p.x, p.y) && !game.guardrail_installers.contains(p) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                write!(stdout, "]")?;
+            }
+        }
+        stdout.queue(SetForegroundColor(if game.guardrail_installer_paused > 0 {
+            Color::DarkGrey
+        } else {
+            Color::Green
+        }))?;
+        for p in &game.guardrail_installers {
+            if is_visible(p.x, p.y) {
+                stdout.queue(cursor::MoveTo(p.x, p.y))?;
+                write!(stdout, "G")?;
+            }
+        }
+    }
+
     // Draw pressure plates and their telegraphed cross strikes (Pressure Plates mode)
     if game.mode == crate::game::GameMode::PressurePlates {
         stdout.queue(SetForegroundColor(Color::Red))?;
@@ -7017,6 +7040,29 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         String::new()
     };
+    let guardrail_installer_str = if game.mode == crate::game::GameMode::GuardrailInstaller {
+        let paused_str = if game.guardrail_installer_paused > 0 {
+            format!(" | Paused: {}", game.guardrail_installer_paused)
+        } else {
+            String::new()
+        };
+        format!(
+            " | Guardrail installers: {} | Rail sections: {} | Drives: {} | Turns: {} | Spawns: {} | Drops: {} | Expired: {} | Post stops: {} | Cleared: {} | Fitting runs: {}{}",
+            game.guardrail_installers.len(),
+            game.guardrail_installer_rail_sections.len(),
+            game.guardrail_installer_drives,
+            game.guardrail_installer_turns,
+            game.guardrail_installer_spawns,
+            game.guardrail_installer_drops,
+            game.guardrail_installer_rail_section_expiries,
+            game.guardrail_installer_post_stops,
+            game.guardrail_installer_clears,
+            game.guardrail_installer_fitting_runs,
+            paused_str
+        )
+    } else {
+        String::new()
+    };
     let plate_str = if game.mode == crate::game::GameMode::PressurePlates {
         format!(
             " | Plates: {} | Armed: {} | Strikes: {} | Shuffles: {} | Disarms: {}",
@@ -7345,7 +7391,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     write!(
         stdout,
 
-"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{clockwork_str}{frost_str}{beacon_str}{pendulum_str}{vault_str}{plate_str}{roundabout_str}{cascade_str}{windmill_str}{lockdown_str}{booby_str}{hornet_str}{spider_str}{rat_str}{locust_str}{hail_str}{greenhouse_str}{crusher_str}{siren_str}{tumbleweed_str}{overgrowth_str}{knightfall_str}{train_str}{roomba_str}{mower_str}{forklift_str}{zamboni_str}{harvester_str}{bulldozer_str}{mixer_str}{garbage_str}{sweeper_str}{fire_truck_str}{ambulance_str}{police_car_str}{ice_cream_truck_str}{mail_truck_str}{tow_truck_str}{snowplow_str}{excavator_str}{crane_str}{dump_truck_str}{asphalt_paver_str}{wheel_loader_str}{skid_steer_loader_str}{backhoe_loader_str}{motor_grader_str}{water_truck_str}{fuel_tanker_str}{vacuum_truck_str}{concrete_pump_str}{pile_driver_str}{trencher_str}{scraper_str}{telehandler_str}{scissor_lift_str}{boom_lift_str}{sewer_jetter_str}{directional_drill_str}{hydro_excavator_str}{cold_planer_str}{slipform_paver_str}{line_striper_str}"
+"{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{clockwork_str}{frost_str}{beacon_str}{pendulum_str}{vault_str}{plate_str}{roundabout_str}{cascade_str}{windmill_str}{lockdown_str}{booby_str}{hornet_str}{spider_str}{rat_str}{locust_str}{hail_str}{greenhouse_str}{crusher_str}{siren_str}{tumbleweed_str}{overgrowth_str}{knightfall_str}{train_str}{roomba_str}{mower_str}{forklift_str}{zamboni_str}{harvester_str}{bulldozer_str}{mixer_str}{garbage_str}{sweeper_str}{fire_truck_str}{ambulance_str}{police_car_str}{ice_cream_truck_str}{mail_truck_str}{tow_truck_str}{snowplow_str}{excavator_str}{crane_str}{dump_truck_str}{asphalt_paver_str}{wheel_loader_str}{skid_steer_loader_str}{backhoe_loader_str}{motor_grader_str}{water_truck_str}{fuel_tanker_str}{vacuum_truck_str}{concrete_pump_str}{pile_driver_str}{trencher_str}{scraper_str}{telehandler_str}{scissor_lift_str}{boom_lift_str}{sewer_jetter_str}{directional_drill_str}{hydro_excavator_str}{cold_planer_str}{slipform_paver_str}{line_striper_str}{guardrail_installer_str}"
     )?;
 
     if !game.bosses.is_empty() {
@@ -7530,7 +7576,7 @@ mod tests {
         let output = String::from_utf8(buf).expect("Valid operation in tests");
 
         assert!(output.contains("> Quit <"));
-        assert!(output.contains("213-224 of 224 matches"));
+        assert!(output.contains("214-225 of 225 matches"));
         assert!(!output.contains("Single Player"));
     }
 

@@ -64,7 +64,7 @@ Key method groups on `impl Game`:
 
 ## `src/game/game_mode.rs`
 
-`pub enum GameMode` — all 192 game modes (SinglePlayer, Campaign, Tournament,
+`pub enum GameMode` — all 193 game modes (SinglePlayer, Campaign, Tournament,
 challenge modes from DailyChallenge to EonChallenge, and the large hazard-mode
 family: Blizzard … HornetNest, SpiderWeb, RatNest, LocustSwarm, Hailstorm, Greenhouse, Crusher, Siren, Tumbleweed, Overgrowth, Knightfall, ExpressTrain, Roomba, Lawnmower, Forklift, Zamboni, Harvester, Bulldozer, CementMixer, GarbageTruck, StreetSweeper, FireTruck, Ambulance, PoliceCar, IceCreamTruck). A declarative macro generates both the enum and
 `GameMode::ALL`, which the menu registry tests use to detect missing entries. Each

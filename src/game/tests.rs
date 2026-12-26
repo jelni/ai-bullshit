@@ -2851,6 +2851,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_guardrail_installer_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::GuardrailInstaller;
+        game.reset();
+        game.guardrail_installers = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.guardrail_installer_dirs = vec![Direction::Right, Direction::Down];
+        game.guardrail_installer_rail_sections = vec![Point { x: 7, y: 6 }];
+        game.guardrail_installer_rail_section_ttls = vec![42];
+        game.guardrail_installer_drives = 7;
+        game.guardrail_installer_turns = 3;
+        game.guardrail_installer_spawns = 5;
+        game.guardrail_installer_drops = 2;
+        game.guardrail_installer_rail_section_expiries = 1;
+        game.guardrail_installer_post_stops = 4;
+        game.guardrail_installer_paused = 9;
+        game.guardrail_installer_fitting_runs = 6;
+        game.guardrail_installer_clears = 8;
+        let file_path = "savegame_test_guardrail_installer.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::GuardrailInstaller);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.guardrail_installers,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.guardrail_installer_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.guardrail_installer_rail_sections, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.guardrail_installer_rail_section_ttls, vec![42]);
+        assert_eq!(loaded.guardrail_installer_drives, 7);
+        assert_eq!(loaded.guardrail_installer_turns, 3);
+        assert_eq!(loaded.guardrail_installer_spawns, 5);
+        assert_eq!(loaded.guardrail_installer_drops, 2);
+        assert_eq!(loaded.guardrail_installer_rail_section_expiries, 1);
+        assert_eq!(loaded.guardrail_installer_post_stops, 4);
+        assert_eq!(loaded.guardrail_installer_paused, 9);
+        assert_eq!(loaded.guardrail_installer_fitting_runs, 6);
+        assert_eq!(loaded.guardrail_installer_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;
