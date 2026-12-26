@@ -166,6 +166,14 @@ impl Juice {
                 self.set_flash(Rgb::new(255, 190, 80), 0.30, 0.45);
                 self.popup("ARENA SHIFT".to_string(), head, Rgb::new(255, 200, 110), 1.4);
             },
+            AudioEvent::GhostSplit { delta_ticks } => {
+                let color = if delta_ticks >= 0 {
+                    Rgb::new(140, 255, 230)
+                } else {
+                    Rgb::new(255, 140, 140)
+                };
+                self.popup(format!("GHOST {delta_ticks:+}t"), head, color, 1.0);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

@@ -4789,6 +4789,48 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw the ghost rival under the snake: translucent spectral
+    // circles replaying the best recorded run, head ringed.
+    {
+        let ghost_body = game.ghost.ghost_body();
+        let ghost_len = ghost_body.len().max(1);
+        for (i, part) in ghost_body.iter().enumerate().rev() {
+            if !is_visible(f64::from(part.x), f64::from(part.y)) {
+                continue;
+            }
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "Segment ratio does not need exact precision"
+            )]
+            let t = i as f64 / ghost_len as f64;
+            ctx.set_global_alpha(0.42 - 0.30 * t);
+            ctx.set_fill_style_str("#7df9ff");
+            ctx.begin_path();
+            let _ = ctx.arc(
+                (f64::from(part.x) + 0.5) * cell_size,
+                (f64::from(part.y) + 0.5) * cell_size,
+                cell_size * (0.42 - 0.18 * t),
+                0.0,
+                std::f64::consts::TAU,
+            );
+            ctx.fill();
+        }
+        if let Some(head) = ghost_body.first() {
+            ctx.set_global_alpha(0.85);
+            ctx.set_stroke_style_str("#d8feff");
+            ctx.begin_path();
+            let _ = ctx.arc(
+                (f64::from(head.x) + 0.5) * cell_size,
+                (f64::from(head.y) + 0.5) * cell_size,
+                cell_size * 0.46,
+                0.0,
+                std::f64::consts::TAU,
+            );
+            ctx.stroke();
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Draw the snake as a gliding ribbon: segment positions are
     // interpolated between simulation ticks (see crate::anim), the
     // centerline is Chaikin-smoothed, and circles with a tapered radius
@@ -4947,12 +4989,16 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         .map_or_else(String::new, |label| format!("  {label}"));
     let combo_label = game.director.combo.hud_label();
     let arena_label = game.arena.hud_label();
-    let combo = match (combo_label.is_empty(), &arena_label) {
+    let mut combo = match (combo_label.is_empty(), &arena_label) {
         (true, None) => String::new(),
         (true, Some(arena)) => format!("  {arena}"),
         (false, None) => format!("  {combo_label}"),
         (false, Some(arena)) => format!("  {combo_label}  {arena}"),
     };
+    if let Some(ghost) = game.ghost.hud_label(game.score, game.food_eaten_session) {
+        combo.push_str("  ");
+        combo.push_str(&ghost);
+    }
     let _ = ctx.fill_text(
         &format!("Score: {}  Lives: {}{offers}{combo}", game.score, game.lives),
         cell_size,
@@ -4971,7 +5017,9 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         },
         GameState::GameOver => {
             let _ = ctx.fill_text("--- GAME OVER ---", center_x, center_y - 70.0);
-            for (i, line) in game.director.summary_lines(game.score).iter().enumerate() {
+            let mut summary = game.director.summary_lines(game.score);
+            summary.extend(game.ghost.summary_lines(game.score));
+            for (i, line) in summary.iter().enumerate() {
                 let offset = -46.0 + f64::from(u16::try_from(i).unwrap_or(0)) * 20.0;
                 let _ = ctx.fill_text(line, center_x, center_y + offset);
             }

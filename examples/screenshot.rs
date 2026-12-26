@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost] [theme]`
+//! `ghost` stages a ghost-rival race: the translucent spectral snake
+//! of a recorded best run replaying under the player.
 //! `arena` stages a phase-4 Fort living-arena layout with the next
 //! pattern telegraphed, so arena escalation can be judged on evidence.
 //! `motion` stages a mid-glide frame (alpha=0.5, eat popup + squash +
@@ -199,6 +201,53 @@ fn main() {
             game.arena.phase,
             game.arena.walls.len(),
             game.arena.telegraph.len()
+        );
+    }
+    if mode == "ghost" {
+        // Stage a ghost race: a recorded best run sweeping the lower
+        // board, replayed to mid-run under the player's snake.
+        use snake_game::game::{GameMode, GhostFrame, GhostRun};
+        let mut frames = Vec::new();
+        let mut x = 4u16;
+        let mut y = 15u16;
+        for tick in 0..60u32 {
+            if tick < 26 {
+                x += 1;
+            } else if tick < 34 {
+                y -= 1;
+            } else {
+                x -= 1;
+            }
+            frames.push(GhostFrame(
+                x,
+                y,
+                u16::try_from(5 + tick / 3).unwrap_or(25),
+                tick * 40,
+                tick / 6,
+            ));
+        }
+        let best = GhostRun {
+            mode: GameMode::SinglePlayer,
+            width: game.width,
+            height: game.height,
+            score: 2400,
+            food: 10,
+            ticks: 60,
+            frames,
+            splits: (1..=10).map(|i| i * 6).collect(),
+        };
+        game.ghost
+            .begin(GameMode::SinglePlayer, game.width, game.height, Some(best));
+        for _ in 0..42 {
+            game.ghost
+                .record(game.snake.head(), game.snake.body.len(), 1500, 7);
+        }
+        eprintln!(
+            "ghost frame: tick={} ghost_body={} pace={:?} hud={:?}",
+            game.ghost.tick,
+            game.ghost.ghost_body().len(),
+            game.ghost.pace(1500, 7),
+            game.ghost.hud_label(1500, 7)
         );
     }
     let (w, h, px) = if mode == "legacy" {

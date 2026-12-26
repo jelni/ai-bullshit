@@ -110,6 +110,28 @@ headlessly: `cargo run --example screenshot -- out.ppm arena neon`
 stages a phase-4 Fort with the next pattern telegraphed. Covered by
 `tests/test_arena.rs`.
 
+## 👻 Ghost Rival (your best run races you)
+
+A high score is a static number; now it races you. A dedicated ghost
+subsystem (`src/game/ghost.rs`) records every supported run frame by
+frame (head cell, length, score, food) and keeps the best run per mode
+and board size in `ghost_rivals.json`. On the next run that ghost
+replays beside you as a translucent spectral snake at its real
+recorded length (density glyphs in the terminal, glowing cyan circles
+on web), the HUD shows live pace — `Ghost +120 (+2 food)` — and every
+food you eat produces a split against the ghost's split for the same
+food (`GHOST -14t` popup, rising chime when ahead, falling when
+behind). Lead changes are counted, the game-over card reports the race
+result, and beating the ghost's score makes your run the new ghost
+(bot-driven runs never overwrite it; a run needs 3+ food to qualify).
+The ghost is a recording, not a simulation: it cannot collide or eat,
+its body rebuilds from the head trail and stops at respawn teleports,
+and time-rewind truncates the recording so it stays truthful.
+Multiplayer/authored/endless modes keep their own structure. Judge it
+headlessly: `cargo run --example screenshot -- out.ppm ghost neon`
+stages a mid-race frame, and the playtest example ends with a recorded
+run racing a challenger. Covered by `tests/test_ghost_rival.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

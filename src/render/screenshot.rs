@@ -200,6 +200,32 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         0.85,
     );
 
+    // Ghost rival: translucent spectral circles under the snake,
+    // fading toward the tail, head glowing (same model as web).
+    {
+        let ghost_body = game.ghost.ghost_body();
+        let ghost_len = ghost_body.len().max(1);
+        for (i, part) in ghost_body.iter().enumerate().rev() {
+            let t = i as f32 / ghost_len as f32;
+            canvas.circle(
+                (f32::from(part.x) + 0.5) * cellf,
+                (f32::from(part.y) + 0.5) * cellf,
+                (-0.18f32).mul_add(t, 0.42) * cellf,
+                Rgb::new(125, 249, 255),
+                (-0.30f32).mul_add(t, 0.42),
+            );
+        }
+        if let Some(head) = ghost_body.first() {
+            canvas.glow(
+                (f32::from(head.x) + 0.5) * cellf,
+                (f32::from(head.y) + 0.5) * cellf,
+                cellf * 1.1,
+                Rgb::new(125, 249, 255),
+                0.5,
+            );
+        }
+    }
+
     // Snake: interpolated, smoothed ribbon (same model as the web
     // canvas) so screenshots can capture mid-glide frames, shake, and
     // squash exactly as players see them.

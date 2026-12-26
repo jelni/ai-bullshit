@@ -52,6 +52,8 @@ pub struct SaveState {
     #[serde(default)]
     pub arena: super::ArenaDirector,
     #[serde(default)]
+    pub ghost: super::GhostRival,
+    #[serde(default)]
     pub last_food_time: Option<u64>,
     #[serde(default)]
     pub lasers: Vec<Laser>,

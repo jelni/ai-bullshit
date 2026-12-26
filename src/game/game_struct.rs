@@ -123,9 +123,8 @@ pub struct Game {
     pub avalanche_rolls: u32,
     pub meteors: Vec<Meteor>,
     pub goblin: Option<Goblin>,
-    pub ghost_moves: std::collections::VecDeque<crate::snake::Direction>,
-    pub current_replay: Vec<crate::snake::Direction>,
-    pub ghost_snake: Option<Snake>,
+    /// Ghost-rival recording/race state (see `ghost.rs`).
+    pub ghost: crate::game::GhostRival,
     pub is_sprinting: bool,
     pub xp: u32,
     pub player_level: u32,
@@ -1573,9 +1572,7 @@ impl Game {
             avalanche_rolls: 0,
             meteors: Vec::new(),
             goblin: None,
-            ghost_moves: std::collections::VecDeque::new(),
-            current_replay: Vec::new(),
-            ghost_snake: None,
+            ghost: crate::game::GhostRival::default(),
             is_sprinting: false,
             xp: 0,
             player_level: 1,
@@ -2810,6 +2807,7 @@ impl Game {
             combo: self.combo,
             director: self.director.clone(),
             arena: self.arena.clone(),
+            ghost: self.ghost.clone(),
             last_food_time: self.last_food_time.map(|t| t.elapsed().as_secs()),
             lasers: self.lasers.clone(),
             boss: None,
@@ -3921,6 +3919,7 @@ impl Game {
                 self.combo = state.combo;
             self.director = state.director;
             self.arena = state.arena;
+            self.ghost = state.ghost;
                 self.last_food_time = state.last_food_time.and_then(|elapsed| {
                     web_time::Instant::now().checked_sub(Duration::from_secs(elapsed))
                 });
@@ -4973,9 +4972,6 @@ impl Game {
                 self.singularity_feeds = state.singularity_feeds;
                 self.flow_field = None;
                 self.flow_field_targets = Vec::new();
-                self.ghost_moves = std::collections::VecDeque::new();
-                self.current_replay = Vec::new();
-                self.ghost_snake = None;
                 self.is_sprinting = false;
                 self.state = GameState::Paused;
                 self.start_time = web_time::Instant::now();
@@ -35919,12 +35915,54 @@ impl Game {
     pub fn generate_campaign_obstacles(&self) -> HashSet<Point> {
         crate::game::get_campaign_map(self.campaign_level, self.width, self.height)
     }
-    fn load_ghost_replay() -> Option<std::collections::VecDeque<crate::snake::Direction>> {
-        File::open("ghost.json").ok().and_then(|f| {
-            let mut content = String::new();
-            f.take(10 * 1024 * 1024).read_to_string(&mut content).ok()?;
-            serde_json::from_str(&content).ok()
-        })
+    /// Load the stored ghost rival for the current mode/board, if
+    /// persistence is on and a qualifying run was recorded before.
+    fn load_ghost_best(&self) -> Option<crate::game::GhostRun> {
+        if !self.persistence_enabled {
+            return None;
+        }
+        Self::load_ghost_store()
+            .get(self.mode, self.width, self.height)
+            .cloned()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn load_ghost_store() -> crate::game::GhostStore {
+        crate::game::GhostStore::default()
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn load_ghost_store() -> crate::game::GhostStore {
+        File::open(crate::game::ghost::GHOST_STORE_FILE)
+            .ok()
+            .and_then(|f| {
+                let mut content = String::new();
+                f.take(64 * 1024 * 1024).read_to_string(&mut content).ok()?;
+                serde_json::from_str(&content).ok()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Finish the ghost race at run end: if this run becomes the new
+    /// ghost and persistence is on (and no bot drove it), store it.
+    fn finish_ghost_race(&mut self) {
+        let Some(run) = self.ghost.finish(self.score, self.food_eaten_session) else {
+            return;
+        };
+        if !self.persistence_enabled || self.used_bot_this_session {
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let mut store = Self::load_ghost_store();
+            if store.upsert(run)
+                && let Ok(json) = serde_json::to_string(&store)
+            {
+                let _ = Self::atomic_write(crate::game::ghost::GHOST_STORE_FILE, json);
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = run;
     }
     #[expect(clippy::too_many_lines, reason = "Game reset handles logic for different game modes")]
     #[doc = " # Panics"]
@@ -36646,20 +36684,9 @@ impl Game {
         } else if self.persistence_enabled {
             self.rng = rand::rngs::StdRng::from_entropy();
         }
-        self.current_replay.clear();
-        if self.persistence_enabled
-            && self.mode == GameMode::Speedrun
-            && let Some(ghost) = Self::load_ghost_replay()
-        {
-            self.ghost_moves = ghost;
-            self.ghost_snake = Some(Snake::new(Point {
-                x: start_x,
-                y: start_y,
-            }));
-        } else if self.mode != GameMode::Speedrun || !self.persistence_enabled {
-            self.ghost_moves.clear();
-            self.ghost_snake = None;
-        }
+        let ghost_best = self.load_ghost_best();
+        self.ghost
+            .begin(self.mode, self.width, self.height, ghost_best);
         self.is_sprinting = false;
 
         if self.mode == GameMode::DungeonCrawler && self.dungeon_grid.is_empty() {
@@ -40303,6 +40330,7 @@ impl Game {
             self.combo = state.combo;
                 self.director = state.director;
             self.arena = state.arena;
+            self.ghost.truncate_to(state.ghost_tick);
             self.last_food_time = state.last_food_time;
             self.lasers = state.lasers;
             self.bosses = state.bosses;
@@ -41386,6 +41414,7 @@ impl Game {
             combo: self.combo,
             director: self.director.clone(),
             arena: self.arena.clone(),
+            ghost_tick: self.ghost.tick,
             last_food_time: self.last_food_time,
             lasers: self.lasers.clone(),
             bosses: self.bosses.clone(),
@@ -42799,6 +42828,16 @@ impl Game {
         }
         self.anim.on_tick(&self.snake.body);
         self.update_arena();
+        if let Some(split) = self.ghost.record(
+            self.snake.head(),
+            self.snake.body.len(),
+            self.score,
+            self.food_eaten_session,
+        ) {
+            self.emit_audio(crate::audio::AudioEvent::GhostSplit {
+                delta_ticks: i32::try_from(split.delta_ticks).unwrap_or(i32::MAX),
+            });
+        }
         self.director.reconcile(self.score);
         self.update_quest_progress(crate::game::QuestType::ReachScore, self.score);
         self.emit_sound_changes(sound_before);
@@ -46442,9 +46481,6 @@ impl Game {
                 self.snake.direction = dir;
             }
         }
-        if self.mode == GameMode::Speedrun {
-            self.current_replay.push(self.snake.direction);
-        }
         let p2_dir = self
             .player2
             .as_mut()
@@ -48761,24 +48797,6 @@ impl Game {
                     }
                 }
             }
-        }
-
-        if let Some(mut ghost) = self.ghost_snake.take() {
-            if let Some(ghost_dir) = self.ghost_moves.pop_front() {
-                ghost.direction = ghost_dir;
-                let mut next_ghost_head = Self::calculate_next_head_dir(ghost.head(), ghost_dir);
-                if let Some(final_ghost_head) = self.get_final_p(next_ghost_head) {
-                    next_ghost_head = final_ghost_head;
-                }
-                if (self.wrap_mode || self.mode == GameMode::Zen)
-                    && self.mode != GameMode::BattleRoyale
-                    && self.mode != GameMode::Hive
-                {
-                    next_ghost_head = self.calculate_wrapped_head(next_ghost_head);
-                }
-                ghost.move_to(next_ghost_head, false);
-            }
-            self.ghost_snake = Some(ghost);
         }
 
         self.manage_tornado_gust();
@@ -52116,13 +52134,7 @@ if self.mode == GameMode::Sludge {
         self.stats.total_time_s += self.start_time.elapsed().as_secs();
         self.save_stats();
         self.check_achievements();
-        #[cfg(not(target_arch = "wasm32"))]
-        if self.persistence_enabled
-            && let (GameMode::Speedrun, Ok(json)) =
-                (self.mode, serde_json::to_string(&self.current_replay))
-        {
-            let _ = Self::atomic_write("ghost.json", json);
-        }
+        self.finish_ghost_race();
         let is_high_score = self.high_scores.len() < 5
             || self.score > self.high_scores.last().map_or(0, |(_, s)| *s);
         if is_high_score && self.score > 0 {
@@ -58050,6 +58062,7 @@ if self.mode == GameMode::Sludge {
         self.director.on_death(cause, respawning);
         self.combo = 0;
         if self.lives == 0 && self.mode != GameMode::Sandbox {
+            self.finish_ghost_race();
             self.stats.games_played += 1;
             self.stats.total_time_s += self.start_time.elapsed().as_secs();
             self.save_stats();

@@ -8,7 +8,7 @@
 use rand::SeedableRng;
 use snake_game::game::{Difficulty, Game, GameMode, GameState, Theme};
 
-fn play(mode: GameMode, seed: u64, max_ticks: u32) {
+fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
     let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
     game.rng = rand::rngs::StdRng::seed_from_u64(seed);
     game.mode = mode;
@@ -89,6 +89,73 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) {
         game.arena.walls.len(),
         game.death_message,
     );
+    println!(
+        "  ghost: tick={} recorded_frames={} splits={} best={:?} overtakes={} last_split={:?} hud={:?}",
+        game.ghost.tick,
+        game.ghost
+            .last_run
+            .as_ref()
+            .map_or(game.ghost.frames.len(), |r| r.frames.len()),
+        game.ghost.splits.len(),
+        game.ghost.best.as_ref().map(|b| b.score),
+        game.ghost.overtakes,
+        game.ghost.last_split,
+        game.ghost.hud_label(game.score, game.food_eaten_session),
+    );
+    game
+}
+
+/// Ghost-rival evidence: record a run, then race a second run
+/// against it as the stored best and report the race.
+fn ghost_race() {
+    let mut first = play(GameMode::SinglePlayer, 1, 4000);
+    let best = first
+        .ghost
+        .finish(first.score, first.food_eaten_session)
+        .or_else(|| first.ghost.last_run.clone());
+    println!(
+        "ghost race: recorded best score={:?} food={:?} ticks={:?} frames={:?}",
+        best.as_ref().map(|b| b.score),
+        best.as_ref().map(|b| b.food),
+        best.as_ref().map(|b| b.ticks),
+        best.as_ref().map(|b| b.frames.len()),
+    );
+    let Some(best) = best else { return };
+    // Second run, different seed, racing the recorded ghost.
+    let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
+    game.rng = rand::rngs::StdRng::seed_from_u64(2);
+    game.mode = GameMode::SinglePlayer;
+    game.reset();
+    game.ghost.begin(GameMode::SinglePlayer, 40, 20, Some(best));
+    game.auto_pilot = true;
+    game.used_bot_this_session = true;
+    game.state = GameState::Playing;
+    let mut split_events = 0u32;
+    for _ in 1..=4000 {
+        match game.state {
+            GameState::Playing => game.update(),
+            GameState::LevelUp => game.state = GameState::Playing,
+            _ => break,
+        }
+        for event in game.drain_audio_events() {
+            if matches!(event, snake_game::audio::AudioEvent::GhostSplit { .. }) {
+                split_events += 1;
+            }
+        }
+    }
+    println!(
+        "ghost race: challenger score={} food={} tick={} pace={:?} overtakes={} split_events={} last_split={:?} ghost_body_len={} hud={:?} summary={:?}",
+        game.score,
+        game.food_eaten_session,
+        game.ghost.tick,
+        game.ghost.pace(game.score, game.food_eaten_session),
+        game.ghost.overtakes,
+        split_events,
+        game.ghost.last_split,
+        game.ghost.ghost_body().len(),
+        game.ghost.hud_label(game.score, game.food_eaten_session),
+        game.ghost.summary_lines(game.score),
+    );
 }
 
 fn main() {
@@ -105,4 +172,5 @@ fn main() {
             play(mode, seed, ticks);
         }
     }
+    ghost_race();
 }

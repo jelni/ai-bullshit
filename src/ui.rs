@@ -5107,22 +5107,28 @@ fn draw_entities<W: Write>(
         write!(stdout, "{symbol}")?;
     }
 
-    // Draw ghost snake
-    if let Some(ghost) = &game.ghost_snake {
-        stdout.queue(SetForegroundColor(Color::DarkGrey))?;
-        for (i, part) in ghost.body.iter().enumerate() {
+    // Draw the ghost rival: a spectral snake replaying your best
+    // run, density glyphs fading toward the tail, under the real
+    // snake so it never hides the player.
+    {
+        let ghost_body = game.ghost.ghost_body();
+        let ghost_len = ghost_body.len();
+        for (i, part) in ghost_body.iter().enumerate().rev() {
             if is_visible(part.x, part.y) {
                 stdout.queue(cursor::MoveTo(part.x, part.y))?;
                 if i == 0 {
-                    let head_char = match ghost.direction {
-                        Direction::Up => '^',
-                        Direction::Down => 'v',
-                        Direction::Left => '<',
-                        Direction::Right => '>',
-                    };
-                    write!(stdout, "{head_char}")?;
+                    stdout.queue(SetForegroundColor(Color::Cyan))?;
+                    write!(stdout, "O")?;
                 } else {
-                    write!(stdout, "{}", game.skin)?;
+                    let (color, glyph) = if i * 3 < ghost_len {
+                        (Color::DarkCyan, '\u{2593}')
+                    } else if i * 3 < ghost_len * 2 {
+                        (Color::DarkCyan, '\u{2592}')
+                    } else {
+                        (Color::DarkGrey, '\u{2591}')
+                    };
+                    stdout.queue(SetForegroundColor(color))?;
+                    write!(stdout, "{glyph}")?;
                 }
             }
         }
@@ -5465,12 +5471,17 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     };
     let combo_label = game.director.combo.hud_label();
     let arena_label = game.arena.hud_label();
-    let combo_str = match (combo_label.is_empty(), &arena_label) {
+    let ghost_label = game.ghost.hud_label(game.score, game.food_eaten_session);
+    let mut combo_str = match (combo_label.is_empty(), &arena_label) {
         (true, None) => String::new(),
         (true, Some(arena)) => format!(" | {arena}"),
         (false, None) => format!(" | {combo_label}"),
         (false, Some(arena)) => format!(" | {combo_label} | {arena}"),
     };
+    if let Some(ghost) = &ghost_label {
+        combo_str.push_str(" | ");
+        combo_str.push_str(ghost);
+    }
     let snow_str = if game.mode == crate::game::GameMode::Blizzard {
         format!(" | Snow: {}", game.snow_tiles.len())
     } else {
@@ -7735,9 +7746,12 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         stdout.queue(cursor::MoveTo(x_cause, y_pos + 1))?;
         write!(stdout, "{cause_msg}")?;
 
-        // Run-director report card: grade, chain, deaths, ledger.
+        // Run-director report card: grade, chain, deaths, ledger,
+        // then the ghost-rival result.
         let mut row = y_pos + 2;
-        for line in game.director.summary_lines(game.score) {
+        let mut summary = game.director.summary_lines(game.score);
+        summary.extend(game.ghost.summary_lines(game.score));
+        for line in summary {
             let len = u16::try_from(line.len()).unwrap_or(0);
             let x = (game.width / 2).saturating_sub(len / 2);
             stdout.queue(cursor::MoveTo(x, row))?;

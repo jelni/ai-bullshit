@@ -49,6 +49,9 @@ pub enum AudioEvent {
     Explosion,
     /// The living arena telegraphed / raised a new wall pattern.
     ArenaShift,
+    /// Ate a food the ghost rival also ate; `delta_ticks` is the split
+    /// (positive = player reached that food first).
+    GhostSplit { delta_ticks: i32 },
 }
 
 impl AudioEvent {
@@ -72,6 +75,7 @@ impl AudioEvent {
             Self::Shoot => "shoot",
             Self::Explosion => "explosion",
             Self::ArenaShift => "arena-shift",
+            Self::GhostSplit { .. } => "ghost-split",
         }
     }
 
@@ -84,6 +88,7 @@ impl AudioEvent {
     /// The note phrase behind the event. Exposed so tests (and curious
     /// players) can inspect the composition without rendering audio.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one phrase per event, kept together")]
     pub fn notes(self) -> Vec<Note> {
         match self {
             Self::Eat { combo } => eat_notes(combo),
@@ -175,6 +180,7 @@ impl AudioEvent {
                     .with_gain(0.2),
             ],
             Self::ArenaShift => arena_shift_notes(),
+            Self::GhostSplit { delta_ticks } => ghost_split_notes(delta_ticks),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -226,6 +232,30 @@ fn arpeggio(pitches: &[f32], step_seconds: f32, waveform: Waveform, gain: f32) -
 }
 
 /// Stone grinding up: low saw glide + noise rumble + warning chime.
+/// Ghost split: a spectral two-note figure, rising when the player
+/// reached the food before their ghost, falling when behind. The
+/// interval widens with the split, capped at an octave.
+fn ghost_split_notes(delta_ticks: i32) -> Vec<Note> {
+    let steps = (delta_ticks.unsigned_abs() / 10).min(12);
+    #[expect(clippy::cast_precision_loss, reason = "steps capped at 12")]
+    let interval = steps as f32;
+    let (from, to) = if delta_ticks >= 0 {
+        (84.0, 84.0 + interval)
+    } else {
+        (84.0, 84.0 - interval)
+    };
+    vec![
+        Note::new(0.0, 0.18, from, Waveform::Sine)
+            .with_envelope(Envelope::PLUCK)
+            .with_gain(0.35)
+            .with_pan(-0.2),
+        Note::new(0.07, 0.22, to, Waveform::Sine)
+            .with_envelope(Envelope::PLUCK)
+            .with_gain(0.35)
+            .with_pan(0.2),
+    ]
+}
+
 fn arena_shift_notes() -> Vec<Note> {
     vec![
         Note::new(0.0, 0.45, 43.0, Waveform::Sawtooth)
