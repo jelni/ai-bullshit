@@ -211,12 +211,23 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.fill();
     }
 
-    // Draw obstacles as inset blocks shaded by nearby light
+    // Draw obstacles as inset blocks shaded by nearby light; living
+    // arena walls are amber architecture blocks.
     for obs in &game.obstacles {
         if obs.x < game.width
             && obs.y < game.height
             && is_visible(f64::from(obs.x), f64::from(obs.y))
         {
+            if game.arena.walls.contains(obs) {
+                ctx.set_fill_style_str("#ffaa3c");
+                ctx.fill_rect(
+                    f64::from(obs.x) * cell_size + 1.0,
+                    f64::from(obs.y) * cell_size + 1.0,
+                    cell_size - 2.0,
+                    cell_size - 2.0,
+                );
+                continue;
+            }
             ctx.set_fill_style_str(&scene.obstacle_rgb(obs.x, obs.y).to_css());
             let inset = cell_size * 0.12;
             ctx.fill_rect(
@@ -226,6 +237,24 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 cell_size - inset * 2.0,
             );
         }
+    }
+
+    // Telegraph: incoming arena walls pulse as ghosts before rising.
+    if game.arena.is_telegraphing() {
+        let pulse = 0.25 + 0.2 * ((game.tick_counter % 6) as f64 / 6.0);
+        ctx.set_global_alpha(pulse);
+        ctx.set_fill_style_str("#ffd26e");
+        for cell in &game.arena.telegraph {
+            if cell.x < game.width && cell.y < game.height {
+                ctx.fill_rect(
+                    f64::from(cell.x) * cell_size + 2.0,
+                    f64::from(cell.y) * cell_size + 2.0,
+                    cell_size - 4.0,
+                    cell_size - 4.0,
+                );
+            }
+        }
+        ctx.set_global_alpha(1.0);
     }
 
     // Draw fortress walls (Fortress mode)
@@ -4917,10 +4946,12 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         .hud_label()
         .map_or_else(String::new, |label| format!("  {label}"));
     let combo_label = game.director.combo.hud_label();
-    let combo = if combo_label.is_empty() {
-        String::new()
-    } else {
-        format!("  {combo_label}")
+    let arena_label = game.arena.hud_label();
+    let combo = match (combo_label.is_empty(), &arena_label) {
+        (true, None) => String::new(),
+        (true, Some(arena)) => format!("  {arena}"),
+        (false, None) => format!("  {combo_label}"),
+        (false, Some(arena)) => format!("  {combo_label}  {arena}"),
     };
     let _ = ctx.fill_text(
         &format!("Score: {}  Lives: {}{offers}{combo}", game.score, game.lives),

@@ -104,6 +104,8 @@ pub struct Game {
     pub combo: u32,
     /// Tick-based combo/score/death economy (see `run_director.rs`).
     pub director: crate::game::RunDirector,
+    /// Living-arena phase escalation (see `arena.rs`).
+    pub arena: crate::game::ArenaDirector,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_time: Option<Instant>,
@@ -1554,6 +1556,7 @@ impl Game {
             particles: Vec::new(),
             combo: 0,
             director: crate::game::RunDirector::default(),
+            arena: crate::game::ArenaDirector::default(),
             anim: crate::anim::AnimState::default(),
             last_food_time: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2806,6 +2809,7 @@ impl Game {
             safe_zone_margin: self.safe_zone_margin,
             combo: self.combo,
             director: self.director.clone(),
+            arena: self.arena.clone(),
             last_food_time: self.last_food_time.map(|t| t.elapsed().as_secs()),
             lasers: self.lasers.clone(),
             boss: None,
@@ -3916,6 +3920,7 @@ impl Game {
                 self.last_obstacle_spawn_time = web_time::Instant::now();
                 self.combo = state.combo;
             self.director = state.director;
+            self.arena = state.arena;
                 self.last_food_time = state.last_food_time.and_then(|elapsed| {
                     web_time::Instant::now().checked_sub(Duration::from_secs(elapsed))
                 });
@@ -38656,6 +38661,7 @@ impl Game {
         self.floating_texts.clear();
         self.combo = 0;
         self.director.reset();
+        self.arena.reset();
         self.anim.snap(&self.snake.body);
         self.last_food_time = None;
         self.chat_log.clear();
@@ -40296,6 +40302,7 @@ impl Game {
             self.last_obstacle_spawn_time = state.last_obstacle_spawn_time;
             self.combo = state.combo;
                 self.director = state.director;
+            self.arena = state.arena;
             self.last_food_time = state.last_food_time;
             self.lasers = state.lasers;
             self.bosses = state.bosses;
@@ -41378,6 +41385,7 @@ impl Game {
             last_obstacle_spawn_time: self.last_obstacle_spawn_time,
             combo: self.combo,
             director: self.director.clone(),
+            arena: self.arena.clone(),
             last_food_time: self.last_food_time,
             lasers: self.lasers.clone(),
             bosses: self.bosses.clone(),
@@ -42790,6 +42798,7 @@ impl Game {
             self.update_tick();
         }
         self.anim.on_tick(&self.snake.body);
+        self.update_arena();
         self.director.reconcile(self.score);
         self.update_quest_progress(crate::game::QuestType::ReachScore, self.score);
         self.emit_sound_changes(sound_before);
@@ -42890,6 +42899,120 @@ impl Game {
                 self.flow_field_targets = targets;
             }
         }
+    }
+
+    /// Living Arena tick (see `arena.rs`): telegraph the next wall
+    /// pattern when the food threshold is crossed, count the telegraph
+    /// down, then raise the walls that are still fair.
+    fn update_arena(&mut self) {
+        use crate::game::arena::{
+            ArenaPattern, FOOD_PER_PHASE, HEAD_CLEARANCE, TELEGRAPH_TICKS, generate_pattern,
+            layout_is_fair,
+        };
+        if self.state != GameState::Playing
+            || !crate::game::ArenaDirector::mode_supported(self.mode)
+        {
+            return;
+        }
+        if self.arena.is_telegraphing() {
+            self.arena.telegraph_ticks = self.arena.telegraph_ticks.saturating_sub(1);
+            if self.arena.telegraph_ticks > 0 {
+                return;
+            }
+            // Walls rise: each cell must still be free and keep the food
+            // reachable, otherwise it silently never rises.
+            let telegraph = std::mem::take(&mut self.arena.telegraph);
+            let body: std::collections::HashSet<Point> =
+                self.snake.body.iter().copied().collect();
+            let head = self.snake.head();
+            let mut raised = 0u32;
+            for cell in telegraph {
+                if self.arena_cell_occupied(cell) {
+                    continue;
+                }
+                self.obstacles.insert(cell);
+                if layout_is_fair(self.width, self.height, &self.obstacles, &body, head, self.food)
+                {
+                    self.arena.walls.insert(cell);
+                    raised += 1;
+                } else {
+                    self.obstacles.remove(&cell);
+                }
+            }
+            self.arena.shifts += 1;
+            self.arena.cells_raised += raised;
+            if raised > 0 {
+                self.emit_audio(crate::audio::AudioEvent::ArenaShift);
+            }
+            return;
+        }
+        if self.food_eaten_session < self.arena.next_phase_food {
+            return;
+        }
+        // Begin a shift: retract the old phase, telegraph the new one.
+        let old_walls = std::mem::take(&mut self.arena.walls);
+        for cell in &old_walls {
+            self.obstacles.remove(cell);
+        }
+        self.arena.phase += 1;
+        self.arena.next_phase_food = self
+            .food_eaten_session
+            .saturating_add(FOOD_PER_PHASE);
+        let pattern = ArenaPattern::for_phase(self.arena.phase);
+        self.arena.pattern = Some(pattern);
+        let body: std::collections::HashSet<Point> = self.snake.body.iter().copied().collect();
+        let head = self.snake.head();
+        for _ in 0..8 {
+            let candidates: Vec<Point> = generate_pattern(
+                pattern,
+                self.width,
+                self.height,
+                self.arena.phase,
+                &mut self.rng,
+            )
+            .into_iter()
+            .filter(|&cell| {
+                !self.arena_cell_occupied(cell)
+                    && cell.x.abs_diff(head.x) + cell.y.abs_diff(head.y) >= HEAD_CLEARANCE
+            })
+            .collect();
+            if candidates.len() < 6 {
+                continue;
+            }
+            let mut blocked = self.obstacles.clone();
+            blocked.extend(candidates.iter().copied());
+            if layout_is_fair(self.width, self.height, &blocked, &body, head, self.food) {
+                self.arena.telegraph = candidates;
+                self.arena.telegraph_ticks = TELEGRAPH_TICKS;
+                break;
+            }
+        }
+        if self.arena.is_telegraphing() {
+            self.emit_audio(crate::audio::AudioEvent::ArenaShift);
+            self.spawn_floating_text(
+                f32::from(self.width) / 2.0,
+                f32::from(self.height) / 2.0,
+                format!("ARENA SHIFT: {}", pattern.name()),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+
+    /// Cells an arena wall must never occupy.
+    fn arena_cell_occupied(&self, cell: Point) -> bool {
+        self.obstacles.contains(&cell)
+            || self.mines.contains(&cell)
+            || self.snake.body_map.contains_key(&cell)
+            || cell == self.food
+            || self.bonus_food.is_some_and(|(p, _)| p == cell)
+            || self.poison_food.is_some_and(|(p, _)| p == cell)
+            || self.merchant == Some(cell)
+            || self.power_up.as_ref().is_some_and(|pu| pu.location == cell)
+            || self.portals.is_some_and(|(a, b)| a == cell || b == cell)
+            || self
+                .player2
+                .as_ref()
+                .is_some_and(|p2| p2.body_map.contains_key(&cell))
     }
 
     fn handle_survivor_auto_fire(&mut self) {
@@ -44946,7 +45069,10 @@ impl Game {
                                 }
                             }
                         }
-                        next_bosses.push(boss);
+                        // No push here: the shared push after the kind
+                        // chain keeps the boss. Pushing in-branch too
+                        // duplicated every Wormhole each tick (boss count
+                        // doubled per tick until the game froze).
                     } else if boss.kind == BossType::TimeWeaver {
                         let mut move_threshold = if self.mode == GameMode::BossRush {
                             std::cmp::max(

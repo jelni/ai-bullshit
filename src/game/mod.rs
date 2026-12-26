@@ -14,6 +14,7 @@ use std::{
 use web_time::{Duration, Instant};
 
 pub mod a_star_state;
+pub mod arena;
 pub mod achievement;
 pub mod beep;
 pub mod boss;
@@ -60,6 +61,7 @@ pub mod weather;
 pub mod tests;
 
 pub use a_star_state::*;
+pub use arena::{ArenaDirector, ArenaPattern};
 pub use achievement::*;
 pub use beep::*;
 pub use boss::*;

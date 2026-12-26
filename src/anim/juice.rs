@@ -161,6 +161,11 @@ impl Juice {
                 self.add_trauma(0.55);
                 self.set_flash(Rgb::new(255, 140, 40), 0.40, 0.40);
             },
+            AudioEvent::ArenaShift => {
+                self.add_trauma(0.35);
+                self.set_flash(Rgb::new(255, 190, 80), 0.30, 0.45);
+                self.popup("ARENA SHIFT".to_string(), head, Rgb::new(255, 200, 110), 1.4);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

@@ -2077,14 +2077,36 @@ fn draw_entities<W: Write>(
         }
     }
 
-    // Draw obstacles, shaded by the light reaching each cell
+    // Draw obstacles, shaded by the light reaching each cell. Living
+    // arena walls render as amber blocks so phases read as architecture,
+    // not clutter.
     for obs in &game.obstacles {
         if is_visible(obs.x, obs.y) {
             stdout.queue(cursor::MoveTo(obs.x, obs.y))?;
-            stdout.queue(SetForegroundColor(
-                scene.obstacle_rgb(obs.x, obs.y).to_crossterm(),
-            ))?;
-            write!(stdout, "X")?;
+            if game.arena.walls.contains(obs) {
+                stdout.queue(SetForegroundColor(
+                    crate::render::Rgb::new(255, 170, 60).to_crossterm(),
+                ))?;
+                write!(stdout, "\u{2593}")?;
+            } else {
+                stdout.queue(SetForegroundColor(
+                    scene.obstacle_rgb(obs.x, obs.y).to_crossterm(),
+                ))?;
+                write!(stdout, "X")?;
+            }
+        }
+    }
+
+    // Telegraph: incoming arena walls blink as ghosts before they rise.
+    if game.arena.is_telegraphing() && (game.tick_counter / 3).is_multiple_of(2) {
+        stdout.queue(SetForegroundColor(
+            crate::render::Rgb::new(255, 210, 110).to_crossterm(),
+        ))?;
+        for cell in &game.arena.telegraph {
+            if is_visible(cell.x, cell.y) {
+                stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+                write!(stdout, "\u{2591}")?;
+            }
         }
     }
 
@@ -5442,10 +5464,12 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         crate::game::Weather::Firestorm => " | Weather: Firestorm",
     };
     let combo_label = game.director.combo.hud_label();
-    let combo_str = if combo_label.is_empty() {
-        String::new()
-    } else {
-        format!(" | {combo_label}")
+    let arena_label = game.arena.hud_label();
+    let combo_str = match (combo_label.is_empty(), &arena_label) {
+        (true, None) => String::new(),
+        (true, Some(arena)) => format!(" | {arena}"),
+        (false, None) => format!(" | {combo_label}"),
+        (false, Some(arena)) => format!(" | {combo_label} | {arena}"),
     };
     let snow_str = if game.mode == crate::game::GameMode::Blizzard {
         format!(" | Snow: {}", game.snow_tiles.len())

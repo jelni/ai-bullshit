@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena] [theme]`
+//! `arena` stages a phase-4 Fort living-arena layout with the next
+//! pattern telegraphed, so arena escalation can be judged on evidence.
 //! `motion` stages a mid-glide frame (alpha=0.5, eat popup + squash +
 //! shake) so the animation engine can be judged on evidence too.
 //! `legacy` reproduces the old flat web rendering (black board, white square
@@ -160,6 +162,43 @@ fn main() {
             game.snake.head(),
             game.anim.juice.popups.len(),
             game.anim.juice.shake_offset()
+        );
+    }
+    if mode == "arena" {
+        // Stage a mid-run living arena: Fort walls raised (phase 4),
+        // Spiral telegraphed as the incoming phase.
+        use rand::SeedableRng as _;
+        let mut rng = rand::rngs::StdRng::seed_from_u64(7);
+        game.arena.phase = 4;
+        game.arena.pattern = Some(snake_game::game::ArenaPattern::Fort);
+        for cell in snake_game::game::arena::generate_pattern(
+            snake_game::game::ArenaPattern::Fort,
+            game.width,
+            game.height,
+            4,
+            &mut rng,
+        ) {
+            if !game.snake.body_map.contains_key(&cell) && cell != game.food {
+                game.obstacles.insert(cell);
+                game.arena.walls.insert(cell);
+            }
+        }
+        game.arena.telegraph = snake_game::game::arena::generate_pattern(
+            snake_game::game::ArenaPattern::Spiral,
+            game.width,
+            game.height,
+            5,
+            &mut rng,
+        )
+        .into_iter()
+        .filter(|c| !game.obstacles.contains(c) && !game.snake.body_map.contains_key(c))
+        .collect();
+        game.arena.telegraph_ticks = 15;
+        eprintln!(
+            "arena frame: phase={} walls={} telegraph={}",
+            game.arena.phase,
+            game.arena.walls.len(),
+            game.arena.telegraph.len()
         );
     }
     let (w, h, px) = if mode == "legacy" {

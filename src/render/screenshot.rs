@@ -158,7 +158,19 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         }
     }
 
-    // Obstacles as beveled blocks shaded by nearby light.
+    // Telegraph ghosts under everything solid.
+    for cell in &game.arena.telegraph {
+        canvas.rounded_rect(
+            f32::mul_add(f32::from(cell.x), cellf, cellf * 0.2),
+            f32::mul_add(f32::from(cell.y), cellf, cellf * 0.2),
+            f32::mul_add(f32::from(cell.x) + 1.0, cellf, -cellf * 0.2),
+            f32::mul_add(f32::from(cell.y) + 1.0, cellf, -cellf * 0.2),
+            cellf * 0.2,
+            Rgb::new(255, 210, 110),
+        );
+    }
+
+    // Obstacles as beveled blocks shaded by nearby light; arena walls amber.
     for obs in &game.obstacles {
         let inset = cellf * 0.12;
         canvas.rounded_rect(
@@ -167,7 +179,11 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             f32::mul_add(f32::from(obs.x) + 1.0, cellf, -inset),
             f32::mul_add(f32::from(obs.y) + 1.0, cellf, -inset),
             cellf * 0.25,
-            scene.obstacle_rgb(obs.x, obs.y),
+            if game.arena.walls.contains(obs) {
+                Rgb::new(255, 170, 60)
+            } else {
+                scene.obstacle_rgb(obs.x, obs.y)
+            },
         );
     }
 

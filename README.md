@@ -88,6 +88,28 @@ for reduced motion (no shake/flash/glide), or start with
 mid-glide frame with popup and shake. Covered by
 `tests/test_anim_engine.rs`.
 
+## 🏟️ Living Arena (the board escalates)
+
+The board is no longer the same at food #200 as at food #1. A dedicated
+arena subsystem (`src/game/arena.rs`) drives **phases** in every
+supported mode: at 10 food, and every 12 food after that, the arena
+shifts — the previous phase's walls retract, a new architectural pattern
+(**Pillars → Gates → Cross → Fort → Spiral → Checker**, denser each
+cycle) is **telegraphed** as blinking ghosts for 30 ticks with an
+`ARENA SHIFT` banner, stone-grind sound, and screen shake, then the
+amber walls rise and the run must reroute. Fairness is structural: a
+pattern is only telegraphed if a flood fill from the head still reaches
+the food with at least 45% of the interior reachable, and every wall
+cell is re-validated as it rises (occupied or sealing cells never
+rise). Arena walls live in the shared obstacle set, so collision,
+autopilot pathfinding, save/load, and time-rewind all treat them as
+real walls; authored/shared boards (Campaign, Maze, PacMan,
+multiplayer, BattleRoyale, Sandbox…) keep their own architecture. The
+HUD shows `Arena P{phase} {pattern}` (terminal + web). Judge it
+headlessly: `cargo run --example screenshot -- out.ppm arena neon`
+stages a phase-4 Fort with the next pattern telegraphed. Covered by
+`tests/test_arena.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

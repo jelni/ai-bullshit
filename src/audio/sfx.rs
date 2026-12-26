@@ -47,6 +47,8 @@ pub enum AudioEvent {
     Shoot,
     /// Something exploded.
     Explosion,
+    /// The living arena telegraphed / raised a new wall pattern.
+    ArenaShift,
 }
 
 impl AudioEvent {
@@ -69,6 +71,7 @@ impl AudioEvent {
             Self::UiBack => "ui-back",
             Self::Shoot => "shoot",
             Self::Explosion => "explosion",
+            Self::ArenaShift => "arena-shift",
         }
     }
 
@@ -171,6 +174,7 @@ impl AudioEvent {
                     .with_envelope(Envelope::BLIP)
                     .with_gain(0.2),
             ],
+            Self::ArenaShift => arena_shift_notes(),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -219,4 +223,23 @@ fn arpeggio(pitches: &[f32], step_seconds: f32, waveform: Waveform, gain: f32) -
                 .with_pan(pan)
         })
         .collect()
+}
+
+/// Stone grinding up: low saw glide + noise rumble + warning chime.
+fn arena_shift_notes() -> Vec<Note> {
+    vec![
+        Note::new(0.0, 0.45, 43.0, Waveform::Sawtooth)
+            .gliding_to(55.0)
+            .with_envelope(Envelope::BASS)
+            .with_gain(0.5),
+        Note::new(0.0, 0.4, 36.0, Waveform::Noise)
+            .with_envelope(Envelope::BASS)
+            .with_gain(0.3),
+        Note::new(0.05, 0.3, 79.0, Waveform::Triangle)
+            .with_envelope(Envelope::PLUCK)
+            .with_gain(0.35),
+        Note::new(0.2, 0.35, 86.0, Waveform::Triangle)
+            .with_envelope(Envelope::PLUCK)
+            .with_gain(0.35),
+    ]
 }

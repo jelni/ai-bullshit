@@ -50,6 +50,8 @@ pub struct SaveState {
     #[serde(default)]
     pub director: super::RunDirector,
     #[serde(default)]
+    pub arena: super::ArenaDirector,
+    #[serde(default)]
     pub last_food_time: Option<u64>,
     #[serde(default)]
     pub lasers: Vec<Laser>,
