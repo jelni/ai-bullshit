@@ -28,7 +28,19 @@ cargo check --no-default-features --features wasm --target wasm32-unknown-unknow
 cargo bench --no-run      # compile every Criterion benchmark
 cargo bench               # run all Criterion benchmarks
 cargo bench --bench menu_catalog  # menu filtering and pagination
+cargo run --release --example playtest 5000 5  # headless autopilot playtest
 ```
+
+## Playtesting
+
+`examples/playtest.rs` drives the autopilot through real games (default board,
+Normal, several modes/seeds) and reports score, food, survival, deaths, and
+banked offers per run, so balance/feel changes are judged on evidence. Its
+first outing found every run hijacked into the merchant shop within 29-758
+ticks, which led to the non-blocking interrupts subsystem
+(`src/game/interrupts.rs`): merchant visits and level-up choices are banked
+as offers and opened on demand with `V` instead of replacing the game
+mid-run. Playtest before and after a vertical change and compare.
 
 ## Repository tooling
 

@@ -718,6 +718,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             game.state = GameState::ConfirmQuit;
         },
         KeyCode::Char('p' | 'P') => game.state = GameState::Paused,
+        KeyCode::Char('v' | 'V') => {
+            // Open the oldest banked offer (merchant visit / level-up choice).
+            game.open_next_interrupt();
+        },
         KeyCode::Char('f' | 'F') => {
             game.is_sprinting = !game.is_sprinting;
         },
@@ -1097,6 +1101,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
             game.state = GameState::ConfirmQuit;
         },
         KeyCode::Char('p' | 'P') => game.state = GameState::Playing,
+        KeyCode::Char('v' | 'V') => {
+            game.open_next_interrupt();
+        },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.
             // But since 's' triggers saving here, we can only move Down with Arrow keys.

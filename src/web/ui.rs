@@ -4745,8 +4745,12 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     ctx.set_font("16px 'Courier New', Courier, monospace");
     ctx.set_text_align("left");
 
+    let offers = game
+        .pending_interrupts
+        .hud_label()
+        .map_or_else(String::new, |label| format!("  {label}"));
     let _ = ctx.fill_text(
-        &format!("Score: {}  Lives: {}", game.score, game.lives),
+        &format!("Score: {}  Lives: {}{offers}", game.score, game.lives),
         cell_size,
         cell_size * 1.5,
     );

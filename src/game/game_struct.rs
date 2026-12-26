@@ -55,6 +55,8 @@ pub struct Game {
     pub food: Point,
     pub bonus_food: Option<(Point, Instant)>,
     pub merchant: Option<Point>,
+    /// Banked merchant visits / level-up choices, opened on demand (see interrupts.rs).
+    pub pending_interrupts: crate::game::InterruptQueue,
     pub poison_food: Option<(Point, Instant)>,
     pub power_up: Option<PowerUp>,
     pub decoy: Option<(Point, u64)>,
@@ -1500,6 +1502,7 @@ impl Game {
             food,
             bonus_food: None,
             merchant: None,
+            pending_interrupts: crate::game::InterruptQueue::new(),
             poison_food: None,
             power_up: initial_power_up,
             decoy: None,
@@ -35912,6 +35915,7 @@ impl Game {
     #[doc = ""]
     #[doc = " Panics if the board is completely full and there's no room for food upon reset."]
     pub fn reset(&mut self) {
+        self.pending_interrupts.clear();
         // Initialize quests if none are active and none are completed (a simple way to populate initial quests)
         if self.stats.active_quests.is_empty() && self.stats.completed_quests.is_empty() {
             self.stats.active_quests.push(crate::game::Quest {
@@ -41310,13 +41314,13 @@ impl Game {
 
             self.xp_to_next_level = (self.xp_to_next_level * 3) / 2;
 
-            self.generate_level_up_options();
-            self.level_up_selection = 0;
-            self.state = GameState::LevelUp;
+            // Bank the choice instead of hijacking the run (see interrupts.rs);
+            // options are generated when the player opens it.
+            self.queue_interrupt(crate::game::PendingInterrupt::LevelUpChoice);
         }
     }
 
-    fn generate_level_up_options(&mut self) {
+    pub(crate) fn generate_level_up_options(&mut self) {
         let all_options = vec![
             InGameUpgrade::Multishot,
             InGameUpgrade::Piercing,
@@ -48469,15 +48473,13 @@ impl Game {
             self.process_equipment_box_collision(final_head2);
         }
 
-        if self.merchant.is_some_and(|m| m == final_head1) {
-            self.state = GameState::MerchantShop;
-            self.merchant = None;
-            beep();
-        } else if let Some(final_head2) = final_head2_opt
-            && self.merchant.is_some_and(|m| m == final_head2)
+        // Stepping on a merchant banks a shop visit instead of hijacking
+        // the run into the shop screen (see interrupts.rs).
+        if self.merchant.is_some_and(|m| m == final_head1)
+            || final_head2_opt.is_some_and(|head2| self.merchant.is_some_and(|m| m == head2))
         {
-            self.state = GameState::MerchantShop;
             self.merchant = None;
+            self.queue_interrupt(crate::game::PendingInterrupt::MerchantVisit);
             beep();
         }
 
@@ -54462,9 +54464,8 @@ if self.mode == GameMode::Sludge {
         if let Some(goblin) = &self.goblin {
             targets.push(goblin.position);
         }
-        if let Some(merchant) = self.merchant {
-            targets.push(merchant);
-        }
+        // Merchants are deliberately not autopilot targets: a banked shop
+        // visit is collected incidentally, never by detouring from food.
         if self.mode == GameMode::Farmstead {
             for crop in &self.crops {
                 if crop.growth_stage == 2 {

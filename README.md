@@ -14,6 +14,10 @@ The main menu uses one shared, data-driven catalog for all **195 game modes** an
 
 The terminal displays a bounded, scrollable page instead of drawing entries off-screen. The web menu offers the same search and pagination for playable modes. Catalog coverage, filtering, navigation, activation, and rendering are covered by unit and integration tests; filtering and pagination performance can be measured with `cargo bench --bench menu_catalog`.
 
+## 🎁 Banked Offers (non-blocking interrupts)
+
+Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 
