@@ -1,0 +1,280 @@
+//! Juice: the feedback layer that makes events *felt*.
+//!
+//! Trauma-based screen shake, color flashes, squash-and-stretch on
+//! the head, and rising score popups. Driven by the same
+//! [`AudioEvent`]s the sound
+//! engine consumes, so what you hear and what you see can never drift
+//! apart: one event stream, two senses.
+
+use super::easing::Easing;
+use super::motion::FPos;
+use crate::audio::AudioEvent;
+use crate::render::Rgb;
+
+/// A rising, fading text popup anchored to a board cell ("+24", "x8",
+/// "LEVEL UP"). Renderers draw it wherever they can put text; the
+/// animation math (rise, scale pop, fade) lives here.
+#[derive(Clone, Debug)]
+pub struct Popup {
+    pub text: String,
+    pub at: FPos,
+    pub color: Rgb,
+    /// Seconds alive so far.
+    pub age: f32,
+    /// Total lifetime in seconds.
+    pub life: f32,
+}
+
+impl Popup {
+    /// `0.0` at birth, `1.0` when it should be removed.
+    #[must_use]
+    pub fn progress(&self) -> f32 {
+        if self.life > 0.0 {
+            (self.age / self.life).clamp(0.0, 1.0)
+        } else {
+            1.0
+        }
+    }
+
+    /// Current anchor: rises about one cell over its life, decelerating.
+    #[must_use]
+    pub fn position(&self) -> FPos {
+        FPos {
+            x: self.at.x,
+            y: Easing::EaseOutCubic.apply(self.progress()).mul_add(-1.1, self.at.y),
+        }
+    }
+
+    /// Scale factor: pops in with a back-out overshoot, then rests.
+    #[must_use]
+    pub fn scale(&self) -> f32 {
+        Easing::BackOut.apply((self.progress() * 3.0).min(1.0))
+    }
+
+    /// Opacity: fully visible for the first half, then fades out.
+    #[must_use]
+    pub fn alpha(&self) -> f32 {
+        let p = self.progress();
+        if p < 0.5 {
+            1.0
+        } else {
+            (p - 0.5).mul_add(-2.0, 1.0)
+        }
+    }
+}
+
+/// A full-board color flash (damage red, level-up gold, victory white).
+#[derive(Clone, Copy, Debug)]
+pub struct Flash {
+    pub color: Rgb,
+    /// Peak strength `0.0..=1.0` at trigger time.
+    pub peak: f32,
+    pub age: f32,
+    pub life: f32,
+}
+
+impl Flash {
+    #[must_use]
+    pub fn strength(&self) -> f32 {
+        if self.life <= 0.0 {
+            return 0.0;
+        }
+        let p = (self.age / self.life).clamp(0.0, 1.0);
+        self.peak * (1.0 - Easing::EaseOutCubic.apply(p))
+    }
+}
+
+/// The juice state for one run. Frontends call [`Juice::advance`] with
+/// real frame time; the game calls [`Juice::on_event`] as things happen.
+#[derive(Clone, Debug, Default)]
+pub struct Juice {
+    /// Screen-shake energy `0.0..=1.0`. Shake amplitude is trauma², so
+    /// small bumps barely register and big hits slam — the standard
+    /// trauma model (Squirrel Eiserloh's GDC talk).
+    trauma: f32,
+    /// Seconds since start, drives the shake noise.
+    clock: f32,
+    pub flash: Option<Flash>,
+    pub popups: Vec<Popup>,
+    /// Head squash timer: seconds remaining of the eat squash.
+    squash: f32,
+    /// Combo pulse timer: seconds remaining of the HUD combo throb.
+    combo_pulse: f32,
+    /// Accessibility: no shake, no flash, no squash. Popups stay (they
+    /// carry information), motion interpolation is disabled by the
+    /// frontend via `AnimState::reduced_motion`.
+    pub reduced_motion: bool,
+}
+
+const MAX_POPUPS: usize = 12;
+
+impl Juice {
+    pub fn on_event(&mut self, event: AudioEvent, head: FPos, score_delta: u32) {
+        match event {
+            AudioEvent::Eat { combo } => {
+                self.squash = 0.18;
+                if combo >= 3 {
+                    self.combo_pulse = 0.25;
+                }
+                if score_delta > 0 {
+                    self.score_popup(score_delta, head);
+                }
+                if combo >= 5 {
+                    self.popup(format!("x{combo}"), head, Rgb::new(255, 160, 60), 0.9);
+                }
+            },
+            AudioEvent::BonusEat => {
+                self.squash = 0.25;
+                self.add_trauma(0.12);
+                self.popup("BONUS".to_string(), head, Rgb::new(120, 255, 170), 1.0);
+            },
+            AudioEvent::Hurt => {
+                self.add_trauma(0.35);
+                self.set_flash(Rgb::new(255, 40, 40), 0.35, 0.30);
+            },
+            AudioEvent::PowerUp => {
+                self.set_flash(Rgb::new(120, 200, 255), 0.25, 0.35);
+                self.popup("POWER".to_string(), head, Rgb::new(140, 220, 255), 0.9);
+            },
+            AudioEvent::OfferBanked => {
+                self.popup("OFFER (V)".to_string(), head, Rgb::new(200, 170, 255), 1.1);
+            },
+            AudioEvent::LevelUp => {
+                self.add_trauma(0.18);
+                self.set_flash(Rgb::new(255, 210, 80), 0.40, 0.55);
+                self.popup("LEVEL UP".to_string(), head, Rgb::new(255, 220, 100), 1.3);
+            },
+            AudioEvent::Died => {
+                self.add_trauma(0.85);
+                self.set_flash(Rgb::new(255, 30, 30), 0.55, 0.60);
+            },
+            AudioEvent::GameOver => {
+                self.add_trauma(1.0);
+                self.set_flash(Rgb::new(255, 30, 30), 0.70, 0.90);
+            },
+            AudioEvent::Victory => {
+                self.add_trauma(0.25);
+                self.set_flash(Rgb::new(255, 255, 230), 0.60, 0.80);
+                self.popup("VICTORY".to_string(), head, Rgb::new(255, 240, 160), 1.6);
+            },
+            AudioEvent::Explosion => {
+                self.add_trauma(0.55);
+                self.set_flash(Rgb::new(255, 140, 40), 0.40, 0.40);
+            },
+            AudioEvent::Shoot => self.add_trauma(0.08),
+            AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
+        }
+    }
+
+    /// The "+N" popup for points just scored, anchored at the head.
+    pub fn score_popup(&mut self, score_delta: u32, head: FPos) {
+        if score_delta > 0 {
+            self.popup(format!("+{score_delta}"), head, Rgb::new(255, 230, 120), 0.8);
+        }
+    }
+
+    fn popup(&mut self, text: String, at: FPos, color: Rgb, life: f32) {
+        if self.popups.len() >= MAX_POPUPS {
+            self.popups.remove(0);
+        }
+        self.popups.push(Popup {
+            text,
+            at,
+            color,
+            age: 0.0,
+            life,
+        });
+    }
+
+    pub fn add_trauma(&mut self, amount: f32) {
+        if !self.reduced_motion {
+            self.trauma = (self.trauma + amount).clamp(0.0, 1.0);
+        }
+    }
+
+    const fn set_flash(&mut self, color: Rgb, peak: f32, life: f32) {
+        if !self.reduced_motion {
+            self.flash = Some(Flash {
+                color,
+                peak,
+                age: 0.0,
+                life,
+            });
+        }
+    }
+
+    /// Advance all timers by real elapsed seconds.
+    pub fn advance(&mut self, dt: f32) {
+        let dt = dt.clamp(0.0, 0.1);
+        self.clock += dt;
+        // Trauma decays linearly over ~0.7s from full.
+        self.trauma = dt.mul_add(-1.4, self.trauma).max(0.0);
+        self.squash = (self.squash - dt).max(0.0);
+        self.combo_pulse = (self.combo_pulse - dt).max(0.0);
+        if let Some(flash) = &mut self.flash {
+            flash.age += dt;
+            if flash.age >= flash.life {
+                self.flash = None;
+            }
+        }
+        for popup in &mut self.popups {
+            popup.age += dt;
+        }
+        self.popups.retain(|p| p.progress() < 1.0);
+    }
+
+    #[must_use]
+    pub const fn trauma(&self) -> f32 {
+        self.trauma
+    }
+
+    /// Current shake offset in cell units. Deterministic smooth noise
+    /// (summed sines at incommensurate frequencies) — no RNG state, so
+    /// screenshots and tests reproduce exactly.
+    #[must_use]
+    pub fn shake_offset(&self) -> (f32, f32) {
+        if self.reduced_motion || self.trauma <= 0.0 {
+            return (0.0, 0.0);
+        }
+        let amp = self.trauma * self.trauma * 0.45;
+        let t = self.clock;
+        let x = (t * 31.0).sin().mul_add(0.4, (t * 47.0).sin() * 0.6);
+        let y = (t * 37.0).sin().mul_add(0.4, (t * 53.0).cos() * 0.6);
+        (x * amp, y * amp)
+    }
+
+    /// Head squash factor: `1.0` is round; right after eating the head
+    /// stretches along travel and narrows across it, springing back
+    /// with an elastic ease. Returns `(along, across)` scale factors.
+    #[must_use]
+    pub fn head_squash(&self) -> (f32, f32) {
+        if self.reduced_motion || self.squash <= 0.0 {
+            return (1.0, 1.0);
+        }
+        let p = 1.0 - (self.squash / 0.25).clamp(0.0, 1.0);
+        let spring = Easing::ElasticOut.apply(p);
+        let stretch = 0.35 * (1.0 - spring);
+        (1.0 + stretch, stretch.mul_add(-0.6, 1.0))
+    }
+
+    /// Combo HUD throb `0.0..=1.0`, strongest right after a combo eat.
+    #[must_use]
+    pub const fn combo_pulse(&self) -> f32 {
+        (self.combo_pulse / 0.25).clamp(0.0, 1.0)
+    }
+
+    /// True while anything is visibly animating — frontends use this to
+    /// decide whether sub-tick frames are worth drawing.
+    #[must_use]
+    pub fn is_active(&self) -> bool {
+        self.trauma > 0.01 || self.flash.is_some() || !self.popups.is_empty() || self.squash > 0.0
+    }
+
+    pub fn clear(&mut self) {
+        self.trauma = 0.0;
+        self.flash = None;
+        self.popups.clear();
+        self.squash = 0.0;
+        self.combo_pulse = 0.0;
+    }
+}

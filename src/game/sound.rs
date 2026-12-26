@@ -23,6 +23,7 @@ const MAX_QUEUED_EVENTS: usize = 64;
 #[derive(Clone, Copy)]
 pub(crate) struct SoundSnapshot {
     food_eaten: u32,
+    score: u32,
     lives: u32,
     just_died: bool,
     state: GameState,
@@ -36,6 +37,11 @@ impl Game {
             self.audio_events.remove(0);
         }
         self.audio_events.push(event);
+        // The same event drives the juice layer (shake/flash/popups),
+        // so sight and sound can never drift apart.
+        if let Some(&head) = self.snake.body.front() {
+            self.anim.on_event(event, head, 0);
+        }
     }
 
     /// Take every queued sound event, oldest first.
@@ -46,6 +52,7 @@ impl Game {
     pub(crate) const fn sound_snapshot(&self) -> SoundSnapshot {
         SoundSnapshot {
             food_eaten: self.food_eaten_session,
+            score: self.score,
             lives: self.lives,
             just_died: self.just_died,
             state: self.state,
@@ -59,6 +66,11 @@ impl Game {
             // One blip per tick even if several foods went down; the
             // combo counter carries the excitement in pitch.
             self.emit_audio(AudioEvent::Eat { combo: self.combo });
+            if let Some(&head) = self.snake.body.front() {
+                self.anim
+                    .juice
+                    .score_popup(self.score.saturating_sub(before.score), crate::anim::FPos::of(head));
+            }
         }
         if self.player_level > before.player_level {
             self.emit_audio(AudioEvent::LevelUp);

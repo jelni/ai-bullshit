@@ -79,6 +79,12 @@ fn draw_menu_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64)
 pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     let cell_size = 15.0;
 
+    // Trauma screen shake: the whole board (not the HUD) offsets by a
+    // fraction of a cell while juice is active.
+    let (shake_x, shake_y) = game.anim.juice.shake_offset();
+    ctx.save();
+    let _ = ctx.translate(f64::from(shake_x) * cell_size, f64::from(shake_y) * cell_size);
+
     let is_visible = |px: f64, py: f64| -> bool {
         if game.mode == crate::game::GameMode::FogOfWar
             || game.mode == crate::game::GameMode::Sandstorm
@@ -4754,49 +4760,65 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
-    // Draw snake as a connected head-to-tail gradient ribbon with eyes
+    // Draw the snake as a gliding ribbon: segment positions are
+    // interpolated between simulation ticks (see crate::anim), the
+    // centerline is Chaikin-smoothed, and circles with a tapered radius
+    // profile are stamped tail-to-head so it flows around corners
+    // instead of jumping cell to cell at tick rate.
     let body: Vec<_> = game.snake.body.iter().copied().collect();
-    for (i, part) in body.iter().enumerate() {
-        if part.x < game.width
-            && part.y < game.height
-            && is_visible(f64::from(part.x), f64::from(part.y))
-        {
-            let inset = cell_size * 0.08;
-            let (mut x0, mut y0) = (
-                f64::from(part.x) * cell_size + inset,
-                f64::from(part.y) * cell_size + inset,
-            );
-            let (mut x1, mut y1) = (
-                (f64::from(part.x) + 1.0) * cell_size - inset,
-                (f64::from(part.y) + 1.0) * cell_size - inset,
-            );
-            for neighbour in [body.get(i.wrapping_sub(1)), body.get(i + 1)]
-                .into_iter()
-                .flatten()
-            {
-                if neighbour.x == part.x + 1 {
-                    x1 = (f64::from(part.x) + 1.0) * cell_size;
-                } else if part.x == neighbour.x + 1 {
-                    x0 = f64::from(part.x) * cell_size;
-                } else if neighbour.y == part.y + 1 {
-                    y1 = (f64::from(part.y) + 1.0) * cell_size;
-                } else if part.y == neighbour.y + 1 {
-                    y0 = f64::from(part.y) * cell_size;
-                }
-            }
-            ctx.set_fill_style_str(&scene.snake_rgb(i, body.len()).to_css());
-            ctx.fill_rect(x0, y0, x1 - x0, y1 - y0);
+    let positions = game.anim.positions_for(&game.snake.body);
+    let ribbon = crate::anim::smooth_ribbon(&positions, 2);
+    let ribbon_len = ribbon.len().max(1);
+    for (i, pos) in ribbon.iter().enumerate().rev() {
+        if !is_visible(f64::from(pos.x), f64::from(pos.y)) {
+            continue;
         }
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "Ribbon index ratio does not need exact precision"
+        )]
+        let t = i as f32 / (ribbon_len - 1).max(1) as f32;
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "Body index ratio does not need exact precision"
+        )]
+        let seg = (t * (body.len().saturating_sub(1)) as f32).round() as usize;
+        let radius = f64::from(crate::anim::radius_at(t)) * cell_size;
+        ctx.set_fill_style_str(&scene.snake_rgb(seg, body.len()).to_css());
+        ctx.begin_path();
+        let _ = ctx.arc(
+            (f64::from(pos.x) + 0.5) * cell_size,
+            (f64::from(pos.y) + 0.5) * cell_size,
+            radius,
+            0.0,
+            std::f64::consts::TAU,
+        );
+        ctx.fill();
     }
-    if let Some(head) = body.first()
+    if let Some(head) = positions.first()
         && is_visible(f64::from(head.x), f64::from(head.y))
     {
-        let (dx, dy) = match game.snake.direction {
+        let (dx, dy): (f64, f64) = match game.snake.direction {
             crate::snake::Direction::Up => (0.0, -1.0),
             crate::snake::Direction::Down => (0.0, 1.0),
             crate::snake::Direction::Left => (-1.0, 0.0),
             crate::snake::Direction::Right => (1.0, 0.0),
         };
+        // Squash-and-stretch head right after eating.
+        let (along, across) = game.anim.juice.head_squash();
+        let head_r = f64::from(crate::anim::radius_at(0.0)) * cell_size;
+        ctx.set_fill_style_str(&scene.snake_rgb(0, body.len()).to_css());
+        ctx.begin_path();
+        let _ = ctx.ellipse(
+            (f64::from(head.x) + 0.5) * cell_size,
+            (f64::from(head.y) + 0.5) * cell_size,
+            head_r * f64::from(along),
+            head_r * f64::from(across),
+            dy.atan2(dx),
+            0.0,
+            std::f64::consts::TAU,
+        );
+        ctx.fill();
         let cx = (f64::from(head.x) + 0.5 + dx * 0.14) * cell_size;
         let cy = (f64::from(head.y) + 0.5 + dy * 0.14) * cell_size;
         for side in [-1.0f64, 1.0] {
@@ -4818,6 +4840,26 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             ctx.fill();
         }
     }
+
+    // Rising score popups, anchored where the event happened.
+    for popup in &game.anim.juice.popups {
+        let pos = popup.position();
+        ctx.set_global_alpha(f64::from(popup.alpha()));
+        ctx.set_fill_style_str(&popup.color.to_css());
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "Popup font size is a small pixel count"
+        )]
+        let font_px = (13.0 * popup.scale()).round() as i32;
+        ctx.set_font(&format!("bold {font_px}px 'Courier New', Courier, monospace"));
+        ctx.set_text_align("center");
+        let _ = ctx.fill_text(
+            &popup.text,
+            (f64::from(pos.x) + 0.5) * cell_size,
+            (f64::from(pos.y) + 0.5) * cell_size,
+        );
+    }
+    ctx.set_global_alpha(1.0);
 
     // Draw player2 in an accent gradient
     if let Some(p2) = &game.player2 {
@@ -4847,6 +4889,22 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 );
             }
         }
+    }
+
+    ctx.restore();
+
+    // Full-board flash (damage/level-up/victory), above the board but
+    // below the HUD text.
+    if let Some(flash) = &game.anim.juice.flash {
+        ctx.set_global_alpha(f64::from(flash.strength()));
+        ctx.set_fill_style_str(&flash.color.to_css());
+        ctx.fill_rect(
+            0.0,
+            0.0,
+            f64::from(game.width) * cell_size,
+            f64::from(game.height) * cell_size,
+        );
+        ctx.set_global_alpha(1.0);
     }
 
     // Draw overlays and texts

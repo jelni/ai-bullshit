@@ -1144,10 +1144,105 @@ fn draw_game<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     draw_background(game, stdout)?;
     draw_borders(game, stdout)?;
     draw_entities(game, stdout, food_color, snake_color, obs_color)?;
+    draw_juice(game, stdout)?;
     draw_status(game, stdout)?;
     draw_overlays(game, stdout)?;
     draw_chat(game, stdout)?;
 
+    Ok(())
+}
+
+
+/// Animation/juice overlay for the terminal: motion-trail glyphs while
+/// the snake glides between ticks, and rising score popups. The board
+/// itself stays cell-discrete (that is what a terminal is), but the
+/// trail density + partial-block head sell the in-between motion, and
+/// popups/flash carry the event feedback.
+fn draw_juice<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
+    let alpha = game.anim.effective_alpha();
+    if alpha < 1.0 {
+        let positions = game.anim.positions_for(&game.snake.body);
+        let scene = crate::render::Scene::from_game(game);
+        // Trail: where each segment is coming *from*, fading as alpha
+        // approaches the tick. Skips cells the discrete body occupies.
+        let glyph = if alpha < 0.4 {
+            '▒'
+        } else if alpha < 0.75 {
+            '░'
+        } else {
+            '·'
+        };
+        for (i, pos) in positions.iter().enumerate() {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "Interpolated positions stay on the board"
+            )]
+            let cell = Point {
+                x: pos.x.round().max(0.0) as u16,
+                y: pos.y.round().max(0.0) as u16,
+            };
+            if cell.x > 0
+                && cell.y > 0
+                && cell.x < game.width - 1
+                && cell.y < game.height - 1
+                && !game.snake.body.contains(&cell)
+            {
+                stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+                stdout.queue(SetForegroundColor(
+                    scene
+                        .snake_rgb(i, positions.len())
+                        .scale(alpha.mul_add(-0.7, 1.0))
+                        .to_crossterm(),
+                ))?;
+                write!(stdout, "{glyph}")?;
+            }
+        }
+        // Partial-block head in the cell it is entering.
+        if let Some(head) = positions.first() {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "Interpolated positions stay on the board"
+            )]
+            let cell = Point {
+                x: head.x.round().max(0.0) as u16,
+                y: head.y.round().max(0.0) as u16,
+            };
+            if cell.x > 0 && cell.y > 0 && cell.x < game.width - 1 && cell.y < game.height - 1 {
+                let block = match game.snake.direction {
+                    Direction::Up => '▄',
+                    Direction::Down => '▀',
+                    Direction::Left => '▐',
+                    Direction::Right => '▌',
+                };
+                stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+                stdout.queue(SetForegroundColor(
+                    scene.snake_rgb(0, positions.len()).to_crossterm(),
+                ))?;
+                write!(stdout, "{block}")?;
+            }
+        }
+    }
+
+    // Rising popups ("+24", "LEVEL UP", ...).
+    for popup in &game.anim.juice.popups {
+        let pos = popup.position();
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "Popup positions stay near the board"
+        )]
+        let (x, y) = (
+            pos.x.round().clamp(1.0, f32::from(game.width.saturating_sub(2))) as u16,
+            pos.y.round().clamp(1.0, f32::from(game.height.saturating_sub(2))) as u16,
+        );
+        stdout.queue(cursor::MoveTo(x, y))?;
+        stdout.queue(SetForegroundColor(
+            popup.color.scale(popup.alpha()).to_crossterm(),
+        ))?;
+        write!(stdout, "{}", popup.text)?;
+    }
     Ok(())
 }
 
@@ -1474,7 +1569,12 @@ fn draw_borders<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 stdout.queue(SetForegroundColor(Color::Red))?;
             } else {
                 let t = f32::from(x + y) / perimeter;
-                stdout.queue(SetForegroundColor(scene.border_rgb(t).to_crossterm()))?;
+                let mut color = scene.border_rgb(t);
+                // Juice flash washes the border toward the flash color.
+                if let Some(flash) = &game.anim.juice.flash {
+                    color = color.lerp(flash.color, flash.strength());
+                }
+                stdout.queue(SetForegroundColor(color.to_crossterm()))?;
             }
             stdout.queue(cursor::MoveTo(x, y))?;
             write!(stdout, "{glyph}")

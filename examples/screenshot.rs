@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion] [theme]`
+//! `motion` stages a mid-glide frame (alpha=0.5, eat popup + squash +
+//! shake) so the animation engine can be judged on evidence too.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -130,7 +132,36 @@ fn main() {
         "matrix" => Theme::Matrix,
         _ => Theme::Classic,
     };
-    let game = staged_game(theme);
+    let mut game = staged_game(theme);
+    if mode == "motion" {
+        // Previous tick: the whole body one cell left of where it is
+        // now, so alpha=0.5 catches the snake mid-glide. An eat event
+        // adds the score popup, squash, and a touch of shake.
+        let mut prev = game.snake.body.clone();
+        for cell in &mut prev {
+            cell.x = cell.x.saturating_sub(1);
+        }
+        game.anim.track.commit(&prev);
+        let curr = game.snake.body.clone();
+        game.anim.track.commit(&curr);
+        game.anim.alpha = 0.5;
+        game.anim.on_event(
+            snake_game::audio::AudioEvent::Eat { combo: 8 },
+            game.snake.head(),
+            24,
+        );
+        game.anim.juice.add_trauma(0.5);
+        game.anim.advance(0.06);
+        let head = game.anim.body_positions()[0];
+        eprintln!(
+            "motion frame: alpha=0.5 head at ({:.2}, {:.2}) discrete {:?}, popups={}, shake={:?}",
+            head.x,
+            head.y,
+            game.snake.head(),
+            game.anim.juice.popups.len(),
+            game.anim.juice.shake_offset()
+        );
+    }
     let (w, h, px) = if mode == "legacy" {
         legacy_pixels(&game, 20)
     } else {

@@ -163,22 +163,47 @@ pub fn run() -> Result<(), JsValue> {
     let g = f.clone();
 
     let mut last_time = window.performance().unwrap().now();
+    let mut tick_accumulator = 0.0f64;
     let frame_audio = web_audio.clone();
 
     *g.borrow_mut() = Some(Closure::wrap(Box::new(move |time: f64| {
         let mut game_ref = game.borrow_mut();
         let ctx_ref = ctx.borrow();
 
-        let delta = time - last_time;
-        if delta > 100.0 {
-            // 10 FPS
-            if game_ref.state == GameState::Playing {
+        // Fixed-timestep simulation (10 ticks/s) with interpolated
+        // rendering at display rate: the snake glides between ticks
+        // instead of jumping cell to cell at 10 fps.
+        const TICK_MS: f64 = 100.0;
+        let delta = (time - last_time).clamp(0.0, 250.0);
+        last_time = time;
+        if game_ref.state == GameState::Playing {
+            tick_accumulator += delta;
+            while tick_accumulator >= TICK_MS {
                 game_ref.update();
+                tick_accumulator -= TICK_MS;
+                if game_ref.state != GameState::Playing {
+                    tick_accumulator = 0.0;
+                    break;
+                }
             }
-            frame_audio.borrow_mut().pump(&mut game_ref);
-            ui::draw(&game_ref, &ctx_ref);
-            last_time = time;
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "Alpha is a 0.0..=1.0 ratio"
+            )]
+            {
+                game_ref.anim.alpha = (tick_accumulator / TICK_MS) as f32;
+            }
+        } else {
+            tick_accumulator = 0.0;
+            game_ref.anim.alpha = 1.0;
         }
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "Frame delta in seconds fits f32"
+        )]
+        game_ref.anim.advance((delta / 1000.0) as f32);
+        frame_audio.borrow_mut().pump(&mut game_ref);
+        ui::draw(&game_ref, &ctx_ref);
 
         request_animation_frame(f.borrow().as_ref().unwrap());
     }) as Box<dyn FnMut(f64)>));

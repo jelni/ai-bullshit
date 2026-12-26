@@ -104,6 +104,8 @@ pub struct Game {
     pub combo: u32,
     /// Tick-based combo/score/death economy (see `run_director.rs`).
     pub director: crate::game::RunDirector,
+    /// Between-tick animation & juice state (see `crate::anim`).
+    pub anim: crate::anim::AnimState,
     pub last_food_time: Option<Instant>,
     pub chat_log: std::collections::VecDeque<(String, crate::color::Color)>,
     pub last_chat_time: Option<Instant>,
@@ -1552,6 +1554,7 @@ impl Game {
             particles: Vec::new(),
             combo: 0,
             director: crate::game::RunDirector::default(),
+            anim: crate::anim::AnimState::default(),
             last_food_time: None,
             chat_log: std::collections::VecDeque::new(),
             last_chat_time: None,
@@ -38653,6 +38656,7 @@ impl Game {
         self.floating_texts.clear();
         self.combo = 0;
         self.director.reset();
+        self.anim.snap(&self.snake.body);
         self.last_food_time = None;
         self.chat_log.clear();
         if self.mode == GameMode::MassiveMultiplayer {
@@ -42785,6 +42789,7 @@ impl Game {
         if self.is_sprinting && self.state == GameState::Playing {
             self.update_tick();
         }
+        self.anim.on_tick(&self.snake.body);
         self.director.reconcile(self.score);
         self.update_quest_progress(crate::game::QuestType::ReachScore, self.score);
         self.emit_sound_changes(sound_before);

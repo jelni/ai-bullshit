@@ -26,6 +26,8 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) {
     let mut prev_just_died = false;
     let mut end = "tick cap".to_string();
     let mut audio_events = 0u32;
+    let mut popup_peak = 0usize;
+    let mut trauma_peak = 0.0f32;
     let mut eat_events = 0u32;
     let mut ticks_run = 0u32;
 
@@ -45,6 +47,9 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) {
                 break;
             }
         }
+        game.anim.advance(0.15);
+        popup_peak = popup_peak.max(game.anim.juice.popups.len());
+        trauma_peak = trauma_peak.max(game.anim.juice.trauma());
         for event in game.drain_audio_events() {
             audio_events += 1;
             if matches!(event, snake_game::audio::AudioEvent::Eat { .. }) {
@@ -64,7 +69,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) {
     longest_food_gap = longest_food_gap.max(ticks_run - last_food_tick);
 
     println!(
-        "{mode:?} seed={seed} end={end} ticks={ticks_run} score={} food={} len={} lives={start_lives}->{} deaths={deaths} director_deaths={} best_chain={} grade={} ledger_food={} ledger_bonus={} ledger_pickup={} ledger_other={} grace_saves={} level_ups={level_ups} player_level={} longest_food_gap={longest_food_gap} banked_offers={} audio_events={audio_events} eat_sounds={eat_events} death_msg={:?}",
+        "{mode:?} seed={seed} end={end} ticks={ticks_run} score={} food={} len={} lives={start_lives}->{} deaths={deaths} director_deaths={} best_chain={} grade={} ledger_food={} ledger_bonus={} ledger_pickup={} ledger_other={} grace_saves={} level_ups={level_ups} player_level={} longest_food_gap={longest_food_gap} banked_offers={} popup_peak={popup_peak} trauma_peak={trauma_peak:.2} audio_events={audio_events} eat_sounds={eat_events} death_msg={:?}",
         game.score,
         game.food_eaten_session,
         game.snake.body.len(),

@@ -1,3 +1,4 @@
+pub mod anim;
 pub mod audio;
 pub mod color;
 pub mod render;

@@ -116,6 +116,8 @@ impl Canvas {
 #[must_use]
 #[expect(
     clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
     clippy::too_many_lines,
     reason = "Board and cell sizes are small; one pass per scene layer"
 )]
@@ -182,47 +184,36 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         0.85,
     );
 
-    // Snake: connected rounded segments in a head-to-tail gradient.
+    // Snake: interpolated, smoothed ribbon (same model as the web
+    // canvas) so screenshots can capture mid-glide frames, shake, and
+    // squash exactly as players see them.
     let body: Vec<_> = game.snake.body.iter().copied().collect();
-    for (i, part) in body.iter().enumerate() {
-        let inset = cellf * 0.10;
-        let (mut x0, mut y0) = (
-            f32::mul_add(f32::from(part.x), cellf, inset),
-            f32::mul_add(f32::from(part.y), cellf, inset),
+    let (shake_x, shake_y) = game.anim.juice.shake_offset();
+    let positions = game.anim.positions_for(&game.snake.body);
+    let ribbon = crate::anim::smooth_ribbon(&positions, 2);
+    let ribbon_len = ribbon.len().max(1);
+    for (i, pos) in ribbon.iter().enumerate().rev() {
+        let t = i as f32 / (ribbon_len - 1).max(1) as f32;
+        let seg = (t * (body.len().saturating_sub(1)) as f32).round() as usize;
+        canvas.circle(
+            (pos.x + shake_x + 0.5) * cellf,
+            (pos.y + shake_y + 0.5) * cellf,
+            crate::anim::radius_at(t) * cellf,
+            scene.snake_rgb(seg, body.len()),
+            1.0,
         );
-        let (mut x1, mut y1) = (
-            f32::mul_add(f32::from(part.x) + 1.0, cellf, -inset),
-            f32::mul_add(f32::from(part.y) + 1.0, cellf, -inset),
-        );
-        // Extend toward neighbouring segments so the body is one ribbon,
-        // not a row of separate squares.
-        for neighbour in [body.get(i.wrapping_sub(1)), body.get(i + 1)]
-            .into_iter()
-            .flatten()
-        {
-            if neighbour.x == part.x + 1 {
-                x1 = (f32::from(part.x) + 1.0) * cellf;
-            } else if part.x == neighbour.x + 1 {
-                x0 = f32::from(part.x) * cellf;
-            } else if neighbour.y == part.y + 1 {
-                y1 = (f32::from(part.y) + 1.0) * cellf;
-            } else if part.y == neighbour.y + 1 {
-                y0 = f32::from(part.y) * cellf;
-            }
-        }
-        canvas.rounded_rect(x0, y0, x1, y1, cellf * 0.32, scene.snake_rgb(i, body.len()));
     }
 
-    // Eyes on the head, offset toward the direction of travel.
-    if let Some(head) = body.first() {
+    // Eyes on the (interpolated) head, offset toward travel.
+    if let Some(head) = positions.first() {
         let (dx, dy) = match game.snake.direction {
             Direction::Up => (0.0, -1.0),
             Direction::Down => (0.0, 1.0),
             Direction::Left => (-1.0, 0.0),
             Direction::Right => (1.0, 0.0),
         };
-        let cx = f32::mul_add(dx, 0.14, f32::from(head.x) + 0.5) * cellf;
-        let cy = f32::mul_add(dy, 0.14, f32::from(head.y) + 0.5) * cellf;
+        let cx = f32::mul_add(dx, 0.14, head.x + shake_x + 0.5) * cellf;
+        let cy = f32::mul_add(dy, 0.14, head.y + shake_y + 0.5) * cellf;
         for side in [-1.0f32, 1.0] {
             let ex = (dy.abs() * side * cellf).mul_add(0.18, cx);
             let ey = (dx.abs() * side * cellf).mul_add(0.18, cy);
@@ -235,6 +226,20 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
                 1.0,
             );
         }
+    }
+
+    // Popups have no text rasterizer here; draw a glowing chip whose
+    // width/alpha track the popup's scale/fade so juice is visible in
+    // evidence shots.
+    for popup in &game.anim.juice.popups {
+        let pos = popup.position();
+        canvas.glow(
+            (pos.x + shake_x + 0.5) * cellf,
+            (pos.y + shake_y + 0.5) * cellf,
+            cellf * 0.9 * popup.scale(),
+            popup.color,
+            0.55 * popup.alpha(),
+        );
     }
 
     // Particles as fading sparks.
@@ -251,6 +256,16 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             scene.particle_rgb(p),
             0.9 * frac,
         );
+    }
+
+    // Full-board flash above everything, like the web canvas.
+    if let Some(flash) = &game.anim.juice.flash {
+        let strength = flash.strength();
+        if strength > 0.0 {
+            for pixel in &mut canvas.pixels {
+                *pixel = pixel.lerp(flash.color, strength);
+            }
+        }
     }
 
     let pixels = canvas.pixels.iter().map(|c| (c.r, c.g, c.b)).collect();

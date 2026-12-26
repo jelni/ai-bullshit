@@ -110,6 +110,9 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
     );
 
     let mut audio = AudioPlayer::new(!args.no_audio);
+    if std::env::var_os("SNAKE_REDUCED_MOTION").is_some() {
+        game.anim.reduced_motion = true;
+    }
 
     if args.bot {
         game.auto_pilot = true;
@@ -118,6 +121,7 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
     }
 
     let mut last_tick = Instant::now();
+    let mut last_draw = Instant::now();
 
     // Initial draw
     ui::draw(&game, stdout)?;
@@ -256,12 +260,28 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
         let mut timeout = current_tick_rate
             .checked_sub(last_tick.elapsed())
             .unwrap_or_else(|| Duration::from_secs(0));
+        if game.state == GameState::Playing && !game.anim.reduced_motion {
+            // Wake up between ticks to draw interpolated frames.
+            timeout = timeout.min(Duration::from_millis(33));
+        }
 
         while event::poll(timeout)? {
             // Use match to avoid collapsible_if lint without unstable features
             match event::read()? {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
-                    if matches!(key.code, KeyCode::Char('m' | 'M'))
+                    if matches!(key.code, KeyCode::Char('j' | 'J'))
+                        && matches!(game.state, GameState::Playing | GameState::Paused)
+                    {
+                        game.anim.reduced_motion = !game.anim.reduced_motion;
+                        game.chat_log.push_back((
+                            if game.anim.reduced_motion {
+                                "Reduced motion on (J to re-enable juice).".to_string()
+                            } else {
+                                "Animation & juice on (J for reduced motion).".to_string()
+                            },
+                            color::Color::Cyan,
+                        ));
+                    } else if matches!(key.code, KeyCode::Char('m' | 'M'))
                         && matches!(game.state, GameState::Playing | GameState::Paused)
                     {
                         let muted = audio.toggle_muted();
@@ -307,6 +327,9 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
             timeout = current_tick_rate
                 .checked_sub(last_tick.elapsed())
                 .unwrap_or_else(|| Duration::from_secs(0));
+            if game.state == GameState::Playing && !game.anim.reduced_motion {
+                timeout = timeout.min(Duration::from_millis(33));
+            }
             if timeout.is_zero() {
                 break;
             }
@@ -316,8 +339,23 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
             if game.state == GameState::Playing {
                 game.update();
             }
+            game.anim.advance(last_draw.elapsed().as_secs_f32());
             ui::draw(&game, stdout)?;
             last_tick = Instant::now();
+            last_draw = Instant::now();
+        } else if game.state == GameState::Playing
+            && !game.anim.reduced_motion
+            && last_draw.elapsed() >= Duration::from_millis(33)
+        {
+            // Sub-tick frame: alpha is how far between ticks we are;
+            // renderers glide the snake and advance juice from it.
+            game.anim.alpha =
+                (last_tick.elapsed().as_secs_f32() / current_tick_rate.as_secs_f32()).min(1.0);
+            game.anim.advance(last_draw.elapsed().as_secs_f32());
+            if game.anim.needs_frame() {
+                ui::draw(&game, stdout)?;
+            }
+            last_draw = Instant::now();
         }
     }
 

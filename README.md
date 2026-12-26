@@ -64,6 +64,30 @@ and web frontends. The director persists through save/load and time-rewind,
 and the playtest harness reports its stats per run. Covered by
 `tests/test_run_director.rs`.
 
+## 🎞️ Animation & Juice Engine (interpolated motion, feedback)
+
+The simulation ticks discretely, but the game no longer *looks* discrete.
+A dedicated animation subsystem (`src/anim/`) owns everything between
+ticks: a **body track** interpolates the snake between the previous and
+current tick (growth slides out of the old tail, teleports snap instead
+of streaking), the centerline is Chaikin-smoothed, and renderers stamp a
+tapered ribbon — so on web the snake glides at display rate (fixed
+10 ticks/s simulation, interpolated rendering) instead of jumping cell
+to cell at 10 fps, and the terminal draws sub-tick frames with
+motion-trail density glyphs and a partial-block head. The **juice
+layer** consumes the same event stream as the audio engine, so sight
+and sound cannot drift apart: eating pops a rising `+N` score popup
+(and `x{combo}` at high chains) with head squash-and-stretch, damage
+and death slam a trauma-based screen shake (amplitude = trauma²) with
+a color flash washing the board/border, level-ups flash gold, banked
+offers announce themselves. Easing curves (back-out, elastic, bounce…)
+are shared vocabulary in `src/anim/easing.rs`. Press **J** while playing
+for reduced motion (no shake/flash/glide), or start with
+`SNAKE_REDUCED_MOTION=1`. Judge it headlessly:
+`cargo run --example screenshot -- out.ppm motion neon` renders a
+mid-glide frame with popup and shake. Covered by
+`tests/test_anim_engine.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.
