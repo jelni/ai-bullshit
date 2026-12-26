@@ -903,6 +903,19 @@ pub struct Game {
     pub hydro_excavator_paused: u32,
     pub hydro_excavator_excavation_runs: u32,
     pub hydro_excavator_clears: u32,
+    pub cold_planers: Vec<Point>,
+    pub cold_planer_dirs: Vec<Direction>,
+    pub cold_planer_milled_strips: Vec<Point>,
+    pub cold_planer_milled_strip_ttls: Vec<u32>,
+    pub cold_planer_drives: u32,
+    pub cold_planer_turns: u32,
+    pub cold_planer_spawns: u32,
+    pub cold_planer_drops: u32,
+    pub cold_planer_milled_strip_expiries: u32,
+    pub cold_planer_drum_stops: u32,
+    pub cold_planer_paused: u32,
+    pub cold_planer_milling_runs: u32,
+    pub cold_planer_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2284,6 +2297,19 @@ impl Game {
             hydro_excavator_paused: 0,
             hydro_excavator_excavation_runs: 0,
             hydro_excavator_clears: 0,
+            cold_planers: Vec::new(),
+            cold_planer_dirs: Vec::new(),
+            cold_planer_milled_strips: Vec::new(),
+            cold_planer_milled_strip_ttls: Vec::new(),
+            cold_planer_drives: 0,
+            cold_planer_turns: 0,
+            cold_planer_spawns: 0,
+            cold_planer_drops: 0,
+            cold_planer_milled_strip_expiries: 0,
+            cold_planer_drum_stops: 0,
+            cold_planer_paused: 0,
+            cold_planer_milling_runs: 0,
+            cold_planer_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3417,6 +3443,19 @@ impl Game {
             hydro_excavator_paused: self.hydro_excavator_paused,
             hydro_excavator_excavation_runs: self.hydro_excavator_excavation_runs,
             hydro_excavator_clears: self.hydro_excavator_clears,
+            cold_planers: self.cold_planers.clone(),
+            cold_planer_dirs: self.cold_planer_dirs.clone(),
+            cold_planer_milled_strips: self.cold_planer_milled_strips.clone(),
+            cold_planer_milled_strip_ttls: self.cold_planer_milled_strip_ttls.clone(),
+            cold_planer_drives: self.cold_planer_drives,
+            cold_planer_turns: self.cold_planer_turns,
+            cold_planer_spawns: self.cold_planer_spawns,
+            cold_planer_drops: self.cold_planer_drops,
+            cold_planer_milled_strip_expiries: self.cold_planer_milled_strip_expiries,
+            cold_planer_drum_stops: self.cold_planer_drum_stops,
+            cold_planer_paused: self.cold_planer_paused,
+            cold_planer_milling_runs: self.cold_planer_milling_runs,
+            cold_planer_clears: self.cold_planer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4455,6 +4494,19 @@ impl Game {
                 self.hydro_excavator_paused = state.hydro_excavator_paused;
                 self.hydro_excavator_excavation_runs = state.hydro_excavator_excavation_runs;
                 self.hydro_excavator_clears = state.hydro_excavator_clears;
+                self.cold_planers = state.cold_planers;
+                self.cold_planer_dirs = state.cold_planer_dirs;
+                self.cold_planer_milled_strips = state.cold_planer_milled_strips;
+                self.cold_planer_milled_strip_ttls = state.cold_planer_milled_strip_ttls;
+                self.cold_planer_drives = state.cold_planer_drives;
+                self.cold_planer_turns = state.cold_planer_turns;
+                self.cold_planer_spawns = state.cold_planer_spawns;
+                self.cold_planer_drops = state.cold_planer_drops;
+                self.cold_planer_milled_strip_expiries = state.cold_planer_milled_strip_expiries;
+                self.cold_planer_drum_stops = state.cold_planer_drum_stops;
+                self.cold_planer_paused = state.cold_planer_paused;
+                self.cold_planer_milling_runs = state.cold_planer_milling_runs;
+                self.cold_planer_clears = state.cold_planer_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12827,6 +12879,8 @@ impl Game {
             || self.directional_drill_mud_pits.contains(&p)
             || self.hydro_excavators.contains(&p)
             || self.hydro_excavator_slurry_pits.contains(&p)
+            || self.cold_planers.contains(&p)
+            || self.cold_planer_milled_strips.contains(&p)
         {
             return false;
         }
@@ -13674,6 +13728,8 @@ impl Game {
                 || self.directional_drill_mud_pits.contains(p)
                 || self.hydro_excavators.contains(p)
                 || self.hydro_excavator_slurry_pits.contains(p)
+                || self.cold_planers.contains(p)
+                || self.cold_planer_milled_strips.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -21333,7 +21389,7 @@ impl Game {
         }
         // Drive: every BOOM_LIFT_DRIVE_PERIOD ticks each boom lift rolls
         // one cell in its heading, turning counter-clockwise (then
-        // counter-clockwise, then reversing) when blocked. It only ever
+        // clockwise, then reversing) when blocked. It only ever
         // drives onto a fair cell, so it can never cheap-kill.
         if self.tick_counter > 0
             && self.tick_counter.is_multiple_of(Self::BOOM_LIFT_DRIVE_PERIOD)
@@ -22145,6 +22201,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A hydro excavator rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn cold_planer_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn cold_planer_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn cold_planer_milled_strip_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_cold_planer(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.cold_planers.push(p);
+            self.cold_planer_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.cold_planer_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_cold_planers(&mut self) {
+        self.cold_planers.clear();
+        self.cold_planer_dirs.clear();
+        self.cold_planer_milled_strips.clear();
+        self.cold_planer_milled_strip_ttls.clear();
+        self.cold_planer_drives = 0;
+        self.cold_planer_turns = 0;
+        self.cold_planer_spawns = 0;
+        self.cold_planer_drops = 0;
+        self.cold_planer_milled_strip_expiries = 0;
+        self.cold_planer_drum_stops = 0;
+        self.cold_planer_paused = 0;
+        self.cold_planer_milling_runs = 0;
+        self.cold_planer_clears = 0;
+        for _ in 0..self.cold_planer_initial_count() {
+            self.spawn_cold_planer();
+        }
+    }
+    const fn cold_planer_counter_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Left,
+            Direction::Left => Direction::Down,
+            Direction::Down => Direction::Right,
+            Direction::Right => Direction::Up,
+        }
+    }
+    const fn cold_planer_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_cold_planers(&mut self) {
+        if self.mode != GameMode::ColdPlaner {
+            return;
+        }
+        // The skies stay clear so the cold planers and milled strips stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop cold planers/milled strips whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.cold_planer_dirs.resize(self.cold_planers.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (cold_planer, dir) in self
+            .cold_planers
+            .iter()
+            .copied()
+            .zip(self.cold_planer_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&cold_planer) {
+                kept.push(cold_planer);
+                kept_dirs.push(dir);
+            }
+        }
+        self.cold_planers = kept;
+        self.cold_planer_dirs = kept_dirs;
+        self.cold_planer_milled_strip_ttls
+            .resize(self.cold_planer_milled_strips.len(), Self::COLD_PLANER_MILLED_STRIP_TTL);
+        let mut kept_milled_strips = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (milled_strip_cell, ttl) in self
+            .cold_planer_milled_strips
+            .iter()
+            .copied()
+            .zip(self.cold_planer_milled_strip_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&milled_strip_cell) && !self.cold_planers.contains(&milled_strip_cell) {
+                kept_milled_strips.push(milled_strip_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.cold_planer_milled_strips = kept_milled_strips;
+        self.cold_planer_milled_strip_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every cold planer
+        // leaves for a milling run and the site is cleaned up of milled strips;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.cold_planers);
+            self.cold_planer_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let milled_strips: Vec<Point> = std::mem::take(&mut self.cold_planer_milled_strips);
+            self.cold_planer_milled_strip_ttls.clear();
+            for p in &milled_strips {
+                self.obstacles.remove(p);
+            }
+            self.cold_planer_paused = 0;
+            if !departed.is_empty() {
+                self.cold_planer_milling_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Milling run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Milled strips expire a little every tick (even while the cold planers are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.cold_planer_milled_strips.len() {
+            if self.cold_planer_milled_strip_ttls[i] <= 1 {
+                let expired = self.cold_planer_milled_strips.remove(i);
+                self.cold_planer_milled_strip_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.cold_planer_milled_strip_expiries += 1;
+            } else {
+                self.cold_planer_milled_strip_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.cold_planer_paused > 0 {
+            self.cold_planer_paused -= 1;
+            return;
+        }
+        // Drive: every COLD_PLANER_DRIVE_PERIOD ticks each cold planer rolls
+        // one cell in its heading, turning counter-clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::COLD_PLANER_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.cold_planers.len() {
+                let dir = self.cold_planer_dirs[i];
+                let headings = [
+                    dir,
+                    Self::cold_planer_counter_clockwise(dir),
+                    Self::cold_planer_reverse(Self::cold_planer_counter_clockwise(dir)),
+                    Self::cold_planer_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.cold_planers[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.cold_planer_turns += 1;
+                    }
+                    let old = self.cold_planers[i];
+                    self.obstacles.remove(&old);
+                    self.cold_planers[i] = dest;
+                    self.cold_planer_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.cold_planer_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn counter-clockwise in place and try again.
+                    self.cold_planer_dirs[i] = Self::cold_planer_counter_clockwise(dir);
+                    self.cold_planer_turns += 1;
+                }
+            }
+        }
+        // Drop: every COLD_PLANER_DROP_PERIOD ticks each cold planer drops a milled strip
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped milled strips are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::COLD_PLANER_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.cold_planers.len() {
+                if self.cold_planer_milled_strips.len() >= self.cold_planer_milled_strip_cap() {
+                    break;
+                }
+                let behind = Self::cold_planer_reverse(self.cold_planer_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.cold_planers[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.cold_planer_milled_strips.contains(&dest)
+                {
+                    self.cold_planer_milled_strips.push(dest);
+                    self.cold_planer_milled_strip_ttls.push(Self::COLD_PLANER_MILLED_STRIP_TTL);
+                    self.obstacles.insert(dest);
+                    self.cold_planer_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Milled strip laid!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh cold planer rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::COLD_PLANER_SPAWN_PERIOD)
+            && self.cold_planers.len() < self.cold_planer_cap()
+            && self.spawn_cold_planer()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A cold planer rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -34340,7 +34637,8 @@ impl Game {
             | GameMode::BoomLift
             | GameMode::SewerJetter
             | GameMode::DirectionalDrill
-            | GameMode::HydroExcavator => {
+            | GameMode::HydroExcavator
+            | GameMode::ColdPlaner => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -34747,6 +35045,7 @@ impl Game {
         || self.mode == GameMode::SewerJetter
         || self.mode == GameMode::DirectionalDrill
         || self.mode == GameMode::HydroExcavator
+        || self.mode == GameMode::ColdPlaner
         {
             &self.snake
         } else {
@@ -35560,6 +35859,19 @@ impl Game {
         self.hydro_excavator_paused = 0;
         self.hydro_excavator_excavation_runs = 0;
         self.hydro_excavator_clears = 0;
+        self.cold_planers = Vec::new();
+        self.cold_planer_dirs = Vec::new();
+        self.cold_planer_milled_strips = Vec::new();
+        self.cold_planer_milled_strip_ttls = Vec::new();
+        self.cold_planer_drives = 0;
+        self.cold_planer_turns = 0;
+        self.cold_planer_spawns = 0;
+        self.cold_planer_drops = 0;
+        self.cold_planer_milled_strip_expiries = 0;
+        self.cold_planer_drum_stops = 0;
+        self.cold_planer_paused = 0;
+        self.cold_planer_milling_runs = 0;
+        self.cold_planer_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -36345,6 +36657,10 @@ impl Game {
             // The skies stay clear in Hydro Excavator so the hydro excavators stay visible
             self.weather = Weather::Clear;
         }
+        if self.mode == GameMode::ColdPlaner {
+            // The skies stay clear in Cold Planer so the cold planers stay visible
+            self.weather = Weather::Clear;
+        }
 
 
 
@@ -36586,6 +36902,9 @@ impl Game {
         }
         if self.mode == GameMode::HydroExcavator {
             self.spawn_hydro_excavators();
+        }
+        if self.mode == GameMode::ColdPlaner {
+            self.spawn_cold_planers();
         }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
@@ -37694,7 +38013,8 @@ impl Game {
             | GameMode::BoomLift
             | GameMode::SewerJetter
             | GameMode::DirectionalDrill
-            | GameMode::HydroExcavator => {
+            | GameMode::HydroExcavator
+            | GameMode::ColdPlaner => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -39127,6 +39447,19 @@ impl Game {
             self.hydro_excavator_paused = state.hydro_excavator_paused;
             self.hydro_excavator_excavation_runs = state.hydro_excavator_excavation_runs;
             self.hydro_excavator_clears = state.hydro_excavator_clears;
+            self.cold_planers = state.cold_planers;
+            self.cold_planer_dirs = state.cold_planer_dirs;
+            self.cold_planer_milled_strips = state.cold_planer_milled_strips;
+            self.cold_planer_milled_strip_ttls = state.cold_planer_milled_strip_ttls;
+            self.cold_planer_drives = state.cold_planer_drives;
+            self.cold_planer_turns = state.cold_planer_turns;
+            self.cold_planer_spawns = state.cold_planer_spawns;
+            self.cold_planer_drops = state.cold_planer_drops;
+            self.cold_planer_milled_strip_expiries = state.cold_planer_milled_strip_expiries;
+            self.cold_planer_drum_stops = state.cold_planer_drum_stops;
+            self.cold_planer_paused = state.cold_planer_paused;
+            self.cold_planer_milling_runs = state.cold_planer_milling_runs;
+            self.cold_planer_clears = state.cold_planer_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -40138,6 +40471,19 @@ impl Game {
             hydro_excavator_paused: self.hydro_excavator_paused,
             hydro_excavator_excavation_runs: self.hydro_excavator_excavation_runs,
             hydro_excavator_clears: self.hydro_excavator_clears,
+            cold_planers: self.cold_planers.clone(),
+            cold_planer_dirs: self.cold_planer_dirs.clone(),
+            cold_planer_milled_strips: self.cold_planer_milled_strips.clone(),
+            cold_planer_milled_strip_ttls: self.cold_planer_milled_strip_ttls.clone(),
+            cold_planer_drives: self.cold_planer_drives,
+            cold_planer_turns: self.cold_planer_turns,
+            cold_planer_spawns: self.cold_planer_spawns,
+            cold_planer_drops: self.cold_planer_drops,
+            cold_planer_milled_strip_expiries: self.cold_planer_milled_strip_expiries,
+            cold_planer_drum_stops: self.cold_planer_drum_stops,
+            cold_planer_paused: self.cold_planer_paused,
+            cold_planer_milling_runs: self.cold_planer_milling_runs,
+            cold_planer_clears: self.cold_planer_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -43261,6 +43607,7 @@ impl Game {
             && self.mode != GameMode::SewerJetter
             && self.mode != GameMode::DirectionalDrill
             && self.mode != GameMode::HydroExcavator
+            && self.mode != GameMode::ColdPlaner
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -44328,6 +44675,7 @@ impl Game {
         self.manage_sewer_jetters();
         self.manage_directional_drills();
         self.manage_hydro_excavators();
+        self.manage_cold_planers();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -46130,6 +46478,7 @@ impl Game {
         || self.mode == GameMode::DirectionalDrill
             || self.mode == GameMode::HydroExcavator
         || self.mode == GameMode::HydroExcavator
+            || self.mode == GameMode::ColdPlaner
             {
                 self.handle_death("You Died!");
             } else {
@@ -48625,6 +48974,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Wand stop! Hydro excavators paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::ColdPlaner {
+            // Eating food triggers the drum stop: every cold planer pauses
+            // and the milled strips are lifted away.
+            self.cold_planer_paused = Self::COLD_PLANER_DRUM_STOP_TICKS;
+            self.cold_planer_drum_stops += 1;
+            let milled_strips: Vec<Point> = std::mem::take(&mut self.cold_planer_milled_strips);
+            self.cold_planer_milled_strip_ttls.clear();
+            for p in &milled_strips {
+                self.obstacles.remove(p);
+            }
+            self.cold_planer_clears += u32::try_from(milled_strips.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Drum stop! Cold planers paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -52194,6 +52561,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Cold planers and their milled strips are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::ColdPlaner
+                && (self.cold_planers.contains(&final_p)
+                    || self.cold_planer_milled_strips.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -53108,6 +53483,16 @@ if self.mode == GameMode::Sludge {
     pub const HYDRO_EXCAVATOR_SPAWN_PERIOD: u32 = 201;
     /// Ticks eating food pauses the hydro excavators in Hydro Excavator mode
     pub const HYDRO_EXCAVATOR_WAND_STOP_TICKS: u32 = 111;
+    /// Ticks between cold planer drives in Cold Planer mode
+    pub const COLD_PLANER_DRIVE_PERIOD: u32 = 37;
+    /// Ticks between milled strip drops in Cold Planer mode
+    pub const COLD_PLANER_DROP_PERIOD: u32 = 75;
+    /// Ticks a milled strip lasts in Cold Planer mode
+    pub const COLD_PLANER_MILLED_STRIP_TTL: u32 = 450;
+    /// Ticks between extra cold planers in Cold Planer mode
+    pub const COLD_PLANER_SPAWN_PERIOD: u32 = 203;
+    /// Ticks eating food pauses the cold planers in Cold Planer mode
+    pub const COLD_PLANER_DRUM_STOP_TICKS: u32 = 114;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -54820,6 +55205,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.hydro_excavators.iter().copied());
             blocked.extend(self.hydro_excavator_slurry_pits.iter().copied());
+        }
+        if self.mode == GameMode::ColdPlaner {
+            // Cold planers and milled strips are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.cold_planers.iter().copied());
+            blocked.extend(self.cold_planer_milled_strips.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

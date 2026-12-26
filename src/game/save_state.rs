@@ -1373,6 +1373,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub hydro_excavator_clears: u32,
     #[serde(default)]
+    pub cold_planers: Vec<Point>,
+    #[serde(default)]
+    pub cold_planer_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub cold_planer_milled_strips: Vec<Point>,
+    #[serde(default)]
+    pub cold_planer_milled_strip_ttls: Vec<u32>,
+    #[serde(default)]
+    pub cold_planer_drives: u32,
+    #[serde(default)]
+    pub cold_planer_turns: u32,
+    #[serde(default)]
+    pub cold_planer_spawns: u32,
+    #[serde(default)]
+    pub cold_planer_drops: u32,
+    #[serde(default)]
+    pub cold_planer_milled_strip_expiries: u32,
+    #[serde(default)]
+    pub cold_planer_drum_stops: u32,
+    #[serde(default)]
+    pub cold_planer_paused: u32,
+    #[serde(default)]
+    pub cold_planer_milling_runs: u32,
+    #[serde(default)]
+    pub cold_planer_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

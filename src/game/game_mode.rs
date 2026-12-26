@@ -205,4 +205,5 @@ define_game_modes! {
     SewerJetter,
     DirectionalDrill,
     HydroExcavator,
+    ColdPlaner,
 }

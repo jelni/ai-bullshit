@@ -330,6 +330,7 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Sewer Jetter", GameMode::SewerJetter, "sewer jetter hose coil nozzle stop jetting municipal hazard"),
     alias("Directional Drill", GameMode::DirectionalDrill, "directional drill mud pit reamer stop boring utility hazard"),
     alias("Hydro Excavator", GameMode::HydroExcavator, "hydro excavator slurry pit wand stop excavation utility hazard"),
+    alias("Cold Planer", GameMode::ColdPlaner, "cold planer milled strip drum stop milling roadworks hazard"),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -576,8 +577,8 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 221);
-        assert_eq!(GameMode::ALL.len(), 189);
+        assert_eq!(MENU_ITEMS.len(), 222);
+        assert_eq!(GameMode::ALL.len(), 190);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 
         let labels: HashSet<_> = MENU_ITEMS.iter().map(|item| item.label).collect();
@@ -731,6 +732,7 @@ mod tests {
             ("Sewer Jetter", GameMode::SewerJetter),
             ("Directional Drill", GameMode::DirectionalDrill),
             ("Hydro Excavator", GameMode::HydroExcavator),
+            ("Cold Planer", GameMode::ColdPlaner),
         ];
         for (label, mode) in expected {
             assert_eq!(action_for(label), MenuAction::Start(mode), "{label}");
