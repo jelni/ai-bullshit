@@ -838,6 +838,19 @@ pub struct Game {
     pub telehandler_paused: u32,
     pub telehandler_lift_runs: u32,
     pub telehandler_clears: u32,
+    pub scissor_lifts: Vec<Point>,
+    pub scissor_lift_dirs: Vec<Direction>,
+    pub scissor_lift_toolboxes: Vec<Point>,
+    pub scissor_lift_toolbox_ttls: Vec<u32>,
+    pub scissor_lift_drives: u32,
+    pub scissor_lift_turns: u32,
+    pub scissor_lift_spawns: u32,
+    pub scissor_lift_drops: u32,
+    pub scissor_lift_toolbox_expiries: u32,
+    pub scissor_lift_guardrail_stops: u32,
+    pub scissor_lift_paused: u32,
+    pub scissor_lift_platform_runs: u32,
+    pub scissor_lift_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2154,6 +2167,19 @@ impl Game {
             telehandler_paused: 0,
             telehandler_lift_runs: 0,
             telehandler_clears: 0,
+            scissor_lifts: Vec::new(),
+            scissor_lift_dirs: Vec::new(),
+            scissor_lift_toolboxes: Vec::new(),
+            scissor_lift_toolbox_ttls: Vec::new(),
+            scissor_lift_drives: 0,
+            scissor_lift_turns: 0,
+            scissor_lift_spawns: 0,
+            scissor_lift_drops: 0,
+            scissor_lift_toolbox_expiries: 0,
+            scissor_lift_guardrail_stops: 0,
+            scissor_lift_paused: 0,
+            scissor_lift_platform_runs: 0,
+            scissor_lift_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3222,6 +3248,19 @@ impl Game {
             telehandler_paused: self.telehandler_paused,
             telehandler_lift_runs: self.telehandler_lift_runs,
             telehandler_clears: self.telehandler_clears,
+            scissor_lifts: self.scissor_lifts.clone(),
+            scissor_lift_dirs: self.scissor_lift_dirs.clone(),
+            scissor_lift_toolboxes: self.scissor_lift_toolboxes.clone(),
+            scissor_lift_toolbox_ttls: self.scissor_lift_toolbox_ttls.clone(),
+            scissor_lift_drives: self.scissor_lift_drives,
+            scissor_lift_turns: self.scissor_lift_turns,
+            scissor_lift_spawns: self.scissor_lift_spawns,
+            scissor_lift_drops: self.scissor_lift_drops,
+            scissor_lift_toolbox_expiries: self.scissor_lift_toolbox_expiries,
+            scissor_lift_guardrail_stops: self.scissor_lift_guardrail_stops,
+            scissor_lift_paused: self.scissor_lift_paused,
+            scissor_lift_platform_runs: self.scissor_lift_platform_runs,
+            scissor_lift_clears: self.scissor_lift_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4195,6 +4234,19 @@ impl Game {
                 self.telehandler_paused = state.telehandler_paused;
                 self.telehandler_lift_runs = state.telehandler_lift_runs;
                 self.telehandler_clears = state.telehandler_clears;
+                self.scissor_lifts = state.scissor_lifts;
+                self.scissor_lift_dirs = state.scissor_lift_dirs;
+                self.scissor_lift_toolboxes = state.scissor_lift_toolboxes;
+                self.scissor_lift_toolbox_ttls = state.scissor_lift_toolbox_ttls;
+                self.scissor_lift_drives = state.scissor_lift_drives;
+                self.scissor_lift_turns = state.scissor_lift_turns;
+                self.scissor_lift_spawns = state.scissor_lift_spawns;
+                self.scissor_lift_drops = state.scissor_lift_drops;
+                self.scissor_lift_toolbox_expiries = state.scissor_lift_toolbox_expiries;
+                self.scissor_lift_guardrail_stops = state.scissor_lift_guardrail_stops;
+                self.scissor_lift_paused = state.scissor_lift_paused;
+                self.scissor_lift_platform_runs = state.scissor_lift_platform_runs;
+                self.scissor_lift_clears = state.scissor_lift_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12557,6 +12609,8 @@ impl Game {
             || self.scraper_strips.contains(&p)
             || self.telehandlers.contains(&p)
             || self.telehandler_pallets.contains(&p)
+            || self.scissor_lifts.contains(&p)
+            || self.scissor_lift_toolboxes.contains(&p)
         {
             return false;
         }
@@ -13394,6 +13448,8 @@ impl Game {
                 || self.scraper_strips.contains(p)
                 || self.telehandlers.contains(p)
                 || self.telehandler_pallets.contains(p)
+                || self.scissor_lifts.contains(p)
+                || self.scissor_lift_toolboxes.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -20660,6 +20716,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A telehandler rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn scissor_lift_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn scissor_lift_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn scissor_lift_toolbox_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_scissor_lift(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.scissor_lifts.push(p);
+            self.scissor_lift_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.scissor_lift_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_scissor_lifts(&mut self) {
+        self.scissor_lifts.clear();
+        self.scissor_lift_dirs.clear();
+        self.scissor_lift_toolboxes.clear();
+        self.scissor_lift_toolbox_ttls.clear();
+        self.scissor_lift_drives = 0;
+        self.scissor_lift_turns = 0;
+        self.scissor_lift_spawns = 0;
+        self.scissor_lift_drops = 0;
+        self.scissor_lift_toolbox_expiries = 0;
+        self.scissor_lift_guardrail_stops = 0;
+        self.scissor_lift_paused = 0;
+        self.scissor_lift_platform_runs = 0;
+        self.scissor_lift_clears = 0;
+        for _ in 0..self.scissor_lift_initial_count() {
+            self.spawn_scissor_lift();
+        }
+    }
+    const fn scissor_lift_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Left => Direction::Up,
+            Direction::Down => Direction::Left,
+            Direction::Right => Direction::Down,
+        }
+    }
+    const fn scissor_lift_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_scissor_lifts(&mut self) {
+        if self.mode != GameMode::ScissorLift {
+            return;
+        }
+        // The skies stay clear so the scissor lifts and toolboxes stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop scissor lifts/toolboxes whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.scissor_lift_dirs.resize(self.scissor_lifts.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (scissor_lift, dir) in self
+            .scissor_lifts
+            .iter()
+            .copied()
+            .zip(self.scissor_lift_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&scissor_lift) {
+                kept.push(scissor_lift);
+                kept_dirs.push(dir);
+            }
+        }
+        self.scissor_lifts = kept;
+        self.scissor_lift_dirs = kept_dirs;
+        self.scissor_lift_toolbox_ttls
+            .resize(self.scissor_lift_toolboxes.len(), Self::SCISSOR_LIFT_TOOLBOX_TTL);
+        let mut kept_toolboxes = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (toolbox_cell, ttl) in self
+            .scissor_lift_toolboxes
+            .iter()
+            .copied()
+            .zip(self.scissor_lift_toolbox_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&toolbox_cell) && !self.scissor_lifts.contains(&toolbox_cell) {
+                kept_toolboxes.push(toolbox_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.scissor_lift_toolboxes = kept_toolboxes;
+        self.scissor_lift_toolbox_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every scissor lift
+        // leaves for a platform run and the site is cleaned up of toolboxes;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.scissor_lifts);
+            self.scissor_lift_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let toolboxes: Vec<Point> = std::mem::take(&mut self.scissor_lift_toolboxes);
+            self.scissor_lift_toolbox_ttls.clear();
+            for p in &toolboxes {
+                self.obstacles.remove(p);
+            }
+            self.scissor_lift_paused = 0;
+            if !departed.is_empty() {
+                self.scissor_lift_platform_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Platform run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Toolboxs expire a little every tick (even while the scissor lifts are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.scissor_lift_toolboxes.len() {
+            if self.scissor_lift_toolbox_ttls[i] <= 1 {
+                let expired = self.scissor_lift_toolboxes.remove(i);
+                self.scissor_lift_toolbox_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.scissor_lift_toolbox_expiries += 1;
+            } else {
+                self.scissor_lift_toolbox_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.scissor_lift_paused > 0 {
+            self.scissor_lift_paused -= 1;
+            return;
+        }
+        // Drive: every SCISSOR_LIFT_DRIVE_PERIOD ticks each scissor lift rolls
+        // one cell in its heading, turning clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SCISSOR_LIFT_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.scissor_lifts.len() {
+                let dir = self.scissor_lift_dirs[i];
+                let headings = [
+                    dir,
+                    Self::scissor_lift_clockwise(dir),
+                    Self::scissor_lift_reverse(Self::scissor_lift_clockwise(dir)),
+                    Self::scissor_lift_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.scissor_lifts[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.scissor_lift_turns += 1;
+                    }
+                    let old = self.scissor_lifts[i];
+                    self.obstacles.remove(&old);
+                    self.scissor_lifts[i] = dest;
+                    self.scissor_lift_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.scissor_lift_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.scissor_lift_dirs[i] = Self::scissor_lift_clockwise(dir);
+                    self.scissor_lift_turns += 1;
+                }
+            }
+        }
+        // Drop: every SCISSOR_LIFT_DROP_PERIOD ticks each scissor lift drops a toolbox
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped toolboxes are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SCISSOR_LIFT_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.scissor_lifts.len() {
+                if self.scissor_lift_toolboxes.len() >= self.scissor_lift_toolbox_cap() {
+                    break;
+                }
+                let behind = Self::scissor_lift_reverse(self.scissor_lift_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.scissor_lifts[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.scissor_lift_toolboxes.contains(&dest)
+                {
+                    self.scissor_lift_toolboxes.push(dest);
+                    self.scissor_lift_toolbox_ttls.push(Self::SCISSOR_LIFT_TOOLBOX_TTL);
+                    self.obstacles.insert(dest);
+                    self.scissor_lift_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Toolboxed!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh scissor lift rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::SCISSOR_LIFT_SPAWN_PERIOD)
+            && self.scissor_lifts.len() < self.scissor_lift_cap()
+            && self.spawn_scissor_lift()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A scissor lift rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -32850,7 +33147,8 @@ impl Game {
             | GameMode::PileDriver
             | GameMode::Trencher
             | GameMode::Scraper
-            | GameMode::Telehandler => {
+            | GameMode::Telehandler
+            | GameMode::ScissorLift => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -33252,6 +33550,7 @@ impl Game {
         || self.mode == GameMode::Trencher
         || self.mode == GameMode::Scraper
         || self.mode == GameMode::Telehandler
+        || self.mode == GameMode::ScissorLift
         {
             &self.snake
         } else {
@@ -34000,6 +34299,19 @@ impl Game {
         self.telehandler_paused = 0;
         self.telehandler_lift_runs = 0;
         self.telehandler_clears = 0;
+        self.scissor_lifts = Vec::new();
+        self.scissor_lift_dirs = Vec::new();
+        self.scissor_lift_toolboxes = Vec::new();
+        self.scissor_lift_toolbox_ttls = Vec::new();
+        self.scissor_lift_drives = 0;
+        self.scissor_lift_turns = 0;
+        self.scissor_lift_spawns = 0;
+        self.scissor_lift_drops = 0;
+        self.scissor_lift_toolbox_expiries = 0;
+        self.scissor_lift_guardrail_stops = 0;
+        self.scissor_lift_paused = 0;
+        self.scissor_lift_platform_runs = 0;
+        self.scissor_lift_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -35004,6 +35316,9 @@ impl Game {
         if self.mode == GameMode::Telehandler {
             self.spawn_telehandlers();
         }
+        if self.mode == GameMode::ScissorLift {
+            self.spawn_scissor_lifts();
+        }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
         }
@@ -35313,6 +35628,10 @@ impl Game {
         }
         if self.mode == GameMode::Telehandler {
             // The skies stay clear in Telehandler so the telehandlers stay visible
+            self.weather = Weather::Clear;
+        }
+        if self.mode == GameMode::ScissorLift {
+            // The skies stay clear in Scissor Lift so the scissor lifts stay visible
             self.weather = Weather::Clear;
         }
 
@@ -36094,7 +36413,8 @@ impl Game {
             | GameMode::PileDriver
             | GameMode::Trencher
             | GameMode::Scraper
-            | GameMode::Telehandler => {
+            | GameMode::Telehandler
+            | GameMode::ScissorLift => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -37462,6 +37782,19 @@ impl Game {
             self.telehandler_paused = state.telehandler_paused;
             self.telehandler_lift_runs = state.telehandler_lift_runs;
             self.telehandler_clears = state.telehandler_clears;
+            self.scissor_lifts = state.scissor_lifts;
+            self.scissor_lift_dirs = state.scissor_lift_dirs;
+            self.scissor_lift_toolboxes = state.scissor_lift_toolboxes;
+            self.scissor_lift_toolbox_ttls = state.scissor_lift_toolbox_ttls;
+            self.scissor_lift_drives = state.scissor_lift_drives;
+            self.scissor_lift_turns = state.scissor_lift_turns;
+            self.scissor_lift_spawns = state.scissor_lift_spawns;
+            self.scissor_lift_drops = state.scissor_lift_drops;
+            self.scissor_lift_toolbox_expiries = state.scissor_lift_toolbox_expiries;
+            self.scissor_lift_guardrail_stops = state.scissor_lift_guardrail_stops;
+            self.scissor_lift_paused = state.scissor_lift_paused;
+            self.scissor_lift_platform_runs = state.scissor_lift_platform_runs;
+            self.scissor_lift_clears = state.scissor_lift_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -38408,6 +38741,19 @@ impl Game {
             telehandler_paused: self.telehandler_paused,
             telehandler_lift_runs: self.telehandler_lift_runs,
             telehandler_clears: self.telehandler_clears,
+            scissor_lifts: self.scissor_lifts.clone(),
+            scissor_lift_dirs: self.scissor_lift_dirs.clone(),
+            scissor_lift_toolboxes: self.scissor_lift_toolboxes.clone(),
+            scissor_lift_toolbox_ttls: self.scissor_lift_toolbox_ttls.clone(),
+            scissor_lift_drives: self.scissor_lift_drives,
+            scissor_lift_turns: self.scissor_lift_turns,
+            scissor_lift_spawns: self.scissor_lift_spawns,
+            scissor_lift_drops: self.scissor_lift_drops,
+            scissor_lift_toolbox_expiries: self.scissor_lift_toolbox_expiries,
+            scissor_lift_guardrail_stops: self.scissor_lift_guardrail_stops,
+            scissor_lift_paused: self.scissor_lift_paused,
+            scissor_lift_platform_runs: self.scissor_lift_platform_runs,
+            scissor_lift_clears: self.scissor_lift_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -41526,6 +41872,7 @@ impl Game {
             && self.mode != GameMode::Trencher
             && self.mode != GameMode::Scraper
             && self.mode != GameMode::Telehandler
+            && self.mode != GameMode::ScissorLift
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -42588,6 +42935,7 @@ impl Game {
         self.manage_trenchers();
         self.manage_scrapers();
         self.manage_telehandlers();
+        self.manage_scissor_lifts();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -44380,6 +44728,8 @@ impl Game {
         || self.mode == GameMode::Scraper
             || self.mode == GameMode::Telehandler
         || self.mode == GameMode::Telehandler
+            || self.mode == GameMode::ScissorLift
+        || self.mode == GameMode::ScissorLift
             {
                 self.handle_death("You Died!");
             } else {
@@ -46785,6 +47135,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Fork stop! Telehandlers paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::ScissorLift {
+            // Eating food triggers the guardrail stop: every scissor lift pauses
+            // and the toolboxes are lifted away.
+            self.scissor_lift_paused = Self::SCISSOR_LIFT_GUARDRAIL_STOP_TICKS;
+            self.scissor_lift_guardrail_stops += 1;
+            let toolboxes: Vec<Point> = std::mem::take(&mut self.scissor_lift_toolboxes);
+            self.scissor_lift_toolbox_ttls.clear();
+            for p in &toolboxes {
+                self.obstacles.remove(p);
+            }
+            self.scissor_lift_clears += u32::try_from(toolboxes.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Guardrail stop! Scissor lifts paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -50314,6 +50682,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Scissor lifts and their toolboxes are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::ScissorLift
+                && (self.scissor_lifts.contains(&final_p)
+                    || self.scissor_lift_toolboxes.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -51178,6 +51554,16 @@ if self.mode == GameMode::Sludge {
     pub const TELEHANDLER_SPAWN_PERIOD: u32 = 191;
     /// Ticks eating food pauses the telehandlers in Telehandler mode
     pub const TELEHANDLER_FORK_STOP_TICKS: u32 = 96;
+    /// Ticks between scissor lift drives in Scissor Lift mode
+    pub const SCISSOR_LIFT_DRIVE_PERIOD: u32 = 32;
+    /// Ticks between toolbox drops in Scissor Lift mode
+    pub const SCISSOR_LIFT_DROP_PERIOD: u32 = 65;
+    /// Ticks a toolbox lasts in Scissor Lift mode
+    pub const SCISSOR_LIFT_TOOLBOX_TTL: u32 = 390;
+    /// Ticks between extra scissor lifts in Scissor Lift mode
+    pub const SCISSOR_LIFT_SPAWN_PERIOD: u32 = 193;
+    /// Ticks eating food pauses the scissor lifts in Scissor Lift mode
+    pub const SCISSOR_LIFT_GUARDRAIL_STOP_TICKS: u32 = 99;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -52860,6 +53246,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.telehandlers.iter().copied());
             blocked.extend(self.telehandler_pallets.iter().copied());
+        }
+        if self.mode == GameMode::ScissorLift {
+            // Scissor lifts and toolboxes are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.scissor_lifts.iter().copied());
+            blocked.extend(self.scissor_lift_toolboxes.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

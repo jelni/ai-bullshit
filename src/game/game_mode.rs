@@ -200,4 +200,5 @@ define_game_modes! {
     Trencher,
     Scraper,
     Telehandler,
+    ScissorLift,
 }

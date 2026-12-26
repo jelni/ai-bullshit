@@ -1243,6 +1243,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub telehandler_clears: u32,
     #[serde(default)]
+    pub scissor_lifts: Vec<Point>,
+    #[serde(default)]
+    pub scissor_lift_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub scissor_lift_toolboxes: Vec<Point>,
+    #[serde(default)]
+    pub scissor_lift_toolbox_ttls: Vec<u32>,
+    #[serde(default)]
+    pub scissor_lift_drives: u32,
+    #[serde(default)]
+    pub scissor_lift_turns: u32,
+    #[serde(default)]
+    pub scissor_lift_spawns: u32,
+    #[serde(default)]
+    pub scissor_lift_drops: u32,
+    #[serde(default)]
+    pub scissor_lift_toolbox_expiries: u32,
+    #[serde(default)]
+    pub scissor_lift_guardrail_stops: u32,
+    #[serde(default)]
+    pub scissor_lift_paused: u32,
+    #[serde(default)]
+    pub scissor_lift_platform_runs: u32,
+    #[serde(default)]
+    pub scissor_lift_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,
