@@ -52,6 +52,11 @@ pub enum AudioEvent {
     /// Ate a food the ghost rival also ate; `delta_ticks` is the split
     /// (positive = player reached that food first).
     GhostSplit { delta_ticks: i32 },
+    /// Completed a run contract; `streak` is the consecutive-completion
+    /// count, which lifts the fanfare.
+    ContractComplete { streak: u32 },
+    /// A run contract expired unfulfilled.
+    ContractFailed,
 }
 
 impl AudioEvent {
@@ -76,6 +81,8 @@ impl AudioEvent {
             Self::Explosion => "explosion",
             Self::ArenaShift => "arena-shift",
             Self::GhostSplit { .. } => "ghost-split",
+            Self::ContractComplete { .. } => "contract-complete",
+            Self::ContractFailed => "contract-failed",
         }
     }
 
@@ -181,6 +188,16 @@ impl AudioEvent {
             ],
             Self::ArenaShift => arena_shift_notes(),
             Self::GhostSplit { delta_ticks } => ghost_split_notes(delta_ticks),
+            Self::ContractComplete { streak } => contract_complete_notes(streak),
+            Self::ContractFailed => vec![
+                Note::new(0.0, 0.22, 69.0, Waveform::Triangle)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.35),
+                Note::new(0.14, 0.34, 64.0, Waveform::Triangle)
+                    .gliding_to(62.0)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.3),
+            ],
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -272,4 +289,22 @@ fn arena_shift_notes() -> Vec<Note> {
             .with_envelope(Envelope::PLUCK)
             .with_gain(0.35),
     ]
+}
+
+/// Contract fanfare: a coin-bright arpeggio whose root climbs with the
+/// completion streak (capped), capped by a held shimmer note.
+fn contract_complete_notes(streak: u32) -> Vec<Note> {
+    let lift = f32::from(u8::try_from(streak.min(8)).unwrap_or(8)) * 2.0;
+    let mut notes = arpeggio(
+        &[72.0 + lift, 76.0 + lift, 79.0 + lift, 84.0 + lift],
+        0.07,
+        Waveform::Square,
+        0.3,
+    );
+    notes.push(
+        Note::new(0.3, 0.45, 88.0 + lift, Waveform::Sine)
+            .with_envelope(Envelope::PAD)
+            .with_gain(0.35),
+    );
+    notes
 }

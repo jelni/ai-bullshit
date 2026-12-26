@@ -2110,6 +2110,23 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Contract beacon: a pulsing golden diamond the player must
+    // reach before the contract deadline (see contracts.rs).
+    if let Some(beacon) = game.contracts.beacon()
+        && is_visible(beacon.x, beacon.y)
+    {
+        stdout.queue(cursor::MoveTo(beacon.x, beacon.y))?;
+        let glyph = if (game.tick_counter / 3).is_multiple_of(2) {
+            '\u{25c6}'
+        } else {
+            '\u{25c7}'
+        };
+        stdout.queue(SetForegroundColor(
+            crate::render::Rgb::new(255, 215, 90).to_crossterm(),
+        ))?;
+        write!(stdout, "{glyph}")?;
+    }
+
     // Draw fortress walls (Fortress mode)
     if game.mode == crate::game::GameMode::Fortress {
         stdout.queue(SetForegroundColor(Color::DarkGrey))?;
@@ -5482,6 +5499,10 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         combo_str.push_str(" | ");
         combo_str.push_str(ghost);
     }
+    if let Some(contract) = game.contracts.hud_label(game.snake.head()) {
+        combo_str.push_str(" | ");
+        combo_str.push_str(&contract);
+    }
     let snow_str = if game.mode == crate::game::GameMode::Blizzard {
         format!(" | Snow: {}", game.snow_tiles.len())
     } else {
@@ -7751,6 +7772,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         let mut row = y_pos + 2;
         let mut summary = game.director.summary_lines(game.score);
         summary.extend(game.ghost.summary_lines(game.score));
+        summary.extend(game.contracts.summary_lines());
         for line in summary {
             let len = u16::try_from(line.len()).unwrap_or(0);
             let x = (game.width / 2).saturating_sub(len / 2);

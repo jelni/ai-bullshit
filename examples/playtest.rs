@@ -90,6 +90,15 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.death_message,
     );
     println!(
+        "  contracts: done={} failed={} best_streak={} coins={} score_bonus={} active={:?}",
+        game.contracts.completed,
+        game.contracts.failed,
+        game.contracts.best_streak,
+        game.contracts.coins_earned,
+        game.contracts.score_earned,
+        game.contracts.hud_label(game.snake.head()),
+    );
+    println!(
         "  ghost: tick={} recorded_frames={} splits={} best={:?} overtakes={} last_split={:?} hud={:?}",
         game.ghost.tick,
         game.ghost

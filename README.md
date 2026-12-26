@@ -132,6 +132,32 @@ headlessly: `cargo run --example screenshot -- out.ppm ghost neon`
 stages a mid-race frame, and the playtest example ends with a recorded
 run racing a challenger. Covered by `tests/test_ghost_rival.rs`.
 
+## 📜 Run Contracts (always something to chase)
+
+Escalation and rivalry were not enough: between foods the only goal was
+"more food", and most score arrived passively from pickups. A dedicated
+contract subsystem (`src/game/contracts.rs`) now issues exactly one
+timed objective at a time in every supported mode — **Feast** (eat N
+food), **Chain** (build an N combo chain), **Beacon** (reach a golden
+diamond placed across the board before it expires; the autopilot
+outranks food for it because it expires and food does not),
+**Endurance** (survive N ticks deathless — dying fails it on the spot),
+**Length** (grow to N segments), or **Arena** (live through the next
+living-arena shift). The HUD always shows the contract, its progress,
+and the ticks left (`Contract Feast 3/5 (212t)`, `Contract Beacon 14
+away (96t)`; terminal + web), a banner announces each new contract,
+and completion pays streak-multiplied coins, a score bonus booked into
+the run-director ledger, and XP, with its own fanfare (the root climbs
+with your streak), gold flash, and popup; expiry only breaks the
+streak. Targets and rewards scale with contracts already resolved this
+run, kinds never repeat back to back, beacon cells are flood-fill
+validated for reachability like arena walls, and the game-over card
+reports contracts done/failed and best streak. Contracts persist
+through save/load and time-rewind. Judge it headlessly:
+`cargo run --example screenshot -- out.ppm contract neon` stages a live
+Beacon contract, and the playtest example reports contracts per run.
+Covered by `tests/test_contracts.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

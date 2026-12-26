@@ -125,6 +125,8 @@ pub struct Game {
     pub goblin: Option<Goblin>,
     /// Ghost-rival recording/race state (see `ghost.rs`).
     pub ghost: crate::game::GhostRival,
+    /// Rotating run-contract objective (see `contracts.rs`).
+    pub contracts: crate::game::ContractDirector,
     pub is_sprinting: bool,
     pub xp: u32,
     pub player_level: u32,
@@ -1573,6 +1575,7 @@ impl Game {
             meteors: Vec::new(),
             goblin: None,
             ghost: crate::game::GhostRival::default(),
+            contracts: crate::game::ContractDirector::default(),
             is_sprinting: false,
             xp: 0,
             player_level: 1,
@@ -2808,6 +2811,7 @@ impl Game {
             director: self.director.clone(),
             arena: self.arena.clone(),
             ghost: self.ghost.clone(),
+            contracts: self.contracts.clone(),
             last_food_time: self.last_food_time.map(|t| t.elapsed().as_secs()),
             lasers: self.lasers.clone(),
             boss: None,
@@ -3920,6 +3924,7 @@ impl Game {
             self.director = state.director;
             self.arena = state.arena;
             self.ghost = state.ghost;
+            self.contracts = state.contracts;
                 self.last_food_time = state.last_food_time.and_then(|elapsed| {
                     web_time::Instant::now().checked_sub(Duration::from_secs(elapsed))
                 });
@@ -38689,6 +38694,7 @@ impl Game {
         self.combo = 0;
         self.director.reset();
         self.arena.reset();
+        self.contracts.reset();
         self.anim.snap(&self.snake.body);
         self.last_food_time = None;
         self.chat_log.clear();
@@ -40331,6 +40337,7 @@ impl Game {
                 self.director = state.director;
             self.arena = state.arena;
             self.ghost.truncate_to(state.ghost_tick);
+            self.contracts = state.contracts;
             self.last_food_time = state.last_food_time;
             self.lasers = state.lasers;
             self.bosses = state.bosses;
@@ -41415,6 +41422,7 @@ impl Game {
             director: self.director.clone(),
             arena: self.arena.clone(),
             ghost_tick: self.ghost.tick,
+            contracts: self.contracts.clone(),
             last_food_time: self.last_food_time,
             lasers: self.lasers.clone(),
             bosses: self.bosses.clone(),
@@ -42828,6 +42836,7 @@ impl Game {
         }
         self.anim.on_tick(&self.snake.body);
         self.update_arena();
+        self.update_contracts();
         if let Some(split) = self.ghost.record(
             self.snake.head(),
             self.snake.body.len(),
@@ -42938,6 +42947,116 @@ impl Game {
                 self.flow_field_targets = targets;
             }
         }
+    }
+
+    /// Run-contract tick (see `contracts.rs`): issue the next
+    /// contract when the cooldown lapses, observe the run, and apply
+    /// rewards the moment one resolves.
+    fn update_contracts(&mut self) {
+        use crate::game::contracts::{ContractKind, ContractOutcome, ContractSnapshot};
+        if self.state != GameState::Playing
+            || !crate::game::ContractDirector::mode_supported(self.mode)
+        {
+            return;
+        }
+        let snapshot = ContractSnapshot {
+            food: self.food_eaten_session,
+            chain: self.director.combo.chain,
+            length: u32::try_from(self.snake.body.len()).unwrap_or(u32::MAX),
+            arena_phase: self.arena.phase,
+            deaths: self.director.deaths,
+            head: self.snake.head(),
+        };
+        if self.contracts.active.is_none() && self.contracts.cooldown_ticks == 0 {
+            let arena_supported = crate::game::ArenaDirector::mode_supported(self.mode);
+            let mut kind = self.contracts.choose_kind(arena_supported);
+            let mut beacon = None;
+            if kind == ContractKind::Beacon {
+                beacon = self.place_contract_beacon();
+                if beacon.is_none() {
+                    // No fair far cell (cramped/authored board): ask
+                    // for a feast instead of an unreachable beacon.
+                    kind = ContractKind::Feast;
+                }
+            }
+            self.contracts.issue(kind, snapshot, beacon);
+            if let Some(contract) = &self.contracts.active {
+                self.spawn_floating_text(
+                    f32::from(self.width) / 2.0,
+                    f32::from(self.height) / 3.0,
+                    format!(
+                        "CONTRACT: {} {}",
+                        contract.kind.name(),
+                        contract.target
+                    ),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        match self.contracts.observe(snapshot) {
+            Some(ContractOutcome::Completed {
+                coins,
+                score,
+                xp,
+                streak,
+                ..
+            }) => {
+                self.stats.coins = self.stats.coins.saturating_add(coins);
+                self.score = self.score.saturating_add(score);
+                self.director
+                    .award(crate::game::ScoreSource::Bonus, score);
+                self.gain_xp(xp);
+                self.emit_audio(crate::audio::AudioEvent::ContractComplete { streak });
+                self.spawn_floating_text(
+                    f32::from(self.width) / 2.0,
+                    f32::from(self.height) / 3.0,
+                    format!("CONTRACT DONE +{coins} coins"),
+                    crate::color::Color::Yellow,
+                );
+            }
+            Some(ContractOutcome::Failed { kind }) => {
+                self.emit_audio(crate::audio::AudioEvent::ContractFailed);
+                self.spawn_floating_text(
+                    f32::from(self.width) / 2.0,
+                    f32::from(self.height) / 3.0,
+                    format!("CONTRACT LOST: {}", kind.name()),
+                    crate::color::Color::Red,
+                );
+            }
+            None => {}
+        }
+    }
+
+    /// Pick a fair beacon cell: interior, unoccupied, at least
+    /// `BEACON_MIN_DISTANCE` from the head, and reachable with most of
+    /// the board still open (same flood-fill fairness as the arena).
+    fn place_contract_beacon(&mut self) -> Option<Point> {
+        use crate::game::arena::layout_is_fair;
+        use crate::game::contracts::BEACON_MIN_DISTANCE;
+        if self.width < 8 || self.height < 8 {
+            return None;
+        }
+        let head = self.snake.head();
+        let body: std::collections::HashSet<Point> =
+            self.snake.body.iter().copied().collect();
+        for _ in 0..64 {
+            let cell = Point {
+                x: 1 + u16::try_from(self.contracts.next_below(u64::from(self.width - 2)))
+                    .unwrap_or(0),
+                y: 1 + u16::try_from(self.contracts.next_below(u64::from(self.height - 2)))
+                    .unwrap_or(0),
+            };
+            if cell.x.abs_diff(head.x) + cell.y.abs_diff(head.y) < BEACON_MIN_DISTANCE
+                || self.arena_cell_occupied(cell)
+            {
+                continue;
+            }
+            if layout_is_fair(self.width, self.height, &self.obstacles, &body, head, cell) {
+                return Some(cell);
+            }
+        }
+        None
     }
 
     /// Living Arena tick (see `arena.rs`): telegraph the next wall
@@ -54619,6 +54738,11 @@ if self.mode == GameMode::Sludge {
         }
         if let Some(goblin) = &self.goblin {
             targets.push(goblin.position);
+        }
+        // A live contract beacon outranks food: it expires, food does
+        // not (see contracts.rs).
+        if let Some(beacon) = self.contracts.beacon() {
+            targets.insert(0, beacon);
         }
         // Merchants are deliberately not autopilot targets: a banked shop
         // visit is collected incidentally, never by detouring from food.

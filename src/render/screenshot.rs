@@ -200,6 +200,15 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         0.85,
     );
 
+    // Contract beacon: golden diamond with halo, same model as web.
+    if let Some(beacon) = game.contracts.beacon() {
+        let cx = (f32::from(beacon.x) + 0.5) * cellf;
+        let cy = (f32::from(beacon.y) + 0.5) * cellf;
+        canvas.glow(cx, cy, cellf * 1.6, Rgb::new(255, 215, 90), 0.6);
+        canvas.circle(cx, cy, cellf * 0.42, Rgb::new(255, 215, 90), 1.0);
+        canvas.circle(cx, cy, cellf * 0.18, Rgb::new(255, 243, 196), 1.0);
+    }
+
     // Ghost rival: translucent spectral circles under the snake,
     // fading toward the tail, head glowing (same model as web).
     {

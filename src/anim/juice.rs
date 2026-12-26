@@ -174,6 +174,24 @@ impl Juice {
                 };
                 self.popup(format!("GHOST {delta_ticks:+}t"), head, color, 1.0);
             },
+            AudioEvent::ContractComplete { streak } => {
+                self.add_trauma(0.15);
+                self.set_flash(Rgb::new(255, 215, 90), 0.32, 0.5);
+                let label = if streak > 1 {
+                    format!("CONTRACT x{streak}")
+                } else {
+                    "CONTRACT DONE".to_string()
+                };
+                self.popup(label, head, Rgb::new(255, 225, 130), 1.4);
+            },
+            AudioEvent::ContractFailed => {
+                self.popup(
+                    "CONTRACT LOST".to_string(),
+                    head,
+                    Rgb::new(200, 160, 160),
+                    1.0,
+                );
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

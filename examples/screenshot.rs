@@ -1,11 +1,13 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract] [theme]`
 //! `ghost` stages a ghost-rival race: the translucent spectral snake
 //! of a recorded best run replaying under the player.
 //! `arena` stages a phase-4 Fort living-arena layout with the next
 //! pattern telegraphed, so arena escalation can be judged on evidence.
+//! `contract` stages a live Beacon contract: golden diamond across
+//! the board, HUD tracker showing distance and deadline.
 //! `motion` stages a mid-glide frame (alpha=0.5, eat popup + squash +
 //! shake) so the animation engine can be judged on evidence too.
 //! `legacy` reproduces the old flat web rendering (black board, white square
@@ -248,6 +250,29 @@ fn main() {
             game.ghost.ghost_body().len(),
             game.ghost.pace(1500, 7),
             game.ghost.hud_label(1500, 7)
+        );
+    }
+    if mode == "contract" {
+        // Stage a Beacon contract mid-run: beacon far from the head,
+        // a couple of contracts already banked for the streak.
+        use snake_game::game::{ContractKind, ContractSnapshot};
+        game.contracts.completed = 2;
+        game.contracts.streak = 2;
+        game.contracts.best_streak = 2;
+        let snapshot = ContractSnapshot {
+            food: 14,
+            chain: 3,
+            length: u32::try_from(game.snake.body.len()).unwrap_or(0),
+            arena_phase: game.arena.phase,
+            deaths: 0,
+            head: game.snake.head(),
+        };
+        game.contracts
+            .issue(ContractKind::Beacon, snapshot, Some(Point { x: 34, y: 16 }));
+        eprintln!(
+            "contract frame: beacon={:?} hud={:?}",
+            game.contracts.beacon(),
+            game.contracts.hud_label(game.snake.head())
         );
     }
     let (w, h, px) = if mode == "legacy" {

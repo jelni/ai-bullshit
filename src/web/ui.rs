@@ -257,6 +257,34 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Contract beacon: pulsing golden diamond with a halo ring,
+    // the cell a Beacon contract asks the player to reach in time.
+    if let Some(beacon) = game.contracts.beacon()
+        && is_visible(f64::from(beacon.x), f64::from(beacon.y))
+    {
+        let cx = (f64::from(beacon.x) + 0.5) * cell_size;
+        let cy = (f64::from(beacon.y) + 0.5) * cell_size;
+        let pulse = 0.75 + 0.25 * ((game.tick_counter % 8) as f64 / 8.0);
+        ctx.set_global_alpha(0.35);
+        ctx.set_fill_style_str("#ffd75a");
+        ctx.begin_path();
+        let _ = ctx.arc(cx, cy, cell_size * 0.85 * pulse, 0.0, std::f64::consts::TAU);
+        ctx.fill();
+        ctx.set_global_alpha(1.0);
+        ctx.set_fill_style_str("#ffd75a");
+        ctx.begin_path();
+        ctx.move_to(cx, cy - cell_size * 0.45);
+        ctx.line_to(cx + cell_size * 0.45, cy);
+        ctx.line_to(cx, cy + cell_size * 0.45);
+        ctx.line_to(cx - cell_size * 0.45, cy);
+        ctx.close_path();
+        ctx.fill();
+        ctx.set_fill_style_str("#fff3c4");
+        ctx.begin_path();
+        let _ = ctx.arc(cx, cy, cell_size * 0.14, 0.0, std::f64::consts::TAU);
+        ctx.fill();
+    }
+
     // Draw fortress walls (Fortress mode)
     if game.mode == crate::game::GameMode::Fortress {
         ctx.set_fill_style_str("#555555");
@@ -4999,6 +5027,10 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         combo.push_str("  ");
         combo.push_str(&ghost);
     }
+    if let Some(contract) = game.contracts.hud_label(game.snake.head()) {
+        combo.push_str("  ");
+        combo.push_str(&contract);
+    }
     let _ = ctx.fill_text(
         &format!("Score: {}  Lives: {}{offers}{combo}", game.score, game.lives),
         cell_size,
@@ -5019,6 +5051,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             let _ = ctx.fill_text("--- GAME OVER ---", center_x, center_y - 70.0);
             let mut summary = game.director.summary_lines(game.score);
             summary.extend(game.ghost.summary_lines(game.score));
+            summary.extend(game.contracts.summary_lines());
             for (i, line) in summary.iter().enumerate() {
                 let offset = -46.0 + f64::from(u16::try_from(i).unwrap_or(0)) * 20.0;
                 let _ = ctx.fill_text(line, center_x, center_y + offset);
