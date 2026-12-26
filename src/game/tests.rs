@@ -2679,6 +2679,49 @@ mod tests {
         let _ = std::fs::remove_file(file_path);
     }
     #[test]
+    fn test_save_and_load_hydro_excavator_mode() {
+        let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        game.mode = GameMode::HydroExcavator;
+        game.reset();
+        game.hydro_excavators = vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }];
+        game.hydro_excavator_dirs = vec![Direction::Right, Direction::Down];
+        game.hydro_excavator_slurry_pits = vec![Point { x: 7, y: 6 }];
+        game.hydro_excavator_slurry_pit_ttls = vec![42];
+        game.hydro_excavator_drives = 7;
+        game.hydro_excavator_turns = 3;
+        game.hydro_excavator_spawns = 5;
+        game.hydro_excavator_drops = 2;
+        game.hydro_excavator_slurry_pit_expiries = 1;
+        game.hydro_excavator_wand_stops = 4;
+        game.hydro_excavator_paused = 9;
+        game.hydro_excavator_excavation_runs = 6;
+        game.hydro_excavator_clears = 8;
+        let file_path = "savegame_test_hydro_excavator.json";
+        game.save_game_to_file(file_path);
+        let mut loaded = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
+        let success = loaded.load_game_from_file(file_path);
+        assert!(success);
+        assert_eq!(loaded.mode, GameMode::HydroExcavator);
+        assert_eq!(loaded.weather, Weather::Clear);
+        assert_eq!(
+            loaded.hydro_excavators,
+            vec![Point { x: 8, y: 6 }, Point { x: 12, y: 9 }]
+        );
+        assert_eq!(loaded.hydro_excavator_dirs, vec![Direction::Right, Direction::Down]);
+        assert_eq!(loaded.hydro_excavator_slurry_pits, vec![Point { x: 7, y: 6 }]);
+        assert_eq!(loaded.hydro_excavator_slurry_pit_ttls, vec![42]);
+        assert_eq!(loaded.hydro_excavator_drives, 7);
+        assert_eq!(loaded.hydro_excavator_turns, 3);
+        assert_eq!(loaded.hydro_excavator_spawns, 5);
+        assert_eq!(loaded.hydro_excavator_drops, 2);
+        assert_eq!(loaded.hydro_excavator_slurry_pit_expiries, 1);
+        assert_eq!(loaded.hydro_excavator_wand_stops, 4);
+        assert_eq!(loaded.hydro_excavator_paused, 9);
+        assert_eq!(loaded.hydro_excavator_excavation_runs, 6);
+        assert_eq!(loaded.hydro_excavator_clears, 8);
+        let _ = std::fs::remove_file(file_path);
+    }
+    #[test]
     fn test_save_and_load_forklift_mode() {
         let mut game = Game::new(30, 30, false, 'x', Theme::Classic, Difficulty::Normal);
         game.mode = GameMode::Forklift;

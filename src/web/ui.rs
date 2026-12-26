@@ -3900,6 +3900,43 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Draw slurry pits and hydro excavators (Hydro Excavator mode): slate blue slurry pits,
+    // cyan hydro excavators, grey while paused
+    if game.mode == crate::game::GameMode::HydroExcavator {
+        ctx.set_fill_style_str("#5E35B1");
+        for p in &game.hydro_excavator_slurry_pits {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_fill_style_str(if game.hydro_excavator_paused > 0 {
+            "#808080"
+        } else {
+            "#00BCD4"
+        });
+        for p in &game.hydro_excavators {
+            if p.x < game.width
+                && p.y < game.height
+                && is_visible(f64::from(p.x), f64::from(p.y))
+            {
+                ctx.fill_rect(
+                    f64::from(p.x) * cell_size,
+                    f64::from(p.y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+    }
+
     // Draw conveyor belts (Conveyor mode)
     if game.mode == crate::game::GameMode::Conveyor {
         ctx.set_fill_style_str("#FFA500"); // Orange

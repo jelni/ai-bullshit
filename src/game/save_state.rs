@@ -1347,6 +1347,32 @@ pub knights: Vec<Point>,
     #[serde(default)]
     pub directional_drill_clears: u32,
     #[serde(default)]
+    pub hydro_excavators: Vec<Point>,
+    #[serde(default)]
+    pub hydro_excavator_dirs: Vec<Direction>,
+    #[serde(default)]
+    pub hydro_excavator_slurry_pits: Vec<Point>,
+    #[serde(default)]
+    pub hydro_excavator_slurry_pit_ttls: Vec<u32>,
+    #[serde(default)]
+    pub hydro_excavator_drives: u32,
+    #[serde(default)]
+    pub hydro_excavator_turns: u32,
+    #[serde(default)]
+    pub hydro_excavator_spawns: u32,
+    #[serde(default)]
+    pub hydro_excavator_drops: u32,
+    #[serde(default)]
+    pub hydro_excavator_slurry_pit_expiries: u32,
+    #[serde(default)]
+    pub hydro_excavator_wand_stops: u32,
+    #[serde(default)]
+    pub hydro_excavator_paused: u32,
+    #[serde(default)]
+    pub hydro_excavator_excavation_runs: u32,
+    #[serde(default)]
+    pub hydro_excavator_clears: u32,
+    #[serde(default)]
     pub drawbridge_plates: HashSet<Point>,
     #[serde(default)]
     pub drawbridge_gates: HashSet<Point>,

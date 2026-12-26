@@ -75,6 +75,7 @@ fn bench_update_modes(c: &mut Criterion) {
         ("boom_lift", GameMode::BoomLift),
         ("sewer_jetter", GameMode::SewerJetter),
         ("directional_drill", GameMode::DirectionalDrill),
+        ("hydro_excavator", GameMode::HydroExcavator),
         ("turf_war", GameMode::TurfWar),
         ("capture_the_flag", GameMode::CaptureTheFlag),
         ("miner", GameMode::Miner),

@@ -890,6 +890,19 @@ pub struct Game {
     pub directional_drill_paused: u32,
     pub directional_drill_boring_runs: u32,
     pub directional_drill_clears: u32,
+    pub hydro_excavators: Vec<Point>,
+    pub hydro_excavator_dirs: Vec<Direction>,
+    pub hydro_excavator_slurry_pits: Vec<Point>,
+    pub hydro_excavator_slurry_pit_ttls: Vec<u32>,
+    pub hydro_excavator_drives: u32,
+    pub hydro_excavator_turns: u32,
+    pub hydro_excavator_spawns: u32,
+    pub hydro_excavator_drops: u32,
+    pub hydro_excavator_slurry_pit_expiries: u32,
+    pub hydro_excavator_wand_stops: u32,
+    pub hydro_excavator_paused: u32,
+    pub hydro_excavator_excavation_runs: u32,
+    pub hydro_excavator_clears: u32,
     pub induction_poles: Vec<Point>,
     pub induction_attract: bool,
     pub induction_tugs: u32,
@@ -2258,6 +2271,19 @@ impl Game {
             directional_drill_paused: 0,
             directional_drill_boring_runs: 0,
             directional_drill_clears: 0,
+            hydro_excavators: Vec::new(),
+            hydro_excavator_dirs: Vec::new(),
+            hydro_excavator_slurry_pits: Vec::new(),
+            hydro_excavator_slurry_pit_ttls: Vec::new(),
+            hydro_excavator_drives: 0,
+            hydro_excavator_turns: 0,
+            hydro_excavator_spawns: 0,
+            hydro_excavator_drops: 0,
+            hydro_excavator_slurry_pit_expiries: 0,
+            hydro_excavator_wand_stops: 0,
+            hydro_excavator_paused: 0,
+            hydro_excavator_excavation_runs: 0,
+            hydro_excavator_clears: 0,
             elev_shafts: Vec::new(),
             elev_cooldowns: Vec::new(),
             elev_rides: 0,
@@ -3378,6 +3404,19 @@ impl Game {
             directional_drill_paused: self.directional_drill_paused,
             directional_drill_boring_runs: self.directional_drill_boring_runs,
             directional_drill_clears: self.directional_drill_clears,
+            hydro_excavators: self.hydro_excavators.clone(),
+            hydro_excavator_dirs: self.hydro_excavator_dirs.clone(),
+            hydro_excavator_slurry_pits: self.hydro_excavator_slurry_pits.clone(),
+            hydro_excavator_slurry_pit_ttls: self.hydro_excavator_slurry_pit_ttls.clone(),
+            hydro_excavator_drives: self.hydro_excavator_drives,
+            hydro_excavator_turns: self.hydro_excavator_turns,
+            hydro_excavator_spawns: self.hydro_excavator_spawns,
+            hydro_excavator_drops: self.hydro_excavator_drops,
+            hydro_excavator_slurry_pit_expiries: self.hydro_excavator_slurry_pit_expiries,
+            hydro_excavator_wand_stops: self.hydro_excavator_wand_stops,
+            hydro_excavator_paused: self.hydro_excavator_paused,
+            hydro_excavator_excavation_runs: self.hydro_excavator_excavation_runs,
+            hydro_excavator_clears: self.hydro_excavator_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -4403,6 +4442,19 @@ impl Game {
                 self.directional_drill_paused = state.directional_drill_paused;
                 self.directional_drill_boring_runs = state.directional_drill_boring_runs;
                 self.directional_drill_clears = state.directional_drill_clears;
+                self.hydro_excavators = state.hydro_excavators;
+                self.hydro_excavator_dirs = state.hydro_excavator_dirs;
+                self.hydro_excavator_slurry_pits = state.hydro_excavator_slurry_pits;
+                self.hydro_excavator_slurry_pit_ttls = state.hydro_excavator_slurry_pit_ttls;
+                self.hydro_excavator_drives = state.hydro_excavator_drives;
+                self.hydro_excavator_turns = state.hydro_excavator_turns;
+                self.hydro_excavator_spawns = state.hydro_excavator_spawns;
+                self.hydro_excavator_drops = state.hydro_excavator_drops;
+                self.hydro_excavator_slurry_pit_expiries = state.hydro_excavator_slurry_pit_expiries;
+                self.hydro_excavator_wand_stops = state.hydro_excavator_wand_stops;
+                self.hydro_excavator_paused = state.hydro_excavator_paused;
+                self.hydro_excavator_excavation_runs = state.hydro_excavator_excavation_runs;
+                self.hydro_excavator_clears = state.hydro_excavator_clears;
                 self.elev_shafts = state.elev_shafts;
                 self.elev_cooldowns = state.elev_cooldowns;
                 self.elev_rides = state.elev_rides;
@@ -12773,6 +12825,8 @@ impl Game {
             || self.sewer_jetter_hose_coils.contains(&p)
             || self.directional_drills.contains(&p)
             || self.directional_drill_mud_pits.contains(&p)
+            || self.hydro_excavators.contains(&p)
+            || self.hydro_excavator_slurry_pits.contains(&p)
         {
             return false;
         }
@@ -13618,6 +13672,8 @@ impl Game {
                 || self.sewer_jetter_hose_coils.contains(p)
                 || self.directional_drills.contains(p)
                 || self.directional_drill_mud_pits.contains(p)
+                || self.hydro_excavators.contains(p)
+                || self.hydro_excavator_slurry_pits.contains(p)
                         || self.mines.contains(p)
                         || self.black_hole == Some(*p)
                         || self.tornado == Some(*p)
@@ -21848,6 +21904,247 @@ impl Game {
                 f32::from(head.x),
                 f32::from(head.y),
                 "A directional drill rolls in!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+    }
+    fn hydro_excavator_initial_count(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 400).clamp(2, 4)
+    }
+    fn hydro_excavator_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 240).clamp(3, 6)
+    }
+    fn hydro_excavator_slurry_pit_cap(&self) -> usize {
+        (usize::from(self.width) * usize::from(self.height) / 80).clamp(8, 16)
+    }
+    fn spawn_hydro_excavator(&mut self) -> bool {
+        if let Some(p) = self.overgrowth_random_fair_cell(6) {
+            let dir = match self.rng.gen_range(0..4) {
+                0 => Direction::Up,
+                1 => Direction::Down,
+                2 => Direction::Left,
+                _ => Direction::Right,
+            };
+            self.hydro_excavators.push(p);
+            self.hydro_excavator_dirs.push(dir);
+            self.obstacles.insert(p);
+            self.hydro_excavator_spawns += 1;
+            return true;
+        }
+        false
+    }
+    fn spawn_hydro_excavators(&mut self) {
+        self.hydro_excavators.clear();
+        self.hydro_excavator_dirs.clear();
+        self.hydro_excavator_slurry_pits.clear();
+        self.hydro_excavator_slurry_pit_ttls.clear();
+        self.hydro_excavator_drives = 0;
+        self.hydro_excavator_turns = 0;
+        self.hydro_excavator_spawns = 0;
+        self.hydro_excavator_drops = 0;
+        self.hydro_excavator_slurry_pit_expiries = 0;
+        self.hydro_excavator_wand_stops = 0;
+        self.hydro_excavator_paused = 0;
+        self.hydro_excavator_excavation_runs = 0;
+        self.hydro_excavator_clears = 0;
+        for _ in 0..self.hydro_excavator_initial_count() {
+            self.spawn_hydro_excavator();
+        }
+    }
+    const fn hydro_excavator_clockwise(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Right,
+            Direction::Right => Direction::Down,
+            Direction::Down => Direction::Left,
+            Direction::Left => Direction::Up,
+        }
+    }
+    const fn hydro_excavator_reverse(dir: Direction) -> Direction {
+        match dir {
+            Direction::Up => Direction::Down,
+            Direction::Down => Direction::Up,
+            Direction::Left => Direction::Right,
+            Direction::Right => Direction::Left,
+        }
+    }
+    fn manage_hydro_excavators(&mut self) {
+        if self.mode != GameMode::HydroExcavator {
+            return;
+        }
+        // The skies stay clear so the hydro excavators and slurry pits stay visible
+        self.weather = Weather::Clear;
+        // Keep the parallel lists in sync and drop hydro excavators/slurry pits whose
+        // obstacle was cleared by something else (e.g. a Bomb).
+        self.hydro_excavator_dirs.resize(self.hydro_excavators.len(), Direction::Right);
+        let mut kept = Vec::new();
+        let mut kept_dirs = Vec::new();
+        for (hydro_excavator, dir) in self
+            .hydro_excavators
+            .iter()
+            .copied()
+            .zip(self.hydro_excavator_dirs.iter().copied())
+        {
+            if self.obstacles.contains(&hydro_excavator) {
+                kept.push(hydro_excavator);
+                kept_dirs.push(dir);
+            }
+        }
+        self.hydro_excavators = kept;
+        self.hydro_excavator_dirs = kept_dirs;
+        self.hydro_excavator_slurry_pit_ttls
+            .resize(self.hydro_excavator_slurry_pits.len(), Self::HYDRO_EXCAVATOR_SLURRY_PIT_TTL);
+        let mut kept_slurry_pits = Vec::new();
+        let mut kept_ttls = Vec::new();
+        for (slurry_pit_cell, ttl) in self
+            .hydro_excavator_slurry_pits
+            .iter()
+            .copied()
+            .zip(self.hydro_excavator_slurry_pit_ttls.iter().copied())
+        {
+            if self.obstacles.contains(&slurry_pit_cell) && !self.hydro_excavators.contains(&slurry_pit_cell) {
+                kept_slurry_pits.push(slurry_pit_cell);
+                kept_ttls.push(ttl);
+            }
+        }
+        self.hydro_excavator_slurry_pits = kept_slurry_pits;
+        self.hydro_excavator_slurry_pit_ttls = kept_ttls;
+        // At tick 200 of every 250-tick cycle the route ends: every hydro excavator
+        // leaves for a excavation run and the site is cleaned up of slurry pits;
+        // scheduled arrivals bring a fresh crew in afterwards.
+        if self.tick_counter % 250 == 200 {
+            let departed: Vec<Point> = std::mem::take(&mut self.hydro_excavators);
+            self.hydro_excavator_dirs.clear();
+            for p in &departed {
+                self.obstacles.remove(p);
+            }
+            let slurry_pits: Vec<Point> = std::mem::take(&mut self.hydro_excavator_slurry_pits);
+            self.hydro_excavator_slurry_pit_ttls.clear();
+            for p in &slurry_pits {
+                self.obstacles.remove(p);
+            }
+            self.hydro_excavator_paused = 0;
+            if !departed.is_empty() {
+                self.hydro_excavator_excavation_runs +=
+                    u32::try_from(departed.len()).unwrap_or(u32::MAX);
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Excavation run!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+            return;
+        }
+        // Slurry pits expire a little every tick (even while the hydro excavators are paused) and
+        // vanish when their time runs out.
+        let mut i = 0;
+        while i < self.hydro_excavator_slurry_pits.len() {
+            if self.hydro_excavator_slurry_pit_ttls[i] <= 1 {
+                let expired = self.hydro_excavator_slurry_pits.remove(i);
+                self.hydro_excavator_slurry_pit_ttls.remove(i);
+                self.obstacles.remove(&expired);
+                self.hydro_excavator_slurry_pit_expiries += 1;
+            } else {
+                self.hydro_excavator_slurry_pit_ttls[i] -= 1;
+                i += 1;
+            }
+        }
+        if self.hydro_excavator_paused > 0 {
+            self.hydro_excavator_paused -= 1;
+            return;
+        }
+        // Drive: every HYDRO_EXCAVATOR_DRIVE_PERIOD ticks each hydro excavator rolls
+        // one cell in its heading, turning clockwise (then
+        // clockwise, then reversing) when blocked. It only ever
+        // drives onto a fair cell, so it can never cheap-kill.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::HYDRO_EXCAVATOR_DRIVE_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            for i in 0..self.hydro_excavators.len() {
+                let dir = self.hydro_excavator_dirs[i];
+                let headings = [
+                    dir,
+                    Self::hydro_excavator_clockwise(dir),
+                    Self::hydro_excavator_reverse(Self::hydro_excavator_clockwise(dir)),
+                    Self::hydro_excavator_reverse(dir),
+                ];
+                let mut moved = false;
+                for heading in headings {
+                    let dest = Self::calculate_next_head_dir(self.hydro_excavators[i], heading);
+                    if dest.x >= self.width
+                        || dest.y >= self.height
+                        || !self.overgrowth_cell_fair(dest, &next_heads)
+                    {
+                        continue;
+                    }
+                    if heading != dir {
+                        self.hydro_excavator_turns += 1;
+                    }
+                    let old = self.hydro_excavators[i];
+                    self.obstacles.remove(&old);
+                    self.hydro_excavators[i] = dest;
+                    self.hydro_excavator_dirs[i] = heading;
+                    self.obstacles.insert(dest);
+                    self.hydro_excavator_drives += 1;
+                    moved = true;
+                    break;
+                }
+                if !moved {
+                    // Boxed in: turn clockwise in place and try again.
+                    self.hydro_excavator_dirs[i] = Self::hydro_excavator_clockwise(dir);
+                    self.hydro_excavator_turns += 1;
+                }
+            }
+        }
+        // Drop: every HYDRO_EXCAVATOR_DROP_PERIOD ticks each hydro excavator drops a slurry pit
+        // behind itself, if that cell is fair and the site is
+        // not already full. Dropped slurry pits are obstacles until they expire.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::HYDRO_EXCAVATOR_DROP_PERIOD)
+        {
+            let next_heads = self.singularity_next_heads();
+            let mut dropped = 0u32;
+            for i in 0..self.hydro_excavators.len() {
+                if self.hydro_excavator_slurry_pits.len() >= self.hydro_excavator_slurry_pit_cap() {
+                    break;
+                }
+                let behind = Self::hydro_excavator_reverse(self.hydro_excavator_dirs[i]);
+                let dest = Self::calculate_next_head_dir(self.hydro_excavators[i], behind);
+                if dest.x < self.width
+                    && dest.y < self.height
+                    && self.overgrowth_cell_fair(dest, &next_heads)
+                    && !self.hydro_excavator_slurry_pits.contains(&dest)
+                {
+                    self.hydro_excavator_slurry_pits.push(dest);
+                    self.hydro_excavator_slurry_pit_ttls.push(Self::HYDRO_EXCAVATOR_SLURRY_PIT_TTL);
+                    self.obstacles.insert(dest);
+                    self.hydro_excavator_drops += 1;
+                    dropped += 1;
+                }
+            }
+            if dropped > 0 {
+                let head = self.snake.head();
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    "Slurry pit dug!".to_string(),
+                    crate::color::Color::Yellow,
+                );
+            }
+        }
+        // A fresh hydro excavator rolls in on schedule until the cap.
+        if self.tick_counter > 0
+            && self.tick_counter.is_multiple_of(Self::HYDRO_EXCAVATOR_SPAWN_PERIOD)
+            && self.hydro_excavators.len() < self.hydro_excavator_cap()
+            && self.spawn_hydro_excavator()
+        {
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y),
+                "A hydro excavator rolls in!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -34042,7 +34339,8 @@ impl Game {
             | GameMode::ScissorLift
             | GameMode::BoomLift
             | GameMode::SewerJetter
-            | GameMode::DirectionalDrill => {
+            | GameMode::DirectionalDrill
+            | GameMode::HydroExcavator => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -34448,6 +34746,7 @@ impl Game {
         || self.mode == GameMode::BoomLift
         || self.mode == GameMode::SewerJetter
         || self.mode == GameMode::DirectionalDrill
+        || self.mode == GameMode::HydroExcavator
         {
             &self.snake
         } else {
@@ -35248,6 +35547,19 @@ impl Game {
         self.directional_drill_paused = 0;
         self.directional_drill_boring_runs = 0;
         self.directional_drill_clears = 0;
+        self.hydro_excavators = Vec::new();
+        self.hydro_excavator_dirs = Vec::new();
+        self.hydro_excavator_slurry_pits = Vec::new();
+        self.hydro_excavator_slurry_pit_ttls = Vec::new();
+        self.hydro_excavator_drives = 0;
+        self.hydro_excavator_turns = 0;
+        self.hydro_excavator_spawns = 0;
+        self.hydro_excavator_drops = 0;
+        self.hydro_excavator_slurry_pit_expiries = 0;
+        self.hydro_excavator_wand_stops = 0;
+        self.hydro_excavator_paused = 0;
+        self.hydro_excavator_excavation_runs = 0;
+        self.hydro_excavator_clears = 0;
         self.elev_shafts.clear();
         self.elev_cooldowns.clear();
         self.elev_rides = 0;
@@ -36029,6 +36341,10 @@ impl Game {
             // The skies stay clear in Directional Drill so the directional drills stay visible
             self.weather = Weather::Clear;
         }
+        if self.mode == GameMode::HydroExcavator {
+            // The skies stay clear in Hydro Excavator so the hydro excavators stay visible
+            self.weather = Weather::Clear;
+        }
 
 
 
@@ -36267,6 +36583,9 @@ impl Game {
         }
         if self.mode == GameMode::DirectionalDrill {
             self.spawn_directional_drills();
+        }
+        if self.mode == GameMode::HydroExcavator {
+            self.spawn_hydro_excavators();
         }
         if self.mode == GameMode::SpikePit {
             self.spawn_spike_vents();
@@ -37374,7 +37693,8 @@ impl Game {
             | GameMode::ScissorLift
             | GameMode::BoomLift
             | GameMode::SewerJetter
-            | GameMode::DirectionalDrill => {
+            | GameMode::DirectionalDrill
+            | GameMode::HydroExcavator => {
                 self.snake = Snake::new(Point {
                     x: start_x,
                     y: start_y,
@@ -38794,6 +39114,19 @@ impl Game {
             self.directional_drill_paused = state.directional_drill_paused;
             self.directional_drill_boring_runs = state.directional_drill_boring_runs;
             self.directional_drill_clears = state.directional_drill_clears;
+            self.hydro_excavators = state.hydro_excavators;
+            self.hydro_excavator_dirs = state.hydro_excavator_dirs;
+            self.hydro_excavator_slurry_pits = state.hydro_excavator_slurry_pits;
+            self.hydro_excavator_slurry_pit_ttls = state.hydro_excavator_slurry_pit_ttls;
+            self.hydro_excavator_drives = state.hydro_excavator_drives;
+            self.hydro_excavator_turns = state.hydro_excavator_turns;
+            self.hydro_excavator_spawns = state.hydro_excavator_spawns;
+            self.hydro_excavator_drops = state.hydro_excavator_drops;
+            self.hydro_excavator_slurry_pit_expiries = state.hydro_excavator_slurry_pit_expiries;
+            self.hydro_excavator_wand_stops = state.hydro_excavator_wand_stops;
+            self.hydro_excavator_paused = state.hydro_excavator_paused;
+            self.hydro_excavator_excavation_runs = state.hydro_excavator_excavation_runs;
+            self.hydro_excavator_clears = state.hydro_excavator_clears;
             self.induction_poles = state.induction_poles;
             self.induction_attract = state.induction_attract;
             self.induction_tugs = state.induction_tugs;
@@ -39792,6 +40125,19 @@ impl Game {
             directional_drill_paused: self.directional_drill_paused,
             directional_drill_boring_runs: self.directional_drill_boring_runs,
             directional_drill_clears: self.directional_drill_clears,
+            hydro_excavators: self.hydro_excavators.clone(),
+            hydro_excavator_dirs: self.hydro_excavator_dirs.clone(),
+            hydro_excavator_slurry_pits: self.hydro_excavator_slurry_pits.clone(),
+            hydro_excavator_slurry_pit_ttls: self.hydro_excavator_slurry_pit_ttls.clone(),
+            hydro_excavator_drives: self.hydro_excavator_drives,
+            hydro_excavator_turns: self.hydro_excavator_turns,
+            hydro_excavator_spawns: self.hydro_excavator_spawns,
+            hydro_excavator_drops: self.hydro_excavator_drops,
+            hydro_excavator_slurry_pit_expiries: self.hydro_excavator_slurry_pit_expiries,
+            hydro_excavator_wand_stops: self.hydro_excavator_wand_stops,
+            hydro_excavator_paused: self.hydro_excavator_paused,
+            hydro_excavator_excavation_runs: self.hydro_excavator_excavation_runs,
+            hydro_excavator_clears: self.hydro_excavator_clears,
             elev_shafts: self.elev_shafts.clone(),
             elev_cooldowns: self.elev_cooldowns.clone(),
             elev_rides: self.elev_rides,
@@ -42914,6 +43260,7 @@ impl Game {
             && self.mode != GameMode::BoomLift
             && self.mode != GameMode::SewerJetter
             && self.mode != GameMode::DirectionalDrill
+            && self.mode != GameMode::HydroExcavator
         {
             self.weather = match self.rng.gen_range(0..8) {
                 0 => Weather::Clear,
@@ -43980,6 +44327,7 @@ impl Game {
         self.manage_boom_lifts();
         self.manage_sewer_jetters();
         self.manage_directional_drills();
+        self.manage_hydro_excavators();
         self.manage_gale();
         self.manage_faultline();
         self.manage_electro();
@@ -45780,6 +46128,8 @@ impl Game {
         || self.mode == GameMode::SewerJetter
             || self.mode == GameMode::DirectionalDrill
         || self.mode == GameMode::DirectionalDrill
+            || self.mode == GameMode::HydroExcavator
+        || self.mode == GameMode::HydroExcavator
             {
                 self.handle_death("You Died!");
             } else {
@@ -48257,6 +48607,24 @@ if self.mode == GameMode::Steamroller {
                 f32::from(final_head.x),
                 f32::from(final_head.y),
                 "Reamer stop! Directional drills paused!".to_string(),
+                crate::color::Color::Yellow,
+            );
+        }
+        if self.mode == GameMode::HydroExcavator {
+            // Eating food triggers the wand stop: every hydro excavator pauses
+            // and the slurry pits are lifted away.
+            self.hydro_excavator_paused = Self::HYDRO_EXCAVATOR_WAND_STOP_TICKS;
+            self.hydro_excavator_wand_stops += 1;
+            let slurry_pits: Vec<Point> = std::mem::take(&mut self.hydro_excavator_slurry_pits);
+            self.hydro_excavator_slurry_pit_ttls.clear();
+            for p in &slurry_pits {
+                self.obstacles.remove(p);
+            }
+            self.hydro_excavator_clears += u32::try_from(slurry_pits.len()).unwrap_or(u32::MAX);
+            self.spawn_floating_text(
+                f32::from(final_head.x),
+                f32::from(final_head.y),
+                "Wand stop! Hydro excavators paused!".to_string(),
                 crate::color::Color::Yellow,
             );
         }
@@ -51818,6 +52186,14 @@ if self.mode == GameMode::Sludge {
             {
                 return false;
             }
+            // Hydro excavators and their slurry pits are obstacles, so the bot never
+            // plans onto one.
+            if self.mode == GameMode::HydroExcavator
+                && (self.hydro_excavators.contains(&final_p)
+                    || self.hydro_excavator_slurry_pits.contains(&final_p))
+            {
+                return false;
+            }
         }
         true
     }
@@ -52722,6 +53098,16 @@ if self.mode == GameMode::Sludge {
     pub const DIRECTIONAL_DRILL_SPAWN_PERIOD: u32 = 199;
     /// Ticks eating food pauses the directional drills in Directional Drill mode
     pub const DIRECTIONAL_DRILL_REAMER_STOP_TICKS: u32 = 108;
+    /// Ticks between hydro excavator drives in Hydro Excavator mode
+    pub const HYDRO_EXCAVATOR_DRIVE_PERIOD: u32 = 36;
+    /// Ticks between slurry pit drops in Hydro Excavator mode
+    pub const HYDRO_EXCAVATOR_DROP_PERIOD: u32 = 73;
+    /// Ticks a slurry pit lasts in Hydro Excavator mode
+    pub const HYDRO_EXCAVATOR_SLURRY_PIT_TTL: u32 = 438;
+    /// Ticks between extra hydro excavators in Hydro Excavator mode
+    pub const HYDRO_EXCAVATOR_SPAWN_PERIOD: u32 = 201;
+    /// Ticks eating food pauses the hydro excavators in Hydro Excavator mode
+    pub const HYDRO_EXCAVATOR_WAND_STOP_TICKS: u32 = 111;
     /// Ticks a cracked floor cell lasts in Decay mode once every snake has left it
     pub const DECAY_DELAY: u32 = 36;
     /// Fresh cracks dropped by each scheduled tremor in Decay mode
@@ -54428,6 +54814,12 @@ if self.mode == GameMode::Sludge {
             // the trap flood fill.
             blocked.extend(self.directional_drills.iter().copied());
             blocked.extend(self.directional_drill_mud_pits.iter().copied());
+        }
+        if self.mode == GameMode::HydroExcavator {
+            // Hydro excavators and slurry pits are lethal on entry, so block them in
+            // the trap flood fill.
+            blocked.extend(self.hydro_excavators.iter().copied());
+            blocked.extend(self.hydro_excavator_slurry_pits.iter().copied());
         }
         if self.mode == GameMode::Roundabout {
             // Conservatively treat every ring cell as blocked in the trap

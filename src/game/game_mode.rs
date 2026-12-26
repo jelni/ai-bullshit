@@ -204,4 +204,5 @@ define_game_modes! {
     BoomLift,
     SewerJetter,
     DirectionalDrill,
+    HydroExcavator,
 }
