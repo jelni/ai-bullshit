@@ -24,6 +24,7 @@ pub struct HistoryState {
     pub last_shrink_time: Instant,
     pub last_obstacle_spawn_time: Instant,
     pub combo: u32,
+    pub director: super::RunDirector,
     pub last_food_time: Option<Instant>,
     pub lasers: Vec<Laser>,
     pub bosses: Vec<Boss>,

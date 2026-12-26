@@ -102,6 +102,8 @@ pub struct Game {
     pub editor_cursor: Option<Point>,
     pub particles: Vec<Particle>,
     pub combo: u32,
+    /// Tick-based combo/score/death economy (see `run_director.rs`).
+    pub director: crate::game::RunDirector,
     pub last_food_time: Option<Instant>,
     pub chat_log: std::collections::VecDeque<(String, crate::color::Color)>,
     pub last_chat_time: Option<Instant>,
@@ -1549,6 +1551,7 @@ impl Game {
             editor_cursor: None,
             particles: Vec::new(),
             combo: 0,
+            director: crate::game::RunDirector::default(),
             last_food_time: None,
             chat_log: std::collections::VecDeque::new(),
             last_chat_time: None,
@@ -2799,6 +2802,7 @@ impl Game {
             campaign_level: self.campaign_level,
             safe_zone_margin: self.safe_zone_margin,
             combo: self.combo,
+            director: self.director.clone(),
             last_food_time: self.last_food_time.map(|t| t.elapsed().as_secs()),
             lasers: self.lasers.clone(),
             boss: None,
@@ -3908,6 +3912,7 @@ impl Game {
                 self.last_shrink_time = web_time::Instant::now();
                 self.last_obstacle_spawn_time = web_time::Instant::now();
                 self.combo = state.combo;
+            self.director = state.director;
                 self.last_food_time = state.last_food_time.and_then(|elapsed| {
                     web_time::Instant::now().checked_sub(Duration::from_secs(elapsed))
                 });
@@ -38647,6 +38652,7 @@ impl Game {
         self.particles.clear();
         self.floating_texts.clear();
         self.combo = 0;
+        self.director.reset();
         self.last_food_time = None;
         self.chat_log.clear();
         if self.mode == GameMode::MassiveMultiplayer {
@@ -40285,6 +40291,7 @@ impl Game {
             self.last_shrink_time = state.last_shrink_time;
             self.last_obstacle_spawn_time = state.last_obstacle_spawn_time;
             self.combo = state.combo;
+                self.director = state.director;
             self.last_food_time = state.last_food_time;
             self.lasers = state.lasers;
             self.bosses = state.bosses;
@@ -41366,6 +41373,7 @@ impl Game {
             last_shrink_time: self.last_shrink_time,
             last_obstacle_spawn_time: self.last_obstacle_spawn_time,
             combo: self.combo,
+            director: self.director.clone(),
             last_food_time: self.last_food_time,
             lasers: self.lasers.clone(),
             bosses: self.bosses.clone(),
@@ -42770,11 +42778,14 @@ impl Game {
             return;
         }
         let sound_before = self.sound_snapshot();
+        self.just_died = self.director.on_tick();
+        self.combo = self.director.combo.chain;
         self.update_tick();
         self.update_bounty_progress(crate::game::BountyType::SurviveTime(0), 1);
         if self.is_sprinting && self.state == GameState::Playing {
             self.update_tick();
         }
+        self.director.reconcile(self.score);
         self.update_quest_progress(crate::game::QuestType::ReachScore, self.score);
         self.emit_sound_changes(sound_before);
 
@@ -45796,13 +45807,13 @@ impl Game {
                         } else {
                             1
                         };
-                        self.score += 500;
-                        self.stats.total_score += 500;
+                        self.score += 25;
+                        self.stats.total_score += 25;
                         self.stats.coins += 500 * multiplier;
                         self.spawn_floating_text(
                             f32::from(laser.position.x),
                             f32::from(laser.position.y),
-                            "+500".to_string(),
+                            "+25".to_string(),
                             crate::color::Color::Yellow,
                         );
                         self.spawn_particles(
@@ -47250,13 +47261,16 @@ impl Game {
             } else {
                 1
             };
-            self.score += 500;
-            self.stats.total_score += 500;
+            // Run-director economy: goblins spawn every ~100 ticks and
+            // the autopilot hunts them, so score stays modest (coins are
+            // the real prize); +500 made one goblin worth 250 food.
+            self.score += 25;
+            self.stats.total_score += 25;
             self.stats.coins += 500 * multiplier;
             self.spawn_floating_text(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
-                "+500".to_string(),
+                "+25".to_string(),
                 crate::color::Color::Yellow,
             );
             let spawn_x = if hit_goblin1 {
@@ -49002,6 +49016,7 @@ impl Game {
             );
             *self.stats.inventory_eggs.entry(egg).or_insert(0) += 1;
             self.score += 50;
+            self.director.award(crate::game::ScoreSource::Pickup, 50);
             self.stats.total_score += 50;
             self.spawn_floating_text(
                 f32::from(final_head.x),
@@ -49029,6 +49044,7 @@ impl Game {
                 Resource::Diamond => 100,
             };
             self.score += points;
+            self.director.award(crate::game::ScoreSource::Pickup, points);
             self.stats.total_score += points;
             self.spawn_floating_text(
                 f32::from(final_head.x),
@@ -49091,6 +49107,7 @@ impl Game {
                 self.stats.faction_rep += 5;
             }
             self.score += added_score;
+            self.director.award(crate::game::ScoreSource::Pickup, added_score);
             self.stats.total_score += added_score;
             self.stats.coins += coins_earned;
             self.food_eaten_session += 1;
@@ -49131,15 +49148,10 @@ impl Game {
                 crate::color::Color::Magenta,
                 '★',
             );
-            if let Some(last_time) = self.last_food_time {
-                if last_time.elapsed() < Duration::from_secs(5) {
-                    self.combo += 1;
-                } else {
-                    self.combo = 1;
-                }
-            } else {
-                self.combo = 1;
-            }
+            // Tick-based combo (run director): tiered, capped multiplier
+            // instead of the old unbounded wall-clock chain.
+            let (chain, combo_multiplier) = self.director.register_bonus();
+            self.combo = chain;
             self.last_food_time = Some(web_time::Instant::now());
             let diff_multiplier = match self.difficulty {
                 Difficulty::Easy => 1,
@@ -49153,7 +49165,7 @@ impl Game {
             } else {
                 5 * diff_multiplier
             };
-            added_score *= std::cmp::max(1, self.combo);
+            added_score *= combo_multiplier;
             let mut coin_multiplier =
                 f64::from(self.stats.upgrade_coin_multiplier).mul_add(0.20, 1.0);
             if self.skin == '₿' {
@@ -49180,6 +49192,7 @@ impl Game {
                 self.stats.faction_rep += 5;
             }
             self.score += added_score;
+            self.director.award(crate::game::ScoreSource::Bonus, added_score);
             self.food_eaten_session += 1;
             self.spawn_floating_text(
                 f32::from(final_head.x),
@@ -49200,7 +49213,7 @@ impl Game {
             false
         }
     }
-    pub(crate) fn process_food_collision(
+    pub fn process_food_collision(
         &mut self,
         final_head: Point,
         is_multiplier: bool,
@@ -49212,15 +49225,8 @@ impl Game {
             crate::color::Color::Green,
             '+',
         );
-        if let Some(last_time) = self.last_food_time {
-            if last_time.elapsed() < Duration::from_secs(5) {
-                self.combo += 1;
-            } else {
-                self.combo = 1;
-            }
-        } else {
-            self.combo = 1;
-        }
+        let (chain, combo_multiplier) = self.director.register_food();
+        self.combo = chain;
         self.last_food_time = Some(web_time::Instant::now());
         let diff_multiplier = match self.difficulty {
             Difficulty::Easy => 1,
@@ -49234,7 +49240,7 @@ impl Game {
         } else {
             diff_multiplier
         };
-        added_score *= std::cmp::max(1, self.combo);
+        added_score *= combo_multiplier;
         let mut coin_multiplier = f64::from(self.stats.upgrade_coin_multiplier).mul_add(0.20, 1.0);
         if self.skin == '₿' {
             coin_multiplier *= 2.0;
@@ -49259,6 +49265,7 @@ impl Game {
             self.stats.faction_rep += 5;
         }
         self.score += added_score;
+        self.director.award(crate::game::ScoreSource::Food, added_score);
         self.food_eaten_session += 1;
         self.spawn_floating_text(
             f32::from(final_head.x),
@@ -57878,7 +57885,15 @@ if self.mode == GameMode::Sludge {
         }
     }
 
-    pub(crate) fn handle_death(&mut self, cause: &str) {
+    pub fn handle_death(&mut self, cause: &str) {
+        if self.mode != GameMode::Sandbox && self.director.grace_saves(self.lives) {
+            // Post-respawn grace absorbs a chain-death; the run keeps its
+            // spare life and the combo chain survives.
+            self.director.on_grace_save();
+            self.just_died = true;
+            beep();
+            return;
+        }
         let head = self.snake.head();
         self.spawn_particles(
             f32::from(head.x),
@@ -57900,6 +57915,9 @@ if self.mode == GameMode::Sludge {
         }
         self.just_died = true;
         beep();
+        let respawning = self.lives > 0 && self.mode != GameMode::Sandbox;
+        self.director.on_death(cause, respawning);
+        self.combo = 0;
         if self.lives == 0 && self.mode != GameMode::Sandbox {
             self.stats.games_played += 1;
             self.stats.total_time_s += self.start_time.elapsed().as_secs();

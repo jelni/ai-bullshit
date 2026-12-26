@@ -4613,7 +4613,8 @@ mod tests {
             },
             false,
         );
-        assert_eq!(game.stats.coins - initial_coins_btc, 8);
+        // Tiered combo: chain 2 is still x1, so 2 points x2 bitcoin coins.
+        assert_eq!(game.stats.coins - initial_coins_btc, 4);
     }
     #[test]
     fn test_gorilla_smashes_walls() {
@@ -4792,7 +4793,7 @@ mod tests {
         game.state = GameState::Playing;
         game.update();
         assert!(game.goblin.is_none(), "Goblin should be caught and despawned");
-        assert_eq!(game.score, initial_score + 500, "Should get 500 score for catching goblin");
+        assert_eq!(game.score, initial_score + 25, "Should get 25 score for catching goblin (run-director economy)");
         // just ignore the coin value, we don't care exactly how many we get, only that we get some, to make this test less brittle
         assert!(game.stats.coins > initial_coins, "Should get coins for catching goblin");
     }
@@ -4842,7 +4843,7 @@ mod tests {
         game.food = Point { x: 18, y: 18 };
         game.update();
         assert!(game.goblin.is_none(), "Goblin should be hit by laser and despawned");
-        assert!(game.score >= initial_score + 500, "Should get score for shooting goblin");
+        assert!(game.score >= initial_score + 25, "Should get score for shooting goblin");
     }
     #[test]
     fn test_weather_sandstorm_shifts_food() {

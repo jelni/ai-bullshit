@@ -152,7 +152,10 @@ fn test_generic_meteor_spawns_avoid_snake_columns() {
     game.xp_to_next_level = u32::MAX;
     let mut spawned = 0;
 
-    for _ in 0..200 {
+    // 1% generic spawn chance: run long enough that the seeded stream
+    // reliably exercises spawning even as unrelated systems' RNG use shifts.
+    for _ in 0..2000 {
+        game.lives = 3;
         game.snake = Snake::new(Point { x: 10, y: 10 });
         game.snake.direction = Direction::Right;
         game.snake.direction_queue.push_back(Direction::Right);

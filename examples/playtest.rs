@@ -64,11 +64,19 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) {
     longest_food_gap = longest_food_gap.max(ticks_run - last_food_tick);
 
     println!(
-        "{mode:?} seed={seed} end={end} ticks={ticks_run} score={} food={} len={} lives={start_lives}->{} deaths={deaths} level_ups={level_ups} player_level={} longest_food_gap={longest_food_gap} banked_offers={} audio_events={audio_events} eat_sounds={eat_events} death_msg={:?}",
+        "{mode:?} seed={seed} end={end} ticks={ticks_run} score={} food={} len={} lives={start_lives}->{} deaths={deaths} director_deaths={} best_chain={} grade={} ledger_food={} ledger_bonus={} ledger_pickup={} ledger_other={} grace_saves={} level_ups={level_ups} player_level={} longest_food_gap={longest_food_gap} banked_offers={} audio_events={audio_events} eat_sounds={eat_events} death_msg={:?}",
         game.score,
         game.food_eaten_session,
         game.snake.body.len(),
         game.lives,
+        game.director.deaths,
+        game.director.combo.best_chain,
+        game.director.grade(),
+        game.director.ledger.food,
+        game.director.ledger.bonus,
+        game.director.ledger.pickup,
+        game.director.ledger.other,
+        game.director.grace_saves,
         game.player_level,
         game.pending_interrupts.len(),
         game.death_message,

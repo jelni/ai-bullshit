@@ -5341,12 +5341,12 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         crate::game::Weather::Inferno => " | Weather: Inferno",
         crate::game::Weather::Firestorm => " | Weather: Firestorm",
     };
-    let combo_str =
-        if game.combo > 1 && game.last_food_time.is_some_and(|t| t.elapsed().as_secs() < 5) {
-            format!(" | Combo: {}x", game.combo)
-        } else {
-            String::new()
-        };
+    let combo_label = game.director.combo.hud_label();
+    let combo_str = if combo_label.is_empty() {
+        String::new()
+    } else {
+        format!(" | {combo_label}")
+    };
     let snow_str = if game.mode == crate::game::GameMode::Blizzard {
         format!(" | Snow: {}", game.snow_tiles.len())
     } else {
@@ -7611,10 +7611,20 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         stdout.queue(cursor::MoveTo(x_cause, y_pos + 1))?;
         write!(stdout, "{cause_msg}")?;
 
+        // Run-director report card: grade, chain, deaths, ledger.
+        let mut row = y_pos + 2;
+        for line in game.director.summary_lines(game.score) {
+            let len = u16::try_from(line.len()).unwrap_or(0);
+            let x = (game.width / 2).saturating_sub(len / 2);
+            stdout.queue(cursor::MoveTo(x, row))?;
+            write!(stdout, "{line}")?;
+            row += 1;
+        }
+
         let sub_msg = "Press 'q' to quit, 'r' to restart";
         let sub_msg_len = u16::try_from(sub_msg.len()).unwrap_or(0);
         let x_sub = (game.width / 2).saturating_sub(sub_msg_len / 2);
-        stdout.queue(cursor::MoveTo(x_sub, y_pos + 2))?;
+        stdout.queue(cursor::MoveTo(x_sub, row))?;
         write!(stdout, "{sub_msg}")?;
         stdout.queue(SetForegroundColor(Color::Reset))?;
     }

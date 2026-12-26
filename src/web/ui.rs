@@ -4858,8 +4858,14 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         .pending_interrupts
         .hud_label()
         .map_or_else(String::new, |label| format!("  {label}"));
+    let combo_label = game.director.combo.hud_label();
+    let combo = if combo_label.is_empty() {
+        String::new()
+    } else {
+        format!("  {combo_label}")
+    };
     let _ = ctx.fill_text(
-        &format!("Score: {}  Lives: {}{offers}", game.score, game.lives),
+        &format!("Score: {}  Lives: {}{offers}{combo}", game.score, game.lives),
         cell_size,
         cell_size * 1.5,
     );
@@ -4875,8 +4881,12 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             let _ = ctx.fill_text("Press 'p' to Resume", center_x, center_y + 10.0);
         },
         GameState::GameOver => {
-            let _ = ctx.fill_text("--- GAME OVER ---", center_x, center_y - 10.0);
-            let _ = ctx.fill_text("Press 'r' to Restart", center_x, center_y + 10.0);
+            let _ = ctx.fill_text("--- GAME OVER ---", center_x, center_y - 70.0);
+            for (i, line) in game.director.summary_lines(game.score).iter().enumerate() {
+                let offset = -46.0 + f64::from(u16::try_from(i).unwrap_or(0)) * 20.0;
+                let _ = ctx.fill_text(line, center_x, center_y + offset);
+            }
+            let _ = ctx.fill_text("Press 'r' to Restart", center_x, center_y + 90.0);
         },
         _ => {},
     }

@@ -44,6 +44,26 @@ layers join as the snake grows, combos, and reaches its last life. Press
 to disable, and render a headless demo with
 `cargo run --release --example soundtrack -- out.wav neon`.
 
+## 🏁 Run Director (combo economy, death grace, report card)
+
+Scoring is run by a dedicated subsystem (`src/game/run_director.rs`), not by
+loose fields and a wall-clock check. Eating builds a **combo chain** whose
+keep-alive window is measured in game ticks and *shrinks* as the chain grows
+(44 ticks down to 18); the score multiplier is tiered and **capped at x8**, so
+score can no longer grow quadratically at fast tick rates or under the
+autopilot (headless playtests previously recorded 836k points for 634 food).
+The HUD shows the live chain with a draining window bar
+(`Combo x4 chain 13 [#####-----]`). Every point is booked into a **score
+ledger** by source (food/bonus/pickup/other). Death breaks the chain, the
+death flash is timed instead of staying lit all run, and respawning grants a
+20-tick **grace window** that absorbs a chain-death while a spare life
+remains (a final death always lands). Game over now shows a graded **report
+card** (S/A/B/C/D) with food, best chain, deaths, survival ticks, longest
+food gap, the ledger breakdown, and the final cause — on both the terminal
+and web frontends. The director persists through save/load and time-rewind,
+and the playtest harness reports its stats per run. Covered by
+`tests/test_run_director.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.
