@@ -14,6 +14,19 @@ The main menu uses one shared, data-driven catalog for all **195 game modes** an
 
 The terminal displays a bounded, scrollable page instead of drawing entries off-screen. The web menu offers the same search and pagination for playable modes. Catalog coverage, filtering, navigation, activation, and rendering are covered by unit and integration tests; filtering and pagination performance can be measured with `cargo bench --bench menu_catalog`.
 
+## 🎨 Render Engine (truecolor lighting)
+
+The board is no longer flat glyphs/squares on a black void. A shared render
+engine (`src/render/`) gives every theme a truecolor palette — floor gradient,
+border gradient, snake head-to-tail gradient — and shades the scene with
+dynamic lighting: the snake, food, and particle bursts cast colored light
+pools onto a checkerboard floor with a vignette, food pulses with a halo,
+obstacles are shaded by the light reaching them, and particles fade smoothly.
+Terminal (density glyphs + truecolor), web canvas (gradient ribbon snake with
+eyes, glowing food orb), and the headless screenshot rasterizer
+(`cargo run --example screenshot -- out.ppm new neon`) all paint from the same
+scene model.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

@@ -1,4 +1,5 @@
 pub mod color;
+pub mod render;
 pub mod game;
 pub mod snake;
 #[cfg(feature = "cli")]

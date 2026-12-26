@@ -29,6 +29,7 @@ cargo bench --no-run      # compile every Criterion benchmark
 cargo bench               # run all Criterion benchmarks
 cargo bench --bench menu_catalog  # menu filtering and pagination
 cargo run --release --example playtest 5000 5  # headless autopilot playtest
+cargo run --release --example screenshot -- /tmp/shot.ppm new neon  # headless render screenshot (PPM)
 ```
 
 ## Playtesting
@@ -41,6 +42,17 @@ ticks, which led to the non-blocking interrupts subsystem
 (`src/game/interrupts.rs`): merchant visits and level-up choices are banked
 as offers and opened on demand with `V` instead of replacing the game
 mid-run. Playtest before and after a vertical change and compare.
+
+## Render engine
+
+`src/render/` is the shared visual subsystem: `palette.rs` (truecolor theme
+palettes), `lighting.rs` (point lights with smooth falloff, tint mixing,
+vignette), `scene.rs` (per-frame shading: floor, border, snake gradient,
+pulsing food), and `screenshot.rs` (software rasterizer for headless PPM
+screenshots). Terminal `src/ui.rs` and web `src/web/ui.rs` ask the scene for
+colors instead of hard-coding flat ones. Visual changes should ship with
+before/after screenshots from `examples/screenshot.rs` (`legacy` mode
+reproduces the old flat rendering for comparison).
 
 ## Repository tooling
 

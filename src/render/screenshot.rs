@@ -1,0 +1,258 @@
+//! Software rasterizer for headless screenshots:
+//!
+//! Renders a scene the way
+//! the web canvas does (shaded floor, gradient rounded snake, glowing
+//! food) into raw pixels, so visual work can be verified without a
+//! browser or terminal. Used by `examples/screenshot.rs` and tests.
+
+use super::palette::Rgb;
+use super::scene::Scene;
+use crate::game::Game;
+use crate::snake::Direction;
+
+struct Canvas {
+    width: usize,
+    height: usize,
+    pixels: Vec<Rgb>,
+}
+
+impl Canvas {
+    fn new(width: usize, height: usize) -> Self {
+        Self {
+            width,
+            height,
+            pixels: vec![Rgb::BLACK; width * height],
+        }
+    }
+
+    fn blend(&mut self, x: usize, y: usize, color: Rgb, alpha: f32) {
+        if x < self.width && y < self.height {
+            let idx = y * self.width + x;
+            self.pixels[idx] = self.pixels[idx].lerp(color, alpha.clamp(0.0, 1.0));
+        }
+    }
+
+    fn fill_rect(&mut self, x0: usize, y0: usize, x1: usize, y1: usize, color: Rgb) {
+        for y in y0..y1.min(self.height) {
+            for x in x0..x1.min(self.width) {
+                self.pixels[y * self.width + x] = color;
+            }
+        }
+    }
+
+    /// Filled rounded rectangle via a signed-distance test per pixel.
+    #[expect(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Pixel coordinates are small and clamped non-negative"
+    )]
+    fn rounded_rect(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, radius: f32, color: Rgb) {
+        let (cx, cy) = (f32::midpoint(x0, x1), f32::midpoint(y0, y1));
+        let (hx, hy) = ((x1 - x0) / 2.0 - radius, (y1 - y0) / 2.0 - radius);
+        let min_x = x0.floor().max(0.0) as usize;
+        let min_y = y0.floor().max(0.0) as usize;
+        let max_x = (x1.ceil() as usize).min(self.width);
+        let max_y = (y1.ceil() as usize).min(self.height);
+        for y in min_y..max_y {
+            for x in min_x..max_x {
+                let dx = ((x as f32 + 0.5) - cx).abs() - hx;
+                let dy = ((y as f32 + 0.5) - cy).abs() - hy;
+                let dist = dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0);
+                if dist <= radius {
+                    self.pixels[y * self.width + x] = color;
+                }
+            }
+        }
+    }
+
+    #[expect(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Pixel coordinates are small and clamped non-negative"
+    )]
+    fn circle(&mut self, cx: f32, cy: f32, radius: f32, color: Rgb, alpha: f32) {
+        let min_x = (cx - radius).floor().max(0.0) as usize;
+        let min_y = (cy - radius).floor().max(0.0) as usize;
+        let max_x = ((cx + radius).ceil() as usize).min(self.width);
+        let max_y = ((cy + radius).ceil() as usize).min(self.height);
+        for y in min_y..max_y {
+            for x in min_x..max_x {
+                let dist = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy);
+                if dist <= radius {
+                    self.blend(x, y, color, alpha);
+                }
+            }
+        }
+    }
+
+    /// Radial glow: alpha falls off smoothly from center to rim.
+    #[expect(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Pixel coordinates are small and clamped non-negative"
+    )]
+    fn glow(&mut self, cx: f32, cy: f32, radius: f32, color: Rgb, strength: f32) {
+        let min_x = (cx - radius).floor().max(0.0) as usize;
+        let min_y = (cy - radius).floor().max(0.0) as usize;
+        let max_x = ((cx + radius).ceil() as usize).min(self.width);
+        let max_y = ((cy + radius).ceil() as usize).min(self.height);
+        for y in min_y..max_y {
+            for x in min_x..max_x {
+                let dist = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy);
+                let t = (1.0 - dist / radius).clamp(0.0, 1.0);
+                if t > 0.0 {
+                    self.blend(x, y, color, strength * t * t);
+                }
+            }
+        }
+    }
+}
+
+/// Render `game` at `cell` pixels per board cell.
+/// Returns `(width_px, height_px, row-major RGB pixels)`.
+#[must_use]
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::too_many_lines,
+    reason = "Board and cell sizes are small; one pass per scene layer"
+)]
+pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8)>) {
+    let scene = Scene::from_game(game);
+    let width = usize::from(game.width) * cell;
+    let height = usize::from(game.height) * cell;
+    let mut canvas = Canvas::new(width, height);
+    let cellf = cell as f32;
+
+    // Shaded floor with light pools, then the gradient border frame.
+    for y in 0..game.height {
+        for x in 0..game.width {
+            let color = scene.floor_rgb(x, y);
+            canvas.fill_rect(
+                usize::from(x) * cell,
+                usize::from(y) * cell,
+                (usize::from(x) + 1) * cell,
+                (usize::from(y) + 1) * cell,
+                color,
+            );
+        }
+    }
+    let perimeter = f32::from(game.width + game.height);
+    for y in 0..game.height {
+        for x in 0..game.width {
+            if x == 0 || x == game.width - 1 || y == 0 || y == game.height - 1 {
+                let t = f32::from(x + y) / perimeter;
+                let color = scene.border_rgb(t);
+                canvas.fill_rect(
+                    usize::from(x) * cell,
+                    usize::from(y) * cell,
+                    (usize::from(x) + 1) * cell,
+                    (usize::from(y) + 1) * cell,
+                    color,
+                );
+            }
+        }
+    }
+
+    // Obstacles as beveled blocks shaded by nearby light.
+    for obs in &game.obstacles {
+        let inset = cellf * 0.12;
+        canvas.rounded_rect(
+            f32::mul_add(f32::from(obs.x), cellf, inset),
+            f32::mul_add(f32::from(obs.y), cellf, inset),
+            f32::mul_add(f32::from(obs.x) + 1.0, cellf, -inset),
+            f32::mul_add(f32::from(obs.y) + 1.0, cellf, -inset),
+            cellf * 0.25,
+            scene.obstacle_rgb(obs.x, obs.y),
+        );
+    }
+
+    // Food glow first, then the pulsing core with a highlight.
+    let food_center_x = (f32::from(game.food.x) + 0.5) * cellf;
+    let food_center_y = (f32::from(game.food.y) + 0.5) * cellf;
+    canvas.glow(food_center_x, food_center_y, cellf * 1.7, scene.palette.food, 0.55);
+    canvas.circle(food_center_x, food_center_y, cellf * 0.34, scene.food_rgb(), 1.0);
+    canvas.circle(
+        cellf.mul_add(-0.12, food_center_x),
+        cellf.mul_add(-0.12, food_center_y),
+        cellf * 0.11,
+        Rgb::WHITE,
+        0.85,
+    );
+
+    // Snake: connected rounded segments in a head-to-tail gradient.
+    let body: Vec<_> = game.snake.body.iter().copied().collect();
+    for (i, part) in body.iter().enumerate() {
+        let inset = cellf * 0.10;
+        let (mut x0, mut y0) = (
+            f32::mul_add(f32::from(part.x), cellf, inset),
+            f32::mul_add(f32::from(part.y), cellf, inset),
+        );
+        let (mut x1, mut y1) = (
+            f32::mul_add(f32::from(part.x) + 1.0, cellf, -inset),
+            f32::mul_add(f32::from(part.y) + 1.0, cellf, -inset),
+        );
+        // Extend toward neighbouring segments so the body is one ribbon,
+        // not a row of separate squares.
+        for neighbour in [body.get(i.wrapping_sub(1)), body.get(i + 1)]
+            .into_iter()
+            .flatten()
+        {
+            if neighbour.x == part.x + 1 {
+                x1 = (f32::from(part.x) + 1.0) * cellf;
+            } else if part.x == neighbour.x + 1 {
+                x0 = f32::from(part.x) * cellf;
+            } else if neighbour.y == part.y + 1 {
+                y1 = (f32::from(part.y) + 1.0) * cellf;
+            } else if part.y == neighbour.y + 1 {
+                y0 = f32::from(part.y) * cellf;
+            }
+        }
+        canvas.rounded_rect(x0, y0, x1, y1, cellf * 0.32, scene.snake_rgb(i, body.len()));
+    }
+
+    // Eyes on the head, offset toward the direction of travel.
+    if let Some(head) = body.first() {
+        let (dx, dy) = match game.snake.direction {
+            Direction::Up => (0.0, -1.0),
+            Direction::Down => (0.0, 1.0),
+            Direction::Left => (-1.0, 0.0),
+            Direction::Right => (1.0, 0.0),
+        };
+        let cx = f32::mul_add(dx, 0.14, f32::from(head.x) + 0.5) * cellf;
+        let cy = f32::mul_add(dy, 0.14, f32::from(head.y) + 0.5) * cellf;
+        for side in [-1.0f32, 1.0] {
+            let ex = (dy.abs() * side * cellf).mul_add(0.18, cx);
+            let ey = (dx.abs() * side * cellf).mul_add(0.18, cy);
+            canvas.circle(ex, ey, cellf * 0.13, Rgb::WHITE, 1.0);
+            canvas.circle(
+                (dx * cellf).mul_add(0.05, ex),
+                (dy * cellf).mul_add(0.05, ey),
+                cellf * 0.07,
+                Rgb::BLACK,
+                1.0,
+            );
+        }
+    }
+
+    // Particles as fading sparks.
+    for p in &game.particles {
+        let frac = if p.max_lifetime > 0.0 {
+            (p.lifetime / p.max_lifetime).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        canvas.circle(
+            (p.x + 0.5) * cellf,
+            (p.y + 0.5) * cellf,
+            (cellf * 0.14).mul_add(frac, 1.0),
+            scene.particle_rgb(p),
+            0.9 * frac,
+        );
+    }
+
+    let pixels = canvas.pixels.iter().map(|c| (c.r, c.g, c.b)).collect();
+    (width, height, pixels)
+}

@@ -1096,7 +1096,7 @@ fn draw_confirm_quit<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
 }
 
 fn draw_game<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
-    let (border_color, food_color, snake_color, obs_color) = match game.theme {
+    let (_border_color, food_color, snake_color, obs_color) = match game.theme {
         crate::game::Theme::Dark => {
             (Color::DarkGrey, Color::DarkRed, Color::Green, Color::DarkMagenta)
         },
@@ -1142,7 +1142,7 @@ fn draw_game<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     };
 
     draw_background(game, stdout)?;
-    draw_borders(game, stdout, border_color)?;
+    draw_borders(game, stdout)?;
     draw_entities(game, stdout, food_color, snake_color, obs_color)?;
     draw_status(game, stdout)?;
     draw_overlays(game, stdout)?;
@@ -1170,6 +1170,52 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
 
     if max_x <= min_x || max_y <= min_y {
         return Ok(());
+    }
+
+    // Render-engine floor: gradient + checkerboard + vignette, with light
+    // pools cast by the snake, food, and particles shown as glyph density.
+    // Painted first; theme decorations and entities draw over it.
+    {
+        let scene = crate::render::Scene::from_game(game);
+        let foggy = game.mode == crate::game::GameMode::FogOfWar
+            || game.mode == crate::game::GameMode::Sandstorm
+            || game.time_of_day == crate::game::TimeOfDay::Night
+            || game.weather == Weather::Fog
+            || (game.mode == crate::game::GameMode::Eclipse && game.eclipse_flare == 0);
+        let head = game.snake.head();
+        let mut last_color: Option<crate::render::Rgb> = None;
+        for y in min_y..max_y {
+            stdout.queue(cursor::MoveTo(min_x, y))?;
+            for x in min_x..max_x {
+                let in_fog = foggy
+                    && f32::hypot(
+                        f32::from(x) - f32::from(head.x),
+                        f32::from(y) - f32::from(head.y),
+                    ) > 6.0;
+                if in_fog {
+                    write!(stdout, " ")?;
+                    continue;
+                }
+                let density = scene.light_density(x, y);
+                let (glyph, brighten) = if density > 0.38 {
+                    ('▒', 3.0)
+                } else if density > 0.20 {
+                    ('░', 2.4)
+                } else if (x + y) % 2 == 0 {
+                    ('·', 1.7)
+                } else {
+                    (' ', 1.0)
+                };
+                if glyph != ' ' {
+                    let color = scene.floor_rgb(x, y).scale(brighten).quantized(8);
+                    if last_color != Some(color) {
+                        stdout.queue(SetForegroundColor(color.to_crossterm()))?;
+                        last_color = Some(color);
+                    }
+                }
+                write!(stdout, "{glyph}")?;
+            }
+        }
     }
 
     match game.theme {
@@ -1366,7 +1412,7 @@ fn draw_level_up<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
 }
 
 fn draw_level_editor<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
-    draw_borders(game, stdout, Color::Cyan)?;
+    draw_borders(game, stdout)?;
 
     // Draw existing obstacles
     stdout.queue(SetForegroundColor(Color::Red))?;
@@ -1393,7 +1439,7 @@ fn draw_level_editor<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     Ok(())
 }
 
-fn draw_borders<W: Write>(game: &Game, stdout: &mut W, border_color: Color) -> io::Result<()> {
+fn draw_borders<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     let margin = if game.mode == crate::game::GameMode::BattleRoyale {
         game.safe_zone_margin
     } else {
@@ -1413,35 +1459,47 @@ fn draw_borders<W: Write>(game: &Game, stdout: &mut W, border_color: Color) -> i
         }
     }
 
-    if game.just_died {
-        stdout.queue(SetForegroundColor(Color::Red))?;
-    } else {
-        stdout.queue(SetForegroundColor(border_color))?;
-    }
-
     let min_x = margin;
     let max_x = (game.width - 1).saturating_sub(margin).max(min_x);
     let min_y = margin;
     let max_y = (game.height - 1).saturating_sub(margin).max(min_y);
 
     if max_x > min_x && max_y > min_y {
-        stdout.queue(cursor::MoveTo(min_x, min_y))?;
-        let mut top_border = String::from("╔");
-        top_border.push_str(&"═".repeat(usize::from(max_x - min_x).saturating_sub(1)));
-        top_border.push('╗');
-        write!(stdout, "{top_border}")?;
-
-        stdout.queue(cursor::MoveTo(min_x, max_y))?;
-        let mut bottom_border = String::from("╚");
-        bottom_border.push_str(&"═".repeat(usize::from(max_x - min_x).saturating_sub(1)));
-        bottom_border.push('╝');
-        write!(stdout, "{bottom_border}")?;
-
+        // Gradient border sweeping the theme palette around the perimeter;
+        // a death flash overrides it in red.
+        let scene = crate::render::Scene::from_game(game);
+        let perimeter = f32::from(game.width + game.height);
+        let border_cell = |stdout: &mut W, x: u16, y: u16, glyph: char| -> io::Result<()> {
+            if game.just_died {
+                stdout.queue(SetForegroundColor(Color::Red))?;
+            } else {
+                let t = f32::from(x + y) / perimeter;
+                stdout.queue(SetForegroundColor(scene.border_rgb(t).to_crossterm()))?;
+            }
+            stdout.queue(cursor::MoveTo(x, y))?;
+            write!(stdout, "{glyph}")
+        };
+        for x in min_x..=max_x {
+            let top = if x == min_x {
+                '╔'
+            } else if x == max_x {
+                '╗'
+            } else {
+                '═'
+            };
+            border_cell(stdout, x, min_y, top)?;
+            let bottom = if x == min_x {
+                '╚'
+            } else if x == max_x {
+                '╝'
+            } else {
+                '═'
+            };
+            border_cell(stdout, x, max_y, bottom)?;
+        }
         for y in min_y + 1..max_y {
-            stdout.queue(cursor::MoveTo(min_x, y))?;
-            write!(stdout, "║")?;
-            stdout.queue(cursor::MoveTo(max_x, y))?;
-            write!(stdout, "║")?;
+            border_cell(stdout, min_x, y, '║')?;
+            border_cell(stdout, max_x, y, '║')?;
         }
     }
 
@@ -1467,9 +1525,9 @@ fn draw_borders<W: Write>(game: &Game, stdout: &mut W, border_color: Color) -> i
 fn draw_entities<W: Write>(
     game: &Game,
     stdout: &mut W,
-    food_color: Color,
-    snake_color: Color,
-    obs_color: Color,
+    _food_color: Color,
+    _snake_color: Color,
+    _obs_color: Color,
 ) -> io::Result<()> {
     let is_visible = |px: u16, py: u16| -> bool {
         if game.mode == crate::game::GameMode::FogOfWar
@@ -1515,6 +1573,10 @@ fn draw_entities<W: Write>(
         }
     };
 
+    // Render-engine scene: gradient snake, pulsing food, light-shaded
+    // obstacles and particles, shared with the web renderer.
+    let scene = crate::render::Scene::from_game(game);
+
     // Draw floating texts
     for t in &game.floating_texts {
         #[expect(
@@ -1553,15 +1615,8 @@ fn draw_entities<W: Write>(
         let py = p.y.round() as u16;
 
         if px > 0 && px < game.width - 1 && py > 0 && py < game.height - 1 && is_visible(px, py) {
-            // Fade effect: use DarkGrey when lifetime is low, otherwise base color
-            let display_color = if p.lifetime < p.max_lifetime * 0.3 {
-                crate::color::Color::DarkGrey
-            } else {
-                p.color
-            };
-
             stdout.queue(cursor::MoveTo(px, py))?;
-            stdout.queue(SetForegroundColor(display_color.into()))?;
+            stdout.queue(SetForegroundColor(scene.particle_rgb(p).to_crossterm()))?;
             write!(stdout, "{}", p.symbol)?;
         }
     }
@@ -1806,13 +1861,14 @@ fn draw_entities<W: Write>(
                 crate::snake::Direction::Up | crate::snake::Direction::Down => '|',
                 crate::snake::Direction::Left | crate::snake::Direction::Right => '-',
             };
-            let color = if laser.player == 1 {
-                snake_color
-            } else {
-                Color::Blue
-            };
             stdout.queue(cursor::MoveTo(laser.position.x, laser.position.y))?;
-            stdout.queue(SetForegroundColor(color))?;
+            if laser.player == 1 {
+                stdout.queue(SetForegroundColor(
+                    scene.palette.snake_head.to_crossterm(),
+                ))?;
+            } else {
+                stdout.queue(SetForegroundColor(Color::Blue))?;
+            }
             write!(stdout, "{symbol}")?;
         }
     }
@@ -1899,10 +1955,10 @@ fn draw_entities<W: Write>(
         }
     }
 
-    // Draw food
+    // Draw food (pulsing render-engine color; halo is in the floor pass)
     if is_visible(game.food.x, game.food.y) {
         stdout.queue(cursor::MoveTo(game.food.x, game.food.y))?;
-        stdout.queue(SetForegroundColor(food_color))?;
+        stdout.queue(SetForegroundColor(scene.food_rgb().to_crossterm()))?;
         write!(stdout, "●")?;
     }
 
@@ -1921,11 +1977,13 @@ fn draw_entities<W: Write>(
         }
     }
 
-    // Draw obstacles
-    stdout.queue(SetForegroundColor(obs_color))?;
+    // Draw obstacles, shaded by the light reaching each cell
     for obs in &game.obstacles {
         if is_visible(obs.x, obs.y) {
             stdout.queue(cursor::MoveTo(obs.x, obs.y))?;
+            stdout.queue(SetForegroundColor(
+                scene.obstacle_rgb(obs.x, obs.y).to_crossterm(),
+            ))?;
             write!(stdout, "X")?;
         }
     }
@@ -4948,11 +5006,14 @@ fn draw_entities<W: Write>(
         }
     }
 
-    // Draw snake
-    stdout.queue(SetForegroundColor(snake_color))?;
+    // Draw snake as a head-to-tail gradient
+    let snake_len = game.snake.body.len();
     for (i, part) in game.snake.body.iter().enumerate() {
         if is_visible(part.x, part.y) {
             stdout.queue(cursor::MoveTo(part.x, part.y))?;
+            stdout.queue(SetForegroundColor(
+                scene.snake_rgb(i, snake_len).to_crossterm(),
+            ))?;
             if i == 0 {
                 // Head
                 let head_char = match game.snake.direction {

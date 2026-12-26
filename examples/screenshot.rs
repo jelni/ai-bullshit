@@ -1,0 +1,142 @@
+//! Headless screenshot harness: stages a deterministic mid-game scene and
+//! renders it to a PPM image, so visual changes can be judged on evidence.
+//!
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new] [theme]`
+//! `legacy` reproduces the old flat web rendering (black board, white square
+//! snake, green square food); `new` renders through the render engine.
+//! Also prints the terminal frame (ANSI stripped) to stdout.
+
+use std::collections::VecDeque;
+use std::io::Write as _;
+
+use snake_game::game::{Difficulty, Game, GameState, Particle, Theme};
+use snake_game::snake::{Direction, Point};
+
+fn staged_game(theme: Theme) -> Game {
+    let mut game = Game::new(40, 20, false, 'o', theme, Difficulty::Normal);
+    game.reset();
+    game.state = GameState::Playing;
+    game.score = 12_480;
+    // A long S-curve snake so gradients and light pools are visible.
+    let mut body = VecDeque::new();
+    for x in (8..=26).rev() {
+        body.push_back(Point { x, y: 6 });
+    }
+    for y in 7..=10 {
+        body.push_back(Point { x: 8, y });
+    }
+    for x in 9..=20 {
+        body.push_back(Point { x, y: 10 });
+    }
+    game.snake.body = body;
+    game.snake.direction = Direction::Right;
+    game.food = Point { x: 31, y: 5 };
+    for p in [
+        Point { x: 5, y: 14 },
+        Point { x: 6, y: 14 },
+        Point { x: 33, y: 13 },
+        Point { x: 33, y: 14 },
+        Point { x: 18, y: 15 },
+    ] {
+        game.obstacles.insert(p);
+    }
+    // A few mid-burst particles near the head, as after eating.
+    for i in 0..14u16 {
+        let angle = f32::from(i) * 0.45;
+        game.particles.push(Particle {
+            x: 26.0 + angle.cos() * 2.2,
+            y: 6.0 + angle.sin() * 1.6,
+            vx: angle.cos(),
+            vy: angle.sin(),
+            lifetime: 0.6,
+            max_lifetime: 1.0,
+            symbol: '*',
+            color: snake_game::color::Color::Yellow,
+        });
+    }
+    game
+}
+
+fn write_ppm(path: &str, width: usize, height: usize, pixels: &[(u8, u8, u8)]) {
+    let mut out = Vec::with_capacity(width * height * 3 + 32);
+    out.extend_from_slice(format!("P6\n{width} {height}\n255\n").as_bytes());
+    for &(r, g, b) in pixels {
+        out.extend_from_slice(&[r, g, b]);
+    }
+    std::fs::write(path, out).expect("write ppm");
+}
+
+fn legacy_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8)>) {
+    let w = usize::from(game.width) * cell;
+    let h = usize::from(game.height) * cell;
+    let mut px = vec![(0u8, 0u8, 0u8); w * h];
+    let mut fill = |cx: u16, cy: u16, color: (u8, u8, u8)| {
+        for y in usize::from(cy) * cell..(usize::from(cy) + 1) * cell {
+            for x in usize::from(cx) * cell..(usize::from(cx) + 1) * cell {
+                px[y * w + x] = color;
+            }
+        }
+    };
+    for y in 0..game.height {
+        for x in 0..game.width {
+            if x == 0 || x == game.width - 1 || y == 0 || y == game.height - 1 {
+                fill(x, y, (0x55, 0x55, 0x55));
+            }
+        }
+    }
+    fill(game.food.x, game.food.y, (0x00, 0xFF, 0x00));
+    for obs in &game.obstacles {
+        fill(obs.x, obs.y, (0xFF, 0x00, 0x00));
+    }
+    for part in &game.snake.body {
+        fill(part.x, part.y, (0xFF, 0xFF, 0xFF));
+    }
+    (w, h, px)
+}
+
+fn print_terminal_frame(game: &Game) {
+    let mut buf: Vec<u8> = Vec::new();
+    snake_game::ui::draw(game, &mut buf).expect("draw terminal frame");
+    let text = String::from_utf8_lossy(&buf);
+    // Strip CSI escape sequences, keep the glyphs and cursor moves as spaces.
+    let mut clean = String::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            let _ = chars.next(); // '['
+            for n in chars.by_ref() {
+                if ('@'..='~').contains(&n) {
+                    break;
+                }
+            }
+            clean.push(' ');
+        } else {
+            clean.push(c);
+        }
+    }
+    let _ = writeln!(std::io::stdout(), "{clean}");
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let out = args.get(1).map_or("screenshot.ppm", String::as_str);
+    let mode = args.get(2).map_or("new", String::as_str);
+    let theme = match args.get(3).map_or("classic", String::as_str) {
+        "neon" => Theme::Neon,
+        "ocean" => Theme::Ocean,
+        "galactic" => Theme::Galactic,
+        "cyberpunk" => Theme::Cyberpunk,
+        "solar" => Theme::Solar,
+        "matrix" => Theme::Matrix,
+        _ => Theme::Classic,
+    };
+    let game = staged_game(theme);
+    let (w, h, px) = if mode == "legacy" {
+        legacy_pixels(&game, 20)
+    } else {
+        snake_game::render::screenshot::render_pixels(&game, 20)
+    };
+    write_ppm(out, w, h, &px);
+    eprintln!("wrote {out} ({w}x{h}, mode={mode})");
+    print_terminal_frame(&game);
+}

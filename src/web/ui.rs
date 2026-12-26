@@ -95,9 +95,25 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     };
 
-    // Clear canvas
-    ctx.set_fill_style_str("#000000");
-    ctx.fill_rect(0.0, 0.0, f64::from(game.width) * cell_size, f64::from(game.height) * cell_size);
+    // Render-engine floor: gradient, checkerboard, vignette, and light
+    // pools cast by the snake, food, and particles. Fogged cells sink to
+    // near-black so visibility rules still hold.
+    let scene = crate::render::Scene::from_game(game);
+    for y in 0..game.height {
+        for x in 0..game.width {
+            let mut color = scene.floor_rgb(x, y);
+            if !is_visible(f64::from(x), f64::from(y)) {
+                color = color.scale(0.12);
+            }
+            ctx.set_fill_style_str(&color.to_css());
+            ctx.fill_rect(
+                f64::from(x) * cell_size,
+                f64::from(y) * cell_size,
+                cell_size,
+                cell_size,
+            );
+        }
+    }
 
     if game.mode == crate::game::GameMode::TurfWar {
         for (pt, &id) in &game.painted_tiles {
@@ -123,11 +139,17 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
-    // Draw borders
-    ctx.set_fill_style_str("#555555");
+    // Gradient border sweeping the theme palette around the perimeter
+    let perimeter = f64::from(game.width + game.height);
     for y in 0..game.height {
         for x in 0..game.width {
             if x == 0 || x == game.width - 1 || y == 0 || y == game.height - 1 {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "Perimeter ratio is within 0.0..=1.0"
+                )]
+                let t = (f64::from(x + y) / perimeter) as f32;
+                ctx.set_fill_style_str(&scene.border_rgb(t).to_css());
                 ctx.fill_rect(
                     f64::from(x) * cell_size,
                     f64::from(y) * cell_size,
@@ -154,32 +176,48 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
-    // Draw food
-    ctx.set_fill_style_str("#00FF00");
+    // Draw food as a pulsing orb with a halo and highlight
     if game.food.x < game.width
         && game.food.y < game.height
         && is_visible(f64::from(game.food.x), f64::from(game.food.y))
     {
-        ctx.fill_rect(
-            f64::from(game.food.x) * cell_size,
-            f64::from(game.food.y) * cell_size,
-            cell_size,
-            cell_size,
+        let cx = (f64::from(game.food.x) + 0.5) * cell_size;
+        let cy = (f64::from(game.food.y) + 0.5) * cell_size;
+        ctx.set_global_alpha(0.25);
+        ctx.set_fill_style_str(&scene.palette.food.to_css());
+        ctx.begin_path();
+        let _ = ctx.arc(cx, cy, cell_size * 0.95, 0.0, std::f64::consts::TAU);
+        ctx.fill();
+        ctx.set_global_alpha(1.0);
+        ctx.set_fill_style_str(&scene.food_rgb().to_css());
+        ctx.begin_path();
+        let _ = ctx.arc(cx, cy, cell_size * 0.36, 0.0, std::f64::consts::TAU);
+        ctx.fill();
+        ctx.set_fill_style_str("#FFFFFF");
+        ctx.begin_path();
+        let _ = ctx.arc(
+            cx - cell_size * 0.12,
+            cy - cell_size * 0.12,
+            cell_size * 0.11,
+            0.0,
+            std::f64::consts::TAU,
         );
+        ctx.fill();
     }
 
-    // Draw obstacles
-    ctx.set_fill_style_str("#FF0000");
+    // Draw obstacles as inset blocks shaded by nearby light
     for obs in &game.obstacles {
         if obs.x < game.width
             && obs.y < game.height
             && is_visible(f64::from(obs.x), f64::from(obs.y))
         {
+            ctx.set_fill_style_str(&scene.obstacle_rgb(obs.x, obs.y).to_css());
+            let inset = cell_size * 0.12;
             ctx.fill_rect(
-                f64::from(obs.x) * cell_size,
-                f64::from(obs.y) * cell_size,
-                cell_size,
-                cell_size,
+                f64::from(obs.x) * cell_size + inset,
+                f64::from(obs.y) * cell_size + inset,
+                cell_size - inset * 2.0,
+                cell_size - inset * 2.0,
             );
         }
     }
@@ -4696,45 +4734,116 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         )]
         let py = p.y.round() as u16;
         if px < game.width && py < game.height && is_visible(f64::from(px), f64::from(py)) {
-            ctx.set_fill_style_str("#888888");
-            ctx.fill_rect(
-                f64::from(px) * cell_size,
-                f64::from(py) * cell_size,
-                cell_size,
-                cell_size,
+            let frac = if p.max_lifetime > 0.0 {
+                f64::from((p.lifetime / p.max_lifetime).clamp(0.0, 1.0))
+            } else {
+                0.0
+            };
+            ctx.set_global_alpha(0.9 * frac);
+            ctx.set_fill_style_str(&scene.particle_rgb(p).to_css());
+            ctx.begin_path();
+            let _ = ctx.arc(
+                (f64::from(p.x) + 0.5) * cell_size,
+                (f64::from(p.y) + 0.5) * cell_size,
+                cell_size * 0.16 * frac + 1.0,
+                0.0,
+                std::f64::consts::TAU,
             );
+            ctx.fill();
+            ctx.set_global_alpha(1.0);
         }
     }
 
-    // Draw snake
-    ctx.set_fill_style_str("#FFFFFF");
-    for part in &game.snake.body {
+    // Draw snake as a connected head-to-tail gradient ribbon with eyes
+    let body: Vec<_> = game.snake.body.iter().copied().collect();
+    for (i, part) in body.iter().enumerate() {
         if part.x < game.width
             && part.y < game.height
             && is_visible(f64::from(part.x), f64::from(part.y))
         {
-            ctx.fill_rect(
-                f64::from(part.x) * cell_size,
-                f64::from(part.y) * cell_size,
-                cell_size,
-                cell_size,
+            let inset = cell_size * 0.08;
+            let (mut x0, mut y0) = (
+                f64::from(part.x) * cell_size + inset,
+                f64::from(part.y) * cell_size + inset,
             );
+            let (mut x1, mut y1) = (
+                (f64::from(part.x) + 1.0) * cell_size - inset,
+                (f64::from(part.y) + 1.0) * cell_size - inset,
+            );
+            for neighbour in [body.get(i.wrapping_sub(1)), body.get(i + 1)]
+                .into_iter()
+                .flatten()
+            {
+                if neighbour.x == part.x + 1 {
+                    x1 = (f64::from(part.x) + 1.0) * cell_size;
+                } else if part.x == neighbour.x + 1 {
+                    x0 = f64::from(part.x) * cell_size;
+                } else if neighbour.y == part.y + 1 {
+                    y1 = (f64::from(part.y) + 1.0) * cell_size;
+                } else if part.y == neighbour.y + 1 {
+                    y0 = f64::from(part.y) * cell_size;
+                }
+            }
+            ctx.set_fill_style_str(&scene.snake_rgb(i, body.len()).to_css());
+            ctx.fill_rect(x0, y0, x1 - x0, y1 - y0);
+        }
+    }
+    if let Some(head) = body.first()
+        && is_visible(f64::from(head.x), f64::from(head.y))
+    {
+        let (dx, dy) = match game.snake.direction {
+            crate::snake::Direction::Up => (0.0, -1.0),
+            crate::snake::Direction::Down => (0.0, 1.0),
+            crate::snake::Direction::Left => (-1.0, 0.0),
+            crate::snake::Direction::Right => (1.0, 0.0),
+        };
+        let cx = (f64::from(head.x) + 0.5 + dx * 0.14) * cell_size;
+        let cy = (f64::from(head.y) + 0.5 + dy * 0.14) * cell_size;
+        for side in [-1.0f64, 1.0] {
+            let ex = cx + dy.abs() * side * cell_size * 0.18;
+            let ey = cy + dx.abs() * side * cell_size * 0.18;
+            ctx.set_fill_style_str("#FFFFFF");
+            ctx.begin_path();
+            let _ = ctx.arc(ex, ey, cell_size * 0.13, 0.0, std::f64::consts::TAU);
+            ctx.fill();
+            ctx.set_fill_style_str("#000000");
+            ctx.begin_path();
+            let _ = ctx.arc(
+                ex + dx * cell_size * 0.05,
+                ey + dy * cell_size * 0.05,
+                cell_size * 0.07,
+                0.0,
+                std::f64::consts::TAU,
+            );
+            ctx.fill();
         }
     }
 
-    // Draw player2
+    // Draw player2 in an accent gradient
     if let Some(p2) = &game.player2 {
-        ctx.set_fill_style_str("#0000FF");
-        for part in &p2.body {
+        let p2_len = p2.body.len();
+        for (i, part) in p2.body.iter().enumerate() {
             if part.x < game.width
                 && part.y < game.height
                 && is_visible(f64::from(part.x), f64::from(part.y))
             {
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "Segment ratio does not need exact precision"
+                )]
+                let t = if p2_len > 1 {
+                    i as f32 / (p2_len - 1) as f32
+                } else {
+                    0.0
+                };
+                let color = scene.palette.accent.lerp(scene.palette.border_a, t);
+                ctx.set_fill_style_str(&color.to_css());
+                let inset = cell_size * 0.08;
                 ctx.fill_rect(
-                    f64::from(part.x) * cell_size,
-                    f64::from(part.y) * cell_size,
-                    cell_size,
-                    cell_size,
+                    f64::from(part.x) * cell_size + inset,
+                    f64::from(part.y) * cell_size + inset,
+                    cell_size - inset * 2.0,
+                    cell_size - inset * 2.0,
                 );
             }
         }
