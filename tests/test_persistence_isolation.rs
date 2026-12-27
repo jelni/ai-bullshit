@@ -80,8 +80,10 @@ fn isolated_construction_and_implicit_writes_do_not_touch_player_files() {
 fn isolated_updates_ignore_wall_clock_chat_schedule() {
     let mut chat_due = Game::new(20, 20, false, 'x', Theme::Classic, Difficulty::Normal);
     let mut chat_recent = Game::new(20, 20, false, 'x', Theme::Classic, Difficulty::Normal);
-    chat_due.last_chat_time = Some(web_time::Instant::now() - web_time::Duration::from_secs(10));
-    chat_recent.last_chat_time = Some(web_time::Instant::now());
+    chat_due.sim_tick = 100;
+    chat_due.last_chat_tick = Some(0);
+    chat_recent.sim_tick = 100;
+    chat_recent.last_chat_tick = Some(100);
 
     chat_due.update();
     chat_recent.update();

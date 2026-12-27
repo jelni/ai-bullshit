@@ -70,6 +70,30 @@ fn draw_menu_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64)
     let _ = ctx.fill_text("T: toggle bot | Y: Replay Theater", center_x, canvas_height - 8.0);
 }
 
+fn draw_seed_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64) {
+    let canvas_width = f64::from(game.width) * 15.0;
+    let canvas_height = f64::from(game.height) * 15.0;
+    ctx.set_fill_style_str("#000000");
+    ctx.fill_rect(0.0, 0.0, canvas_width, canvas_height);
+    ctx.set_text_align("center");
+    let mut y = 30.0;
+    for (index, line) in game.seed_entry.lines(&game.seed_store).iter().enumerate() {
+        if index == 0 {
+            ctx.set_fill_style_str("#FFFF00");
+            ctx.set_font("bold 18px 'Courier New', Courier, monospace");
+        } else if index == 4 {
+            ctx.set_fill_style_str("#00FFFF");
+            ctx.set_font("14px 'Courier New', Courier, monospace");
+        } else {
+            ctx.set_fill_style_str("#FFFFFF");
+            ctx.set_font("12px 'Courier New', Courier, monospace");
+        }
+        let line: String = line.chars().take(84).collect();
+        let _ = ctx.fill_text(&line, center_x, y);
+        y += 20.0;
+    }
+}
+
 fn draw_replay_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64) {
     let canvas_width = f64::from(game.width) * 15.0;
     let canvas_height = f64::from(game.height) * 15.0;
@@ -4730,16 +4754,8 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     } else {
         0
     };
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "We only need lower bits for a deterministic PRNG seed"
-    )]
-    let mut rng = rand::rngs::StdRng::seed_from_u64(
-        web_time::SystemTime::now()
-            .duration_since(web_time::SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as u64,
-    );
+    let mut rng =
+        rand::rngs::StdRng::seed_from_u64(u64::from(game.tick_counter) * 100);
 
     match game.weather {
         crate::game::Weather::Rain => {
@@ -5278,6 +5294,8 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         combo.push_str("  ");
         combo.push_str(&expedition);
     }
+    combo.push_str("  ");
+    combo.push_str(&crate::game::seed_hud_label(game.run_seed, game.seed_locked));
     if let Some(vision) = game.stats.accessibility.vision.hud_label() {
         combo.push_str("  ");
         combo.push_str(vision);
@@ -5302,6 +5320,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         GameState::Menu => draw_menu_overlay(game, ctx, center_x),
         GameState::ExpeditionMap => draw_expedition_overlay(game, ctx, center_x),
         GameState::ReplayTheater => draw_replay_overlay(game, ctx, center_x),
+        GameState::SeedEntry => draw_seed_overlay(game, ctx, center_x),
         GameState::Paused => {
             let _ = ctx.fill_text("--- PAUSED ---", center_x, center_y - 10.0);
             let _ = ctx.fill_text("Press 'p' to Resume", center_x, center_y + 10.0);
@@ -5314,6 +5333,11 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.rivals.summary_lines(game.food_eaten_session));
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
+            summary.extend(crate::game::seed_summary_lines(
+                &game.seed_code(),
+                &game.fingerprint,
+                &game.seed_store,
+            ));
             if game.stats.accessibility.narration {
                 summary.extend(game.announcer.summary_lines());
             }
@@ -5321,7 +5345,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 let offset = -46.0 + f64::from(u16::try_from(i).unwrap_or(0)) * 20.0;
                 let _ = ctx.fill_text(line, center_x, center_y + offset);
             }
-            let _ = ctx.fill_text("Press 'r' to Restart, 't' for Replay Theater", center_x, center_y + 90.0);
+            let _ = ctx.fill_text("r: retry seed  n: new seed  t: Replay Theater", center_x, center_y + 110.0);
         },
         _ => {},
     }

@@ -3,7 +3,6 @@ use snake_game::game::{
 };
 use snake_game::snake::{Direction, Point, Snake};
 use rand::SeedableRng;
-use std::time::Duration;
 
 fn base_game(width: u16, height: u16) -> Game {
     let mut game = Game::new(width, height, false, 'x', Theme::Classic, Difficulty::Normal);
@@ -70,19 +69,20 @@ fn test_zone_margin_helpers_match_engine_wall_rule() {
 fn test_zone_margin_at_projects_scheduled_shrink() {
     let mut game = base_game(30, 30);
     game.safe_zone_margin = 1;
-    // The zone shrinks every 10s of wall-clock time; pretend the last shrink
-    // was 9s ago, so the next one lands after ~1s (~34 minimum-length ticks).
-    game.last_shrink_time -= Duration::from_secs(9);
+    // The zone shrinks every 100 ticks; pretend the last shrink was
+    // 90 ticks ago, so the next one lands in exactly 10 ticks.
+    game.sim_tick = 90;
+    game.last_shrink_tick = 0;
     assert_eq!(game.zone_margin_at(0), 1);
     assert_eq!(
-        game.zone_margin_at(1),
+        game.zone_margin_at(9),
         1,
-        "9s + 1*500ms < 10s: no shrink projected within 1 step"
+        "90 + 9 < 100: no shrink projected within 9 steps"
     );
     assert_eq!(
-        game.zone_margin_at(2),
+        game.zone_margin_at(10),
         2,
-        "9s + 2*500ms >= 10s: one shrink must be projected within 2 steps"
+        "90 + 10 >= 100: one shrink must be projected within 10 steps"
     );
     // The projection is capped at the engine's maximum margin (30x30 -> 13).
     game.safe_zone_margin = 13;
@@ -108,15 +108,16 @@ fn test_is_safe_final_p_uses_projected_margin_at_arrival_step() {
     game.safe_zone_margin = 1;
     game.snake = Snake::new(p(10, 10));
     set_body(&mut game.snake, &[p(10, 10)]);
-    game.last_shrink_time -= Duration::from_secs(9);
+    game.sim_tick = 98;
+    game.last_shrink_tick = 0;
 
     assert!(
         game.is_safe_final_p(p(2, 10), 1, 1),
-        "after 1 step (9.5s) the zone has not shrunk yet, so x=2 is still inside"
+        "after 1 step (tick 99) the zone has not shrunk yet, so x=2 is still inside"
     );
     assert!(
         !game.is_safe_final_p(p(2, 10), 2, 1),
-        "after 2 steps (10.0s) the zone shrinks to margin 2, so x=2 becomes lethal"
+        "after 2 steps (tick 100) the zone shrinks to margin 2, so x=2 becomes lethal"
     );
 }
 

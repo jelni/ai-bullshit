@@ -4048,10 +4048,7 @@ mod tests {
                 y: 1,
             },
             activation_time: Some(
-                web_time::SystemTime::now()
-                    .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs(),
+                game.sim_now_secs(),
             ),
         });
         for _ in 0..100 {

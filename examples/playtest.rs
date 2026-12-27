@@ -5,13 +5,12 @@
 //! Usage: `cargo run --example playtest [ticks] [seeds]`
 //! Defaults: 20000 ticks, seeds 1..=5, default board 40x20, Normal.
 
-use rand::SeedableRng;
 use snake_game::game::{Difficulty, Game, GameMode, GameState, Theme};
 
 fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
     let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
-    game.rng = rand::rngs::StdRng::seed_from_u64(seed);
     game.mode = mode;
+    game.set_run_seed(seed);
     game.reset();
     game.auto_pilot = true;
     game.used_bot_this_session = true;
@@ -167,8 +166,8 @@ fn ghost_race() {
     let Some(best) = best else { return };
     // Second run, different seed, racing the recorded ghost.
     let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
-    game.rng = rand::rngs::StdRng::seed_from_u64(2);
     game.mode = GameMode::SinglePlayer;
+    game.set_run_seed(2);
     game.reset();
     game.ghost.begin(GameMode::SinglePlayer, 40, 20, Some(best));
     game.auto_pilot = true;
@@ -227,7 +226,6 @@ fn accessibility_report() {
 fn expedition_playtest(max_ticks: u32) {
     use snake_game::game::{ExpeditionInput, ExpeditionNodeKind, ExpeditionRelic};
     let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
-    game.rng = rand::rngs::StdRng::seed_from_u64(42);
     game.stats.expedition.start_new(42);
     game.open_expedition_map();
     println!("expedition map (seed 42):");
@@ -407,8 +405,31 @@ fn replay_playtest() {
     }
 }
 
+/// Seeded-run evidence: the same seed played twice must produce
+/// the identical run (fingerprint/score/food), and a different
+/// seed must not. Before the seed engine this diverged wildly.
+fn determinism_report() {
+    let a = play(GameMode::SinglePlayer, 1, 1500);
+    let b = play(GameMode::SinglePlayer, 1, 1500);
+    let c = play(GameMode::SinglePlayer, 2, 1500);
+    println!(
+        "determinism: seed1 a fingerprint={} score={} food={} | b fingerprint={} score={} food={} identical={} | seed2 fingerprint={} differs={} code={}",
+        a.fingerprint.short(),
+        a.score,
+        a.food_eaten_session,
+        b.fingerprint.short(),
+        b.score,
+        b.food_eaten_session,
+        a.fingerprint == b.fingerprint && a.score == b.score,
+        c.fingerprint.short(),
+        a.fingerprint != c.fingerprint,
+        a.seed_code().encode(),
+    );
+}
+
 fn main() {
     accessibility_report();
+    determinism_report();
     let args: Vec<String> = std::env::args().collect();
     let ticks: u32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(20_000);
     let seeds: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(5);

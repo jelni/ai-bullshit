@@ -8,10 +8,9 @@ fn test_vampire_mode_starvation() {
 
     let initial_lives = game.lives;
 
-    // Simulate food eaten 16 seconds ago
-    let past_time =
-        web_time::Instant::now().checked_sub(web_time::Duration::from_secs(16)).unwrap();
-    game.last_food_time = Some(past_time);
+    // Simulate food eaten 160 ticks ago (starvation at 150).
+    game.sim_tick = 160;
+    game.last_food_tick = Some(0);
 
     game.update();
 

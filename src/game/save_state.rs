@@ -123,6 +123,9 @@ pub struct SaveState {
     pub time_of_day: crate::game::TimeOfDay,
     #[serde(default)]
     pub tick_counter: u32,
+    /// Monotonic sim tick (see `seed.rs`); older saves lack it.
+    #[serde(default)]
+    pub sim_tick: u64,
     #[serde(default)]
     pub p1_flag: Option<Point>,
     #[serde(default)]

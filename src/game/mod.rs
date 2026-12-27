@@ -108,6 +108,7 @@ pub mod floating_text;
 pub mod quest;
 pub mod replay;
 pub mod rivals;
+pub mod seed;
 pub use floating_text::FloatingText;
 pub use planet::*;
 pub use power_up::*;
@@ -122,6 +123,12 @@ pub use replay::{
 };
 pub use rivals::{
     Rival, RivalBoard, RivalDirector, RivalEvent, RivalPersonality,
+};
+pub use seed::{
+    BONUS_TTL_TICKS, POISON_TTL_TICKS, RunFingerprint, SEED_CODE_PREFIX, SEED_STORE_FILE,
+    SeedCode, SeedEntry, SeedEntryInput, SeedInput, SeedRecord, SeedStore, TICKS_PER_SECOND,
+    challenge_seed, derive_seed, is_challenge_mode, parse_seed_input, seed_hud_label,
+    seed_short_id, seed_summary_lines, splitmix64,
 };
 pub use save_state::*;
 pub use saw::*;

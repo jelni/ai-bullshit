@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed] [theme]`
+//! `seed` stages the Seeded Run entry screen: a typed share code,
+//! today's daily seed on offer, and best-per-seed records.
 //! `replay` stages the Replay Theater mid-playback: a recorded
 //! autopilot run rewound to a highlight, timeline and share code.
 //! `expedition` stages the Campaign route map mid-expedition:
@@ -322,8 +324,8 @@ fn main() {
         use snake_game::render::ThemePalette;
         game.stats.accessibility.vision = VisionMode::Deuteranopia;
         game.stats.accessibility.narration = true;
-        game.poison_food = Some((Point { x: 30, y: 12 }, game.start_time));
-        game.bonus_food = Some((Point { x: 14, y: 15 }, game.start_time));
+        game.poison_food = Some((Point { x: 30, y: 12 }, game.sim_tick));
+        game.bonus_food = Some((Point { x: 14, y: 15 }, game.sim_tick));
         game.announcer.push(
             0,
             snake_game::accessibility::AnnouncementKind::System,
@@ -456,6 +458,32 @@ fn main() {
             for line in recording.board_lines(index) {
                 eprintln!("{line}");
             }
+        }
+    }
+    if mode == "seed" {
+        // Stage the entry screen with a typed code and a small
+        // best-per-seed table, as a returning seed racer sees it.
+        use snake_game::game::{Difficulty as Diff, GameMode, SeedCode};
+        let code = SeedCode {
+            seed: 4242,
+            mode: GameMode::SinglePlayer,
+            difficulty: Diff::Normal,
+            width: 40,
+            height: 20,
+        };
+        let fingerprint = game.fingerprint;
+        game.seed_store.record(&code, 1230, 38, &fingerprint);
+        game.seed_store.record(
+            &SeedCode { seed: 7, ..code },
+            860,
+            25,
+            &fingerprint,
+        );
+        game.open_seed_entry();
+        game.seed_entry.buffer = code.encode();
+        eprintln!("seed frame: code={} daily={}", code.encode(), game.seed_entry.daily_seed);
+        for line in game.seed_entry.lines(&game.seed_store) {
+            eprintln!("{line}");
         }
     }
     let (w, h, px) = if mode == "legacy" {

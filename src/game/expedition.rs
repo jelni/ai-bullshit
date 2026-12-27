@@ -1013,6 +1013,14 @@ impl Game {
         };
         self.mode = GameMode::Campaign;
         self.campaign_level = campaign_level;
+        // Node boards derive from the expedition seed (see
+        // `seed.rs`): the whole route is reproducible, and
+        // retrying a node replays the board that beat you.
+        let node_seed = crate::game::derive_seed(
+            progress.seed,
+            u64::try_from(node.id).unwrap_or(0) + u64::from(progress.act) * 1_000,
+        );
+        self.set_run_seed(node_seed);
         self.reset();
         self.apply_expedition_node_setup(&node);
         self.state = GameState::Playing;
@@ -1075,7 +1083,7 @@ impl Game {
         }
         if node.kind == ExpeditionNodeKind::Cache {
             if let Some(cell) = self.expedition_free_cell(5) {
-                self.bonus_food = Some((cell, web_time::Instant::now()));
+                self.bonus_food = Some((cell, self.sim_tick));
             }
             if let Some(cell) = self.expedition_free_cell(5) {
                 self.power_up = Some(PowerUp {
@@ -1088,7 +1096,7 @@ impl Game {
         if node.kind == ExpeditionNodeKind::Rest
             && let Some(cell) = self.expedition_free_cell(5)
         {
-            self.bonus_food = Some((cell, web_time::Instant::now()));
+            self.bonus_food = Some((cell, self.sim_tick));
         }
         if node.kind == ExpeditionNodeKind::Boss {
             self.spawn_expedition_boss(&progress);

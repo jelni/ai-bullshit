@@ -307,6 +307,35 @@ route map mid-expedition, and the playtest example autopilots a
 full route and reports every node, relic, and the outcome. Covered
 by `tests/test_expedition.rs`.
 
+## 🌱 Seeded Runs (every run has a seed, and a seed is a promise)
+
+Playtesting found the quiet lie under the whole game: seed the RNG,
+play the "same" run twice, and it diverged — 719 ticks vs 1066,
+death at 1084 vs alive at the 3000-tick cap. Real runs reseeded
+from entropy, and the simulation read the wall clock (bonus/poison
+expiry, power-up durations, zone shrinks, obstacle timers), so a
+run depended on how fast the CPU was. The Daily Challenge was only
+daily until the first bonus expired, and no bug report could name
+the run that produced it. Now (`src/game/seed.rs`) **every run
+carries a recorded seed**: fresh runs draw one and show it in the
+HUD (`Seed ⌗3fa9c1`), simulation timers run on ticks at the nominal
+10/s, and the same seed with the same inputs produces the identical
+board, food, arena shifts, contracts, and rivals — headless,
+terminal, and web alike. A run also hashes itself tick by tick into
+a **fingerprint**, printed on the game-over card next to a
+checksummed share code (`SNAKE-SEED-1.…`) packing seed + mode +
+difficulty + board size. **R** on the game-over card retries the
+exact seed that beat you, **N** rolls a new one, and the menu's
+**Seeded Run** screen accepts a typed code or bare seed, offers
+today's daily seed, and lists your best score per seed (persisted
+in `seeds.json`; bot runs never write it). Challenge modes lock to
+their calendar period, expedition node boards derive from the
+expedition seed, and narration plus a synthesized seed-lock chime
+announce locked runs. Judge it headlessly:
+`cargo run --example screenshot -- out.ppm seed` stages the entry
+screen, and the playtest example plays seed 1 twice and proves the
+fingerprints identical. Covered by `tests/test_seed.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

@@ -459,6 +459,7 @@ pub enum AnnouncementKind {
     Rival,
     Expedition,
     Replay,
+    Seed,
     Death,
     System,
 }

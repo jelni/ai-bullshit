@@ -69,6 +69,8 @@ pub enum AudioEvent {
     ExpeditionRelic,
     /// Playback crossed (or jumped to) a replay highlight.
     ReplayHighlight,
+    /// A seeded run was locked in (entered, daily, or retried).
+    SeedLocked,
 }
 
 impl AudioEvent {
@@ -101,6 +103,7 @@ impl AudioEvent {
             Self::ExpeditionNode { .. } => "expedition-node",
             Self::ExpeditionRelic => "expedition-relic",
             Self::ReplayHighlight => "replay-highlight",
+            Self::SeedLocked => "seed-locked",
         }
     }
 
@@ -251,6 +254,7 @@ impl AudioEvent {
             Self::ExpeditionRelic => arpeggio(&[83.0, 88.0, 95.0, 100.0], 0.11, Waveform::Sine, 0.4),
             // A projector-room chime: two soft ticks and a warm third.
             Self::ReplayHighlight => arpeggio(&[72.0, 79.0, 84.0], 0.09, Waveform::Sine, 0.38),
+            Self::SeedLocked => arpeggio(&[64.0, 71.0, 76.0, 83.0], 0.06, Waveform::Triangle, 0.42),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)

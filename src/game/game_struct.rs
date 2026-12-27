@@ -53,13 +53,13 @@ pub struct Game {
     pub wrap_mode: bool,
     pub snake: Snake,
     pub food: Point,
-    pub bonus_food: Option<(Point, Instant)>,
+    pub bonus_food: Option<(Point, u64)>,
     pub merchant: Option<Point>,
     /// Banked merchant visits / level-up choices, opened on demand (see interrupts.rs).
     pub pending_interrupts: crate::game::InterruptQueue,
     /// Queued sound events for the frontend (see `sound.rs`).
     pub audio_events: Vec<crate::audio::AudioEvent>,
-    pub poison_food: Option<(Point, Instant)>,
+    pub poison_food: Option<(Point, u64)>,
     pub power_up: Option<PowerUp>,
     pub decoy: Option<(Point, u64)>,
     pub obstacles: HashSet<Point>,
@@ -96,8 +96,8 @@ pub struct Game {
     pub bots_autopilot_paths: Vec<Vec<Point>>,
     pub campaign_level: u32,
     pub safe_zone_margin: u16,
-    pub last_shrink_time: Instant,
-    pub last_obstacle_spawn_time: Instant,
+    pub last_shrink_tick: u64,
+    pub last_obstacle_spawn_tick: u64,
     pub history: std::collections::VecDeque<HistoryState>,
     pub editor_cursor: Option<Point>,
     /// Particle engine: bursts, trails, ambient motes (see `particles.rs`).
@@ -109,9 +109,9 @@ pub struct Game {
     pub arena: crate::game::ArenaDirector,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
-    pub last_food_time: Option<Instant>,
+    pub last_food_tick: Option<u64>,
     pub chat_log: std::collections::VecDeque<(String, crate::color::Color)>,
-    pub last_chat_time: Option<Instant>,
+    pub last_chat_tick: Option<u64>,
     pub lasers: Vec<Laser>,
     pub bosses: Vec<Boss>,
     pub portals: Option<(Point, Point)>,
@@ -136,6 +136,19 @@ pub struct Game {
     pub replay: crate::game::ReplayTheater,
     /// Narration log of run events (see `crate::accessibility`).
     pub announcer: crate::accessibility::Announcer,
+    /// Seed this run was generated from (see `seed.rs`). Recorded
+    /// for every run, fresh or locked, so any run can be retried
+    /// or shared after the fact.
+    pub run_seed: u64,
+    /// True when the seed was chosen (entered, retried, challenge
+    /// period) rather than drawn fresh: reset keeps it.
+    pub seed_locked: bool,
+    /// Tick-by-tick hash of this run (see `seed.rs`).
+    pub fingerprint: crate::game::RunFingerprint,
+    /// Seed entry screen state.
+    pub seed_entry: crate::game::SeedEntry,
+    /// Best-per-seed records, loaded lazily when persistence is on.
+    pub seed_store: crate::game::SeedStore,
     pub is_sprinting: bool,
     pub xp: u32,
     pub player_level: u32,
@@ -162,6 +175,10 @@ pub struct Game {
     pub max_mana: u32,
     pub time_of_day: crate::game::TimeOfDay,
     pub tick_counter: u32,
+    /// Monotonic simulation tick, never wraps. `tick_counter`
+    /// cycles every 250 ticks for day/night, so every gameplay
+    /// timer stamps this instead (see `seed.rs`).
+    pub sim_tick: u64,
     pub p1_flag: Option<Point>,
     pub p2_flag: Option<Point>,
     pub p1_has_flag: bool,
@@ -1247,10 +1264,7 @@ impl Game {
                         y: 0,
                     },
                     activation_time: Some(
-                        web_time::SystemTime::now()
-                            .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_secs(),
+                        self.sim_now_secs(),
                     ),
                 });
                 crate::game::beep();
@@ -1386,15 +1400,30 @@ impl Game {
     pub fn powerup_duration(&self) -> u64 {
         5 + u64::from(self.stats.upgrade_powerup_duration)
     }
+    /// Simulation clock in seconds (ticks at the nominal rate).
+    /// Power-up/decoy activation stamps use this instead of the
+    /// wall clock, so a seeded run plays identically headless, in
+    /// the terminal, and on the web (see `seed.rs`).
+    #[must_use]
+    pub const fn sim_now_secs(&self) -> u64 {
+        self.sim_tick / crate::game::TICKS_PER_SECOND
+    }
+    /// Whether the active power-up of `kind` is still within its
+    /// tick-based duration.
+    #[must_use]
+    pub fn powerup_active(&self, kind: PowerUpType) -> bool {
+        self.power_up.as_ref().is_some_and(|p| {
+            p.p_type == kind
+                && p.activation_time
+                    .is_some_and(|t| self.sim_now_secs().saturating_sub(t) < self.powerup_duration())
+        })
+    }
     #[must_use]
     pub fn is_reverse_active(&self) -> bool {
         self.power_up.as_ref().is_some_and(|p| {
             p.p_type == PowerUpType::Reverse
                 && p.activation_time.is_some_and(|t| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(t)
                         < self.powerup_duration()
                 })
@@ -1489,10 +1518,7 @@ impl Game {
                     y: 0,
                 },
                 activation_time: Some(
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs(),
+                    0,
                 ),
             })
         } else {
@@ -1559,8 +1585,8 @@ impl Game {
             bots_autopilot_paths: Vec::new(),
             campaign_level: 1,
             safe_zone_margin: 0,
-            last_shrink_time: web_time::Instant::now(),
-            last_obstacle_spawn_time: web_time::Instant::now(),
+            last_shrink_tick: 0,
+            last_obstacle_spawn_tick: 0,
             history: std::collections::VecDeque::new(),
             editor_cursor: None,
             particles: crate::game::ParticleEngine::default(),
@@ -1568,9 +1594,9 @@ impl Game {
             director: crate::game::RunDirector::default(),
             arena: crate::game::ArenaDirector::default(),
             anim: crate::anim::AnimState::default(),
-            last_food_time: None,
+            last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
-            last_chat_time: None,
+            last_chat_tick: None,
             lasers: Vec::new(),
             bosses: Vec::new(),
             portals: None,
@@ -1589,6 +1615,11 @@ impl Game {
             expedition: crate::game::ExpeditionRun::default(),
             replay: crate::game::ReplayTheater::default(),
             announcer: crate::accessibility::Announcer::default(),
+            run_seed: 0,
+            seed_locked: false,
+            fingerprint: crate::game::RunFingerprint::new(),
+            seed_entry: crate::game::SeedEntry::default(),
+            seed_store: crate::game::SeedStore::default(),
             is_sprinting: false,
             xp: 0,
             player_level: 1,
@@ -1615,6 +1646,7 @@ impl Game {
             max_mana: 100,
             time_of_day: crate::game::TimeOfDay::Day,
             tick_counter: 0,
+            sim_tick: 0,
             p1_flag: None,
             p2_flag: None,
             p1_has_flag: false,
@@ -2807,8 +2839,8 @@ impl Game {
             food: self.food,
             obstacles: self.obstacles.clone(),
             score: self.score,
-            bonus_food: self.bonus_food.map(|(p, t)| (p, t.elapsed().as_secs())),
-            poison_food: self.poison_food.map(|(p, t)| (p, t.elapsed().as_secs())),
+            bonus_food: self.bonus_food.map(|(p, t)| (p, self.sim_tick.saturating_sub(t) / crate::game::TICKS_PER_SECOND)),
+            poison_food: self.poison_food.map(|(p, t)| (p, self.sim_tick.saturating_sub(t) / crate::game::TICKS_PER_SECOND)),
             power_up: self.power_up.clone(),
             lives: self.lives,
             difficulty: self.difficulty,
@@ -2828,7 +2860,7 @@ impl Game {
             rivals: self.rivals.clone(),
             expedition: self.expedition.clone(),
             expedition_progress: self.stats.expedition.clone(),
-            last_food_time: self.last_food_time.map(|t| t.elapsed().as_secs()),
+            last_food_time: self.last_food_tick.map(|t| self.sim_tick.saturating_sub(t) / crate::game::TICKS_PER_SECOND),
             lasers: self.lasers.clone(),
             boss: None,
             bosses: self.bosses.clone(),
@@ -2859,6 +2891,7 @@ impl Game {
             max_mana: self.max_mana,
             time_of_day: self.time_of_day,
             tick_counter: self.tick_counter,
+            sim_tick: self.sim_tick,
             p1_flag: self.p1_flag,
             p2_flag: self.p2_flag,
             p1_has_flag: self.p1_has_flag,
@@ -3913,16 +3946,14 @@ impl Game {
                 self.food = state.food;
                 self.obstacles = state.obstacles;
                 self.score = state.score;
-                self.bonus_food = state.bonus_food.and_then(|(p, elapsed)| {
-                    web_time::Instant::now()
-                        .checked_sub(Duration::from_secs(elapsed))
-                        .map(|t| (p, t))
-                });
-                self.poison_food = state.poison_food.and_then(|(p, elapsed)| {
-                    web_time::Instant::now()
-                        .checked_sub(Duration::from_secs(elapsed))
-                        .map(|t| (p, t))
-                });
+                // Saved ages are seconds; spawn stamps are ticks.
+                let age_ticks = |elapsed: u64| elapsed.saturating_mul(crate::game::TICKS_PER_SECOND);
+                self.bonus_food = state
+                    .bonus_food
+                    .map(|(p, elapsed)| (p, u64::from(state.tick_counter).saturating_sub(age_ticks(elapsed))));
+                self.poison_food = state
+                    .poison_food
+                    .map(|(p, elapsed)| (p, u64::from(state.tick_counter).saturating_sub(age_ticks(elapsed))));
                 self.lives = state.lives;
                 self.power_up = state.power_up;
                 self.difficulty = state.difficulty;
@@ -3934,8 +3965,8 @@ impl Game {
                 self.food_eaten_session = state.food_eaten_session;
                 self.campaign_level = state.campaign_level;
                 self.safe_zone_margin = state.safe_zone_margin;
-                self.last_shrink_time = web_time::Instant::now();
-                self.last_obstacle_spawn_time = web_time::Instant::now();
+                self.last_shrink_tick = self.sim_tick;
+                self.last_obstacle_spawn_tick = self.sim_tick;
                 self.combo = state.combo;
             self.director = state.director;
             self.arena = state.arena;
@@ -3946,8 +3977,9 @@ impl Game {
             if state.expedition_progress.active || state.expedition_progress.outcome_pending {
                 self.stats.expedition = state.expedition_progress;
             }
-                self.last_food_time = state.last_food_time.and_then(|elapsed| {
-                    web_time::Instant::now().checked_sub(Duration::from_secs(elapsed))
+                self.last_food_tick = state.last_food_time.map(|elapsed| {
+                    u64::from(state.tick_counter)
+                        .saturating_sub(elapsed.saturating_mul(crate::game::TICKS_PER_SECOND))
                 });
                 self.lasers = state.lasers;
                 if let Some(boss) = state.boss {
@@ -3984,6 +4016,7 @@ impl Game {
                 self.max_mana = state.max_mana;
                 self.time_of_day = state.time_of_day;
                 self.tick_counter = state.tick_counter;
+                self.sim_tick = state.sim_tick.max(u64::from(state.tick_counter));
                 self.p1_flag = state.p1_flag;
                 self.p2_flag = state.p2_flag;
                 self.p1_has_flag = state.p1_has_flag;
@@ -35527,8 +35560,8 @@ impl Game {
     }
     fn manage_poison_food(&mut self) {
         let spawn_chance = 0.015;
-        if let Some((_, spawn_time)) = self.poison_food {
-            if spawn_time.elapsed() > Duration::from_secs(8) {
+        if let Some((_, spawn_tick)) = self.poison_food {
+            if self.sim_tick.saturating_sub(spawn_tick) > u64::from(crate::game::POISON_TTL_TICKS) {
                 self.poison_food = None;
             }
         } else if self.rng.gen_bool(spawn_chance) {
@@ -35546,7 +35579,7 @@ impl Game {
                 &mut self.rng,
                 self.safe_zone_margin,
             ) {
-                self.poison_food = Some((poison, web_time::Instant::now()));
+                self.poison_food = Some((poison, self.sim_tick));
             }
         }
     }
@@ -35667,35 +35700,11 @@ impl Game {
         obstacles
     }
     pub fn shift_timers(&mut self, delta: Duration) {
+        // Simulation timers are tick-based (see `seed.rs`), so they
+        // pause with the game for free; only the wall-clock run
+        // timer behind total-time stats needs shifting.
         if let Some(new_time) = self.start_time.checked_add(delta) {
             self.start_time = new_time;
-        }
-        if let Some((pos, spawn_time)) = self.bonus_food
-            && let Some(new_time) = spawn_time.checked_add(delta)
-        {
-            self.bonus_food = Some((pos, new_time));
-        }
-        if let Some((pos, spawn_time)) = self.poison_food
-            && let Some(new_time) = spawn_time.checked_add(delta)
-        {
-            self.poison_food = Some((pos, new_time));
-        }
-        if let Some(power_up) = &mut self.power_up
-            && let Some(activation_time) = power_up.activation_time
-            && let Some(new_time) = activation_time.checked_add(delta.as_secs())
-        {
-            power_up.activation_time = Some(new_time);
-        }
-        if let Some(new_time) = self.last_shrink_time.checked_add(delta) {
-            self.last_shrink_time = new_time;
-        }
-        if let Some(new_time) = self.last_obstacle_spawn_time.checked_add(delta) {
-            self.last_obstacle_spawn_time = new_time;
-        }
-        if let Some(last_food) = self.last_food_time
-            && let Some(new_time) = last_food.checked_add(delta)
-        {
-            self.last_food_time = Some(new_time);
         }
     }
     #[must_use]
@@ -36007,6 +36016,37 @@ impl Game {
                 })
                 .unwrap_or_default();
             self.replay.load_store(store);
+        }
+    }
+
+    /// Load the best-per-seed table into memory (persistence only).
+    pub fn load_seed_store(&mut self) {
+        if !self.persistence_enabled || !self.seed_store.records.is_empty() {
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.seed_store = File::open(crate::game::SEED_STORE_FILE)
+                .ok()
+                .and_then(|f| {
+                    let mut content = String::new();
+                    f.take(16 * 1024 * 1024).read_to_string(&mut content).ok()?;
+                    serde_json::from_str(&content).ok()
+                })
+                .unwrap_or_default();
+        }
+    }
+
+    /// Persist the best-per-seed table (persistence only, no bots).
+    pub fn save_seed_store(&self) {
+        if !self.persistence_enabled || self.used_bot_this_session {
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if let Ok(json) = serde_json::to_string(&self.seed_store) {
+                let _ = Self::atomic_write(crate::game::SEED_STORE_FILE, json);
+            }
         }
     }
 
@@ -36790,85 +36830,27 @@ impl Game {
         } else {
             &empty_snake
         };
-        if self.mode == GameMode::SecondlyChallenge {
-            let seconds_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs();
-            self.rng = rand::rngs::StdRng::seed_from_u64(seconds_since_epoch);
-        } else if self.mode == GameMode::MinutelyChallenge {
-            let minutes_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / 60;
-            self.rng = rand::rngs::StdRng::seed_from_u64(minutes_since_epoch);
-        } else if self.mode == GameMode::HourlyChallenge {
-            let hours_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / 3600;
-            self.rng = rand::rngs::StdRng::seed_from_u64(hours_since_epoch);
-        } else if self.mode == GameMode::DailyChallenge {
-            let days_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / 86400;
-            self.rng = rand::rngs::StdRng::seed_from_u64(days_since_epoch);
-        } else if self.mode == GameMode::WeeklyChallenge {
-            let weeks_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / (86400 * 7);
-            self.rng = rand::rngs::StdRng::seed_from_u64(weeks_since_epoch);
-        } else if self.mode == GameMode::MonthlyChallenge {
-            let months_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / (86400 * 30);
-            self.rng = rand::rngs::StdRng::seed_from_u64(months_since_epoch);
-        } else if self.mode == GameMode::YearlyChallenge {
-            let years_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / (86400 * 365);
-            self.rng = rand::rngs::StdRng::seed_from_u64(years_since_epoch);
-        } else if self.mode == GameMode::DecadeChallenge {
-            let decades_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / (86400 * 3650);
-            self.rng = rand::rngs::StdRng::seed_from_u64(decades_since_epoch);
-        } else if self.mode == GameMode::CenturyChallenge {
-            let centuries_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / (86400 * 36500);
-            self.rng = rand::rngs::StdRng::seed_from_u64(centuries_since_epoch);
-        } else if self.mode == GameMode::MillenniumChallenge {
-            let millennia_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / (86400 * 365_000);
-            self.rng = rand::rngs::StdRng::seed_from_u64(millennia_since_epoch);
-        } else if self.mode == GameMode::EonChallenge {
-            let eons_since_epoch = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                / (86400 * 365_000_000);
-            self.rng = rand::rngs::StdRng::seed_from_u64(eons_since_epoch);
+        // Seeded Runs (see `seed.rs`): challenge modes lock to
+        // their calendar period, a locked seed replays exactly, and
+        // a fresh persisted run draws a seed and records it so the
+        // run can be retried/shared afterwards. Headless games
+        // (no persistence, no lock) keep the caller's rng untouched,
+        // preserving the test harness contract.
+        let epoch_secs = web_time::SystemTime::now()
+            .duration_since(web_time::SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        if let Some(seed) = crate::game::challenge_seed(self.mode, epoch_secs) {
+            self.run_seed = seed;
+            self.seed_locked = true;
+            self.rng = rand::rngs::StdRng::seed_from_u64(seed);
+        } else if self.seed_locked {
+            self.rng = rand::rngs::StdRng::seed_from_u64(self.run_seed);
         } else if self.persistence_enabled {
-            self.rng = rand::rngs::StdRng::from_entropy();
+            self.run_seed = rand::rngs::StdRng::from_entropy().r#gen::<u64>();
+            self.rng = rand::rngs::StdRng::seed_from_u64(self.run_seed);
         }
+        self.fingerprint = crate::game::RunFingerprint::new();
         let ghost_best = self.load_ghost_best();
         self.ghost
             .begin(self.mode, self.width, self.height, ghost_best);
@@ -38821,10 +38803,7 @@ impl Game {
                     y: 0,
                 },
                 activation_time: Some(
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs(),
+                    self.sim_now_secs(),
                 ),
             });
         } else {
@@ -38837,10 +38816,7 @@ impl Game {
                         y: 0,
                     },
                     activation_time: Some(
-                        web_time::SystemTime::now()
-                            .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_secs(),
+                        self.sim_now_secs(),
                     ),
                 });
             }
@@ -38867,8 +38843,8 @@ impl Game {
         self.auto_pilot = false;
         self.used_bot_this_session = false;
         self.safe_zone_margin = 0;
-        self.last_shrink_time = web_time::Instant::now();
-        self.last_obstacle_spawn_time = web_time::Instant::now();
+        self.last_shrink_tick = self.sim_tick;
+        self.last_obstacle_spawn_tick = self.sim_tick;
         self.history.clear();
         self.particles.reset();
         self.floating_texts.clear();
@@ -38879,7 +38855,7 @@ impl Game {
         self.rivals.reset();
         self.announcer.reset();
         self.anim.snap(&self.snake.body);
-        self.last_food_time = None;
+        self.last_food_tick = None;
         self.chat_log.clear();
         if self.mode == GameMode::MassiveMultiplayer {
             self.auto_pilot = true;
@@ -38888,7 +38864,7 @@ impl Game {
                 crate::color::Color::Magenta,
             ));
         }
-        self.last_chat_time = None;
+        self.last_chat_tick = None;
         self.bosses.clear();
         self.resources.clear();
         self.eggs_on_board.clear();
@@ -38896,6 +38872,7 @@ impl Game {
         self.max_mana = 100;
         self.time_of_day = crate::game::TimeOfDay::Day;
         self.tick_counter = 0;
+        self.sim_tick = 0;
         self.portals = None;
         self.warp_targets = None;
         self.warp_relocate_countdown = 0;
@@ -39929,8 +39906,8 @@ impl Game {
         self.decay_pits.retain(|p| self.obstacles.contains(p));
         self.spike_tiles.retain(|p, _| self.obstacles.contains(p));
         self.safe_zone_margin = 0;
-        self.last_shrink_time = web_time::Instant::now();
-        self.last_obstacle_spawn_time = web_time::Instant::now();
+        self.last_shrink_tick = self.sim_tick;
+        self.last_obstacle_spawn_tick = self.sim_tick;
     }
     /// Shoots a laser for the specified player.
     ///
@@ -40393,10 +40370,7 @@ impl Game {
         let can_pass_through_walls = self.power_up.as_ref().is_some_and(|p| {
             p.p_type == PowerUpType::PassThroughWalls
                 && p.activation_time.is_some_and(|t| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(t)
                         < self.powerup_duration()
                 })
@@ -40514,8 +40488,8 @@ impl Game {
             self.food_eaten_session = state.food_eaten_session;
             self.campaign_level = state.campaign_level;
             self.safe_zone_margin = state.safe_zone_margin;
-            self.last_shrink_time = state.last_shrink_time;
-            self.last_obstacle_spawn_time = state.last_obstacle_spawn_time;
+            self.last_shrink_tick = state.last_shrink_tick;
+            self.last_obstacle_spawn_tick = state.last_obstacle_spawn_tick;
             self.combo = state.combo;
                 self.director = state.director;
             self.arena = state.arena;
@@ -40523,7 +40497,7 @@ impl Game {
             self.contracts = state.contracts;
             self.rivals = state.rivals;
             self.expedition = state.expedition;
-            self.last_food_time = state.last_food_time;
+            self.last_food_tick = state.last_food_tick;
             self.lasers = state.lasers;
             self.bosses = state.bosses;
             self.portals = state.portals;
@@ -40552,6 +40526,7 @@ impl Game {
             self.max_mana = state.max_mana;
             self.time_of_day = state.time_of_day;
             self.tick_counter = state.tick_counter;
+            self.sim_tick = state.sim_tick;
             self.p1_flag = state.p1_flag;
             self.p2_flag = state.p2_flag;
             self.p1_has_flag = state.p1_has_flag;
@@ -41601,8 +41576,8 @@ impl Game {
             food_eaten_session: self.food_eaten_session,
             campaign_level: self.campaign_level,
             safe_zone_margin: self.safe_zone_margin,
-            last_shrink_time: self.last_shrink_time,
-            last_obstacle_spawn_time: self.last_obstacle_spawn_time,
+            last_shrink_tick: self.last_shrink_tick,
+            last_obstacle_spawn_tick: self.last_obstacle_spawn_tick,
             combo: self.combo,
             director: self.director.clone(),
             arena: self.arena.clone(),
@@ -41610,7 +41585,7 @@ impl Game {
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
             expedition: self.expedition.clone(),
-            last_food_time: self.last_food_time,
+            last_food_tick: self.last_food_tick,
             lasers: self.lasers.clone(),
             bosses: self.bosses.clone(),
             portals: self.portals,
@@ -41639,6 +41614,7 @@ impl Game {
             max_mana: self.max_mana,
             time_of_day: self.time_of_day,
             tick_counter: self.tick_counter,
+            sim_tick: self.sim_tick,
             p1_flag: self.p1_flag,
             p2_flag: self.p2_flag,
             p1_has_flag: self.p1_has_flag,
@@ -42693,10 +42669,7 @@ impl Game {
         let has_magnet_powerup = self.power_up.as_ref().is_some_and(|pu| {
             pu.p_type == PowerUpType::Magnet
                 && pu.activation_time.is_some_and(|t| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(t)
                         < self.powerup_duration()
                 })
@@ -43063,6 +43036,13 @@ impl Game {
             replay_contracts_before,
             replay_bonus_before,
             replay_ghost_split,
+        );
+        self.fingerprint.feed(
+            self.snake.head(),
+            self.food,
+            self.score,
+            self.snake.body.len(),
+            self.lives,
         );
         self.update_particles_fx(fx_food_before, fx_level_before, fx_shifts_before);
         self.announce_tick_events(fx_food_before, fx_level_before, deaths_before);
@@ -44393,6 +44373,7 @@ impl Game {
         reason = "Game loop inherently requires handling multiple states and events"
     )]
     fn update_tick(&mut self) {
+        self.sim_tick = self.sim_tick.saturating_add(1);
         self.tick_counter = self.tick_counter.saturating_add(1);
         if self.tick_counter >= 250 {
             self.tick_counter = 0;
@@ -44458,34 +44439,28 @@ impl Game {
         }
 
         if self.mode == GameMode::Vampire {
-            if let Some(last_food) = self.last_food_time {
-                if last_food.elapsed() >= web_time::Duration::from_secs(15) {
+            if let Some(last_food) = self.last_food_tick {
+                if self.sim_tick.saturating_sub(last_food) >= 150 {
                     self.handle_death("Vampire starvation!");
                     if self.state == GameState::Playing {
-                        self.last_food_time = Some(web_time::Instant::now());
+                        self.last_food_tick = Some(self.sim_tick);
                     }
                     return;
                 }
             } else {
-                self.last_food_time = Some(web_time::Instant::now());
+                self.last_food_tick = Some(self.sim_tick);
             }
         }
         let is_time_frozen = self.power_up.as_ref().is_some_and(|p| {
             p.p_type == PowerUpType::TimeFreeze
                 && p.activation_time.is_some_and(|t| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(t)
                         < self.powerup_duration()
                 })
         });
         if let Some((_, activation_time)) = self.decoy {
-            let elapsed = web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
+            let elapsed = self.sim_now_secs()
                 .saturating_sub(activation_time);
             if elapsed >= self.powerup_duration() {
                 self.decoy = None;
@@ -44841,10 +44816,7 @@ impl Game {
                                     p_type: PowerUpType::TimeFreeze,
                                     location: target_pos,
                                     activation_time: Some(
-                                        web_time::SystemTime::now()
-                                            .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                                            .unwrap_or_default()
-                                            .as_secs(),
+                                        self.sim_now_secs(),
                                     ),
                                 });
                             }
@@ -45437,7 +45409,7 @@ impl Game {
                                     &mut self.rng,
                                     self.safe_zone_margin,
                                 ) {
-                                    self.poison_food = Some((poison, web_time::Instant::now()));
+                                    self.poison_food = Some((poison, self.sim_tick));
                                     beep();
                                 }
                             }
@@ -46375,12 +46347,14 @@ impl Game {
             || self.mode == GameMode::EonChallenge
             || self.mode == GameMode::Hive
         {
-            Duration::from_secs(3)
+            30
         } else {
-            Duration::from_millis(500)
+            5
         };
         if self.persistence_enabled
-            && self.last_chat_time.is_none_or(|t| t.elapsed() >= chat_interval)
+            && self
+                .last_chat_tick
+                .is_none_or(|t| self.sim_tick.saturating_sub(t) >= chat_interval)
             && self.rng.gen_bool(0.3)
         {
             let messages = [
@@ -46427,7 +46401,7 @@ impl Game {
             if self.chat_log.len() > 10 {
                 self.chat_log.pop_front();
             }
-            self.last_chat_time = Some(web_time::Instant::now());
+            self.last_chat_tick = Some(self.sim_tick);
         }
         self.particles.step(self.width, self.height);
         for t in &mut self.floating_texts {
@@ -46439,10 +46413,7 @@ impl Game {
             || self.power_up.as_ref().is_some_and(|p| {
                 p.p_type == PowerUpType::Invincibility
                     && p.activation_time.is_some_and(|t| {
-                        web_time::SystemTime::now()
-                            .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_secs()
+                        self.sim_now_secs()
                             .saturating_sub(t)
                             < self.powerup_duration()
                     })
@@ -46923,7 +46894,7 @@ impl Game {
             }
         }
         self.lasers = lasers_to_keep;
-        if self.mode == GameMode::TimeAttack && self.start_time.elapsed() >= Duration::from_secs(60)
+        if self.mode == GameMode::TimeAttack && self.sim_tick >= 600
         {
             self.handle_death("Time's up!");
             return;
@@ -46933,12 +46904,12 @@ impl Game {
             return;
         }
         if self.mode == GameMode::BattleRoyale
-            && self.last_shrink_time.elapsed() >= Duration::from_secs(10)
+            && self.sim_tick.saturating_sub(self.last_shrink_tick) >= 100
         {
             let max_margin = (self.width.min(self.height) / 2).saturating_sub(2);
             if self.safe_zone_margin < max_margin {
                 self.safe_zone_margin += 1;
-                self.last_shrink_time = web_time::Instant::now();
+                self.last_shrink_tick = self.sim_tick;
                 if self.food.x <= self.safe_zone_margin
                     || self.food.x >= self.width - 1 - self.safe_zone_margin
                     || self.food.y <= self.safe_zone_margin
@@ -46983,10 +46954,7 @@ impl Game {
                                 y: 0,
                             },
                             activation_time: Some(
-                                web_time::SystemTime::now()
-                                    .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                                    .unwrap_or_default()
-                                    .as_secs(),
+                                self.sim_now_secs(),
                             ),
                         });
                     }
@@ -46995,9 +46963,9 @@ impl Game {
             }
         }
         if self.mode == GameMode::Survival
-            && self.last_obstacle_spawn_time.elapsed() >= Duration::from_secs(3)
+            && self.sim_tick.saturating_sub(self.last_obstacle_spawn_tick) >= 30
         {
-            self.last_obstacle_spawn_time = web_time::Instant::now();
+            self.last_obstacle_spawn_tick = self.sim_tick;
             let avoid = |p: &Point| {
                 self.obstacles.contains(p)
                     || *p == self.food
@@ -47018,15 +46986,15 @@ impl Game {
             }
         }
         if self.mode == GameMode::Evolution
-            && self.last_obstacle_spawn_time.elapsed() >= Duration::from_secs(2)
+            && self.sim_tick.saturating_sub(self.last_obstacle_spawn_tick) >= 20
         {
-            self.last_obstacle_spawn_time = web_time::Instant::now();
+            self.last_obstacle_spawn_tick = self.sim_tick;
             self.evolve_game_of_life();
         }
         if self.mode == GameMode::Flood
-            && self.last_obstacle_spawn_time.elapsed() >= Duration::from_secs(5)
+            && self.sim_tick.saturating_sub(self.last_obstacle_spawn_tick) >= 50
         {
-            self.last_obstacle_spawn_time = web_time::Instant::now();
+            self.last_obstacle_spawn_tick = self.sim_tick;
             self.rise_flood();
         }
         if self.mode == GameMode::BulletHell {
@@ -47036,7 +47004,7 @@ impl Game {
             }
 
             // Spawn lasers from random edges
-            let difficulty_factor = self.start_time.elapsed().as_secs();
+            let difficulty_factor = self.sim_tick / crate::game::TICKS_PER_SECOND;
             // Max out difficulty multiplier at 100 seconds
             let difficulty_multiplier = std::cmp::min(100, difficulty_factor) / 10 + 1;
 
@@ -47301,10 +47269,7 @@ impl Game {
         let can_pass_through_walls = self.power_up.as_ref().is_some_and(|p| {
             p.p_type == PowerUpType::PassThroughWalls
                 && p.activation_time.is_some_and(|t| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(t)
                         < self.powerup_duration()
                 })
@@ -48627,10 +48592,7 @@ impl Game {
         let is_multiplier = self.power_up.as_ref().is_some_and(|p| {
             p.p_type == PowerUpType::ScoreMultiplier
                 && p.activation_time.is_some_and(|t| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(t)
                         < self.powerup_duration()
                 })
@@ -49572,10 +49534,7 @@ impl Game {
             } else if p.p_type == PowerUpType::Decoy {
                 self.decoy = Some((
                     self.snake.head(),
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs(),
+                    self.sim_now_secs(),
                 ));
             } else if p.p_type == PowerUpType::Emp {
                 self.mines.clear();
@@ -49673,12 +49632,8 @@ impl Game {
                     self.snake.rebuild_map();
                 }
             } else {
-                p.activation_time = Some(
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs(),
-                );
+                let now = self.sim_tick / crate::game::TICKS_PER_SECOND;
+                p.activation_time = Some(now);
             }
             beep();
         }
@@ -49703,10 +49658,7 @@ impl Game {
                         y: 0,
                     },
                     activation_time: Some(
-                        web_time::SystemTime::now()
-                            .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_secs(),
+                        self.sim_now_secs(),
                     ),
                 });
             }
@@ -49916,10 +49868,7 @@ impl Game {
         self.power_up.as_ref().is_some_and(|p| {
             p.p_type == PowerUpType::Invisibility
                 && p.activation_time.is_some_and(|time| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(time)
                         < self.powerup_duration()
                 })
@@ -49939,7 +49888,7 @@ impl Game {
             // instead of the old unbounded wall-clock chain.
             let (chain, combo_multiplier) = self.director.register_bonus();
             self.combo = chain;
-            self.last_food_time = Some(web_time::Instant::now());
+            self.last_food_tick = Some(self.sim_tick);
             let diff_multiplier = match self.difficulty {
                 Difficulty::Easy => 1,
                 Difficulty::Normal => 2,
@@ -50014,7 +49963,7 @@ impl Game {
         );
         let (chain, combo_multiplier) = self.director.register_food();
         self.combo = chain;
-        self.last_food_time = Some(web_time::Instant::now());
+        self.last_food_tick = Some(self.sim_tick);
         let diff_multiplier = match self.difficulty {
             Difficulty::Easy => 1,
             Difficulty::Normal => 2,
@@ -52777,6 +52726,8 @@ if self.mode == GameMode::Sludge {
         self.check_achievements();
         self.finish_ghost_race();
         self.finish_replay_recording("won");
+        self.load_seed_store();
+        self.finish_seed_record();
         let is_high_score = self.high_scores.len() < 5
             || self.score > self.high_scores.last().map_or(0, |(_, s)| *s);
         if is_high_score && self.score > 0 {
@@ -53670,8 +53621,8 @@ if self.mode == GameMode::Sludge {
                 0.01
             }
         };
-        if let Some((_, spawn_time)) = self.bonus_food {
-            if spawn_time.elapsed() > Duration::from_secs(5) {
+        if let Some((_, spawn_tick)) = self.bonus_food {
+            if self.sim_tick.saturating_sub(spawn_tick) > u64::from(crate::game::BONUS_TTL_TICKS) {
                 self.bonus_food = None;
             }
         } else if self.rng.gen_bool(spawn_chance) {
@@ -53688,7 +53639,7 @@ if self.mode == GameMode::Sludge {
                 &mut self.rng,
                 self.safe_zone_margin,
             ) {
-                self.bonus_food = Some((bonus, web_time::Instant::now()));
+                self.bonus_food = Some((bonus, self.sim_tick));
             }
         }
     }
@@ -53725,10 +53676,7 @@ if self.mode == GameMode::Sludge {
         let can_pass_through_walls = self.power_up.as_ref().is_some_and(|pu| {
             pu.p_type == PowerUpType::PassThroughWalls
                 && pu.activation_time.is_some_and(|t| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(t)
                         < self.powerup_duration()
                 })
@@ -53760,13 +53708,9 @@ if self.mode == GameMode::Sludge {
         }
     }
 
-    /// Wall-clock interval between Battle Royale safe-zone shrinks.
-    pub const ZONE_SHRINK_INTERVAL: Duration = Duration::from_secs(10);
-    /// Upper bound on a single tick's wall-clock duration (the slowest
-    /// difficulty plus slowdown effects stay well below this). Projecting the
-    /// zone shrink with it makes the projection conservative: the real zone
-    /// can never shrink more during a path than this predicts.
-    pub const MAX_TICK_DURATION: Duration = Duration::from_millis(500);
+    /// Ticks between Battle Royale safe-zone shrinks (the old
+    /// 10 wall-clock seconds at the nominal tick rate).
+    pub const ZONE_SHRINK_INTERVAL_TICKS: u32 = 100;
     /// The safe-zone margin the engine enforces right now: `safe_zone_margin`
     /// in Battle Royale, 0 in every other mode.
     #[must_use]
@@ -53776,24 +53720,24 @@ if self.mode == GameMode::Sludge {
             _ => 0,
         }
     }
-    /// The safe-zone margin projected `steps` ticks into the future. In Battle
-    /// Royale the zone shrinks once per `ZONE_SHRINK_INTERVAL` of wall-clock
-    /// time, so the number of shrinks that happen while a path of `steps`
-    /// cells is being followed is derived from the elapsed time plus `steps`
-    /// maximum-length ticks. Capped at the maximum margin, like the engine.
+    /// The safe-zone margin projected `steps` ticks into the future.
+    /// Shrinks are tick-scheduled now (see `seed.rs`), so this is
+    /// exact rather than a wall-clock estimate: the bot plans
+    /// against the same schedule the engine enforces.
     #[must_use]
     pub fn zone_margin_at(&self, steps: u16) -> u16 {
         if self.mode != GameMode::BattleRoyale {
             return 0;
         }
         let max_margin = (self.width.min(self.height) / 2).saturating_sub(2);
-        let interval_ms = Self::ZONE_SHRINK_INTERVAL.as_millis();
-        let elapsed_ms = self.last_shrink_time.elapsed().as_millis();
-        let future_ms = elapsed_ms.saturating_add(
-            u128::from(u64::from(steps)).saturating_mul(Self::MAX_TICK_DURATION.as_millis()),
-        );
+        let elapsed = u32::try_from(self.sim_tick.saturating_sub(self.last_shrink_tick)).unwrap_or(u32::MAX);
+        let interval = Self::ZONE_SHRINK_INTERVAL_TICKS;
         let extra = u16::try_from(
-            (future_ms / interval_ms).saturating_sub(elapsed_ms / interval_ms),
+            elapsed
+                .saturating_add(u32::from(steps))
+                .checked_div(interval)
+                .unwrap_or(0)
+                .saturating_sub(elapsed.checked_div(interval).unwrap_or(0)),
         )
         .unwrap_or(u16::MAX);
         self.safe_zone_margin.saturating_add(extra).min(max_margin)
@@ -53932,10 +53876,7 @@ if self.mode == GameMode::Sludge {
             || self.power_up.as_ref().is_some_and(|pu| {
                 pu.p_type == PowerUpType::Invincibility
                     && pu.activation_time.is_some_and(|t| {
-                        web_time::SystemTime::now()
-                            .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_secs()
+                        self.sim_now_secs()
                             .saturating_sub(t)
                             < self.powerup_duration()
                     })
@@ -53954,10 +53895,7 @@ if self.mode == GameMode::Sludge {
         let is_time_frozen = self.power_up.as_ref().is_some_and(|p| {
             p.p_type == PowerUpType::TimeFreeze
                 && p.activation_time.is_some_and(|t| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(t)
                         < self.powerup_duration()
                 })
@@ -57021,10 +56959,7 @@ if self.mode == GameMode::Sludge {
         let can_pass_through_walls = self.power_up.as_ref().is_some_and(|pu| {
             pu.p_type == PowerUpType::PassThroughWalls
                 && pu.activation_time.is_some_and(|time| {
-                    web_time::SystemTime::now()
-                        .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs()
+                    self.sim_now_secs()
                         .saturating_sub(time)
                         < self.powerup_duration()
                 })
@@ -58717,6 +58652,8 @@ if self.mode == GameMode::Sludge {
             self.fail_expedition_if_active();
             self.finish_ghost_race();
             self.finish_replay_recording(cause);
+            self.load_seed_store();
+            self.finish_seed_record();
             self.stats.games_played += 1;
             self.stats.total_time_s += self.start_time.elapsed().as_secs();
             self.save_stats();

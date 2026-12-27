@@ -219,6 +219,10 @@ impl Juice {
                 self.set_flash(Rgb::new(190, 160, 255), 0.35, 0.5);
                 self.popup("RELIC".to_string(), head, Rgb::new(215, 190, 255), 1.3);
             },
+            AudioEvent::SeedLocked => {
+                self.set_flash(Rgb::new(120, 255, 220), 0.30, 0.40);
+                self.popup("SEED LOCKED".to_string(), head, Rgb::new(120, 255, 220), 1.1);
+            },
             AudioEvent::ReplayHighlight => {
                 self.set_flash(Rgb::new(170, 200, 255), 0.25, 0.4);
                 self.popup("HIGHLIGHT".to_string(), head, Rgb::new(190, 215, 255), 1.1);

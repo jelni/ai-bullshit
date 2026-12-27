@@ -104,7 +104,7 @@ fn test_boss_avoids_poison_food() {
             x: 7,
             y: 5,
         },
-        web_time::Instant::now(),
+        game.sim_tick,
     ));
 
     let boss_kind = game::BossType::Shooter;

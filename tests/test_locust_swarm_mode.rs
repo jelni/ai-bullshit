@@ -276,14 +276,14 @@ fn test_locust_devours_bonus_and_poison_food() {
             x: 20,
             y: 20,
         },
-        web_time::Instant::now(),
+        game.sim_tick,
     ),);
     game.poison_food = Some((
         Point {
             x: 22,
             y: 22,
         },
-        web_time::Instant::now(),
+        game.sim_tick,
     ),);
     game.auto_pilot = false;
 

@@ -61,6 +61,7 @@ pub fn draw<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         GameState::Gacha => draw_gacha(game, stdout)?,
         GameState::ExpeditionMap => draw_expedition_map(game, stdout)?,
         GameState::ReplayTheater => draw_replay_theater(game, stdout)?,
+        GameState::SeedEntry => draw_seed_entry(game, stdout)?,
     }
 
     stdout.flush()?;
@@ -173,6 +174,23 @@ fn draw_expedition_map<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> 
 
 /// Replay Theater: the recorded board at the playhead, title card,
 /// timeline with highlight markers, and transport controls.
+/// Seeded-run entry: type a seed or a shared `SNAKE-SEED-1.…`
+/// code, take today's daily seed, or roll a fresh recorded one.
+fn draw_seed_entry<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
+    for (index, line) in game.seed_entry.lines(&game.seed_store).iter().enumerate() {
+        let color = match index {
+            0 => Color::Yellow,
+            4 => Color::Cyan,
+            _ => Color::White,
+        };
+        stdout.queue(SetForegroundColor(color))?;
+        stdout.queue(cursor::MoveTo(0, u16::try_from(index).unwrap_or(0)))?;
+        write!(stdout, "{line}")?;
+    }
+    stdout.queue(SetForegroundColor(Color::Reset))?;
+    Ok(())
+}
+
 fn draw_replay_theater<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     let theater = &game.replay;
     let mut row = 0u16;
@@ -1904,18 +1922,8 @@ fn draw_entities<W: Write>(
     }
 
     // Draw Weather Effects
-    let mut rng = rand::rngs::StdRng::seed_from_u64(
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "We only need lower bits for a deterministic PRNG seed"
-        )]
-        {
-            web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as u64
-        },
-    );
+    let mut rng =
+        rand::rngs::StdRng::seed_from_u64(u64::from(game.tick_counter) * 100);
     let margin = if game.mode == crate::game::GameMode::BattleRoyale {
         game.safe_zone_margin
     } else {
@@ -5543,7 +5551,7 @@ fn draw_base_status<W: Write>(
     } else if game.mode == crate::game::GameMode::BattleRoyale {
         let max_margin = (game.width.min(game.height) / 2).saturating_sub(2);
         let shrink_str = if game.safe_zone_margin < max_margin {
-            let shrink_in = 10u64.saturating_sub(game.last_shrink_time.elapsed().as_secs());
+            let shrink_in = 100u64.saturating_sub(game.sim_tick.saturating_sub(game.last_shrink_tick)) / 10;
             format!(" | Shrink in: {shrink_in}s")
         } else {
             " | MAX SHRINK".to_string()
@@ -5644,10 +5652,7 @@ fn draw_powerup_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> 
     if let Some(power_up) = &game.power_up
         && let Some(activation_time) = power_up.activation_time
     {
-        let elapsed = web_time::SystemTime::now()
-            .duration_since(web_time::SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs()
+        let elapsed = game.sim_now_secs()
             .saturating_sub(activation_time);
         let duration = game.powerup_duration();
         if elapsed < duration {
@@ -5730,6 +5735,8 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         combo_str.push_str(" | ");
         combo_str.push_str(&expedition);
     }
+    combo_str.push_str(" | ");
+    combo_str.push_str(&crate::game::seed_hud_label(game.run_seed, game.seed_locked));
     if let Some(vision) = game.stats.accessibility.vision.hud_label() {
         combo_str.push_str(" | ");
         combo_str.push_str(vision);
@@ -8016,6 +8023,11 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         summary.extend(game.rivals.summary_lines(game.food_eaten_session));
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
+        summary.extend(crate::game::seed_summary_lines(
+            &game.seed_code(),
+            &game.fingerprint,
+            &game.seed_store,
+        ));
         if game.stats.accessibility.narration {
             summary.extend(game.announcer.summary_lines());
         }
@@ -8027,7 +8039,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
             row += 1;
         }
 
-        let sub_msg = "Press 'q' to quit, 'r' to restart, 't' for Replay Theater";
+        let sub_msg = "r: retry seed  n: new seed  t: Replay Theater  q: quit";
         let sub_msg_len = u16::try_from(sub_msg.len()).unwrap_or(0);
         let x_sub = (game.width / 2).saturating_sub(sub_msg_len / 2);
         stdout.queue(cursor::MoveTo(x_sub, row))?;
@@ -8149,7 +8161,7 @@ mod tests {
         let output = String::from_utf8(buf).expect("Valid operation in tests");
 
         assert!(output.contains("> Quit <"));
-        assert!(output.contains("217-228 of 228 matches"));
+        assert!(output.contains("218-229 of 229 matches"));
         assert!(!output.contains("Single Player"));
     }
 

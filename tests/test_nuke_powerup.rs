@@ -86,14 +86,14 @@ fn test_nuke_powerup_destroys_everything() {
             x: 6,
             y: 6,
         },
-        web_time::Instant::now(),
+        game.sim_tick,
     ));
     game.bonus_food = Some((
         Point {
             x: 7,
             y: 7,
         },
-        web_time::Instant::now(),
+        game.sim_tick,
     ));
 
     // Ensure they exist

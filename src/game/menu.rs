@@ -341,6 +341,11 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Pothole Patcher", GameMode::PotholePatcher, "pothole patcher asphalt patch tamp stop patching roadworks hazard"),
     alias("Crack Sealer", GameMode::CrackSealer, "crack sealer sealant strip kettle stop sealing roadworks hazard"),
     utility(
+        "Seeded Run",
+        MenuAction::Open(GameState::SeedEntry),
+        "seed seeded run code daily retry share deterministic utility",
+    ),
+    utility(
         "Replay Theater",
         MenuAction::Open(GameState::ReplayTheater),
         "replay theater watch film highlights share utility",
@@ -516,6 +521,9 @@ impl Game {
                     self.open_expedition_map();
                 } else {
                     self.mode = mode;
+                    // A menu start is a fresh run; only seed entry,
+                    // retry, and challenge periods lock the seed.
+                    self.clear_run_seed();
                     self.reset();
                 }
             },
@@ -524,6 +532,9 @@ impl Game {
             },
             MenuAction::Open(GameState::ReplayTheater) => {
                 self.open_replay_theater(GameState::Menu);
+            },
+            MenuAction::Open(GameState::SeedEntry) => {
+                self.open_seed_entry();
             },
             MenuAction::Open(state) => self.state = state,
             MenuAction::OpenResetSelection(state) => {
@@ -600,7 +611,7 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 228);
+        assert_eq!(MENU_ITEMS.len(), 229);
         assert_eq!(GameMode::ALL.len(), 195);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 

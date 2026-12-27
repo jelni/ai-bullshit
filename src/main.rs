@@ -229,14 +229,11 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
         }
 
         let powerup_duration = game.powerup_duration();
+        let sim_now = game.sim_now_secs();
         if let Some(power_up) = &mut game.power_up
             && let Some(activation_time) = power_up.activation_time
         {
-            if web_time::SystemTime::now()
-                .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs()
-                .saturating_sub(activation_time)
+            if sim_now.saturating_sub(activation_time)
                 < powerup_duration
             {
                 match power_up.p_type {
@@ -400,7 +397,7 @@ enum KeyAction {
 }
 
 fn handle_key_event(code: KeyCode, game: &mut Game, _stdout: &mut Stdout) -> KeyAction {
-    if game.state != GameState::EnterName
+    if !matches!(game.state, GameState::EnterName | GameState::SeedEntry)
         && (code == KeyCode::Char('b') || code == KeyCode::Char('B'))
     {
         return KeyAction::BossKey;
@@ -447,6 +444,7 @@ fn handle_key_event(code: KeyCode, game: &mut Game, _stdout: &mut Stdout) -> Key
         GameState::Gacha => handle_gacha_input(code, game),
         GameState::ExpeditionMap => handle_expedition_input(code, game),
         GameState::ReplayTheater => handle_replay_input(code, game),
+        GameState::SeedEntry => handle_seed_entry_input(code, game),
     };
 
     if should_continue {
@@ -454,6 +452,21 @@ fn handle_key_event(code: KeyCode, game: &mut Game, _stdout: &mut Stdout) -> Key
     } else {
         KeyAction::Quit
     }
+}
+
+fn handle_seed_entry_input(code: KeyCode, game: &mut Game) -> bool {
+    use game::SeedEntryInput;
+    let input = match code {
+        KeyCode::Enter => Some(SeedEntryInput::Submit),
+        KeyCode::Esc => Some(SeedEntryInput::Back),
+        KeyCode::Backspace => Some(SeedEntryInput::Backspace),
+        KeyCode::Char(ch) => Some(SeedEntryInput::Char(ch)),
+        _ => None,
+    };
+    if let Some(input) = input {
+        game.handle_seed_entry_input(input);
+    }
+    true
 }
 
 fn handle_expedition_input(code: KeyCode, game: &mut Game) -> bool {
@@ -1138,10 +1151,7 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
                     p_type: crate::game::PowerUpType::SpeedBoost,
                     location: game.snake.head(),
                     activation_time: Some(
-                        web_time::SystemTime::now()
-                            .duration_since(web_time::SystemTime::UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_secs(),
+                        game.sim_now_secs(),
                     ),
                 });
                 crate::game::beep();
@@ -1290,7 +1300,15 @@ fn handle_game_over_input(code: KeyCode, game: &mut Game) -> bool {
             if game.mode == game::GameMode::Campaign && !game.stats.expedition.active {
                 game.open_expedition_map();
             } else {
-                game.reset();
+                // Retry the exact seed that just beat you.
+                game.retry_seed();
+            }
+        },
+        KeyCode::Char('n' | 'N') => {
+            if game.mode == game::GameMode::Campaign && !game.stats.expedition.active {
+                game.open_expedition_map();
+            } else {
+                game.new_seed_run();
             }
         },
         KeyCode::Char('t' | 'T') => {

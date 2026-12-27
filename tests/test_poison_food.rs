@@ -1,6 +1,5 @@
 use snake_game::game::Game;
 use snake_game::snake::{Direction, Point, Snake};
-use web_time::Instant;
 
 #[test]
 fn test_poison_food_collision() {
@@ -57,7 +56,7 @@ fn test_poison_food_collision() {
             x: 14,
             y: 10,
         },
-        Instant::now(),
+        game.sim_tick,
     ));
 
     // clear obstacles so it doesn't hit one randomly
@@ -110,7 +109,7 @@ fn test_bot_avoids_poison_food() {
             x: 6,
             y: 5,
         },
-        Instant::now(),
+        game.sim_tick,
     ));
 
     // Request a move

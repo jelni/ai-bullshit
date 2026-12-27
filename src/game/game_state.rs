@@ -44,4 +44,6 @@ pub enum GameState {
     ExpeditionMap,
     /// Replay Theater playback screen (see `replay.rs`).
     ReplayTheater,
+    /// Seeded-run entry screen (see `seed.rs`).
+    SeedEntry,
 }

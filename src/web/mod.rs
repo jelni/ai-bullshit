@@ -123,6 +123,24 @@ pub fn run() -> Result<(), JsValue> {
                 }
                 return;
             }
+            if game.state == GameState::SeedEntry {
+                use crate::game::SeedEntryInput;
+                let key = event.key();
+                let input = match key.as_str() {
+                    "Enter" => Some(SeedEntryInput::Submit),
+                    "Escape" => Some(SeedEntryInput::Back),
+                    "Backspace" => Some(SeedEntryInput::Backspace),
+                    single if single.chars().count() == 1 => {
+                        single.chars().next().map(SeedEntryInput::Char)
+                    },
+                    _ => None,
+                };
+                if let Some(input) = input {
+                    event.prevent_default();
+                    game.handle_seed_entry_input(input);
+                }
+                return;
+            }
             if game.state == GameState::ReplayTheater {
                 use crate::game::ReplayInput;
                 let input = match event.key().as_str() {
@@ -196,7 +214,18 @@ pub fn run() -> Result<(), JsValue> {
                         {
                             game.open_expedition_map();
                         } else {
-                            game.reset();
+                            game.retry_seed();
+                        }
+                    }
+                },
+                "n" | "N" => {
+                    if game.state == GameState::GameOver {
+                        if game.mode == crate::game::GameMode::Campaign
+                            && !game.stats.expedition.active
+                        {
+                            game.open_expedition_map();
+                        } else {
+                            game.new_seed_run();
                         }
                     }
                 },

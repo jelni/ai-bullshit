@@ -131,7 +131,7 @@ fn test_autopilot_avoids_cramped_pocket_even_when_food_is_closer() {
     game.snake = entrance_snake();
     game.food = p(15, 12);
     let bonus = p(5, 5);
-    game.bonus_food = Some((bonus, web_time::Instant::now()));
+    game.bonus_food = Some((bonus, game.sim_tick));
 
     let next_move = game
         .calculate_autopilot_move()
