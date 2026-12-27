@@ -109,6 +109,8 @@ pub struct Game {
     pub arena: crate::game::ArenaDirector,
     /// Biome migration / terrain state (see `biome.rs`).
     pub biome: crate::game::BiomeDirector,
+    /// Danger Sense: escape analysis, grazes, autopsy (see `danger.rs`).
+    pub danger: crate::game::DangerSense,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1598,6 +1600,7 @@ impl Game {
             director: crate::game::RunDirector::default(),
             arena: crate::game::ArenaDirector::default(),
             biome: crate::game::BiomeDirector::default(),
+            danger: crate::game::DangerSense::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2862,6 +2865,7 @@ impl Game {
             director: self.director.clone(),
             arena: self.arena.clone(),
             biome: self.biome.clone(),
+            danger: self.danger.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -3980,6 +3984,7 @@ impl Game {
             self.director = state.director;
             self.arena = state.arena;
             self.biome = state.biome;
+            self.danger = state.danger;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38862,6 +38867,7 @@ impl Game {
         self.director.reset();
         self.arena.reset();
         self.biome.reset(self.run_seed);
+        self.danger.reset();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40510,6 +40516,7 @@ impl Game {
                 self.director = state.director;
             self.arena = state.arena;
             self.biome = state.biome;
+            self.danger = state.danger;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41599,6 +41606,7 @@ impl Game {
             director: self.director.clone(),
             arena: self.arena.clone(),
             biome: self.biome.clone(),
+            danger: self.danger.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43012,6 +43020,7 @@ impl Game {
         self.anim.on_tick(&self.snake.body);
         self.update_arena();
         self.update_biome(fx_food_before);
+        self.update_danger();
         self.update_contracts();
         self.update_rivals();
         self.update_expedition_objective();
@@ -43600,6 +43609,103 @@ impl Game {
             occupied.extend(rival.body.iter().copied());
         }
         occupied
+    }
+
+
+    /// Danger Sense tick (see `danger.rs`): escape analysis on the
+    /// live board, warning telegraphs while a saving turn exists,
+    /// graze/escape payouts for surviving hazards.
+    fn update_danger(&mut self) {
+        use crate::game::danger::DangerEvent;
+        if self.state != GameState::Playing
+            || !crate::game::ArenaDirector::mode_supported(self.mode)
+        {
+            return;
+        }
+        // Borrow the obstacle set directly in the common case;
+        // only merge when mines/rivals add lethal cells.
+        let has_extra = !self.mines.is_empty()
+            || self.rivals.rivals.iter().any(|rival| rival.alive);
+        let blocked: std::borrow::Cow<'_, std::collections::HashSet<Point>> = if has_extra {
+            let mut merged = self.obstacles.clone();
+            merged.extend(self.mines.iter().copied());
+            for rival in &self.rivals.rivals {
+                if rival.alive {
+                    merged.extend(rival.body.iter().copied());
+                }
+            }
+            std::borrow::Cow::Owned(merged)
+        } else {
+            std::borrow::Cow::Borrowed(&self.obstacles)
+        };
+        let board = crate::game::DangerBoard {
+            width: self.width,
+            height: self.height,
+            head: self.snake.head(),
+            direction: self.snake.direction,
+            body: &self.snake.body,
+            blocked: &blocked,
+            wrap: self.wrap_mode || self.mode == GameMode::Zen,
+        };
+        // sim_tick is monotonic; tick_counter cycles every 250.
+        let danger_tick = u32::try_from(self.sim_tick).unwrap_or(u32::MAX);
+        let events = self.danger.observe(&board, danger_tick);
+        let head = self.snake.head();
+        for event in events {
+            match event {
+                DangerEvent::Warning { level } => {
+                    self.emit_audio(crate::audio::AudioEvent::DangerWarning {
+                        severity: level.severity(),
+                    });
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Danger,
+                        format!(
+                            "{} {}: escape space {} cells, {} exits",
+                            level.glyph(),
+                            level.name(),
+                            self.danger.assessment.reachable,
+                            self.danger.assessment.safe_moves
+                        ),
+                    );
+                }
+                DangerEvent::NearMiss { streak, points } => {
+                    self.score = self.score.saturating_add(points);
+                    self.emit_audio(crate::audio::AudioEvent::NearMiss { streak });
+                    self.spawn_floating_text(
+                        f32::from(head.x),
+                        f32::from(head.y.saturating_sub(1)),
+                        format!("GRAZE x{streak} +{points}"),
+                        crate::color::Color::Yellow,
+                    );
+                    self.particles
+                        .ghost_flash(f32::from(head.x), f32::from(head.y), true);
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Danger,
+                        format!("Near miss graze x{streak}, +{points} points"),
+                    );
+                }
+                DangerEvent::Escaped {
+                    ticks_trapped,
+                    points,
+                } => {
+                    self.score = self.score.saturating_add(points);
+                    self.emit_audio(crate::audio::AudioEvent::NearMiss { streak: 0 });
+                    self.spawn_floating_text(
+                        f32::from(head.x),
+                        f32::from(head.y.saturating_sub(1)),
+                        format!("ESCAPED +{points}"),
+                        crate::color::Color::Green,
+                    );
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Danger,
+                        format!("Escaped the pocket after {ticks_trapped} ticks, +{points} points"),
+                    );
+                }
+            }
+        }
     }
 
     /// Biome tick (see `biome.rs`): seed the starting terrain, pay
@@ -58845,6 +58951,21 @@ if self.mode == GameMode::Sludge {
         }
         let respawning = self.lives > 0 && self.mode != GameMode::Sandbox;
         self.director.on_death(cause, respawning);
+        let body_len = u32::try_from(self.snake.body.len()).unwrap_or(u32::MAX);
+        let autopsy = self.danger.on_death(
+            cause,
+            u32::try_from(self.sim_tick).unwrap_or(u32::MAX),
+            body_len,
+        );
+        self.announcer.push(
+            self.tick_counter,
+            crate::accessibility::AnnouncementKind::Danger,
+            format!(
+                "Autopsy: {} — {}",
+                autopsy.level.name(),
+                autopsy.advice
+            ),
+        );
         self.combo = 0;
         if self.lives == 0 && self.mode != GameMode::Sandbox {
             self.fail_expedition_if_active();
@@ -58875,6 +58996,8 @@ if self.mode == GameMode::Sludge {
             }
         } else {
             self.respawn();
+            self.danger
+                .on_respawn(u32::try_from(self.sim_tick).unwrap_or(u32::MAX));
         }
     }
 }

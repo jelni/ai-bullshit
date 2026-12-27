@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger] [theme]`
+//! `danger` stages Danger Sense: the snake threaded into a pocket
+//! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
 //! cleared with stars, the next lesson's coach card selected.
 //! `seed` stages the Seeded Run entry screen: a typed share code,
@@ -546,6 +548,35 @@ fn main() {
             biome.name(),
             game.biome.tiles.len(),
             game.biome.hud_label(game.food_eaten_session)
+        );
+    }
+    if mode == "danger" {
+        // Stage a pocket: walls above/below/ahead of the head, body
+        // longer than the escape space, one real update so the
+        // assessment, warning, and HUD are the game's own.
+        game.snake.body = [(14, 10), (13, 10), (12, 10), (11, 10), (10, 10), (9, 10), (8, 10), (7, 10)]
+            .iter()
+            .map(|&(x, y)| Point { x, y })
+            .collect();
+        game.snake.rebuild_map();
+        game.snake.direction = Direction::Right;
+        game.snake.direction_queue.clear();
+        game.obstacles.clear();
+        for x in 13..=19 {
+            game.obstacles.insert(Point { x, y: 9 });
+            game.obstacles.insert(Point { x, y: 11 });
+        }
+        game.obstacles.insert(Point { x: 19, y: 10 });
+        game.food = Point { x: 17, y: 10 };
+        game.update();
+        eprintln!(
+            "danger frame: level={} score={:.2} reachable={} exits={} warnings={} hud={:?}",
+            game.danger.assessment.level.name(),
+            game.danger.assessment.score,
+            game.danger.assessment.reachable,
+            game.danger.assessment.safe_moves,
+            game.danger.warnings,
+            game.danger.hud_label()
         );
     }
     let (w, h, px) = if mode == "legacy" {

@@ -1,6 +1,7 @@
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use snake_game::game::{
-    BountyType, Boulder, Comet, Difficulty, Game, GameMode, GameState, Meteor, QuestType, Theme,
+    BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, Game, GameMode, GameState,
+    Meteor, QuestType, Theme,
 };
 use snake_game::snake::{Direction, Point};
 
@@ -16,6 +17,25 @@ fn bench_meta_systems(c: &mut Criterion) {
         b.iter_batched(
             || make_game(40, 40),
             |mut g| g.update_stock_market(),
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("danger_sense_observe", |b| {
+        b.iter_batched(
+            || make_game(40, 20),
+            |g| {
+                let mut danger = DangerSense::default();
+                let board = DangerBoard {
+                    width: g.width,
+                    height: g.height,
+                    head: g.snake.head(),
+                    direction: g.snake.direction,
+                    body: &g.snake.body,
+                    blocked: &g.obstacles,
+                    wrap: false,
+                };
+                danger.observe(&board, 1)
+            },
             BatchSize::SmallInput,
         );
     });

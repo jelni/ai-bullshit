@@ -110,6 +110,21 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.biome.hud_label(game.food_eaten_session),
     );
     println!(
+        "  danger: level={} score={:.2} reachable={} exits={} warnings={} grazes={} best_streak={} graze_pts={} escapes={} ticks_in_danger={} peak={} autopsy={:?}",
+        game.danger.assessment.level.name(),
+        game.danger.assessment.score,
+        game.danger.assessment.reachable,
+        game.danger.assessment.safe_moves,
+        game.danger.warnings,
+        game.danger.near_misses,
+        game.danger.best_graze_streak,
+        game.danger.graze_points,
+        game.danger.escapes,
+        game.danger.ticks_in_danger,
+        game.danger.peak_level.name(),
+        game.danger.autopsy.as_ref().map(|a| a.advice.clone()),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,

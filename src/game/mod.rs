@@ -18,6 +18,7 @@ pub mod academy;
 pub mod arena;
 pub mod biome;
 pub mod contracts;
+pub mod danger;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -78,6 +79,9 @@ pub use biome::{
 };
 pub use contracts::{
     Contract, ContractDirector, ContractKind, ContractOutcome, ContractSnapshot,
+};
+pub use danger::{
+    DangerAssessment, DangerBoard, DangerEvent, DangerLevel, DangerSense, DeathAutopsy,
 };
 pub use expedition::{
     EXPEDITION_DEPTHS, EXPEDITION_LANES, ExpeditionInput, ExpeditionMap, ExpeditionNode,

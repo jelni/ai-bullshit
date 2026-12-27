@@ -55,12 +55,23 @@ impl Scene {
         // The snake carries its own light: the board is brightest where
         // the action is, and the head reads as the focal point.
         let head = game.snake.head();
+        // Danger Sense: as escape space closes, the head's light
+        // pool reddens and tightens — the trap is visible on the
+        // floor before it is fatal (see `danger.rs`).
+        let danger = game.danger.assessment.score;
+        let heartbeat = if danger >= 0.45 {
+            0.5f32.mul_add((phase * danger.mul_add(8.0, 6.0)).sin(), 0.5)
+        } else {
+            0.0
+        };
         lighting.add(Light {
             x: f32::from(head.x),
             y: f32::from(head.y),
-            radius: 7.5,
-            intensity: 0.55,
-            color: palette.snake_head,
+            radius: heartbeat.mul_add(0.8, danger.mul_add(-2.5, 7.5)),
+            intensity: heartbeat.mul_add(0.2, danger.mul_add(0.45, 0.55)),
+            color: palette
+                .snake_head
+                .lerp(super::palette::Rgb::new(255, 40, 30), danger * 0.85),
         });
         if let Some(p2) = &game.player2 {
             let h = p2.head();

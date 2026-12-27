@@ -80,6 +80,12 @@ pub enum AudioEvent {
     BiomeShift { index: u8 },
     /// Used a biome terrain tile (bloom/shard/glowshroom/crystal).
     BiomeTile { index: u8 },
+    /// Danger Sense warning: the board is becoming a trap;
+    /// `severity` 2..=4 quickens and raises the heartbeat.
+    DangerWarning { severity: u8 },
+    /// Near-miss graze (or pocket escape at streak 0); the whoosh
+    /// climbs with the graze streak.
+    NearMiss { streak: u32 },
 }
 
 impl AudioEvent {
@@ -117,6 +123,8 @@ impl AudioEvent {
             Self::LessonComplete { .. } => "lesson-complete",
             Self::BiomeShift { .. } => "biome-shift",
             Self::BiomeTile { .. } => "biome-tile",
+            Self::DangerWarning { .. } => "danger-warning",
+            Self::NearMiss { .. } => "near-miss",
         }
     }
 
@@ -282,6 +290,8 @@ impl AudioEvent {
             }
             Self::BiomeShift { index } => biome_shift_notes(index),
             Self::BiomeTile { index } => biome_tile_notes(index),
+            Self::DangerWarning { severity } => danger_warning_notes(severity),
+            Self::NearMiss { streak } => near_miss_notes(streak),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -425,4 +435,60 @@ fn biome_shift_notes(index: u8) -> Vec<Note> {
 fn biome_tile_notes(index: u8) -> Vec<Note> {
     let root = biome_root(index) + 24.0;
     arpeggio(&[root, root + 7.0], 0.06, Waveform::Sine, 0.36)
+}
+
+/// Danger heartbeat: two low thumps, faster and higher as severity
+/// climbs, with a dissonant edge at Critical and above.
+fn danger_warning_notes(severity: u8) -> Vec<Note> {
+    let sev = f32::from(severity.min(4));
+    let root = sev.mul_add(3.0, 41.0);
+    let gap = sev.mul_add(-0.03, 0.22);
+    let mut notes = vec![
+        Note::new(0.0, 0.16, root, Waveform::Sine)
+            .gliding_to(root - 5.0)
+            .with_envelope(Envelope::BASS)
+            .with_gain(0.65),
+        Note::new(gap, 0.14, root + 2.0, Waveform::Sine)
+            .gliding_to(root - 3.0)
+            .with_envelope(Envelope::BASS)
+            .with_gain(0.55),
+    ];
+    if severity >= 3 {
+        notes.push(
+            Note::new(0.0, 0.3, root + 18.0, Waveform::Sawtooth)
+                .gliding_to(root + 17.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.18),
+        );
+    }
+    notes
+}
+
+/// Graze whoosh: filtered-noise sweep up, pitch climbing with the
+/// streak; streak 0 is the pocket-escape exhale (falling, warm).
+fn near_miss_notes(streak: u32) -> Vec<Note> {
+    if streak == 0 {
+        return vec![
+            Note::new(0.0, 0.35, 72.0, Waveform::Triangle)
+                .gliding_to(84.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.4),
+            Note::new(0.0, 0.3, 96.0, Waveform::Noise)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.2),
+        ];
+    }
+    #[expect(clippy::cast_precision_loss, reason = "streak capped for pitch")]
+    let lift = streak.min(8) as f32 * 2.0;
+    vec![
+        Note::new(0.0, 0.18, 76.0 + lift, Waveform::Noise)
+            .gliding_to(96.0 + lift)
+            .with_envelope(Envelope::BLIP)
+            .with_gain(0.35),
+        Note::new(0.04, 0.16, 88.0 + lift, Waveform::Sine)
+            .gliding_to(100.0 + lift)
+            .with_envelope(Envelope::PLUCK)
+            .with_gain(0.3),
+    ]
 }

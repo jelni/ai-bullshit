@@ -5371,6 +5371,10 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         combo.push_str("  ");
         combo.push_str(&expedition);
     }
+    if let Some(danger) = game.danger.hud_label() {
+        combo.push_str("  ");
+        combo.push_str(&danger);
+    }
     if let Some(academy) = game.academy.hud_label() {
         combo.push_str("  ");
         combo.push_str(&academy);
@@ -5417,6 +5421,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.ghost.summary_lines(game.score));
             summary.extend(game.contracts.summary_lines());
             summary.extend(game.rivals.summary_lines(game.food_eaten_session));
+            summary.extend(game.danger.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

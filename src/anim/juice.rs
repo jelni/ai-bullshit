@@ -265,6 +265,21 @@ impl Juice {
             AudioEvent::BiomeTile { .. } => {
                 self.squash = self.squash.max(0.12);
             },
+            AudioEvent::DangerWarning { severity } => {
+                // A heartbeat thump in the camera, scaled by how
+                // trapped the board says you are.
+                self.add_trauma(f32::from(severity.min(4)).mul_add(0.05, 0.08));
+                self.set_flash(Rgb::new(255, 60, 40), 0.18, 0.25);
+            },
+            AudioEvent::NearMiss { streak } => {
+                self.squash = self.squash.max(0.15);
+                let label = if streak == 0 {
+                    "ESCAPED".to_string()
+                } else {
+                    format!("GRAZE x{streak}")
+                };
+                self.popup(label, head, Rgb::new(255, 230, 120), 1.0);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

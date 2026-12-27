@@ -391,6 +391,33 @@ biome` stages the Abyssal Deep (`biome-frost`, `biome-ember`,
 example reports migrations, collections, and vent hits per run.
 Covered by `tests/test_biome.rs`.
 
+## ⚠ Danger Sense (the game tells you when you're about to die)
+
+Deaths used to arrive unannounced: the board silently became a
+trap several turns before the fatal move, the only feedback was
+"You Died!", and threading a one-cell gap past a wall paid the
+same as cruising open floor. **Danger Sense** runs an escape
+analysis every tick — flood-fill reachable space versus body
+length, safe next moves, distance to the lethal cell ahead — and
+turns it into a five-step level (Calm → Alert → Danger → Critical
+→ ☠ Doomed). As escape space closes, the HUD warns
+(`⚠ DANGER escape 23 · exits 1 · graze x3`), the head's light
+pool reddens and pulses like a heartbeat, narration calls it, and
+a heartbeat warning sounds while a saving turn still exists.
+Sliding alongside a hazard and coming out alive is a **graze**:
+chained grazes inside the streak window pay escalating points
+with a rising whoosh, and escaping a sustained pocket pays an
+escape bonus — risk finally has a price tag. Every death gets an
+**autopsy** on the game-over screen: level at impact, escape
+space versus body length, ticks since the board was last safe,
+how long the warning had been sounding, a danger-trace sparkline
+of the run, and one concrete lesson for the next attempt. The
+analysis is pure geometry (no RNG), so seeded runs stay seeded.
+Judge it headlessly: `cargo run --example screenshot -- out.ppm
+danger` stages a pocket smaller than the snake, and the playtest
+example reports warnings, grazes, escapes, and autopsies per run.
+Covered by `tests/test_danger_sense.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

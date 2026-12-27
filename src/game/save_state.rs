@@ -54,6 +54,8 @@ pub struct SaveState {
     #[serde(default)]
     pub biome: super::BiomeDirector,
     #[serde(default)]
+    pub danger: super::DangerSense,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

@@ -462,6 +462,7 @@ pub enum AnnouncementKind {
     Seed,
     Academy,
     Biome,
+    Danger,
     Death,
     System,
 }
