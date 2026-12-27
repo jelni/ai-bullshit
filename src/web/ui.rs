@@ -5455,81 +5455,40 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     ctx.set_font("16px 'Courier New', Courier, monospace");
     ctx.set_text_align("left");
 
-    let offers = game
-        .pending_interrupts
-        .hud_label()
-        .map_or_else(String::new, |label| format!("  {label}"));
-    let combo_label = game.director.combo.hud_label();
-    let arena_label = game.arena.hud_label();
-    let mut combo = match (combo_label.is_empty(), &arena_label) {
-        (true, None) => String::new(),
-        (true, Some(arena)) => format!("  {arena}"),
-        (false, None) => format!("  {combo_label}"),
-        (false, Some(arena)) => format!("  {combo_label}  {arena}"),
-    };
-    if let Some(ghost) = game.ghost.hud_label(game.score, game.food_eaten_session) {
-        combo.push_str("  ");
-        combo.push_str(&ghost);
-    }
-    if let Some(contract) = game.contracts.hud_label(game.snake.head()) {
-        combo.push_str("  ");
-        combo.push_str(&contract);
-    }
-    if let Some(rivals) = game.rivals.hud_label(game.food_eaten_session) {
-        combo.push_str("  ");
-        combo.push_str(&rivals);
-    }
-    if let Some(expedition) = game.expedition.hud_label(game.food_eaten_session) {
-        combo.push_str("  ");
-        combo.push_str(&expedition);
-    }
-    if let Some(danger) = game.danger.hud_label() {
-        combo.push_str("  ");
-        combo.push_str(&danger);
-    }
-    combo.push_str("  ");
-    combo.push_str(&game.momentum.hud_label(game.is_sprinting));
-    if crate::game::ForageEngine::mode_supported(game.mode)
-        && !game.forage.hud_label().is_empty()
-    {
-        combo.push_str("  ");
-        combo.push_str(&game.forage.hud_label());
-    }
-    if crate::game::RemnantEngine::mode_supported(game.mode)
-        && !game.remnant.hud_label().is_empty()
-    {
-        combo.push_str("  ");
-        combo.push_str(&game.remnant.hud_label());
-    }
-    if crate::game::Coilcraft::mode_supported(game.mode) {
-        combo.push_str("  ");
-        combo.push_str(&game.coilcraft.hud_label(game.snake.body.len()));
-    }
-    if let Some(academy) = game.academy.hud_label() {
-        combo.push_str("  ");
-        combo.push_str(&academy);
-    }
-    if crate::game::BiomeDirector::mode_supported(game.mode) {
-        combo.push_str("  ");
-        combo.push_str(&game.biome.hud_label(game.food_eaten_session));
-    }
-    combo.push_str("  ");
-    combo.push_str(&crate::game::seed_hud_label(game.run_seed, game.seed_locked));
-    if let Some(vision) = game.stats.accessibility.vision.hud_label() {
-        combo.push_str("  ");
-        combo.push_str(vision);
+    // Focus HUD (see `hud_focus.rs`): prioritised segments inside
+    // an 80-column budget on their own lines, instead of one
+    // concatenated strip running off the canvas. Tab cycles
+    // Focus/Full/Minimal.
+    let hud_strip = crate::game::HudFocus::layout_pure(
+        game.hud_focus.mode,
+        &game.hud_segments(),
+        crate::game::HUD_DEFAULT_BUDGET,
+        game.sim_tick,
+    )
+    .lines;
+    let _ = ctx.fill_text(
+        &format!("Score: {}  Lives: {}", game.score, game.lives),
+        cell_size,
+        cell_size * 1.5,
+    );
+    if !hud_strip.is_empty() {
+        ctx.set_font("12px 'Courier New', Courier, monospace");
+        for (index, line) in hud_strip.iter().enumerate() {
+            let _ = ctx.fill_text(
+                line,
+                cell_size,
+                cell_size * (2.6 + index as f64 * 1.1),
+            );
+        }
+        ctx.set_font("16px 'Courier New', Courier, monospace");
     }
     if game.stats.accessibility.narration
         && let Some(ticker) = game.announcer.hud_label()
     {
-        combo.push_str("  ");
-        combo.push_str(&ticker);
+        ctx.set_font("12px 'Courier New', Courier, monospace");
+        let _ = ctx.fill_text(&ticker, cell_size, cell_size * 4.8);
+        ctx.set_font("16px 'Courier New', Courier, monospace");
     }
-    let _ = ctx.fill_text(
-        &format!("Score: {}  Lives: {}{offers}{combo}", game.score, game.lives),
-        cell_size,
-        cell_size * 1.5,
-    );
 
     ctx.set_text_align("center");
     let center_x = (f64::from(game.width) * cell_size) / 2.0;
@@ -5556,6 +5515,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.forage.summary_lines());
             summary.extend(game.remnant.summary_lines());
             summary.extend(game.coilcraft.summary_lines());
+            summary.extend(game.hud_focus.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

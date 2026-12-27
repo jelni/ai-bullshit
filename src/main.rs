@@ -922,6 +922,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Cycle the Decision Deck selection.
             game.cycle_decision_deck();
         },
+        KeyCode::Tab => {
+            // Cycle Focus HUD mode (Focus/Full/Minimal).
+            game.cycle_hud_mode();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1312,6 +1316,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('b' | 'B') => {
             game.cycle_decision_deck();
+        },
+        KeyCode::Tab => {
+            game.cycle_hud_mode();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

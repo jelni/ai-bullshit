@@ -33,6 +33,7 @@ pub struct HistoryState {
     pub remnant: super::RemnantEngine,
     pub coilcraft: super::Coilcraft,
     pub decision_deck: super::DecisionDeck,
+    pub hud_focus: super::HudFocus,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

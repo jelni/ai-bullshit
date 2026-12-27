@@ -240,6 +240,23 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.pending_interrupts.hud_label(),
     );
     println!(
+        "  hud: mode={} frames={} peak_raw={} overflow_share={:.2} urgent_shown={}/{} hidden_total={} strip={:?}",
+        game.hud_focus.mode.name(),
+        game.hud_focus.frames,
+        game.hud_focus.peak_raw_width,
+        game.hud_focus.overflow_share(),
+        game.hud_focus.urgent_shown_total,
+        game.hud_focus.urgent_total_total,
+        game.hud_focus.hidden_total,
+        snake_game::game::HudFocus::layout_pure(
+            game.hud_focus.mode,
+            &game.hud_segments(),
+            snake_game::game::HUD_DEFAULT_BUDGET,
+            game.sim_tick,
+        )
+        .lines,
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,

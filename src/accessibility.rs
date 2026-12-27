@@ -468,6 +468,7 @@ pub enum AnnouncementKind {
     Remnant,
     Coilcraft,
     DecisionDeck,
+    HudFocus,
     Death,
     System,
 }

@@ -444,6 +444,16 @@ impl Juice {
                     }
                 }
             },
+            AudioEvent::HudFocus { mode } => {
+                // Mode cycles announce themselves over the head, so
+                // the strip changing shape is never a mystery.
+                let (label, color) = match mode {
+                    1 => ("HUD FULL", Rgb::new(255, 220, 100)),
+                    2 => ("HUD MINIMAL", Rgb::new(160, 200, 255)),
+                    _ => ("HUD FOCUS", Rgb::new(140, 255, 190)),
+                };
+                self.popup(label.to_string(), head, color, 1.0);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

@@ -1,0 +1,659 @@
+//! Focus HUD: the status strip shows what matters now, not everything.
+//!
+//! Every vertical subsystem shipped this week added its own label to
+//! the status strip — combo, arena, ghost, contracts, rivals,
+//! expedition, danger, momentum, forage, remnant, coilcraft, academy,
+//! biome, seed, vision, plus the Decision Deck hand. Concatenated
+//! with ` | ` the strip runs to several hundred columns on a 40-wide
+//! board in an 80-column terminal: it wraps over the board, and the
+//! one label that can save your life (Danger Sense at Critical, a
+//! Golden card about to go Stale, your Heart shard fading) sits
+//! buried mid-sentence where no eye lands in time.
+//!
+//! This subsystem replaces concatenation with editing:
+//!
+//! * Every subsystem label becomes a **segment** with a live
+//!   **priority** derived from game state: Urgent (act now or lose
+//!   something), High (a decision is live), Normal, Low (ambient).
+//!   The same label changes priority as the run changes — a deck
+//!   hand is Normal, a Golden card in it is Urgent.
+//! * **Focus mode** (default) lays segments out inside a column
+//!   budget over a two-line strip block: Urgent/High are pinned
+//!   first, Normal/Low rotate
+//!   through the remaining space every [`HUD_ROTATE_TICKS`] ticks so
+//!   everything surfaces over time, and whatever is currently hidden
+//!   is counted in a `+N more (Tab)` tail instead of wrapping.
+//!   Urgent segments are never silently dropped: if one cannot fit
+//!   whole it is truncated with `…`, keeping its signal visible.
+//! * **Tab** cycles Focus -> Full -> Minimal. Full is the old
+//!   everything-at-once strip for players who want it; Minimal shows
+//!   Urgent only, for a clean board. The mode persists in
+//!   save/history, and cycling is narrated + sounded like every
+//!   other subsystem moment.
+//!
+//! Pure layout arithmetic, no RNG: seeded runs stay seeded, and the
+//! same segments at the same tick always lay out identically in the
+//! terminal, on the web, and in the playtest harness.
+
+use serde::{Deserialize, Serialize};
+
+use super::{DeckTier, ForageStage, Game, RemnantKind};
+use crate::audio::AudioEvent;
+
+/// Ticks each rotation window of Normal/Low segments stays up.
+pub const HUD_ROTATE_TICKS: u64 = 40;
+/// Default column budget for the segment strip (an 80-col terminal
+/// minus the core score line's share is handled by the frontend,
+/// which passes its real budget; this is the playtest standard).
+pub const HUD_DEFAULT_BUDGET: usize = 80;
+/// Narrowest budget the layout will honour; below this even one
+/// truncated Urgent segment stops being readable.
+pub const HUD_MIN_BUDGET: usize = 24;
+/// Columns reserved for the `+N more (Tab)` tail when hiding.
+const HUD_TAIL_RESERVE: usize = 16;
+/// Separator between segments in the strip.
+const HUD_SEPARATOR: &str = " | ";
+
+/// How much of the strip the player wants.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HudMode {
+    /// Urgent/High pinned, the rest rotating inside the budget.
+    #[default]
+    Focus,
+    /// Every segment, concatenated — the pre-Focus strip.
+    Full,
+    /// Urgent segments only; a clean board.
+    Minimal,
+}
+
+impl HudMode {
+    #[must_use]
+    pub const fn cycle(self) -> Self {
+        match self {
+            Self::Focus => Self::Full,
+            Self::Full => Self::Minimal,
+            Self::Minimal => Self::Focus,
+        }
+    }
+
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Focus => "Focus",
+            Self::Full => "Full",
+            Self::Minimal => "Minimal",
+        }
+    }
+
+    /// Audio mode code (see `AudioEvent::HudFocus`).
+    #[must_use]
+    pub const fn audio_code(self) -> u8 {
+        match self {
+            Self::Focus => 0,
+            Self::Full => 1,
+            Self::Minimal => 2,
+        }
+    }
+}
+
+/// How badly a segment needs the player's eyes right now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum HudPriority {
+    /// Ambient context (seed, biome, vision mode).
+    Low,
+    /// Live state worth a glance (rivals, ghost pace, forage).
+    Normal,
+    /// A decision is live (contract deadline, exhausted sprint).
+    High,
+    /// Act now or lose something (Critical danger, Golden card,
+    /// fading Heart shard).
+    Urgent,
+}
+
+impl HudPriority {
+    /// Pinned segments never rotate away in Focus mode. Only
+    /// Urgent pins: pinning High as well starved the rotating
+    /// window entirely in playtest layouts (urgent + high labels
+    /// alone exceed the two-line strip), so High leads the
+    /// rotating queue instead.
+    #[must_use]
+    pub const fn pinned(self) -> bool {
+        matches!(self, Self::Urgent)
+    }
+}
+
+/// One subsystem label competing for strip space.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HudSegment {
+    /// Stable subsystem key (`"danger"`, `"deck"`, ...), for
+    /// playtest accounting and tests.
+    pub key: &'static str,
+    pub text: String,
+    pub priority: HudPriority,
+}
+
+impl HudSegment {
+    #[must_use]
+    pub const fn new(key: &'static str, text: String, priority: HudPriority) -> Self {
+        Self {
+            key,
+            text,
+            priority,
+        }
+    }
+
+    #[must_use]
+    pub fn width(&self) -> usize {
+        display_width(&self.text)
+    }
+}
+
+/// The result of laying segments out inside a budget.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HudLayout {
+    /// The strip text to draw, lines joined with `\n` (may be empty).
+    pub text: String,
+    /// Individual strip lines, each within budget (Focus/Minimal).
+    pub lines: Vec<String>,
+    /// Keys of segments shown whole or truncated, in placement order.
+    pub shown: Vec<&'static str>,
+    /// Keys of segments currently hidden behind the tail count.
+    pub hidden: Vec<&'static str>,
+    /// Urgent segments that existed / that made the strip.
+    pub urgent_total: usize,
+    pub urgent_shown: usize,
+    /// Width the old concatenation would have taken.
+    pub raw_width: usize,
+    /// The budget this layout was given.
+    pub budget: usize,
+}
+
+impl HudLayout {
+    /// Widest line, in columns.
+    #[must_use]
+    pub fn width(&self) -> usize {
+        self.lines.iter().map(|l| display_width(l)).max().unwrap_or(0)
+    }
+
+    /// True when the strip fits its budget (Full mode aside).
+    #[must_use]
+    pub fn fits(&self) -> bool {
+        self.width() <= self.budget
+    }
+}
+
+/// Approximate terminal column width.
+///
+/// Wide emoji/presentation codepoints count 2, combining and
+/// variation marks count 0, the rest count 1. Good enough for
+/// budgeting; exactness lives in the terminal, and the budget
+/// keeps slack for it.
+#[must_use]
+pub fn display_width(text: &str) -> usize {
+    text.chars().map(char_width).sum()
+}
+
+const fn char_width(c: char) -> usize {
+    match c as u32 {
+        // Combining marks, variation selectors, zero-width joiner.
+        0x300..=0x36F | 0xFE00..=0xFE0F | 0x200D => 0,
+        // Emoji and wide presentation ranges used by subsystem labels.
+        0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0x2B00..=0x2BFF => 2,
+        _ => 1,
+    }
+}
+
+/// Truncate to at most `budget` columns, marking the cut with `…`.
+#[must_use]
+pub fn truncate_to_width(text: &str, budget: usize) -> String {
+    if display_width(text) <= budget {
+        return text.to_string();
+    }
+    if budget == 0 {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut used = 0usize;
+    for c in text.chars() {
+        let w = char_width(c);
+        if used + w + 1 > budget {
+            break;
+        }
+        out.push(c);
+        used += w;
+    }
+    out.push('…');
+    out
+}
+
+/// Focus HUD state: the player's mode plus run statistics proving
+/// the strip stayed readable (reported at game over and in the
+/// playtest harness).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct HudFocus {
+    pub mode: HudMode,
+    /// Layouts produced this run.
+    pub frames: u64,
+    /// Frames where the raw concatenation exceeded the budget.
+    pub overflow_frames: u64,
+    /// Frames with at least one Urgent segment live.
+    pub urgent_frames: u64,
+    /// Urgent segments shown / that existed, across all frames.
+    pub urgent_shown_total: u64,
+    pub urgent_total_total: u64,
+    /// Widest raw concatenation seen, in columns.
+    pub peak_raw_width: usize,
+    /// Segments hidden behind the tail, summed over frames.
+    pub hidden_total: u64,
+    /// Mode cycles this run.
+    pub mode_cycles: u32,
+}
+
+impl HudFocus {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// New run: statistics reset, the player's mode preference stays.
+    pub fn reset(&mut self) {
+        let mode = self.mode;
+        *self = Self::default();
+        self.mode = mode;
+    }
+
+    pub const fn cycle_mode(&mut self) -> HudMode {
+        self.mode = self.mode.cycle();
+        self.mode_cycles += 1;
+        self.mode
+    }
+
+    /// Lay `segments` out inside `budget` columns at `tick`,
+    /// recording run statistics.
+    pub fn layout(&mut self, segments: &[HudSegment], budget: usize, tick: u64) -> HudLayout {
+        let layout = Self::layout_pure(self.mode, segments, budget, tick);
+        self.frames += 1;
+        if layout.raw_width > layout.budget {
+            self.overflow_frames += 1;
+        }
+        if layout.urgent_total > 0 {
+            self.urgent_frames += 1;
+        }
+        self.urgent_shown_total += layout.urgent_shown as u64;
+        self.urgent_total_total += layout.urgent_total as u64;
+        self.peak_raw_width = self.peak_raw_width.max(layout.raw_width);
+        self.hidden_total += layout.hidden.len() as u64;
+        layout
+    }
+
+    /// The layout itself, without statistics — frontends that redraw
+    /// many times per tick and tests use this; [`Self::layout`] is
+    /// the once-per-tick accounting path.
+    #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one layout algorithm, kept together")]
+    pub fn layout_pure(
+        mode: HudMode,
+        segments: &[HudSegment],
+        budget: usize,
+        tick: u64,
+    ) -> HudLayout {
+        let budget = budget.max(HUD_MIN_BUDGET);
+        let raw_width = segments
+            .iter()
+            .map(HudSegment::width)
+            .sum::<usize>()
+            .saturating_add(
+                segments.len().saturating_sub(1) * display_width(HUD_SEPARATOR),
+            );
+        let urgent_total = segments
+            .iter()
+            .filter(|s| s.priority == HudPriority::Urgent)
+            .count();
+        let mut layout = HudLayout {
+            text: String::new(),
+            lines: Vec::new(),
+            shown: Vec::new(),
+            hidden: Vec::new(),
+            urgent_total,
+            urgent_shown: 0,
+            raw_width,
+            budget,
+        };
+        if segments.is_empty() {
+            return layout;
+        }
+        if mode == HudMode::Full {
+            layout.text = segments
+                .iter()
+                .map(|s| s.text.as_str())
+                .collect::<Vec<_>>()
+                .join(HUD_SEPARATOR);
+            layout.shown = segments.iter().map(|s| s.key).collect();
+            layout.urgent_shown = urgent_total;
+            layout.lines = vec![layout.text.clone()];
+            return layout;
+        }
+
+        // Two-line strip block. The last line reserves room for the
+        // "+N more (Tab)" tail when hiding is going to happen.
+        let max_lines = 2usize;
+        let tail_reserve = if budget >= 48 { HUD_TAIL_RESERVE } else { 8 };
+        let line_budget = |line: usize| -> usize {
+            if raw_width > budget && line + 1 == max_lines {
+                budget.saturating_sub(tail_reserve)
+            } else {
+                budget
+            }
+        };
+
+        // Draw order: pinned first (Urgent before High, stable within
+        // a priority), then the rotating window of the rest.
+        let mut pinned: Vec<&HudSegment> = segments
+            .iter()
+            .filter(|s| s.priority.pinned())
+            .collect();
+        pinned.sort_by_key(|s| std::cmp::Reverse(s.priority));
+        let mut rotating: Vec<&HudSegment> = segments
+            .iter()
+            .filter(|s| !s.priority.pinned())
+            .collect();
+        rotating.sort_by_key(|s| std::cmp::Reverse(s.priority));
+        let rotation = if rotating.is_empty() {
+            0
+        } else {
+            usize::try_from(tick / HUD_ROTATE_TICKS).unwrap_or(0) % rotating.len()
+        };
+
+        let mut lines: Vec<Vec<String>> = vec![Vec::new()];
+        let mut used: Vec<usize> = vec![0];
+        let try_place = |segment: &HudSegment,
+                             truncate_if_needed: bool,
+                             lines: &mut Vec<Vec<String>>,
+                             used: &mut Vec<usize>,
+                             layout: &mut HudLayout|
+         -> bool {
+            let width = segment.width();
+            for line in 0..max_lines {
+                if line >= lines.len() {
+                    lines.push(Vec::new());
+                    used.push(0);
+                }
+                let separator = if lines[line].is_empty() {
+                    0
+                } else {
+                    display_width(HUD_SEPARATOR)
+                };
+                if used[line] + separator + width <= line_budget(line) {
+                    lines[line].push(segment.text.clone());
+                    used[line] += separator + width;
+                    layout.shown.push(segment.key);
+                    if segment.priority == HudPriority::Urgent {
+                        layout.urgent_shown += 1;
+                    }
+                    return true;
+                }
+            }
+            // Urgent is never silently dropped, and the head of
+            // the rotation window must surface even when its label
+            // is wider than every remaining gap (coilcraft's verb
+            // strip is 42 columns): truncate into whatever room
+            // the last line has left, if a readable stub fits.
+            if truncate_if_needed {
+                let line = max_lines - 1;
+                let separator = if lines[line].is_empty() {
+                    0
+                } else {
+                    display_width(HUD_SEPARATOR)
+                };
+                let room = line_budget(line).saturating_sub(used[line] + separator);
+                if room >= 10 {
+                    let stub = truncate_to_width(&segment.text, room);
+                    used[line] += separator + display_width(&stub);
+                    lines[line].push(stub);
+                    layout.shown.push(segment.key);
+                    if segment.priority == HudPriority::Urgent {
+                        layout.urgent_shown += 1;
+                    }
+                    return true;
+                }
+            }
+            layout.hidden.push(segment.key);
+            false
+        };
+
+        for segment in &pinned {
+            if mode == HudMode::Minimal && segment.priority != HudPriority::Urgent {
+                layout.hidden.push(segment.key);
+                continue;
+            }
+            try_place(segment, true, &mut lines, &mut used, &mut layout);
+        }
+        if mode == HudMode::Focus {
+            for offset in 0..rotating.len() {
+                let segment = rotating[(rotation + offset) % rotating.len()];
+                // The head of the rotation window truncates rather
+                // than starving behind wider-than-the-gap labels.
+                try_place(segment, offset == 0, &mut lines, &mut used, &mut layout);
+            }
+        } else {
+            for segment in &rotating {
+                layout.hidden.push(segment.key);
+            }
+        }
+
+        layout.lines = lines
+            .into_iter()
+            .filter(|parts| !parts.is_empty())
+            .map(|parts| parts.join(HUD_SEPARATOR))
+            .collect();
+        if !layout.hidden.is_empty() {
+            let tail = if budget >= 48 {
+                format!("+{} more (Tab)", layout.hidden.len())
+            } else {
+                format!("+{}⇥", layout.hidden.len())
+            };
+            match layout.lines.last_mut() {
+                Some(last) => {
+                    last.push_str(HUD_SEPARATOR);
+                    last.push_str(&tail);
+                }
+                None => layout.lines.push(tail),
+            }
+        }
+        layout.text = layout.lines.join("\n");
+        layout
+    }
+
+    /// Share of frames where the old strip would have overflowed.
+    #[must_use]
+    #[expect(clippy::cast_precision_loss, reason = "frame counts, share only")]
+    pub fn overflow_share(&self) -> f64 {
+        if self.frames == 0 {
+            0.0
+        } else {
+            self.overflow_frames as f64 / self.frames as f64
+        }
+    }
+
+    /// Game-over summary lines.
+    #[must_use]
+    pub fn summary_lines(&self) -> Vec<String> {
+        if self.frames == 0 {
+            return Vec::new();
+        }
+        vec![format!(
+            "HUD {}: strip peaked at {} cols, overflowed {:.0}% of frames, urgent shown {}/{}",
+            self.mode.name(),
+            self.peak_raw_width,
+            self.overflow_share() * 100.0,
+            self.urgent_shown_total,
+            self.urgent_total_total,
+        )]
+    }
+}
+
+impl Game {
+    /// Every live subsystem label as a prioritised segment. This is
+    /// the single collection point both frontends lay out; priority
+    /// is derived from live state, so urgency follows the run.
+    #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one segment per subsystem, kept together")]
+    pub fn hud_segments(&self) -> Vec<HudSegment> {
+        let mut segments = Vec::new();
+        let mut push = |key: &'static str, text: String, priority: HudPriority| {
+            if !text.trim().is_empty() {
+                segments.push(HudSegment::new(key, text, priority));
+            }
+        };
+
+        // Danger first in collection order: within Urgent it is the
+        // label that keeps you alive.
+        if let Some(danger) = self.danger.hud_label() {
+            let priority = if self.danger.assessment.level.severity() >= 3 {
+                HudPriority::Urgent
+            } else {
+                HudPriority::High
+            };
+            push("danger", danger, priority);
+        }
+        if let Some(deck) = self.pending_interrupts.hud_label() {
+            let golden_or_stale = self
+                .pending_interrupts
+                .hand
+                .iter()
+                .any(|c| matches!(c.tier(), DeckTier::Golden | DeckTier::Stale));
+            let priority = if golden_or_stale {
+                HudPriority::Urgent
+            } else if self.pending_interrupts.len() >= 3 {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("deck", deck, priority);
+        }
+        if crate::game::RemnantEngine::mode_supported(self.mode)
+            && !self.remnant.hud_label().is_empty()
+        {
+            let heart_live = self
+                .remnant
+                .shards
+                .iter()
+                .any(|s| s.kind == RemnantKind::Heart);
+            let priority = if heart_live {
+                HudPriority::Urgent
+            } else {
+                HudPriority::High
+            };
+            push("remnant", self.remnant.hud_label(), priority);
+        }
+        if let Some(contract) = self.contracts.hud_label(self.snake.head()) {
+            push("contract", contract, HudPriority::High);
+        }
+        let momentum_priority = if self.momentum.exhausted || self.momentum.stamina < 20.0 {
+            HudPriority::High
+        } else {
+            HudPriority::Normal
+        };
+        push(
+            "momentum",
+            self.momentum.hud_label(self.is_sprinting),
+            momentum_priority,
+        );
+        let combo = self.director.combo.hud_label();
+        if !combo.is_empty() {
+            let priority = if self.director.combo.chain >= 6 {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("combo", combo, priority);
+        }
+        if crate::game::ForageEngine::mode_supported(self.mode)
+            && !self.forage.hud_label().is_empty()
+        {
+            let golden_live = self
+                .forage
+                .patches
+                .iter()
+                .any(|p| p.stage() == ForageStage::Golden);
+            let priority = if golden_live {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("forage", self.forage.hud_label(), priority);
+        }
+        if crate::game::Coilcraft::mode_supported(self.mode) {
+            let priority = if self.coilcraft.guard_ticks > 0 || self.coilcraft.phase_ticks > 0 {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "coilcraft",
+                self.coilcraft.hud_label(self.snake.body.len()),
+                priority,
+            );
+        }
+        if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
+            push("rivals", rivals, HudPriority::Normal);
+        }
+        if let Some(expedition) = self.expedition.hud_label(self.food_eaten_session) {
+            push("expedition", expedition, HudPriority::Normal);
+        }
+        if let Some(ghost) = self.ghost.hud_label(self.score, self.food_eaten_session) {
+            push("ghost", ghost, HudPriority::Normal);
+        }
+        if let Some(arena) = self.arena.hud_label() {
+            push("arena", arena, HudPriority::Normal);
+        }
+        if let Some(academy) = self.academy.hud_label() {
+            push("academy", academy, HudPriority::Normal);
+        }
+        if crate::game::BiomeDirector::mode_supported(self.mode) {
+            push(
+                "biome",
+                self.biome.hud_label(self.food_eaten_session),
+                HudPriority::Low,
+            );
+        }
+        push(
+            "seed",
+            crate::game::seed_hud_label(self.run_seed, self.seed_locked),
+            HudPriority::Low,
+        );
+        if let Some(vision) = self.stats.accessibility.vision.hud_label() {
+            push("vision", vision.to_string(), HudPriority::Low);
+        }
+        segments
+    }
+
+    /// Lay the current segments out for a frontend, recording stats.
+    pub fn hud_layout(&mut self, budget: usize) -> HudLayout {
+        let segments = self.hud_segments();
+        let tick = self.sim_tick;
+        self.hud_focus.layout(&segments, budget, tick)
+    }
+
+    /// Cycle Focus -> Full -> Minimal (`Tab`), with the usual
+    /// audio + narration + chat confirmation.
+    pub fn cycle_hud_mode(&mut self) -> HudMode {
+        let mode = self.hud_focus.cycle_mode();
+        self.emit_audio(AudioEvent::HudFocus {
+            mode: mode.audio_code(),
+        });
+        self.announcer.push(
+            self.tick_counter,
+            crate::accessibility::AnnouncementKind::HudFocus,
+            format!("HUD mode {}", mode.name()),
+        );
+        self.chat_log.push_back((
+            format!(
+                "HUD: {} (Tab cycles Focus/Full/Minimal).",
+                mode.name()
+            ),
+            crate::color::Color::Cyan,
+        ));
+        mode
+    }
+}

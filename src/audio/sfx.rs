@@ -110,6 +110,10 @@ pub enum AudioEvent {
     /// 4 liquidation, 5 safe-moment prompt. The phrase climbs with
     /// the card's value and sours when the window closes.
     DecisionDeck { tier: u8 },
+    /// Focus HUD mode cycled (see `hud_focus.rs`); `mode` 0 Focus,
+    /// 1 Full, 2 Minimal. Focus resolves up, Full opens wide,
+    /// Minimal strips down to one soft tick.
+    HudFocus { mode: u8 },
 }
 
 impl AudioEvent {
@@ -156,6 +160,7 @@ impl AudioEvent {
             Self::Remnant { .. } => "remnant",
             Self::Coilcraft { .. } => "coilcraft",
             Self::DecisionDeck { .. } => "decision-deck",
+            Self::HudFocus { .. } => "hud-focus",
         }
     }
 
@@ -341,6 +346,7 @@ impl AudioEvent {
             Self::Remnant { kind, legacy } => remnant_notes(kind, legacy),
             Self::Coilcraft { ability, success } => coilcraft_notes(ability, success),
             Self::DecisionDeck { tier } => decision_deck_notes(tier),
+            Self::HudFocus { mode } => hud_focus_notes(mode),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -705,6 +711,29 @@ fn decision_deck_notes(tier: u8) -> Vec<Note> {
                 .with_envelope(Envelope::PLUCK)
                 .with_gain(0.32)
                 .with_pan(0.25),
+        ],
+    }
+}
+
+/// Focus HUD mode cycles: Focus is a lens resolving upward, Full
+/// opens into a wide chord, Minimal strips down to a single tick —
+/// you can hear how much strip you just asked for.
+fn hud_focus_notes(mode: u8) -> Vec<Note> {
+    match mode {
+        0 => arpeggio(&[69.0, 76.0, 81.0], 0.06, Waveform::Triangle, 0.38),
+        1 => {
+            let mut notes = arpeggio(&[64.0, 69.0, 76.0, 81.0, 88.0], 0.05, Waveform::Triangle, 0.36);
+            notes.push(
+                Note::new(0.25, 0.4, 93.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.3),
+            );
+            notes
+        }
+        _ => vec![
+            Note::new(0.0, 0.14, 81.0, Waveform::Sine)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.3),
         ],
     }
 }

@@ -120,6 +120,8 @@ pub struct Game {
     pub remnant: crate::game::RemnantEngine,
     /// Coilcraft Engine: length-paid body verbs (see `coilcraft.rs`).
     pub coilcraft: crate::game::Coilcraft,
+    /// Focus HUD: prioritised status-strip layout (see `hud_focus.rs`).
+    pub hud_focus: crate::game::HudFocus,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1614,6 +1616,7 @@ impl Game {
             forage: crate::game::ForageEngine::default(),
             remnant: crate::game::RemnantEngine::default(),
             coilcraft: crate::game::Coilcraft::default(),
+            hud_focus: crate::game::HudFocus::new(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2884,6 +2887,7 @@ impl Game {
             remnant: self.remnant.clone(),
             coilcraft: self.coilcraft.clone(),
             decision_deck: self.pending_interrupts.clone(),
+            hud_focus: self.hud_focus.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4008,6 +4012,7 @@ impl Game {
             self.remnant = state.remnant;
             self.coilcraft = state.coilcraft;
             self.pending_interrupts = state.decision_deck;
+            self.hud_focus = state.hud_focus;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38895,6 +38900,7 @@ impl Game {
         self.forage.reset(self.run_seed);
         self.remnant.reset();
         self.coilcraft.reset();
+        self.hud_focus.reset();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40549,6 +40555,7 @@ impl Game {
             self.remnant = state.remnant;
             self.coilcraft = state.coilcraft;
             self.pending_interrupts = state.decision_deck;
+            self.hud_focus = state.hud_focus;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41644,6 +41651,7 @@ impl Game {
             remnant: self.remnant.clone(),
             coilcraft: self.coilcraft.clone(),
             decision_deck: self.pending_interrupts.clone(),
+            hud_focus: self.hud_focus.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43081,6 +43089,10 @@ impl Game {
         self.update_remnant();
         self.update_coilcraft();
         self.update_decision_deck();
+        // Focus HUD accounting (see `hud_focus.rs`): one layout per
+        // tick at the standard budget, so overflow/urgent statistics
+        // are real even though frontends redraw at their own width.
+        let _ = self.hud_layout(crate::game::HUD_DEFAULT_BUDGET);
         self.update_expedition_objective();
         let mut replay_ghost_split = false;
         if let Some(split) = self.ghost.record(

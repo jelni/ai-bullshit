@@ -261,6 +261,12 @@ pub fn run() -> Result<(), JsValue> {
                         game.cycle_decision_deck();
                     }
                 }
+                "Tab" => {
+                    if matches!(game.state, GameState::Playing | GameState::Paused) {
+                        event.prevent_default();
+                        game.cycle_hud_mode();
+                    }
+                }
                 "f" | "F" => {
                     if game.state == GameState::Playing {
                         game.toggle_sprint();

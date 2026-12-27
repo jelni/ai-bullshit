@@ -5865,67 +5865,23 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         crate::game::Weather::Inferno => " | Weather: Inferno",
         crate::game::Weather::Firestorm => " | Weather: Firestorm",
     };
-    let combo_label = game.director.combo.hud_label();
-    let arena_label = game.arena.hud_label();
-    let ghost_label = game.ghost.hud_label(game.score, game.food_eaten_session);
-    let mut combo_str = match (combo_label.is_empty(), &arena_label) {
-        (true, None) => String::new(),
-        (true, Some(arena)) => format!(" | {arena}"),
-        (false, None) => format!(" | {combo_label}"),
-        (false, Some(arena)) => format!(" | {combo_label} | {arena}"),
-    };
-    if let Some(ghost) = &ghost_label {
-        combo_str.push_str(" | ");
-        combo_str.push_str(ghost);
-    }
-    if let Some(contract) = game.contracts.hud_label(game.snake.head()) {
-        combo_str.push_str(" | ");
-        combo_str.push_str(&contract);
-    }
-    if let Some(rivals) = game.rivals.hud_label(game.food_eaten_session) {
-        combo_str.push_str(" | ");
-        combo_str.push_str(&rivals);
-    }
-    if let Some(expedition) = game.expedition.hud_label(game.food_eaten_session) {
-        combo_str.push_str(" | ");
-        combo_str.push_str(&expedition);
-    }
-    if let Some(danger) = game.danger.hud_label() {
-        combo_str.push_str(" | ");
-        combo_str.push_str(&danger);
-    }
-    combo_str.push_str(" | ");
-    combo_str.push_str(&game.momentum.hud_label(game.is_sprinting));
-    if crate::game::ForageEngine::mode_supported(game.mode)
-        && !game.forage.hud_label().is_empty()
-    {
-        combo_str.push_str(" | ");
-        combo_str.push_str(&game.forage.hud_label());
-    }
-    if crate::game::RemnantEngine::mode_supported(game.mode)
-        && !game.remnant.hud_label().is_empty()
-    {
-        combo_str.push_str(" | ");
-        combo_str.push_str(&game.remnant.hud_label());
-    }
-    if crate::game::Coilcraft::mode_supported(game.mode) {
-        combo_str.push_str(" | ");
-        combo_str.push_str(&game.coilcraft.hud_label(game.snake.body.len()));
-    }
-    if let Some(academy) = game.academy.hud_label() {
-        combo_str.push_str(" | ");
-        combo_str.push_str(&academy);
-    }
-    if crate::game::BiomeDirector::mode_supported(game.mode) {
-        combo_str.push_str(" | ");
-        combo_str.push_str(&game.biome.hud_label(game.food_eaten_session));
-    }
-    combo_str.push_str(" | ");
-    combo_str.push_str(&crate::game::seed_hud_label(game.run_seed, game.seed_locked));
-    if let Some(vision) = game.stats.accessibility.vision.hud_label() {
-        combo_str.push_str(" | ");
-        combo_str.push_str(vision);
-    }
+    // Focus HUD (see `hud_focus.rs`): subsystem labels are
+    // prioritised segments laid out inside the terminal width on
+    // their own line below the core score line, instead of one
+    // concatenated strip wrapping over the board. Tab cycles
+    // Focus/Full/Minimal.
+    let hud_budget = crossterm::terminal::size()
+        .map_or(crate::game::HUD_DEFAULT_BUDGET, |(width, _)| {
+            usize::from(width).clamp(crate::game::HUD_MIN_BUDGET, 160)
+        });
+    let hud_strip = crate::game::HudFocus::layout_pure(
+        game.hud_focus.mode,
+        &game.hud_segments(),
+        hud_budget,
+        game.sim_tick,
+    )
+    .lines;
+    let combo_str = String::new();
     let snow_str = if game.mode == crate::game::GameMode::Blizzard {
         format!(" | Snow: {}", game.snow_tiles.len())
     } else {
@@ -8031,6 +7987,11 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         String::new()
     };
     draw_base_status(game, stdout, bot_str, &combo_str)?;
+    for (index, line) in hud_strip.iter().enumerate() {
+        let row = game.height + 1 + u16::try_from(index).unwrap_or(0);
+        stdout.queue(cursor::MoveTo(0, row))?;
+        write!(stdout, "{line}")?;
+    }
 
     let electro_str = if game.mode == crate::game::GameMode::Electro {
         let electro = if game.electro_attract {
@@ -8126,9 +8087,6 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
 "{weather_str}{tod_str}{snow_str}{strikes_str}{quakes_str}{lava_str}{showers_str}{impacts_str}{tournament_str}{gusts_str}{spins_str}{tremors_str}{flares_str}{blasts_str}{sand_str}{acid_str}{puddle_str}{ice_str}{bomb_str}{singularity_str}{fire_str}{event_horizon_str}{infection_str}{inferno_str}{mine_str}{laser_grid_str}{tsunami_str}{warp_str}{well_str}{belt_str}{hole_str}{ricochet_str}{turret_str}{blaze_str}{fortress_str}{geyser_str}{thorn_str}{mirage_str}{avalanche_str}{pinball_str}{roller_str}{spike_str}{landslide_str}{phase_str}{tramp_str}{polarity_str}{blink_str}{crossfire_str}{quicksand_str}{domino_str}{magnet_str}{gale_str}{comet_str}{elev_str}{mire_bar}{tar_str}{fault_str}{electro_str}{crumble_str}{sludge_str}{flux_str}{maelstrom_str}{decay_str}{erode_str}{induction_str}{sinkhole_str}{dipole_str}{blight_hud}{lodestone_str}{oneway_str}{smog_str}{revolve_str}{resonance_str}{drawbridge_str}{lighthouse_str}{lockgate_str}{shock_str}{moat_str}{tether_str}{portcullis_str}{hourglass_str}{searchlight_str}{hive_str}{saw_str}{clockwork_str}{frost_str}{beacon_str}{pendulum_str}{vault_str}{plate_str}{roundabout_str}{cascade_str}{windmill_str}{lockdown_str}{booby_str}{hornet_str}{spider_str}{rat_str}{locust_str}{hail_str}{greenhouse_str}{crusher_str}{siren_str}{tumbleweed_str}{overgrowth_str}{knightfall_str}{train_str}{roomba_str}{mower_str}{forklift_str}{zamboni_str}{harvester_str}{bulldozer_str}{mixer_str}{garbage_str}{sweeper_str}{fire_truck_str}{ambulance_str}{police_car_str}{ice_cream_truck_str}{mail_truck_str}{tow_truck_str}{snowplow_str}{excavator_str}{crane_str}{dump_truck_str}{asphalt_paver_str}{wheel_loader_str}{skid_steer_loader_str}{backhoe_loader_str}{motor_grader_str}{water_truck_str}{fuel_tanker_str}{vacuum_truck_str}{concrete_pump_str}{pile_driver_str}{trencher_str}{scraper_str}{telehandler_str}{scissor_lift_str}{boom_lift_str}{sewer_jetter_str}{directional_drill_str}{hydro_excavator_str}{cold_planer_str}{slipform_paver_str}{line_striper_str}{guardrail_installer_str}{pothole_patcher_str}{crack_sealer_str}"
     )?;
 
-    if let Some(offers) = game.pending_interrupts.hud_label() {
-        write!(stdout, " | {offers}")?;
-    }
 
     if !game.bosses.is_empty() {
         let total_health: u32 = game.bosses.iter().map(|b| b.health).sum();
@@ -8163,14 +8121,14 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     if game.stats.accessibility.narration
         && let Some(ticker) = game.announcer.hud_label()
     {
-        stdout.queue(cursor::MoveTo(0, game.height + 2))?;
+        stdout.queue(cursor::MoveTo(0, game.height + 4))?;
         stdout.queue(SetForegroundColor(Color::Cyan))?;
         write!(stdout, "{ticker}")?;
         stdout.queue(SetForegroundColor(Color::Reset))?;
     }
 
     if potions > 0 || walls > 0 || apples > 0 || swords > 0 {
-        stdout.queue(cursor::MoveTo(0, game.height + 1))?;
+        stdout.queue(cursor::MoveTo(0, game.height + 3))?;
         stdout.queue(SetForegroundColor(Color::Cyan))?;
         write!(
             stdout,
@@ -8211,6 +8169,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         summary.extend(game.forage.summary_lines());
         summary.extend(game.remnant.summary_lines());
     summary.extend(game.coilcraft.summary_lines());
+    summary.extend(game.hud_focus.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

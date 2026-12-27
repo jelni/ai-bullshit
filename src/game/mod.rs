@@ -24,6 +24,7 @@ pub mod momentum;
 pub mod remnant;
 pub mod coilcraft;
 pub mod decision_deck;
+pub mod hud_focus;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -139,6 +140,10 @@ pub use decision_deck::{
     DECK_GOLDEN_TICKS, DECK_HAND_LIMIT, DECK_PROMPT_COOLDOWN, DECK_PROMPT_HAND,
     DECK_RIPENING_TICKS, DECK_STALE_TICKS, DeckCard, DeckDividend, DeckEvent, DeckTier,
     DecisionDeck, LiquidatedCard, OpenedCard,
+};
+pub use hud_focus::{
+    HUD_DEFAULT_BUDGET, HUD_MIN_BUDGET, HUD_ROTATE_TICKS, HudFocus, HudLayout, HudMode,
+    HudPriority, HudSegment, display_width, truncate_to_width,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

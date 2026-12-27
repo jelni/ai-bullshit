@@ -543,6 +543,16 @@ Merchants and level-ups no longer hijack a run — and they no longer pile up fo
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm deck` stages a Golden/Ripening/Fresh hand, and the playtest example's scripted player now spends Golden (or piling-up) cards at safe moments and reports banked/opened/liquidated/golden/tempo per run. Covered by `tests/test_decision_deck.rs`.
 
+## 🎯 Focus HUD (the strip shows what matters now)
+
+Every subsystem above added its own status label, and concatenating them produced a strip several hundred columns wide on a 40-wide board — wrapping over the game and burying the one label that could save your life. Now every label is a **segment with a live priority** (Urgent / High / Normal / Low, derived from game state: a deck hand is Normal, a Golden card in it is Urgent; a fading Heart shard and Critical danger are Urgent):
+
+- **Focus mode** (default) lays segments out in a two-line strip inside the terminal/canvas width: Urgent segments pin first and are truncated rather than ever dropped, High leads a rotating window of the rest (every 40 ticks) so everything surfaces over time, and whatever is currently hidden is counted in a `+N more (Tab)` tail instead of wrapping.
+- **Tab** cycles **Focus → Full → Minimal** (playing or paused, terminal and web): Full is the old everything-at-once strip, Minimal shows Urgent only. Cycling is sounded, narrated, and popped over the head; the mode persists in save/history.
+- Run statistics (peak raw strip width, overflow share, urgent shown/total) land in the game-over summary and the playtest report, so readability is measured, not vibes.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm hud` stages a crowded strip and prints the Focus lines against the old concatenation width, and the playtest example reports peak raw width / overflow share / urgent coverage per run. Covered by `tests/test_hud_focus.rs`.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

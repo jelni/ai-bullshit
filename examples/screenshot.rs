@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -725,6 +725,34 @@ fn main() {
             "deck frame: hand={} hud={:?}",
             game.pending_interrupts.len(),
             game.pending_interrupts.hud_label()
+        );
+    }
+    if mode == "hud" {
+        // Stage a crowded mid-run strip: a Golden deck card, live
+        // rivals/forage/biome labels, then print the Focus layout
+        // against the old concatenation width. The terminal frame
+        // printed below shows the two-line strip in place.
+        use snake_game::game::{HudFocus, HudMode, PendingInterrupt, HUD_DEFAULT_BUDGET};
+        game.queue_interrupt(PendingInterrupt::LevelUpChoice);
+        game.queue_interrupt(PendingInterrupt::MerchantVisit);
+        game.pending_interrupts.hand[0].age_ticks = 400;
+        for _ in 0..30 {
+            game.auto_pilot = true;
+            game.update();
+        }
+        let segments = game.hud_segments();
+        let focus = HudFocus::layout_pure(HudMode::Focus, &segments, HUD_DEFAULT_BUDGET, game.sim_tick);
+        let full = HudFocus::layout_pure(HudMode::Full, &segments, HUD_DEFAULT_BUDGET, game.sim_tick);
+        eprintln!(
+            "hud frame: segments={} raw_width={} focus_lines={:?} shown={:?} hidden={:?} urgent={}/{} full_width={}",
+            segments.len(),
+            focus.raw_width,
+            focus.lines,
+            focus.shown,
+            focus.hidden,
+            focus.urgent_shown,
+            focus.urgent_total,
+            full.width(),
         );
     }
     let (w, h, px) = if mode == "legacy" {

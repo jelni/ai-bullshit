@@ -66,6 +66,8 @@ pub struct SaveState {
     #[serde(default)]
     pub decision_deck: super::DecisionDeck,
     #[serde(default)]
+    pub hud_focus: super::HudFocus,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

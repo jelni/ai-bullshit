@@ -1,7 +1,8 @@
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use snake_game::game::{
     BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, ForageEngine, Game,
-    CoilAbility, Coilcraft, DecisionDeck, GameMode, GameState, Meteor, Momentum,
+    CoilAbility, Coilcraft, DecisionDeck, GameMode, GameState, HudFocus, HudMode, HudPriority,
+    HudSegment, Meteor, Momentum,
     PendingInterrupt, QuestType,
     RemnantEngine, Theme,
 };
@@ -130,6 +131,27 @@ fn bench_meta_systems(c: &mut Criterion) {
             },
             BatchSize::SmallInput,
         );
+    });
+    group.bench_function("hud_focus_layout", |b| {
+        let segments: Vec<HudSegment> = (0..14)
+            .map(|i| {
+                HudSegment::new(
+                    "bench",
+                    format!("segment {i} with a realistic label length"),
+                    match i % 4 {
+                        0 => HudPriority::Urgent,
+                        1 => HudPriority::High,
+                        2 => HudPriority::Normal,
+                        _ => HudPriority::Low,
+                    },
+                )
+            })
+            .collect();
+        b.iter(|| {
+            for tick in 0..100u64 {
+                let _ = HudFocus::layout_pure(HudMode::Focus, &segments, 80, tick * 40);
+            }
+        });
     });
     group.bench_function("check_achievements", |b| {
         b.iter_batched(
