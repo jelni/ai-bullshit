@@ -239,6 +239,10 @@ pub struct RivalDirector {
     pub deaths: u32,
     pub bounties_paid: u32,
     pub lead_changes: u32,
+    /// Entry thresholds are treated as already met up to this food
+    /// count (expedition Elite/Boss nodes field the pack at once).
+    #[serde(default)]
+    pub entry_food_floor: u32,
     rival_leading: bool,
     rng_state: u64,
 }
@@ -254,6 +258,7 @@ impl Default for RivalDirector {
             deaths: 0,
             bounties_paid: 0,
             lead_changes: 0,
+            entry_food_floor: 0,
             rival_leading: false,
             rng_state: 0x9E37_79B9_7F4A_7C15,
         }
@@ -276,6 +281,14 @@ pub struct RivalBoard<'a> {
 impl RivalDirector {
     pub fn reset(&mut self) {
         *self = Self::default();
+    }
+
+    /// Field every rival whose entry threshold is at or below
+    /// `food_floor` immediately, regardless of player food. Used by
+    /// expedition Elite/Boss nodes, whose boards are too short to
+    /// wait for the usual thresholds.
+    pub fn prime_entries(&mut self, food_floor: u32) {
+        self.entry_food_floor = self.entry_food_floor.max(food_floor);
     }
 
     /// Modes with their own opponents/architecture keep them; every
@@ -390,7 +403,7 @@ impl RivalDirector {
             }
         }
 
-        let tier = Self::speed_tier(board.player_food);
+        let tier = Self::speed_tier(board.player_food.max(self.entry_food_floor));
         for index in 0..self.rivals.len() {
             if !self.rivals[index].alive {
                 self.tick_respawn(index, board, &mut events);
@@ -417,7 +430,7 @@ impl RivalDirector {
 
     fn enter_due_rivals(&mut self, board: &RivalBoard<'_>, events: &mut Vec<RivalEvent>) {
         for (slot, personality) in RivalPersonality::ALL.into_iter().enumerate() {
-            if board.player_food < ENTRY_FOOD[slot]
+            if board.player_food.max(self.entry_food_floor) < ENTRY_FOOD[slot]
                 || self.rivals.iter().any(|r| r.personality == personality)
             {
                 continue;

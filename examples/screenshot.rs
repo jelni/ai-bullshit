@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition] [theme]`
+//! `expedition` stages the Campaign route map mid-expedition:
+//! start cleared, three lanes open, a relic already banked.
 //! `rivals` stages the live-rival race: Vex, Moss, and Rook on the
 //! board at once, racing the player for the same food.
 //! `vision` stages the accessibility engine: deuteranopia-adapted
@@ -383,6 +385,33 @@ fn main() {
                 ))
                 .collect::<Vec<_>>(),
         );
+    }
+    if mode == "expedition" {
+        // Stage the route map after the first clear: current position
+        // marked, three lanes reachable, carried state and a relic
+        // in the header, selected node detailed below the map.
+        use snake_game::game::ExpeditionRelic;
+        game.stats.expedition.start_new(42);
+        let start = game.stats.expedition.map().start().clone();
+        game.stats.expedition.carried_score = 1240;
+        game.stats.expedition.carried_lives = 2;
+        game.stats.expedition.carried_length = 14;
+        game.stats.expedition.carried_player_level = 4;
+        game.stats.expedition.relics = vec![ExpeditionRelic::CoinCompass];
+        game.stats.expedition.complete_node(&start, 45);
+        let _ = game.stats.expedition.selected_node();
+        game.mode = snake_game::game::GameMode::Campaign;
+        game.state = GameState::ExpeditionMap;
+        eprintln!(
+            "expedition frame: act={} reachable={:?} selected={:?} carried={:?}",
+            game.stats.expedition.act,
+            game.stats.expedition.reachable_ids(),
+            game.stats.expedition.selected,
+            game.stats.expedition.carried_label(),
+        );
+        for line in game.stats.expedition.map_lines() {
+            eprintln!("{line}");
+        }
     }
     let (w, h, px) = if mode == "legacy" {
         legacy_pixels(&game, 20)

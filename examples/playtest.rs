@@ -221,11 +221,140 @@ fn accessibility_report() {
     }
 }
 
+/// Expedition evidence: autopilot a full Campaign route — choose
+/// nodes by reward/danger (Rest/Cache when hurt), take relics by
+/// priority, and report the route actually taken.
+fn expedition_playtest(max_ticks: u32) {
+    use snake_game::game::{ExpeditionInput, ExpeditionNodeKind, ExpeditionRelic};
+    let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
+    game.rng = rand::rngs::StdRng::seed_from_u64(42);
+    game.stats.expedition.start_new(42);
+    game.open_expedition_map();
+    println!("expedition map (seed 42):");
+    for line in game.stats.expedition.map_lines() {
+        println!("  {line}");
+    }
+    let mut total_ticks = 0u32;
+    let mut route: Vec<String> = Vec::new();
+    while game.stats.expedition.active && total_ticks < max_ticks {
+        if !game.stats.expedition.pending_relics.is_empty() {
+            let priority = [
+                ExpeditionRelic::SecondWind,
+                ExpeditionRelic::LongTable,
+                ExpeditionRelic::EmberHeart,
+                ExpeditionRelic::CoinCompass,
+            ];
+            let choice = priority
+                .iter()
+                .find_map(|want| {
+                    game.stats
+                        .expedition
+                        .pending_relics
+                        .iter()
+                        .position(|relic| relic == want)
+                })
+                .unwrap_or(0);
+            game.stats.expedition.relic_selection = choice;
+            let relic = game.stats.expedition.pending_relics[choice];
+            game.handle_expedition_input(ExpeditionInput::Activate);
+            route.push(format!("relic:{}", relic.name()));
+            continue;
+        }
+        let map = game.stats.expedition.map();
+        let hurt = game.stats.expedition.carried_lives == 1;
+        let chosen = game
+            .stats
+            .expedition
+            .reachable_ids()
+            .iter()
+            .filter_map(|id| map.node(*id))
+            .max_by_key(|node| {
+                let mut value = i64::from(node.reward_coins) - i64::from(node.danger) * 12;
+                if hurt && matches!(node.kind, ExpeditionNodeKind::Rest | ExpeditionNodeKind::Cache)
+                {
+                    value += 200;
+                }
+                if hurt && node.kind == ExpeditionNodeKind::Elite {
+                    value -= 200;
+                }
+                if node.kind == ExpeditionNodeKind::Boss {
+                    value += 1000;
+                }
+                value
+            })
+            .expect("reachable node")
+            .clone();
+        game.stats.expedition.selected = Some(chosen.id);
+        if !game.start_selected_expedition_node() {
+            break;
+        }
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        let mut node_ticks = 0u32;
+        let mut deaths = 0u32;
+        let mut prev_died = false;
+        while matches!(game.state, GameState::Playing | GameState::LevelUp)
+            && node_ticks < 3000
+            && total_ticks < max_ticks
+        {
+            match game.state {
+                GameState::Playing => game.update(),
+                GameState::LevelUp => game.state = GameState::Playing,
+                _ => break,
+            }
+            node_ticks += 1;
+            total_ticks += 1;
+            if game.just_died && !prev_died {
+                deaths += 1;
+            }
+            prev_died = game.just_died;
+            let _ = game.drain_audio_events();
+        }
+        route.push(format!(
+            "{}:{} ticks={} food={}/{} score={} lives={} len={} deaths={} rivals={} contracts_done={} state={:?}",
+            chosen.kind.name(),
+            chosen.name,
+            node_ticks,
+            game.food_eaten_session,
+            chosen.food_goal,
+            game.score,
+            game.lives,
+            game.snake.body.len(),
+            deaths,
+            game.rivals.rivals.len(),
+            game.contracts.completed,
+            game.state,
+        ));
+        if !matches!(game.state, GameState::ExpeditionMap) {
+            break;
+        }
+    }
+    println!("expedition route: {}", route.join(" -> "));
+    println!(
+        "expedition: active={} act={} cleared={} failed={} best_depth={} coins_earned={} total_ticks={} relics={:?} outcome={:?}",
+        game.stats.expedition.active,
+        game.stats.expedition.act,
+        game.stats.expedition.expeditions_completed,
+        game.stats.expedition.expeditions_failed,
+        game.stats.expedition.best_depth,
+        game.stats.expedition.total_coins_earned,
+        total_ticks,
+        game.stats
+            .expedition
+            .relics
+            .iter()
+            .map(|relic| relic.name())
+            .collect::<Vec<_>>(),
+        game.stats.expedition.last_outcome,
+    );
+}
+
 fn main() {
     accessibility_report();
     let args: Vec<String> = std::env::args().collect();
     let ticks: u32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(20_000);
     let seeds: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(5);
+    expedition_playtest(ticks.min(12_000));
     for mode in [
         GameMode::SinglePlayer,
         GameMode::CrackSealer,

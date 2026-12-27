@@ -236,7 +236,8 @@ you are behind), entries/steals/knockouts get banners, particles,
 narration, and their own synthesized SFX voices, and the game-over
 card reports the final standings. Modes with their own opponents or
 authored architecture (multiplayer, bot modes, BattleRoyale, Maze,
-Campaign, Zen, …) keep them; every other mode gets the race.
+Zen, …) keep them; every other mode gets the race, and Expedition
+Campaign fields the pack on its Elite and Boss nodes.
 Rivals run on a private RNG stream and never consume the game's, so
 seeded spawns are untouched; the race persists through save/load
 and time-rewind. Judge it headlessly:
@@ -244,6 +245,39 @@ and time-rewind. Judge it headlessly:
 rivals mid-race, and the playtest example reports entries, steals,
 knockouts, bounties, and standings per run. Covered by
 `tests/test_rivals.rs`.
+
+## 🗺️ Expedition Campaign (Campaign Mode is a routed roguelite)
+
+Campaign Mode used to be a corridor: eat enough food and the
+obstacle map silently swapped for a denser one, the food counter
+reset, and nothing else changed — no route, no reward, no endpoint,
+and none of the arena/contracts/rivals systems. Now Campaign opens
+a seeded branching route map (`src/game/expedition.rs`): nine
+depths, three lanes, a boss gate at the top. Every node is a board
+with a food objective, and the node kind decides which systems wake
+up on it — **Elite** nodes field Vex and Moss immediately while the
+living arena escalates, **Contract** nodes issue run contracts
+(clear one for a bonus), **Cache** nodes guarantee a merchant, bonus
+food, and a power-up, **Rest** nodes heal, and the **Boss** gate
+spawns a real boss with all three rivals and contracts running.
+Score, lives, snake length, player level, XP, and in-game upgrades
+carry from node to node, so the route is a build decision. Clearing
+Elite/Cache nodes offers a choice of three **relics** (Ember Heart,
+Coin Compass, Long Table, Scout Lens, Rival Bane, Merchant Seal,
+Thick Scales, Star Chart, Second Wind) that bend the rest of the
+expedition. The midpoint always offers Rest/Cache/Contract, an
+Elite always guards the boss approach, and every node can reach the
+gate. Progress persists in your stats, so closing the game mid-route
+resumes at the map; final death fails the expedition, clearing the
+boss completes the act and the next route deals deeper. The map
+screen, HUD objective (`Expedition Elite …: food 3/9`), narration,
+synthesized node/relic fanfares, and the game-over recap all report
+the route; terminal and web share the same input model
+(Left/Right or A/D, Enter, Q). Judge it headlessly:
+`cargo run --example screenshot -- out.ppm expedition` stages the
+route map mid-expedition, and the playtest example autopilots a
+full route and reports every node, relic, and the outcome. Covered
+by `tests/test_expedition.rs`.
 
 ## 🎁 Banked Offers (non-blocking interrupts)
 

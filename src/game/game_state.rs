@@ -40,4 +40,6 @@ pub enum GameState {
     Bank,
     AuctionHouse,
     Gacha,
+    /// Expedition Campaign route map (see `expedition.rs`).
+    ExpeditionMap,
 }

@@ -70,6 +70,112 @@ fn draw_menu_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64)
     let _ = ctx.fill_text("T: toggle bot", center_x, canvas_height - 8.0);
 }
 
+fn draw_expedition_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64) {
+    let canvas_width = f64::from(game.width) * 15.0;
+    let canvas_height = f64::from(game.height) * 15.0;
+    ctx.set_fill_style_str("#000000");
+    ctx.fill_rect(0.0, 0.0, canvas_width, canvas_height);
+    ctx.set_text_align("center");
+    let progress = &game.stats.expedition;
+    ctx.set_fill_style_str("#FFFF00");
+    ctx.set_font("bold 18px 'Courier New', Courier, monospace");
+    let _ = ctx.fill_text(
+        &format!("EXPEDITION CAMPAIGN — Act {}", progress.act),
+        center_x,
+        22.0,
+    );
+    ctx.set_font("12px 'Courier New', Courier, monospace");
+    ctx.set_fill_style_str("#FFFFFF");
+    let carried: String = progress.carried_label().chars().take(78).collect();
+    let _ = ctx.fill_text(&carried, center_x, 40.0);
+    let mut y = 58.0;
+    if progress.outcome_pending && !progress.active {
+        ctx.set_fill_style_str("#00FF00");
+        for line in progress.summary_lines() {
+            let line: String = line.chars().take(78).collect();
+            let _ = ctx.fill_text(&line, center_x, y);
+            y += 18.0;
+        }
+        ctx.set_fill_style_str("#00FFFF");
+        let _ = ctx.fill_text("Enter: deal the next expedition   Q: menu", center_x, y + 8.0);
+        return;
+    }
+    ctx.set_font("14px 'Courier New', Courier, monospace");
+    for line in progress.map_lines() {
+        let _ = ctx.fill_text(&line, center_x, y);
+        y += 16.0;
+    }
+    ctx.set_font("12px 'Courier New', Courier, monospace");
+    if !progress.pending_relics.is_empty() {
+        ctx.set_fill_style_str("#FFFF00");
+        let _ = ctx.fill_text("Choose a relic:", center_x, y + 4.0);
+        y += 20.0;
+        for (index, relic) in progress.pending_relics.iter().enumerate() {
+            let marker = if index == progress.relic_selection {
+                ">"
+            } else {
+                " "
+            };
+            ctx.set_fill_style_str(if index == progress.relic_selection {
+                "#FFFF00"
+            } else {
+                "#FFFFFF"
+            });
+            let line = format!(
+                "{marker} {} {} — {}",
+                relic.glyph(),
+                relic.name(),
+                relic.description()
+            );
+            let line: String = line.chars().take(78).collect();
+            let _ = ctx.fill_text(&line, center_x, y);
+            y += 16.0;
+        }
+        ctx.set_fill_style_str("#00FFFF");
+        let _ = ctx.fill_text(
+            "Left/Right or A/D: choose   Enter: take relic   Q: menu",
+            center_x,
+            canvas_height - 8.0,
+        );
+    } else if let Some(node) = progress
+        .selected
+        .and_then(|id| progress.map().node(id).cloned())
+    {
+        ctx.set_fill_style_str("#FFFF00");
+        let _ = ctx.fill_text(
+            &format!(
+                "> {} {} — {} (depth {}, danger {})",
+                node.kind.glyph(),
+                node.kind.name(),
+                node.name,
+                node.depth,
+                node.danger
+            ),
+            center_x,
+            y + 4.0,
+        );
+        ctx.set_fill_style_str("#FFFFFF");
+        let _ = ctx.fill_text(
+            &format!(
+                "Objective: eat {} food · Reward: {} coins, {} XP",
+                progress.adjusted_food_goal(&node),
+                progress.adjusted_coins(&node),
+                progress.adjusted_xp(&node),
+            ),
+            center_x,
+            y + 22.0,
+        );
+        ctx.set_fill_style_str("#AAAAAA");
+        let _ = ctx.fill_text(node.kind.description(), center_x, y + 40.0);
+        ctx.set_fill_style_str("#00FFFF");
+        let _ = ctx.fill_text(
+            "Left/Right or A/D: route   Enter: enter node   Q: menu",
+            center_x,
+            canvas_height - 8.0,
+        );
+    }
+}
+
 #[expect(clippy::too_many_lines)]
 /// Draws the game to the given canvas context.
 ///
@@ -5100,6 +5206,10 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         combo.push_str("  ");
         combo.push_str(&rivals);
     }
+    if let Some(expedition) = game.expedition.hud_label(game.food_eaten_session) {
+        combo.push_str("  ");
+        combo.push_str(&expedition);
+    }
     if let Some(vision) = game.stats.accessibility.vision.hud_label() {
         combo.push_str("  ");
         combo.push_str(vision);
@@ -5122,6 +5232,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
 
     match game.state {
         GameState::Menu => draw_menu_overlay(game, ctx, center_x),
+        GameState::ExpeditionMap => draw_expedition_overlay(game, ctx, center_x),
         GameState::Paused => {
             let _ = ctx.fill_text("--- PAUSED ---", center_x, center_y - 10.0);
             let _ = ctx.fill_text("Press 'p' to Resume", center_x, center_y + 10.0);
@@ -5132,6 +5243,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.ghost.summary_lines(game.score));
             summary.extend(game.contracts.summary_lines());
             summary.extend(game.rivals.summary_lines(game.food_eaten_session));
+            summary.extend(game.stats.expedition.summary_lines());
             if game.stats.accessibility.narration {
                 summary.extend(game.announcer.summary_lines());
             }

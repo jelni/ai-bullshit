@@ -99,6 +99,25 @@ pub fn run() -> Result<(), JsValue> {
                 handle_menu_key(&event, &mut game);
                 return;
             }
+            if game.state == GameState::ExpeditionMap {
+                use crate::game::ExpeditionInput;
+                let input = match event.key().as_str() {
+                    "ArrowLeft" | "ArrowUp" | "a" | "A" | "w" | "W" => {
+                        Some(ExpeditionInput::Previous)
+                    },
+                    "ArrowRight" | "ArrowDown" | "d" | "D" | "s" | "S" => {
+                        Some(ExpeditionInput::Next)
+                    },
+                    "Enter" | " " => Some(ExpeditionInput::Activate),
+                    "q" | "Q" | "Escape" | "Backspace" => Some(ExpeditionInput::Back),
+                    _ => None,
+                };
+                if let Some(input) = input {
+                    event.prevent_default();
+                    game.handle_expedition_input(input);
+                }
+                return;
+            }
             match event.key().as_str() {
                 "w" | "W" => {
                     game.handle_input(Direction::Up, 1);
@@ -140,7 +159,13 @@ pub fn run() -> Result<(), JsValue> {
                 },
                 "r" | "R" => {
                     if game.state == GameState::GameOver {
-                        game.reset();
+                        if game.mode == crate::game::GameMode::Campaign
+                            && !game.stats.expedition.active
+                        {
+                            game.open_expedition_map();
+                        } else {
+                            game.reset();
+                        }
                     }
                 },
                 "p" | "P" => {

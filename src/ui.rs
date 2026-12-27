@@ -59,9 +59,114 @@ pub fn draw<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         GameState::Bank => draw_bank(game, stdout)?,
         GameState::AuctionHouse => draw_auction_house(game, stdout)?,
         GameState::Gacha => draw_gacha(game, stdout)?,
+        GameState::ExpeditionMap => draw_expedition_map(game, stdout)?,
     }
 
     stdout.flush()?;
+    Ok(())
+}
+
+/// Expedition Campaign route map: boss gate at the top, start at
+/// the bottom, reachable nodes marked `*`, highlight `>`, cleared
+/// `✓`, current position `@`. Relic choices replace route details.
+fn draw_expedition_map<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
+    let progress = &game.stats.expedition;
+    let mut row = 0u16;
+    let mut write_line = |stdout: &mut W, color: Color, text: &str| -> io::Result<()> {
+        stdout.queue(SetForegroundColor(color))?;
+        stdout.queue(cursor::MoveTo(0, row))?;
+        write!(stdout, "{text}")?;
+        row += 1;
+        Ok(())
+    };
+    write_line(
+        stdout,
+        Color::Yellow,
+        &format!(
+            "EXPEDITION CAMPAIGN — Act {}  (seed {})",
+            progress.act, progress.seed
+        ),
+    )?;
+    write_line(stdout, Color::White, &progress.carried_label())?;
+    if progress.outcome_pending && !progress.active {
+        write_line(stdout, Color::Green, &progress.last_outcome)?;
+        for line in progress.summary_lines().into_iter().skip(1) {
+            write_line(stdout, Color::DarkGrey, &line)?;
+        }
+        write_line(
+            stdout,
+            Color::Cyan,
+            "Enter: deal the next expedition   Q: menu",
+        )?;
+        stdout.queue(SetForegroundColor(Color::Reset))?;
+        return Ok(());
+    }
+    for line in progress.map_lines() {
+        write_line(stdout, Color::White, &line)?;
+    }
+    if !progress.pending_relics.is_empty() {
+        write_line(stdout, Color::Yellow, "Choose a relic:")?;
+        for (index, relic) in progress.pending_relics.iter().enumerate() {
+            let marker = if index == progress.relic_selection {
+                ">"
+            } else {
+                " "
+            };
+            let color = if index == progress.relic_selection {
+                Color::Yellow
+            } else {
+                Color::White
+            };
+            write_line(
+                stdout,
+                color,
+                &format!(
+                    "{marker} {} {} — {}",
+                    relic.glyph(),
+                    relic.name(),
+                    relic.description()
+                ),
+            )?;
+        }
+        write_line(
+            stdout,
+            Color::Cyan,
+            "Left/Right or A/D: choose   Enter: take relic   Q: menu",
+        )?;
+    } else if let Some(node) = progress
+        .selected
+        .and_then(|id| progress.map().node(id).cloned())
+    {
+        write_line(
+            stdout,
+            Color::Yellow,
+            &format!(
+                "> {} {} — {} (depth {}, danger {})",
+                node.kind.glyph(),
+                node.kind.name(),
+                node.name,
+                node.depth,
+                node.danger
+            ),
+        )?;
+        write_line(
+            stdout,
+            Color::White,
+            &format!(
+                "Objective: eat {} food · Reward: {} coins, {} XP",
+                progress.adjusted_food_goal(&node),
+                progress.adjusted_coins(&node),
+                progress.adjusted_xp(&node),
+            ),
+        )?;
+        write_line(stdout, Color::DarkGrey, node.kind.description())?;
+        write_line(
+            stdout,
+            Color::Cyan,
+            "Left/Right or A/D: route   Enter: enter node   Q: menu",
+        )?;
+    }
+    stdout.queue(SetForegroundColor(Color::Reset))?;
     Ok(())
 }
 
@@ -5544,6 +5649,10 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         combo_str.push_str(" | ");
         combo_str.push_str(&rivals);
     }
+    if let Some(expedition) = game.expedition.hud_label(game.food_eaten_session) {
+        combo_str.push_str(" | ");
+        combo_str.push_str(&expedition);
+    }
     if let Some(vision) = game.stats.accessibility.vision.hud_label() {
         combo_str.push_str(" | ");
         combo_str.push_str(vision);
@@ -7828,6 +7937,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         summary.extend(game.ghost.summary_lines(game.score));
         summary.extend(game.contracts.summary_lines());
         summary.extend(game.rivals.summary_lines(game.food_eaten_session));
+        summary.extend(game.stats.expedition.summary_lines());
         if game.stats.accessibility.narration {
             summary.extend(game.announcer.summary_lines());
         }

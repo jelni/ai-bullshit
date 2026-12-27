@@ -63,6 +63,10 @@ pub enum AudioEvent {
     RivalSteal,
     /// A live AI rival went down; bounty paid.
     RivalDown,
+    /// Cleared an expedition route node; `depth` lifts the fanfare.
+    ExpeditionNode { depth: u32 },
+    /// Took an expedition relic (or Second Wind saved the run).
+    ExpeditionRelic,
 }
 
 impl AudioEvent {
@@ -92,6 +96,8 @@ impl AudioEvent {
             Self::RivalEnter => "rival-enter",
             Self::RivalSteal => "rival-steal",
             Self::RivalDown => "rival-down",
+            Self::ExpeditionNode { .. } => "expedition-node",
+            Self::ExpeditionRelic => "expedition-relic",
         }
     }
 
@@ -221,6 +227,25 @@ impl AudioEvent {
                     .with_pan(0.4),
             ],
             Self::RivalDown => arpeggio(&[76.0, 81.0, 88.0, 93.0], 0.06, Waveform::Triangle, 0.42),
+            Self::ExpeditionNode { depth } => {
+                // A route fanfare whose root climbs with depth: the
+                // deeper the node, the brighter the arrival.
+                #[expect(clippy::cast_precision_loss, reason = "depth is 0..=8")]
+                let root = (depth.min(8) as f32).mul_add(1.5, 64.0);
+                let mut notes = arpeggio(
+                    &[root, root + 7.0, root + 12.0, root + 16.0],
+                    0.09,
+                    Waveform::Triangle,
+                    0.45,
+                );
+                notes.push(
+                    Note::new(0.36, 0.45, root + 19.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.35),
+                );
+                notes
+            }
+            Self::ExpeditionRelic => arpeggio(&[83.0, 88.0, 95.0, 100.0], 0.11, Waveform::Sine, 0.4),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)

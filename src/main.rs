@@ -433,6 +433,7 @@ fn handle_key_event(code: KeyCode, game: &mut Game, _stdout: &mut Stdout) -> Key
         GameState::Bank => handle_bank_input(code, game),
         GameState::AuctionHouse => handle_auction_house_input(code, game),
         GameState::Gacha => handle_gacha_input(code, game),
+        GameState::ExpeditionMap => handle_expedition_input(code, game),
     };
 
     if should_continue {
@@ -440,6 +441,27 @@ fn handle_key_event(code: KeyCode, game: &mut Game, _stdout: &mut Stdout) -> Key
     } else {
         KeyAction::Quit
     }
+}
+
+fn handle_expedition_input(code: KeyCode, game: &mut Game) -> bool {
+    use game::ExpeditionInput;
+    let input = match code {
+        KeyCode::Left | KeyCode::Up | KeyCode::Char('a' | 'A' | 'w' | 'W') => {
+            Some(ExpeditionInput::Previous)
+        },
+        KeyCode::Right | KeyCode::Down | KeyCode::Char('d' | 'D' | 's' | 'S') => {
+            Some(ExpeditionInput::Next)
+        },
+        KeyCode::Enter | KeyCode::Char(' ') => Some(ExpeditionInput::Activate),
+        KeyCode::Char('q' | 'Q') | KeyCode::Esc | KeyCode::Backspace => {
+            Some(ExpeditionInput::Back)
+        },
+        _ => None,
+    };
+    if let Some(input) = input {
+        game.handle_expedition_input(input);
+    }
+    true
 }
 
 fn handle_boss_key(game: &Game, stdout: &mut Stdout) {
@@ -1226,7 +1248,13 @@ fn handle_game_over_input(code: KeyCode, game: &mut Game) -> bool {
             game.previous_state = Some(GameState::GameOver);
             game.state = GameState::ConfirmQuit;
         },
-        KeyCode::Char('r' | 'R') => game.reset(),
+        KeyCode::Char('r' | 'R') => {
+            if game.mode == game::GameMode::Campaign && !game.stats.expedition.active {
+                game.open_expedition_map();
+            } else {
+                game.reset();
+            }
+        },
         _ => {},
     }
     true

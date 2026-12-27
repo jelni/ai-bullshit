@@ -16,6 +16,7 @@ use web_time::{Duration, Instant};
 pub mod a_star_state;
 pub mod arena;
 pub mod contracts;
+pub mod expedition;
 pub mod achievement;
 pub mod beep;
 pub mod boss;
@@ -67,6 +68,10 @@ pub use a_star_state::*;
 pub use arena::{ArenaDirector, ArenaPattern};
 pub use contracts::{
     Contract, ContractDirector, ContractKind, ContractOutcome, ContractSnapshot,
+};
+pub use expedition::{
+    EXPEDITION_DEPTHS, EXPEDITION_LANES, ExpeditionInput, ExpeditionMap, ExpeditionNode,
+    ExpeditionNodeKind, ExpeditionProgress, ExpeditionRelic, ExpeditionRun,
 };
 pub use achievement::*;
 pub use beep::*;

@@ -31,6 +31,7 @@ pub struct HistoryState {
     pub ghost_tick: u32,
     pub contracts: super::ContractDirector,
     pub rivals: super::RivalDirector,
+    pub expedition: super::ExpeditionRun,
     pub last_food_time: Option<Instant>,
     pub lasers: Vec<Laser>,
     pub bosses: Vec<Boss>,

@@ -130,6 +130,8 @@ pub struct Game {
     pub contracts: crate::game::ContractDirector,
     /// Live AI rivals racing for the same food (see `rivals.rs`).
     pub rivals: crate::game::RivalDirector,
+    /// Expedition Campaign node being played (see `expedition.rs`).
+    pub expedition: crate::game::ExpeditionRun,
     /// Narration log of run events (see `crate::accessibility`).
     pub announcer: crate::accessibility::Announcer,
     pub is_sprinting: bool,
@@ -1582,6 +1584,7 @@ impl Game {
             ghost: crate::game::GhostRival::default(),
             contracts: crate::game::ContractDirector::default(),
             rivals: crate::game::RivalDirector::default(),
+            expedition: crate::game::ExpeditionRun::default(),
             announcer: crate::accessibility::Announcer::default(),
             is_sprinting: false,
             xp: 0,
@@ -2820,6 +2823,8 @@ impl Game {
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
+            expedition: self.expedition.clone(),
+            expedition_progress: self.stats.expedition.clone(),
             last_food_time: self.last_food_time.map(|t| t.elapsed().as_secs()),
             lasers: self.lasers.clone(),
             boss: None,
@@ -3934,6 +3939,10 @@ impl Game {
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
+            self.expedition = state.expedition;
+            if state.expedition_progress.active || state.expedition_progress.outcome_pending {
+                self.stats.expedition = state.expedition_progress;
+            }
                 self.last_food_time = state.last_food_time.and_then(|elapsed| {
                     web_time::Instant::now().checked_sub(Duration::from_secs(elapsed))
                 });
@@ -35985,6 +35994,11 @@ impl Game {
     pub fn reset(&mut self) {
         self.pending_interrupts.clear();
         self.audio_events.clear();
+        if self.mode != GameMode::Campaign {
+            // Leaving Campaign abandons the node board (route
+            // progress persists; the node can be re-entered).
+            self.expedition.clear();
+        }
         // Initialize quests if none are active and none are completed (a simple way to populate initial quests)
         if self.stats.active_quests.is_empty() && self.stats.completed_quests.is_empty() {
             self.stats.active_quests.push(crate::game::Quest {
@@ -36017,7 +36031,11 @@ impl Game {
         }
         let start_x = self.width / 2;
         let start_y = self.height / 2;
-        if self.mode == GameMode::Campaign || self.mode == GameMode::BossRush {
+        if self.mode == GameMode::Campaign && self.expedition.is_active() {
+            // Expedition node boards keep the node's campaign level
+            // (depth/act-scaled obstacle maps); see expedition.rs.
+            self.campaign_level = self.expedition.campaign_level.max(1);
+        } else if self.mode == GameMode::Campaign || self.mode == GameMode::BossRush {
             self.campaign_level = 1;
         }
         match self.mode {
@@ -40350,6 +40368,7 @@ impl Game {
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
+            self.expedition = state.expedition;
             self.last_food_time = state.last_food_time;
             self.lasers = state.lasers;
             self.bosses = state.bosses;
@@ -41436,6 +41455,7 @@ impl Game {
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
+            expedition: self.expedition.clone(),
             last_food_time: self.last_food_time,
             lasers: self.lasers.clone(),
             bosses: self.bosses.clone(),
@@ -42844,6 +42864,7 @@ impl Game {
         self.update_arena();
         self.update_contracts();
         self.update_rivals();
+        self.update_expedition_objective();
         if let Some(split) = self.ghost.record(
             self.snake.head(),
             self.snake.body.len(),
@@ -43058,8 +43079,12 @@ impl Game {
     /// the player had eaten it.
     fn update_rivals(&mut self) {
         use crate::game::rivals::{RivalBoard, RivalEvent};
+        let expedition_rivals = self
+            .expedition
+            .kind
+            .is_some_and(super::expedition::ExpeditionNodeKind::fields_rivals);
         if self.state != GameState::Playing
-            || !crate::game::RivalDirector::mode_supported(self.mode)
+            || (!crate::game::RivalDirector::mode_supported(self.mode) && !expedition_rivals)
         {
             return;
         }
@@ -43244,7 +43269,8 @@ impl Game {
     fn update_contracts(&mut self) {
         use crate::game::contracts::{ContractKind, ContractOutcome, ContractSnapshot};
         if self.state != GameState::Playing
-            || !crate::game::ContractDirector::mode_supported(self.mode)
+            || (!crate::game::ContractDirector::mode_supported(self.mode)
+                && !self.expedition_fields_contracts())
         {
             return;
         }
@@ -43381,8 +43407,12 @@ impl Game {
             ArenaPattern, FOOD_PER_PHASE, HEAD_CLEARANCE, TELEGRAPH_TICKS, generate_pattern,
             layout_is_fair,
         };
+        let expedition_arena = self
+            .expedition
+            .kind
+            .is_some_and(super::expedition::ExpeditionNodeKind::fields_arena);
         if self.state != GameState::Playing
-            || !crate::game::ArenaDirector::mode_supported(self.mode)
+            || (!crate::game::ArenaDirector::mode_supported(self.mode) && !expedition_arena)
         {
             return;
         }
@@ -52263,7 +52293,10 @@ if self.mode == GameMode::Sludge {
             );
         }
         beep();
-        if self.mode == GameMode::Campaign && self.food_eaten_session >= self.campaign_level * 5 {
+        if self.mode == GameMode::Campaign
+            && !self.expedition.is_active()
+            && self.food_eaten_session >= self.campaign_level * 5
+        {
             self.campaign_level += 1;
             self.food_eaten_session = 0;
             self.obstacles = self.generate_campaign_obstacles();
@@ -58500,10 +58533,16 @@ if self.mode == GameMode::Sludge {
         }
         self.just_died = true;
         beep();
+        if self.lives == 0 && self.mode != GameMode::Sandbox {
+            // Expedition Second Wind relic: one fatal death per
+            // expedition leaves you at 1 life instead.
+            self.expedition_second_wind();
+        }
         let respawning = self.lives > 0 && self.mode != GameMode::Sandbox;
         self.director.on_death(cause, respawning);
         self.combo = 0;
         if self.lives == 0 && self.mode != GameMode::Sandbox {
+            self.fail_expedition_if_active();
             self.finish_ghost_race();
             self.stats.games_played += 1;
             self.stats.total_time_s += self.start_time.elapsed().as_secs();

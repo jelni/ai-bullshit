@@ -457,6 +457,7 @@ pub enum AnnouncementKind {
     Arena,
     Ghost,
     Rival,
+    Expedition,
     Death,
     System,
 }

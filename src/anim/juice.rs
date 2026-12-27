@@ -109,6 +109,7 @@ pub struct Juice {
 const MAX_POPUPS: usize = 12;
 
 impl Juice {
+    #[expect(clippy::too_many_lines, reason = "one juice response per audio event")]
     pub fn on_event(&mut self, event: AudioEvent, head: FPos, score_delta: u32) {
         match event {
             AudioEvent::Eat { combo } => {
@@ -203,6 +204,20 @@ impl Juice {
                 self.add_trauma(0.2);
                 self.set_flash(Rgb::new(255, 210, 90), 0.3, 0.45);
                 self.popup("RIVAL DOWN".to_string(), head, Rgb::new(255, 225, 130), 1.2);
+            },
+            AudioEvent::ExpeditionNode { depth } => {
+                self.add_trauma(0.2);
+                self.set_flash(Rgb::new(255, 225, 130), 0.4, 0.55);
+                self.popup(
+                    format!("NODE CLEARED · DEPTH {depth}"),
+                    head,
+                    Rgb::new(255, 235, 160),
+                    1.5,
+                );
+            },
+            AudioEvent::ExpeditionRelic => {
+                self.set_flash(Rgb::new(190, 160, 255), 0.35, 0.5);
+                self.popup("RELIC".to_string(), head, Rgb::new(215, 190, 255), 1.3);
             },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},

@@ -58,6 +58,10 @@ pub struct SaveState {
     #[serde(default)]
     pub rivals: super::RivalDirector,
     #[serde(default)]
+    pub expedition: super::ExpeditionRun,
+    #[serde(default)]
+    pub expedition_progress: super::ExpeditionProgress,
+    #[serde(default)]
     pub last_food_time: Option<u64>,
     #[serde(default)]
     pub lasers: Vec<Laser>,

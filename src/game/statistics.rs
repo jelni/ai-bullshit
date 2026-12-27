@@ -104,4 +104,8 @@ pub struct Statistics {
     /// assist speed, reduced motion); see `crate::accessibility`.
     #[serde(default)]
     pub accessibility: crate::accessibility::AccessibilitySettings,
+    /// Expedition Campaign route progress (see `expedition.rs`):
+    /// the current route, relics, carried run state, lifetime record.
+    #[serde(default)]
+    pub expedition: crate::game::ExpeditionProgress,
 }

@@ -70,7 +70,11 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Century Challenge", GameMode::CenturyChallenge, "challenge timed century"),
     alias("Millennium Challenge", GameMode::MillenniumChallenge, "challenge timed millennium"),
     alias("Eon Challenge", GameMode::EonChallenge, "challenge timed eon"),
-    mode("Campaign Mode", GameMode::Campaign),
+    alias(
+        "Campaign Mode",
+        GameMode::Campaign,
+        "campaign expedition roguelite route map relics",
+    ),
     alias("Local Multiplayer", GameMode::LocalMultiplayer, "multiplayer local versus"),
     alias("Online Multiplayer", GameMode::OnlineMultiplayer, "multiplayer online versus"),
     mode("Tournament", GameMode::Tournament),
@@ -501,8 +505,14 @@ impl Game {
         match action {
             MenuAction::Start(mode) => {
                 debug_assert!(GameMode::ALL.contains(&mode), "unregistered game mode");
-                self.mode = mode;
-                self.reset();
+                if mode == GameMode::Campaign {
+                    // Campaign's front door is the expedition route
+                    // map; boards start from node selection.
+                    self.open_expedition_map();
+                } else {
+                    self.mode = mode;
+                    self.reset();
+                }
             },
             MenuAction::LoadGame => {
                 let _ = self.load_game();
