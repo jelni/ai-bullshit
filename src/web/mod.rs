@@ -267,6 +267,11 @@ pub fn run() -> Result<(), JsValue> {
                         game.cycle_hud_mode();
                     }
                 }
+                "y" | "Y" => {
+                    if matches!(game.state, GameState::Playing | GameState::Paused) {
+                        game.cycle_wayfinder();
+                    }
+                }
                 "f" | "F" => {
                     if game.state == GameState::Playing {
                         game.toggle_sprint();

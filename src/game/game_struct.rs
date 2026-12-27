@@ -122,6 +122,8 @@ pub struct Game {
     pub coilcraft: crate::game::Coilcraft,
     /// Focus HUD: prioritised status-strip layout (see `hud_focus.rs`).
     pub hud_focus: crate::game::HudFocus,
+    /// Wayfinder Engine: breadcrumb trail to the best objective (see `wayfinder.rs`).
+    pub wayfinder: crate::game::Wayfinder,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1617,6 +1619,7 @@ impl Game {
             remnant: crate::game::RemnantEngine::default(),
             coilcraft: crate::game::Coilcraft::default(),
             hud_focus: crate::game::HudFocus::new(),
+            wayfinder: crate::game::Wayfinder::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2888,6 +2891,7 @@ impl Game {
             coilcraft: self.coilcraft.clone(),
             decision_deck: self.pending_interrupts.clone(),
             hud_focus: self.hud_focus.clone(),
+            wayfinder: self.wayfinder.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4013,6 +4017,7 @@ impl Game {
             self.coilcraft = state.coilcraft;
             self.pending_interrupts = state.decision_deck;
             self.hud_focus = state.hud_focus;
+            self.wayfinder = state.wayfinder;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38901,6 +38906,7 @@ impl Game {
         self.remnant.reset();
         self.coilcraft.reset();
         self.hud_focus.reset();
+        self.wayfinder.reset();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40556,6 +40562,7 @@ impl Game {
             self.coilcraft = state.coilcraft;
             self.pending_interrupts = state.decision_deck;
             self.hud_focus = state.hud_focus;
+            self.wayfinder = state.wayfinder;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41652,6 +41659,7 @@ impl Game {
             coilcraft: self.coilcraft.clone(),
             decision_deck: self.pending_interrupts.clone(),
             hud_focus: self.hud_focus.clone(),
+            wayfinder: self.wayfinder.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43089,6 +43097,7 @@ impl Game {
         self.update_remnant();
         self.update_coilcraft();
         self.update_decision_deck();
+        self.update_wayfinder();
         // Focus HUD accounting (see `hud_focus.rs`): one layout per
         // tick at the standard budget, so overflow/urgent statistics
         // are real even though frontends redraw at their own width.
@@ -43709,7 +43718,7 @@ impl Game {
     /// Make momentum events visible/audible/narrated (see
     /// `momentum.rs`): tier-ups fanfare, exhaustion thuds and
     /// clears the toggle, recovery clicks back on.
-    fn handle_momentum_events(&mut self, events: Vec<crate::game::MomentumEvent>) {
+    pub(crate) fn handle_momentum_events(&mut self, events: Vec<crate::game::MomentumEvent>) {
         use crate::game::MomentumEvent;
         let head = self.snake.head();
         for event in events {
@@ -56384,6 +56393,17 @@ if self.mode == GameMode::Sludge {
             } else if let Some(shard) = self.remnant.nearest_shard(start) {
                 targets.push(shard);
             }
+        }
+        // The Wayfinder's pick joins the destinations (see
+        // `wayfinder.rs`): the bot used to wander past golden
+        // patches and ripe forage because they were never targets
+        // at all. Survival still outranks the trail in danger.
+        if crate::game::Wayfinder::mode_supported(self.mode)
+            && self.danger.assessment.level <= crate::game::DangerLevel::Alert
+            && let Some(target) = self.wayfinder.target
+            && !targets.contains(&target.point)
+        {
+            targets.push(target.point);
         }
         // Merchants are deliberately not autopilot targets: a banked shop
         // visit is collected incidentally, never by detouring from food.

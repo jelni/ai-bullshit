@@ -553,6 +553,18 @@ Every subsystem above added its own status label, and concatenating them produce
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm hud` stages a crowded strip and prints the Focus lines against the old concatenation width, and the playtest example reports peak raw width / overflow share / urgent coverage per run. Covered by `tests/test_hud_focus.rs`.
 
+## 🧭 Wayfinder Engine (the board shows the route, not just the objectives)
+
+Food, bonus food, golden/ripe forage, remnant hearts and shards, and the contract beacon all compete for the same snake — and playtesting showed the cost of showing objectives without routes: a 286-tick longest food gap on seed 1, and seed 2 dying three times in 161 ticks without eating forage or reclaiming a single shard. Now a live **breadcrumb trail** points at the best objective:
+
+- **Value versus true distance.** Every candidate is scored by worth against BFS path distance around obstacles and bodies (not Manhattan through walls), with urgency for expiring objectives — a fading heart or a golden patch about to rot outranks plain food, a distant one does not. Dots and direction chevrons fade with distance, the target pulses a ring, and the trail draws under every entity glyph on terminal, web, and screenshot.
+- **Y cycles the preference** Auto → Food → Forage → Remnant → Off (playing or paused), so you can ask for a specific kind of route or none at all.
+- **Trailblazer flow.** Stepping along the trail builds flow; reaching the target after following at least 60% of the route pays a bonus scaled by distance and value, chains the combo, and refuels sprint stamina. Deviating decays flow gradually instead of resetting it.
+- **Contested races are called.** When a rival is BFS-closer to your target than you are, the trail turns magenta and narration warns "rival closer" — race, or re-route. Walled-off objectives re-pick the next best route and the HUD names what is blocked.
+- The autopilot counts the wayfinder pick among its destinations, so the bot stops wandering past golden patches too. Pure arithmetic and BFS, no RNG, so seeded runs stay seeded; preference and stats persist in save/history.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm wayfinder` stages a golden truffle with the trail routed around the snake's own body, and the playtest example reports targets picked, routes completed, Trailblazer bonuses, contested warnings, and followed/total steps per run. Covered by `tests/test_wayfinder.rs`.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

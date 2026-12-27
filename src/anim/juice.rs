@@ -454,6 +454,28 @@ impl Juice {
                 };
                 self.popup(label.to_string(), head, color, 1.0);
             },
+            AudioEvent::Wayfinder { moment, detail } => {
+                // Wayfinder moments over the head: the preference
+                // just chosen, the Trailblazer payoff, the race
+                // warning, the blocked knock.
+                let (label, color) = match moment {
+                    1 => ("TRAILBLAZER".to_string(), Rgb::new(120, 255, 230)),
+                    2 => ("RIVAL CLOSER!".to_string(), Rgb::new(255, 120, 215)),
+                    3 => ("ROUTE BLOCKED".to_string(), Rgb::new(170, 170, 180)),
+                    _ => (
+                        match detail {
+                            1 => "WAYFINDER FOOD",
+                            2 => "WAYFINDER FORAGE",
+                            3 => "WAYFINDER REMNANT",
+                            4 => "WAYFINDER OFF",
+                            _ => "WAYFINDER AUTO",
+                        }
+                        .to_string(),
+                        Rgb::new(140, 240, 220),
+                    ),
+                };
+                self.popup(label, head, color, 1.1);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

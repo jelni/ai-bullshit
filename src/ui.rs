@@ -2391,6 +2391,71 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Wayfinder trail (see wayfinder.rs): dotted breadcrumbs with
+    // direction chevrons fading with distance, under every entity
+    // glyph drawn after this (forage, remnant, snake) and skipping
+    // the food/bonus cells drawn before it. The target pulses a
+    // ring glyph on alternate phases; contested turns magenta.
+    if let Some(target) = game.wayfinder.target {
+        let (r, g, b) = game.wayfinder.trail_color();
+        let trail_len = game.wayfinder.trail.len().max(1);
+        for (index, cell) in game.wayfinder.trail.iter().enumerate() {
+            if !is_visible(cell.x, cell.y)
+                || *cell == target.point
+                || *cell == game.food
+                || game.bonus_food.is_some_and(|(point, _)| point == *cell)
+                || game.snake.body_map.contains_key(cell)
+            {
+                continue;
+            }
+            #[expect(clippy::cast_precision_loss, reason = "trail length is board-sized")]
+            let fade = 0.65f32.mul_add(-(index as f32 / trail_len as f32), 1.0);
+            let scale = |channel: u8| {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "faded channel stays inside u8"
+                )]
+                {
+                    (f32::from(channel) * fade) as u8
+                }
+            };
+            let glyph = if index % 3 == 0 {
+                let next = game
+                    .wayfinder
+                    .trail
+                    .get(index + 1)
+                    .copied()
+                    .unwrap_or(target.point);
+                crate::game::chevron(*cell, next)
+            } else {
+                '\u{b7}'
+            };
+            stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+            stdout.queue(SetForegroundColor(
+                scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(scale(r), scale(g), scale(b)))
+                    .to_crossterm(),
+            ))?;
+            write!(stdout, "{glyph}")?;
+        }
+        // Pulsing target marker: ring phase alternates with the
+        // entity glyph underneath, like golden forage blinking.
+        if is_visible(target.point.x, target.point.y)
+            && (game.tick_counter / 4).is_multiple_of(2)
+        {
+            stdout.queue(cursor::MoveTo(target.point.x, target.point.y))?;
+            stdout.queue(SetForegroundColor(
+                scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                    .to_crossterm(),
+            ))?;
+            write!(stdout, "\u{25ce}")?;
+        }
+    }
+
     // Forage patches (see forage.rs): stage glyph in species
     // color; golden pulses, rotten sits dull as a warning.
     for patch in &game.forage.patches {
@@ -8170,6 +8235,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         summary.extend(game.remnant.summary_lines());
     summary.extend(game.coilcraft.summary_lines());
     summary.extend(game.hud_focus.summary_lines());
+    summary.extend(game.wayfinder.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

@@ -469,6 +469,7 @@ pub enum AnnouncementKind {
     Coilcraft,
     DecisionDeck,
     HudFocus,
+    Wayfinder,
     Death,
     System,
 }

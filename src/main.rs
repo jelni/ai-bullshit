@@ -926,6 +926,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Cycle Focus HUD mode (Focus/Full/Minimal).
             game.cycle_hud_mode();
         },
+        KeyCode::Char('y' | 'Y') => {
+            // Cycle Wayfinder preference (Auto/Food/Forage/Remnant/Off).
+            game.cycle_wayfinder();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1319,6 +1323,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Tab => {
             game.cycle_hud_mode();
+        },
+        KeyCode::Char('y' | 'Y') => {
+            game.cycle_wayfinder();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

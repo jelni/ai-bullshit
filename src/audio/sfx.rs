@@ -114,6 +114,11 @@ pub enum AudioEvent {
     /// 1 Full, 2 Minimal. Focus resolves up, Full opens wide,
     /// Minimal strips down to one soft tick.
     HudFocus { mode: u8 },
+    /// Wayfinder moment (see `wayfinder.rs`); `moment` 0 preference
+    /// cycled (`detail` = preference code), 1 Trailblazer bonus
+    /// (`detail` = flow, the phrase climbs with it), 2 rival closer
+    /// (`detail` = objective level), 3 route blocked.
+    Wayfinder { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -161,6 +166,7 @@ impl AudioEvent {
             Self::Coilcraft { .. } => "coilcraft",
             Self::DecisionDeck { .. } => "decision-deck",
             Self::HudFocus { .. } => "hud-focus",
+            Self::Wayfinder { .. } => "wayfinder",
         }
     }
 
@@ -347,6 +353,7 @@ impl AudioEvent {
             Self::Coilcraft { ability, success } => coilcraft_notes(ability, success),
             Self::DecisionDeck { tier } => decision_deck_notes(tier),
             Self::HudFocus { mode } => hud_focus_notes(mode),
+            Self::Wayfinder { moment, detail } => wayfinder_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -734,6 +741,63 @@ fn hud_focus_notes(mode: u8) -> Vec<Note> {
             Note::new(0.0, 0.14, 81.0, Waveform::Sine)
                 .with_envelope(Envelope::PLUCK)
                 .with_gain(0.3),
+        ],
+    }
+}
+/// Wayfinder moments: cycling the preference is a compass needle
+/// settling (the phrase narrows as the preference does, down to one
+/// soft tick for Off), a Trailblazer bonus is a route fanfare that
+/// climbs with flow, rival-closer is a two-note warning stab, and a
+/// blocked route is a dull knock against the wall.
+fn wayfinder_notes(moment: u8, detail: u8) -> Vec<Note> {
+    match moment {
+        0 => match detail {
+            4 => vec![
+                Note::new(0.0, 0.14, 69.0, Waveform::Sine)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.28),
+            ],
+            0 => arpeggio(&[72.0, 79.0, 84.0, 88.0], 0.05, Waveform::Triangle, 0.36),
+            _ => {
+                let root = f32::from(detail.min(3)).mul_add(2.0, 72.0);
+                arpeggio(&[root, root + 7.0, root + 12.0], 0.05, Waveform::Triangle, 0.36)
+            }
+        },
+        1 => {
+            let root = f32::from(detail.min(24)).mul_add(0.5, 72.0);
+            let mut notes = arpeggio(
+                &[root, root + 4.0, root + 7.0, root + 12.0],
+                0.06,
+                Waveform::Triangle,
+                0.45,
+            );
+            notes.push(
+                Note::new(0.24, 0.4, root + 16.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.35),
+            );
+            notes
+        }
+        2 => vec![
+            Note::new(0.0, 0.12, 84.0, Waveform::Square)
+                .gliding_to(79.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.3)
+                .with_pan(0.35),
+            Note::new(0.1, 0.16, 84.0, Waveform::Square)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.3)
+                .with_pan(0.35),
+        ],
+        _ => vec![
+            Note::new(0.0, 0.18, 52.0, Waveform::Triangle)
+                .gliding_to(47.0)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.4),
+            Note::new(0.08, 0.12, 64.0, Waveform::Noise)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
         ],
     }
 }

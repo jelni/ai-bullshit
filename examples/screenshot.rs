@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -26,6 +26,9 @@
 //! ring at the head, contract confetti, ember trail, ambient motes.
 //! `motion` stages a mid-glide frame (alpha=0.5, eat popup + squash +
 //! shake) so the animation engine can be judged on evidence too.
+//! `wayfinder` stages the Wayfinder trail: a golden truffle across
+//! the board with the breadcrumb route, chevrons, and pulsing ring
+//! routed around the snake's own body.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -753,6 +756,41 @@ fn main() {
             focus.urgent_shown,
             focus.urgent_total,
             full.width(),
+        );
+    }
+    if mode == "wayfinder" {
+        // Stage a golden truffle worth routing for, with ripe forage
+        // and plain food competing, then drive real updates with
+        // the autopilot following the trail so breadcrumbs,
+        // chevrons, ring, flow, and HUD are the game's own.
+        use snake_game::game::{ForagePatch, ForageSpecies};
+        game.forage.seeded = true;
+        game.forage.spawn_cooldown = u32::MAX;
+        game.forage.patches = vec![
+            ForagePatch {
+                point: Point { x: 34, y: 14 },
+                species: ForageSpecies::Truffle,
+                age_ticks: 700,
+            },
+            ForagePatch {
+                point: Point { x: 14, y: 15 },
+                species: ForageSpecies::Berry,
+                age_ticks: 200,
+            },
+        ];
+        game.auto_pilot = true;
+        for _ in 0..6 {
+            game.update();
+        }
+        eprintln!(
+            "wayfinder frame: target={:?} trail={} flow={} contested={} hud={:?}",
+            game.wayfinder
+                .target
+                .map(|target| format!("{}@{}d", target.kind.label(), target.distance)),
+            game.wayfinder.trail.len(),
+            game.wayfinder.flow,
+            game.wayfinder.contested,
+            game.wayfinder.hud_label()
         );
     }
     let (w, h, px) = if mode == "legacy" {

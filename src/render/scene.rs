@@ -149,6 +149,7 @@ impl Scene {
         add_forage_lights(game, &mut lighting);
         add_remnant_lights(game, &mut lighting);
         add_coilcraft_lights(game, &mut lighting);
+        add_wayfinder_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -445,6 +446,35 @@ fn add_coilcraft_lights(game: &Game, lighting: &mut Lighting) {
             radius: 3.0,
             intensity: 0.25,
             color: Rgb::new(170, 220, 180),
+        });
+    }
+}
+
+/// Wayfinder light sources (see `wayfinder.rs`): the trail target
+/// carries a small lantern in its kind color (magenta when a rival
+/// is closer), and the next breadcrumb glows faintly so the first
+/// step reads even in a dark biome.
+fn add_wayfinder_lights(game: &Game, lighting: &mut Lighting) {
+    let Some(target) = game.wayfinder.target else {
+        return;
+    };
+    let (r, g, b) = game.wayfinder.trail_color();
+    lighting.add(Light {
+        x: f32::from(target.point.x),
+        y: f32::from(target.point.y),
+        radius: 3.2,
+        intensity: 0.4,
+        color: Rgb::new(r, g, b),
+    });
+    if let Some(next) = game.wayfinder.next_step()
+        && next != target.point
+    {
+        lighting.add(Light {
+            x: f32::from(next.x),
+            y: f32::from(next.y),
+            radius: 2.0,
+            intensity: 0.22,
+            color: Rgb::new(r, g, b),
         });
     }
 }

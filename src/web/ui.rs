@@ -560,6 +560,74 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Wayfinder trail (see wayfinder.rs): fading breadcrumb dots
+    // with direction chevrons every third cell, under the entity
+    // discs drawn after this; the target gets a pulsing ring.
+    // Contested turns magenta. Same model as screenshot.
+    if let Some(target) = game.wayfinder.target {
+        let (r, g, b) = game.wayfinder.trail_color();
+        let color = crate::render::Rgb::new(r, g, b);
+        let trail_len = game.wayfinder.trail.len().max(1);
+        for (index, cell) in game.wayfinder.trail.iter().enumerate() {
+            if *cell == target.point
+                || !is_visible(f64::from(cell.x), f64::from(cell.y))
+            {
+                continue;
+            }
+            #[expect(clippy::cast_precision_loss, reason = "trail length is board-sized")]
+            let fade = 1.0 - 0.65 * (index as f64 / trail_len as f64);
+            let cx = (f64::from(cell.x) + 0.5) * cell_size;
+            let cy = (f64::from(cell.y) + 0.5) * cell_size;
+            ctx.set_global_alpha(0.85 * fade);
+            ctx.set_fill_style_str(&color.to_css());
+            ctx.begin_path();
+            let _ = ctx.arc(cx, cy, cell_size * 0.13, 0.0, std::f64::consts::TAU);
+            ctx.fill();
+            if index % 3 == 0 {
+                let next = game
+                    .wayfinder
+                    .trail
+                    .get(index + 1)
+                    .copied()
+                    .unwrap_or(target.point);
+                let (dx, dy) = (
+                    f64::from(next.x) - f64::from(cell.x),
+                    f64::from(next.y) - f64::from(cell.y),
+                );
+                let (px, py) = (-dy, dx);
+                ctx.begin_path();
+                ctx.move_to(cx + dx * cell_size * 0.34, cy + dy * cell_size * 0.34);
+                ctx.line_to(
+                    cx - dx * cell_size * 0.18 + px * cell_size * 0.22,
+                    cy - dy * cell_size * 0.18 + py * cell_size * 0.22,
+                );
+                ctx.line_to(
+                    cx - dx * cell_size * 0.18 - px * cell_size * 0.22,
+                    cy - dy * cell_size * 0.18 - py * cell_size * 0.22,
+                );
+                ctx.close_path();
+                ctx.fill();
+            }
+        }
+        ctx.set_global_alpha(1.0);
+        if is_visible(f64::from(target.point.x), f64::from(target.point.y)) {
+            let pulse = if (game.tick_counter / 4).is_multiple_of(2) {
+                0.58
+            } else {
+                0.48
+            };
+            let cx = (f64::from(target.point.x) + 0.5) * cell_size;
+            let cy = (f64::from(target.point.y) + 0.5) * cell_size;
+            ctx.set_global_alpha(0.9);
+            ctx.set_stroke_style_str(&color.to_css());
+            ctx.set_line_width(2.5);
+            ctx.begin_path();
+            let _ = ctx.arc(cx, cy, cell_size * pulse, 0.0, std::f64::consts::TAU);
+            ctx.stroke();
+            ctx.set_global_alpha(1.0);
+        }
+    }
+
     // Forage patches (see forage.rs): stage-sized discs in
     // species color with a halo; golden is biggest and brightest,
     // rotten dull. Same model as screenshot.
@@ -5516,6 +5584,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.remnant.summary_lines());
             summary.extend(game.coilcraft.summary_lines());
             summary.extend(game.hud_focus.summary_lines());
+            summary.extend(game.wayfinder.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

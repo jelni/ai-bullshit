@@ -595,6 +595,22 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::Wayfinder::mode_supported(self.mode)
+            && !self.wayfinder.hud_label().is_empty()
+        {
+            let priority = if self.wayfinder.contested
+                || self.wayfinder.blocked.is_some()
+                || self
+                    .wayfinder
+                    .target
+                    .is_some_and(|target| target.kind.is_urgent_kind())
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("wayfinder", self.wayfinder.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

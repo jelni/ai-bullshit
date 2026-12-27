@@ -3,7 +3,7 @@ use snake_game::game::{
     BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, ForageEngine, Game,
     CoilAbility, Coilcraft, DecisionDeck, GameMode, GameState, HudFocus, HudMode, HudPriority,
     HudSegment, Meteor, Momentum,
-    PendingInterrupt, QuestType,
+    ObjectiveCandidate, ObjectiveKind, PendingInterrupt, QuestType, WayBoard, Wayfinder,
     RemnantEngine, Theme,
 };
 use snake_game::snake::{Direction, Point};
@@ -152,6 +152,61 @@ fn bench_meta_systems(c: &mut Criterion) {
                 let _ = HudFocus::layout_pure(HudMode::Focus, &segments, 80, tick * 40);
             }
         });
+    });
+    group.bench_function("wayfinder_update", |b| {
+        b.iter_batched(
+            || {
+                let mut obstacles = std::collections::HashSet::new();
+                for i in 0..30u16 {
+                    obstacles.insert(Point { x: 5 + i, y: 8 });
+                }
+                let board = WayBoard {
+                    width: 40,
+                    height: 20,
+                    wrap: false,
+                    head: Point { x: 10, y: 10 },
+                    blocked: obstacles,
+                };
+                let candidates = vec![
+                    ObjectiveCandidate::new(
+                        ObjectiveKind::Food,
+                        Point { x: 31, y: 5 },
+                        30,
+                        None,
+                    ),
+                    ObjectiveCandidate::new(
+                        ObjectiveKind::GoldenForage,
+                        Point { x: 34, y: 14 },
+                        60,
+                        Some(120),
+                    ),
+                    ObjectiveCandidate::new(
+                        ObjectiveKind::RemnantHeart,
+                        Point { x: 6, y: 16 },
+                        80,
+                        Some(300),
+                    ),
+                    ObjectiveCandidate::new(
+                        ObjectiveKind::RipeForage,
+                        Point { x: 14, y: 15 },
+                        18,
+                        None,
+                    ),
+                ];
+                (Wayfinder::default(), board, candidates)
+            },
+            |(mut wayfinder, board, candidates)| {
+                for _ in 0..100 {
+                    let _ = wayfinder.update(
+                        &board,
+                        &candidates,
+                        &[Point { x: 30, y: 12 }],
+                    );
+                }
+                wayfinder
+            },
+            BatchSize::SmallInput,
+        );
     });
     group.bench_function("check_achievements", |b| {
         b.iter_batched(

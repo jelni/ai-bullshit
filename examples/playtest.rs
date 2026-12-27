@@ -257,6 +257,26 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         .lines,
     );
     println!(
+        "  wayfinder: pref={} target={:?} trail={} flow={} best_flow={} picked={} routes={} bonuses={} bonus_pts={} best_bonus={} contested_warn={} blocked_repicks={} followed={}/{} hud={:?}",
+        game.wayfinder.preference.name(),
+        game.wayfinder
+            .target
+            .map(|target| format!("{}@{}d", target.kind.label(), target.distance)),
+        game.wayfinder.trail.len(),
+        game.wayfinder.flow,
+        game.wayfinder.best_flow,
+        game.wayfinder.targets_picked,
+        game.wayfinder.routes_completed,
+        game.wayfinder.trailblazer_bonuses,
+        game.wayfinder.bonus_points_total,
+        game.wayfinder.best_bonus,
+        game.wayfinder.contested_warnings,
+        game.wayfinder.blocked_repicks,
+        game.wayfinder.steps_followed,
+        game.wayfinder.steps_total,
+        game.wayfinder.hud_label(),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,

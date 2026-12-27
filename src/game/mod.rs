@@ -25,6 +25,7 @@ pub mod remnant;
 pub mod coilcraft;
 pub mod decision_deck;
 pub mod hud_focus;
+pub mod wayfinder;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -144,6 +145,12 @@ pub use decision_deck::{
 pub use hud_focus::{
     HUD_DEFAULT_BUDGET, HUD_MIN_BUDGET, HUD_ROTATE_TICKS, HudFocus, HudLayout, HudMode,
     HudPriority, HudSegment, display_width, truncate_to_width,
+};
+pub use wayfinder::{
+    FLOW_DECAY_PER_STEP, ObjectiveCandidate, ObjectiveKind, TARGET_SWITCH_MARGIN,
+    TRAILBLAZER_BONUS_CAP, TRAILBLAZER_MIN_ROUTE, TRAILBLAZER_SHARE_PERCENT, WayBoard,
+    WayTarget, Wayfinder, WayfinderEvent, WayfinderPreference, bfs_path, chevron,
+    manhattan,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

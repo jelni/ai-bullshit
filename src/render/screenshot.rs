@@ -231,6 +231,44 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         }
     }
 
+    // Wayfinder trail: fading breadcrumb dots with chevron discs
+    // every third cell, under the entity discs drawn after this;
+    // the target gets a pulsing ring of glow (same model as web).
+    if let Some(target) = game.wayfinder.target {
+        let (r, g, b) = game.wayfinder.trail_color();
+        let color = scene.vision.adapt_rgb(Rgb::new(r, g, b));
+        let trail_len = game.wayfinder.trail.len().max(1);
+        for (index, cell) in game.wayfinder.trail.iter().enumerate() {
+            if *cell == target.point {
+                continue;
+            }
+            let fade = 0.65f32.mul_add(-(index as f32 / trail_len as f32), 1.0);
+            let cx = (f32::from(cell.x) + 0.5) * cellf;
+            let cy = (f32::from(cell.y) + 0.5) * cellf;
+            let size = if index % 3 == 0 { 0.22 } else { 0.13 };
+            canvas.circle(cx, cy, cellf * size, color, 0.85 * fade);
+        }
+        let cx = (f32::from(target.point.x) + 0.5) * cellf;
+        let cy = (f32::from(target.point.y) + 0.5) * cellf;
+        let pulse = if (game.tick_counter / 4).is_multiple_of(2) {
+            0.62
+        } else {
+            0.52
+        };
+        canvas.glow(cx, cy, cellf * (pulse + 0.45), color, 0.55);
+        // Ring: stamp small discs around the target circumference.
+        for step in 0..16 {
+            let angle = step as f32 * std::f32::consts::TAU / 16.0;
+            canvas.circle(
+                (angle.cos() * cellf).mul_add(pulse, cx),
+                (angle.sin() * cellf).mul_add(pulse, cy),
+                cellf * 0.09,
+                color,
+                0.95,
+            );
+        }
+    }
+
     // Forage patches: stage-sized discs with halos (same model
     // as web); golden glows warm, rotten sits dull.
     for patch in &game.forage.patches {
