@@ -289,6 +289,11 @@ pub fn run() -> Result<(), JsValue> {
                         game.attune_season();
                     }
                 }
+                "o" | "O" => {
+                    if matches!(game.state, GameState::Playing | GameState::Paused) {
+                        game.toggle_gut_view();
+                    }
+                }
                 "f" | "F" => {
                     if game.state == GameState::Playing {
                         game.toggle_sprint();

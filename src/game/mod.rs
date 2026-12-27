@@ -30,6 +30,7 @@ pub mod reflex;
 pub mod territory;
 pub mod hunt;
 pub mod season;
+pub mod digestion;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -186,6 +187,15 @@ pub use season::{
     EXPOSURE_MAX, FORECAST_WARN_TICKS, FORECAST_WINDOW_TICKS,
     FRONT_MAX_TICKS, FRONT_MIN_TICKS, Front, SEASON_LENGTH_TICKS,
     SEASON_SETTLING_TICKS, Season, SeasonEngine, SeasonEvent,
+};
+pub use digestion::{
+    Bolus, BolusKind, DIGESTION_BONUS_CAP,
+    DIGESTION_BONUS_MIN_BODY, DIGESTION_CHAIN_BONUS_AT,
+    DIGESTION_CHAIN_WINDOW_TICKS, DIGESTION_SPILL_MAX_SHARDS, Digested,
+    DigestionEngine, GUT_TICKS_PER_SEGMENT, GutSpill, PERISTALSIS_BASE_MILLI,
+    PERISTALSIS_MIN_MILLI,
+    PERISTALSIS_OVERDRIVE_MILLI, PERISTALSIS_SPRINT_MILLI,
+    PERISTALSIS_SURGE_MILLI, Swallow,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

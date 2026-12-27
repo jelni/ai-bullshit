@@ -132,6 +132,8 @@ pub struct Game {
     pub hunt: crate::game::HuntEngine,
     /// Season Engine: seasons, weather fronts, attunement (see `season.rs`).
     pub season: crate::game::SeasonEngine,
+    /// Digestion Engine: meals travel the body (see `digestion.rs`).
+    pub digestion: crate::game::DigestionEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1632,6 +1634,7 @@ impl Game {
             territory: crate::game::Territory::default(),
             hunt: crate::game::HuntEngine::default(),
             season: crate::game::SeasonEngine::default(),
+            digestion: crate::game::DigestionEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2908,6 +2911,7 @@ impl Game {
             territory: self.territory.clone(),
             hunt: self.hunt.clone(),
             season: self.season.clone(),
+            digestion: self.digestion.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4038,6 +4042,7 @@ impl Game {
             self.territory = state.territory;
             self.hunt = state.hunt;
             self.season = state.season;
+            self.digestion = state.digestion;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38931,6 +38936,7 @@ impl Game {
         self.territory.reset();
         self.hunt.reset(self.run_seed);
         self.season.reset(self.run_seed);
+        self.digestion.reset();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40591,6 +40597,7 @@ impl Game {
             self.territory = state.territory;
             self.hunt = state.hunt;
             self.season = state.season;
+            self.digestion = state.digestion;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41692,6 +41699,7 @@ impl Game {
             territory: self.territory.clone(),
             hunt: self.hunt.clone(),
             season: self.season.clone(),
+            digestion: self.digestion.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43134,6 +43142,7 @@ impl Game {
         self.update_territory();
         self.update_hunt();
         self.update_season();
+        self.update_digestion();
         // Focus HUD accounting (see `hud_focus.rs`): one layout per
         // tick at the standard budget, so overflow/urgent statistics
         // are real even though frontends redraw at their own width.
@@ -44373,6 +44382,7 @@ impl Game {
             },
         };
         self.spend_tail_segments(cost);
+        self.clamp_gut_to_body(body_before.len());
         self.emit_audio(crate::audio::AudioEvent::Coilcraft {
             ability: ability.level(),
             success: true,
@@ -44521,6 +44531,7 @@ impl Game {
             Direction::Up
         };
         self.snake.body = body.into_iter().collect();
+        self.digestion.mirror(self.snake.body.len());
         self.snake.direction_queue.clear();
         self.snake.rebuild_map();
         self.is_sprinting = false;
@@ -44704,6 +44715,15 @@ impl Game {
                 self.score = self.score.saturating_add(harvest.points);
                 self.director
                     .award(crate::game::ScoreSource::Pickup, harvest.points);
+                self.note_swallow(
+                    if harvest.stage == ForageStage::Golden {
+                        crate::game::BolusKind::Golden
+                    } else {
+                        crate::game::BolusKind::Forage
+                    },
+                    harvest.points,
+                    head,
+                );
                 match harvest.combo {
                     ForageCombo::Refresh if self.director.combo.active => {
                         self.director.combo.ticks_since_eat = 0;
@@ -51148,6 +51168,7 @@ impl Game {
             }
             self.score += added_score;
             self.director.award(crate::game::ScoreSource::Bonus, added_score);
+            self.note_swallow(crate::game::BolusKind::Bonus, added_score, final_head);
             self.food_eaten_session += 1;
             self.spawn_floating_text(
                 f32::from(final_head.x),
@@ -51221,6 +51242,7 @@ impl Game {
         }
         self.score += added_score;
         self.director.award(crate::game::ScoreSource::Food, added_score);
+        self.note_swallow(crate::game::BolusKind::Food, added_score, final_head);
         self.food_eaten_session += 1;
         self.spawn_floating_text(
             f32::from(final_head.x),
@@ -59979,6 +60001,13 @@ if self.mode == GameMode::Sludge {
                     ),
                 );
             }
+        }
+        // Digestion Engine: undigested meals spill into the
+        // legacy (see `digestion.rs`) before respawn discards
+        // the body they were travelling.
+        {
+            let body: Vec<Point> = self.snake.body.iter().copied().collect();
+            self.spill_gut_on_death(&body);
         }
         self.combo = 0;
         if self.lives == 0 && self.mode != GameMode::Sandbox {

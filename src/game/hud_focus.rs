@@ -676,6 +676,19 @@ impl Game {
             };
             push("season", self.season.hud_label(), priority);
         }
+        if crate::game::DigestionEngine::mode_supported(self.mode) {
+            // A stuffed gut or a live digestion chain is a pacing
+            // decision; the travelling meals otherwise stay
+            // readable at normal priority.
+            let priority = if self.digestion.stuffed
+                || self.digestion.chain_live()
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("digestion", self.digestion.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

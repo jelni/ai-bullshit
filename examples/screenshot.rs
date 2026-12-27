@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -40,6 +40,9 @@
 //! `season` stages the Season sky: winter snowfall at full
 //! intensity over the board, exposure banked, attune ready,
 //! frost forecast on the HUD.
+//! `digestion` stages the Digestion gut: a long snake carrying
+//! a golden meal, a prey catch, and plain food at swollen
+//! segments, gut view on, chain live.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -948,6 +951,72 @@ fn main() {
             game.season.attune_ready(),
             precip,
             game.season.hud_label(),
+        );
+    }
+    if mode == "digestion" {
+        // Stage a full gut through the real state: grow the body
+        // into a long S, swallow meals of every richness, age
+        // them down the body with real digestion ticks, then
+        // drive real updates so HUD and lights are the game's.
+        use snake_game::game::{BolusKind, MomentumTier};
+        let head = game.snake.head();
+        let mut body: Vec<Point> = Vec::new();
+        for x in (8..=head.x).rev() {
+            body.push(Point { x, y: head.y });
+        }
+        for y in head.y + 1..=head.y + 4 {
+            body.push(Point { x: 8, y });
+        }
+        for x in 9..=24 {
+            body.push(Point {
+                x,
+                y: head.y + 4,
+            });
+        }
+        game.snake.body = body.into_iter().collect();
+        game.snake.rebuild_map();
+        let body_len = game.snake.body.len();
+        game.digestion.reset();
+        for (kind, value, progress_permille) in [
+            (BolusKind::Prey, 110, 820),
+            (BolusKind::Golden, 70, 580),
+            (BolusKind::Bonus, 24, 340),
+            (BolusKind::Food, 4, 90),
+        ] {
+            game.digestion.swallow(kind, value, body_len);
+            let index = game.digestion.boluses.len() - 1;
+            let journey = game.digestion.boluses[index].journey_milli;
+            game.digestion.boluses[index].age_milli =
+                journey * progress_permille / 1000;
+        }
+        game.digestion.chain = 3;
+        game.digestion.best_chain = 3;
+        game.digestion.gut_view = true;
+        game.digestion.tick(body_len, false, MomentumTier::Cruise);
+        game.auto_pilot = true;
+        for _ in 0..2 {
+            game.update();
+        }
+        eprintln!(
+            "digestion frame: len={} gut={} capacity={} stuffed={} chain={} eta={:?} hud={:?} boluses={:?}",
+            game.snake.body.len(),
+            game.digestion.boluses.len(),
+            snake_game::game::DigestionEngine::capacity(game.snake.body.len()),
+            game.digestion.stuffed,
+            game.digestion.chain,
+            game.digestion.next_digest_eta(),
+            game.digestion.hud_label(),
+            game.digestion
+                .boluses
+                .iter()
+                .map(|bolus| format!(
+                    "{} seg={} val={} swell={:.2}",
+                    bolus.kind.name(),
+                    bolus.segment(game.snake.body.len()),
+                    bolus.value,
+                    bolus.swell()
+                ))
+                .collect::<Vec<_>>()
         );
     }
     let (w, h, px) = if mode == "legacy" {

@@ -609,6 +609,17 @@ Playtesting showed a frozen environment: `SinglePlayer` seed 3's biome never shi
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm season` stages a full-intensity winter snowfall with exposure banked, attune ready, and frost on the forecast, and the playtest example reports season/front/exposure/fronts/turns/attunements per run. Covered by `tests/test_season.rs`.
 
+## ◎ Digestion Engine (a meal is not finished when it is swallowed)
+
+Playtesting showed eating — the core verb — paying about 7% of the score (seed 1: food ledger 81 of 1075, pickups 516; seed 2: 112 against 818) and leaving no mark on the body at all. Now every meal has a body:
+
+- **Every eat becomes a bolus.** Plain food, bonus food, ripe/golden forage, and hunt catches enter the gut at the neck as a swollen segment — distinct glyph and color per kind (● food, ◆ bonus, ◍ forage, ✦ golden, ⬢ prey), sized by value — rendered in terminal, web, and screenshot, with a soft light on the largest meal. **O toggles gut view**: full-saturation boluses with kind glyphs and a HUD that spells out the gut's contents.
+- **Peristalsis carries the meal tail-ward** (~7 ticks per segment; sprinting and Momentum tiers hurry it). Reaching the tail digests: stamina refuels, Reflex charges a little, particles and a chime pop at the tail. Digestions landing within 35 ticks **chain**; from the third link the chain pays escalating bonus points into the Food ledger (new points only — eat scoring is untouched), pitched higher with every link. Eating in a steady rhythm so the gut delivers in a steady rhythm is a scoring skill.
+- **The gut has a capacity** (`length / 3 + 2`). Gorge past it and the snake is **Stuffed**: peristalsis halves, the HUD warns (`◎ STUFFED 9/7 · digest 120t [O]`), and chain bonuses halve — pacing a feast against gorging it is a routing decision. The plain HUD segment (`◎ gut 3/7 · digest 42t · chain x2 [O]`) is always visible, raised while stuffed or chaining.
+- **Death spills the undigested**: boluses still travelling crystallise as extra Remnant shards where their segments fell (or are mourned as a lost meal when the body left no legacy). Coilcraft segment spends clamp the gut honestly — meals beyond the new tail drop with a popup — and a guard-shatter recoil mirrors bolus depths with the reversed body. Gulp/digest/stuffed/spill sounds, popups, and narration included; the game-over card reports meals by kind, digestions, best chain, and bonus with a digester rank. Pure deterministic arithmetic (no RNG stream), so seeded runs stay seeded; state persists in save/history (old saves default) and academy lessons are gated out.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm digestion` stages a long snake carrying golden, prey, bonus, and plain meals at swollen segments with gut view on, and the playtest example reports eaten by kind, digested, gut/peak, chain, bonus points, and stuffed time per run. Covered by `tests/test_digestion.rs`.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

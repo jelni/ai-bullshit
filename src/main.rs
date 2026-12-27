@@ -946,6 +946,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Attune to the current weather front.
             game.attune_season();
         },
+        KeyCode::Char('o' | 'O') => {
+            // Toggle the Digestion gut view.
+            game.toggle_gut_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1351,6 +1355,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('h' | 'H') => {
             game.toggle_hunt_markers();
+        },
+        KeyCode::Char('o' | 'O') => {
+            game.toggle_gut_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

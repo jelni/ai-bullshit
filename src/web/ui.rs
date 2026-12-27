@@ -5555,6 +5555,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         );
         ctx.fill();
     }
+    // Digestion boluses (see digestion.rs): swollen discs on
+    // the ribbon where meals are travelling, kind-colored and
+    // sized by value; gut view rings them and names the kind.
+    for bolus in &game.digestion.boluses {
+        let Some(pos) = positions.get(bolus.segment(body.len())) else {
+            continue;
+        };
+        if !is_visible(f64::from(pos.x), f64::from(pos.y)) {
+            continue;
+        }
+        let (r, g, b) = bolus.kind.color();
+        let cx = (f64::from(pos.x) + 0.5) * cell_size;
+        let cy = (f64::from(pos.y) + 0.5) * cell_size;
+        let radius = cell_size * f64::from(0.30 + 0.30 * bolus.swell());
+        ctx.set_global_alpha(if game.digestion.gut_view { 1.0 } else { 0.9 });
+        ctx.set_fill_style_str(&format!("rgb({r},{g},{b})"));
+        ctx.begin_path();
+        let _ = ctx.arc(cx, cy, radius, 0.0, std::f64::consts::TAU);
+        ctx.fill();
+        if game.digestion.gut_view {
+            ctx.set_stroke_style_str("#ffffff");
+            ctx.set_line_width(1.5);
+            ctx.begin_path();
+            let _ = ctx.arc(cx, cy, radius + 1.5, 0.0, std::f64::consts::TAU);
+            ctx.stroke();
+            ctx.set_fill_style_str("#10240f");
+            ctx.set_font("bold 11px 'Courier New', Courier, monospace");
+            ctx.set_text_align("center");
+            let _ = ctx.fill_text(
+                &bolus.kind.glyph().to_string(),
+                cx,
+                cy + cell_size * 0.18,
+            );
+        }
+        ctx.set_global_alpha(1.0);
+    }
     if let Some(head) = positions.first()
         && is_visible(f64::from(head.x), f64::from(head.y))
     {
@@ -5763,6 +5799,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.territory.summary_lines());
             summary.extend(game.hunt.summary_lines());
             summary.extend(game.season.summary_lines());
+            summary.extend(game.digestion.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

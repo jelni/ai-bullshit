@@ -7,6 +7,7 @@ use snake_game::game::{
     Territory, WayBoard,
     HuntEngine, Prey, PreySpecies,
     Front, Season, SeasonEngine,
+    BolusKind, DigestionEngine, MomentumTier,
     Wayfinder, choose_dodge,
     RemnantEngine, Theme,
 };
@@ -320,6 +321,38 @@ fn bench_meta_systems(c: &mut Criterion) {
                     }
                 }
                 events + precip
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("digestion_gut_tick", |b| {
+        b.iter_batched(
+            || {
+                let mut digestion = DigestionEngine::default();
+                for (kind, value) in [
+                    (BolusKind::Food, 4),
+                    (BolusKind::Bonus, 20),
+                    (BolusKind::Forage, 30),
+                    (BolusKind::Golden, 60),
+                    (BolusKind::Prey, 90),
+                    (BolusKind::Food, 4),
+                ] {
+                    digestion.swallow(kind, value, 24);
+                }
+                digestion
+            },
+            |mut digestion| {
+                let mut events = 0usize;
+                for tick in 0..60 {
+                    if tick % 12 == 0 {
+                        digestion.swallow(BolusKind::Food, 4, 24);
+                    }
+                    events += digestion
+                        .tick(24, tick % 3 == 0, MomentumTier::Surge)
+                        .len();
+                    events += digestion.hud_label().len();
+                }
+                events + digestion.boluses.len()
             },
             BatchSize::SmallInput,
         );

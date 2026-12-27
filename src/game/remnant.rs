@@ -397,6 +397,42 @@ impl RemnantEngine {
         left
     }
 
+    /// Digestion spill (see `digestion.rs`): undigested meals
+    /// crystallise as extra Soul shards of the latest death
+    /// batch where their segments fell. Only when a batch
+    /// exists (the body was long enough to leave a legacy);
+    /// returns how many shards were actually left.
+    pub fn add_spill_shards(&mut self, points: &[Point]) -> usize {
+        if self.batch_total == 0 || self.next_batch == 0 {
+            return 0;
+        }
+        let body_len = self
+            .shards
+            .iter()
+            .filter(|shard| shard.batch == self.next_batch)
+            .map(|shard| shard.body_len)
+            .max()
+            .unwrap_or(0);
+        let mut left = 0_usize;
+        for point in points {
+            if self.shards.iter().any(|shard| shard.point == *point) {
+                continue;
+            }
+            self.shards.push(RemnantShard {
+                point: *point,
+                kind: RemnantKind::Soul,
+                batch: self.next_batch,
+                body_len,
+                age_ticks: 0,
+            });
+            left += 1;
+        }
+        let left_u32 = u32::try_from(left).unwrap_or(0);
+        self.batch_total = self.batch_total.saturating_add(left_u32);
+        self.shards_left = self.shards_left.saturating_add(left_u32);
+        left
+    }
+
     /// Advance one tick: shards age, turn Ghost, and dissolve.
     pub fn tick(&mut self) -> Vec<RemnantEvent> {
         let mut events = Vec::new();

@@ -561,6 +561,39 @@ impl Juice {
                 };
                 self.popup(label, head, color, 1.1);
             },
+            AudioEvent::Digestion { moment, detail } => {
+                // Digestion moments over the head: the gulp stays
+                // quiet (the eat popup already spoke), digestion
+                // and the stuffed warning get their banners, gut
+                // view confirms itself, and a spill is mourned.
+                let banner = match moment {
+                    1 => Some((
+                        if detail >= 3 {
+                            format!("CHAIN x{detail}!")
+                        } else {
+                            "DIGESTED".to_string()
+                        },
+                        Rgb::new(150, 255, 170),
+                    )),
+                    2 => Some(("STUFFED!".to_string(), Rgb::new(255, 200, 90))),
+                    3 => Some((
+                        if detail > 0 {
+                            "GUT VIEW ON".to_string()
+                        } else {
+                            "GUT VIEW OFF".to_string()
+                        },
+                        Rgb::new(150, 255, 170),
+                    )),
+                    4 => Some((
+                        "LAST MEAL SPILLED".to_string(),
+                        Rgb::new(170, 255, 190),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

@@ -154,6 +154,7 @@ impl Scene {
         add_territory_lights(game, &mut lighting);
         add_hunt_lights(game, &mut lighting);
         add_season_lights(game, &mut lighting);
+        add_digestion_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -593,6 +594,31 @@ fn add_season_lights(game: &Game, lighting: &mut Lighting) {
         y: f32::from(head.y),
         radius,
         intensity,
+        color: Rgb::new(r, g, b),
+    });
+}
+
+/// Digestion light (see `digestion.rs`): the largest meal in
+/// the gut glows softly through the body carrying it, brighter
+/// in gut view, so a feast reads in a dark biome.
+fn add_digestion_lights(game: &Game, lighting: &mut Lighting) {
+    let Some(bolus) = game.digestion.largest() else {
+        return;
+    };
+    let Some(point) = game.snake.body.get(bolus.segment(game.snake.body.len())) else {
+        return;
+    };
+    let (r, g, b) = bolus.kind.color();
+    let (radius, intensity) = if game.digestion.gut_view {
+        (4.5, 0.55)
+    } else {
+        (3.0, 0.3)
+    };
+    lighting.add(Light {
+        x: f32::from(point.x),
+        y: f32::from(point.y),
+        radius,
+        intensity: intensity * bolus.swell(),
         color: Rgb::new(r, g, b),
     });
 }

@@ -529,6 +529,28 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         );
     }
 
+    // Digestion boluses (see digestion.rs): swollen discs where
+    // meals travel the ribbon, kind-colored, sized by value,
+    // with a soft glow in gut view.
+    for bolus in &game.digestion.boluses {
+        let Some(pos) = positions.get(bolus.segment(body.len())) else {
+            continue;
+        };
+        let (r, g, b) = bolus.kind.color();
+        let cx = (pos.x + shake_x + 0.5) * cellf;
+        let cy = (pos.y + shake_y + 0.5) * cellf;
+        if game.digestion.gut_view {
+            canvas.glow(cx, cy, cellf * 0.85, Rgb::new(r, g, b), 0.4);
+        }
+        canvas.circle(
+            cx,
+            cy,
+            cellf * (0.30 + 0.30 * bolus.swell()),
+            Rgb::new(r, g, b),
+            1.0,
+        );
+    }
+
     // Eyes on the (interpolated) head, offset toward travel.
     if let Some(head) = positions.first() {
         let (dx, dy) = match game.snake.direction {

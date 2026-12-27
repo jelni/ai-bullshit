@@ -139,6 +139,12 @@ pub enum AudioEvent {
     /// 1 season turned, 2 attuned, 3 attune refused, 4 forecast
     /// warning, 5 attune ready (`detail` = front/season level).
     Season { moment: u8, detail: u8 },
+    /// Digestion moment (see `digestion.rs`); `moment` 0 gulp
+    /// (`detail` = meal kind level), 1 digested (`detail` =
+    /// chain, the chime climbs with it), 2 stuffed warning, 3
+    /// gut view toggled (`detail` 1 = shown), 4 gut spilled at
+    /// death (`detail` = meals lost).
+    Digestion { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -191,6 +197,7 @@ impl AudioEvent {
             Self::Territory { .. } => "territory",
             Self::Hunt { .. } => "hunt",
             Self::Season { .. } => "season",
+            Self::Digestion { .. } => "digestion",
         }
     }
 
@@ -382,6 +389,7 @@ impl AudioEvent {
             Self::Territory { moment, detail } => territory_notes(moment, detail),
             Self::Hunt { moment, detail } => hunt_notes(moment, detail),
             Self::Season { moment, detail } => season_notes(moment, detail),
+            Self::Digestion { moment, detail } => digestion_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1084,6 +1092,62 @@ fn season_notes(moment: u8, detail: u8) -> Vec<Note> {
             Note::new(0.09, 0.18, 96.0, Waveform::Triangle)
                 .with_envelope(Envelope::PLUCK)
                 .with_gain(0.28),
+        ],
+    }
+}
+
+/// Digestion moments: a gulp is a soft downward swallow (deeper
+/// for richer meals), a digestion is a warm chime that climbs
+/// with the chain, stuffed is a low groan, gut view is a soft
+/// two-note toggle, and a death spill is a falling scatter.
+fn digestion_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let level = f32::from(detail.min(9));
+    match moment {
+        0 => vec![
+            Note::new(0.0, 0.14, 62.0 + level * 3.0, Waveform::Sine)
+                .gliding_to(50.0 + level * 3.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.3),
+            Note::new(0.05, 0.12, 45.0 + level * 2.0, Waveform::Sine)
+                .gliding_to(38.0 + level * 2.0)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.32),
+        ],
+        1 => {
+            let root = level.mul_add(2.0, 72.0);
+            arpeggio(
+                &[root, root + 7.0, root + 12.0],
+                0.05,
+                Waveform::Triangle,
+                0.32,
+            )
+        }
+        2 => vec![
+            Note::new(0.0, 0.3, 48.0, Waveform::Sine)
+                .gliding_to(41.0)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.42),
+            Note::new(0.1, 0.24, 55.0, Waveform::Triangle)
+                .gliding_to(50.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.24),
+        ],
+        3 => {
+            if detail > 0 {
+                arpeggio(&[76.0, 83.0], 0.06, Waveform::Sine, 0.26)
+            } else {
+                arpeggio(&[83.0, 76.0], 0.06, Waveform::Sine, 0.26)
+            }
+        }
+        _ => vec![
+            Note::new(0.0, 0.26, 70.0, Waveform::Triangle)
+                .gliding_to(52.0)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.3),
+            Note::new(0.08, 0.3, 45.0, Waveform::Sine)
+                .gliding_to(36.0)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.38),
         ],
     }
 }

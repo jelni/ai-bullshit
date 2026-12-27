@@ -5753,11 +5753,34 @@ fn draw_entities<W: Write>(
         }
     }
 
-    // Draw snake as a head-to-tail gradient
+    // Draw snake as a head-to-tail gradient. Digestion boluses
+    // (see digestion.rs) swell their segment: kind glyph and
+    // color, brighter in gut view, so a meal is visible on the
+    // body that ate it.
     let snake_len = game.snake.body.len();
     for (i, part) in game.snake.body.iter().enumerate() {
         if is_visible(part.x, part.y) {
             stdout.queue(cursor::MoveTo(part.x, part.y))?;
+            let bolus = if i == 0 {
+                None
+            } else {
+                game.digestion.bolus_at_segment(i, snake_len)
+            };
+            if let Some(bolus) = bolus {
+                let (r, g, b) = bolus.kind.color();
+                let intensity = if game.digestion.gut_view {
+                    1.0
+                } else {
+                    0.55 + 0.45 * bolus.swell()
+                };
+                stdout.queue(SetForegroundColor(
+                    crate::render::Rgb::new(r, g, b)
+                        .scale(intensity)
+                        .to_crossterm(),
+                ))?;
+                write!(stdout, "{}", bolus.kind.glyph())?;
+                continue;
+            }
             stdout.queue(SetForegroundColor(
                 scene.snake_rgb(i, snake_len).to_crossterm(),
             ))?;
@@ -8401,6 +8424,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     summary.extend(game.territory.summary_lines());
     summary.extend(game.hunt.summary_lines());
     summary.extend(game.season.summary_lines());
+    summary.extend(game.digestion.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(
