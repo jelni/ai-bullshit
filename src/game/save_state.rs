@@ -70,6 +70,8 @@ pub struct SaveState {
     #[serde(default)]
     pub wayfinder: super::Wayfinder,
     #[serde(default)]
+    pub reflex: super::Reflex,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

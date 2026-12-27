@@ -565,6 +565,17 @@ Food, bonus food, golden/ripe forage, remnant hearts and shards, and the contrac
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm wayfinder` stages a golden truffle with the trail routed around the snake's own body, and the playtest example reports targets picked, routes completed, Trailblazer bonuses, contested warnings, and followed/total steps per run. Covered by `tests/test_wayfinder.rs`.
 
+## ⚡ Reflex Engine (the last-instant verb)
+
+Danger Sense telegraphs the trap and the Wayfinder shows the route, but playtesting showed deaths still arriving as one-tick-too-late wall hits with no verb at the final instant: `SinglePlayer` seed 1 ended after 541 ticks (score 1260, food 19, 3 deaths, grade D), seed 2 after 358 ticks (score 571, food 11, 3 deaths) with the autopsy reading "the wall ahead was visible — the warning glyph means turn now, not next tick", and seed 3 after 630 ticks with 3 deaths; the ledger was pickup-dominated (890 of 1260, food only 42). Now a **charged dodge** turns that fatal tick into a resource decision:
+
+- **Risk charges the meter (0–100, starts empty — the first dodge is earned, roughly four food or a graze plus an escape).** Food +12, a danger graze +15, escaping a pocket +20, a Trailblazer bonus +10, and a slow survival drip while Danger Sense reads Danger-or-worse — the worse the board, the faster the reflex charges.
+- **The guard deflects the fatal step.** At the last instant of each movement tick (sprint's second tick included), once the tick's direction has settled — autopilot plan and buffered turn both applied, so a turn that was about to happen is never second-guessed — the next head cell is predicted from that direction; if it is lethal — wall, obstacle, mine, own body, a live rival — and the reflex is armed with at least 50 charge and no cooldown, the snake deflects to the perpendicular turn with more flood-fill escape space, spends the charge, and leaves a cyan afterimage on the cell that would have killed it. Chained dodges inside 300 ticks pay escalating points (10, 15, 20, … capped at 40) into the Bonus ledger.
+- **R toggles armed/disarmed** (playing or paused, terminal and web). The HUD segment (`⚡ reflex ▰▰▰▱▱ [R]`) is always visible in supported modes so the verb is discoverable before it is needed; missed fatal cells (not enough charge, cooling down, no safe turn) are counted for the game-over summary instead of spammed.
+- **It never steals another system's save:** a live Coilcraft guard or phase absorbs the blow first and the reflex stays unspent, and academy lessons are gated out. Pure arithmetic and flood fill, no RNG, so seeded runs stay seeded; armed preference and stats persist in save/history, and the autopilot benefits from the guard exactly like a human — which is what the playtest measures.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm reflex` stages a wall one cell ahead of the head with the afterimage on the fatal cell, and the playtest example reports meter, dodges, misses, best chain, and avoided wall/body/hazard counts per run. Covered by `tests/test_reflex.rs`.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

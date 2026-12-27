@@ -470,6 +470,7 @@ pub enum AnnouncementKind {
     DecisionDeck,
     HudFocus,
     Wayfinder,
+    Reflex,
     Death,
     System,
 }

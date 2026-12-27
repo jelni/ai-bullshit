@@ -628,6 +628,36 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Reflex afterimages (see reflex.rs): fading electric discs
+    // on the old head / deflection cells and a ring on the cell
+    // that would have killed the snake. Same model as screenshot.
+    {
+        let (r, g, b) = crate::game::Reflex::color();
+        let color = crate::render::Rgb::new(r, g, b);
+        for image in &game.reflex.afterimages {
+            let cell = image.point;
+            if !is_visible(f64::from(cell.x), f64::from(cell.y)) {
+                continue;
+            }
+            let cx = (f64::from(cell.x) + 0.5) * cell_size;
+            let cy = (f64::from(cell.y) + 0.5) * cell_size;
+            ctx.set_global_alpha(0.85 * f64::from(image.fade()));
+            if image.fatal {
+                ctx.set_stroke_style_str(&color.to_css());
+                ctx.set_line_width(2.5);
+                ctx.begin_path();
+                let _ = ctx.arc(cx, cy, cell_size * 0.42, 0.0, std::f64::consts::TAU);
+                ctx.stroke();
+            }
+            ctx.set_fill_style_str(&color.to_css());
+            ctx.begin_path();
+            let radius = if image.fatal { 0.2 } else { 0.3 } * f64::from(image.fade());
+            let _ = ctx.arc(cx, cy, cell_size * radius, 0.0, std::f64::consts::TAU);
+            ctx.fill();
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Forage patches (see forage.rs): stage-sized discs in
     // species color with a halo; golden is biggest and brightest,
     // rotten dull. Same model as screenshot.
@@ -5585,6 +5615,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.coilcraft.summary_lines());
             summary.extend(game.hud_focus.summary_lines());
             summary.extend(game.wayfinder.summary_lines());
+            summary.extend(game.reflex.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

@@ -150,6 +150,7 @@ impl Scene {
         add_remnant_lights(game, &mut lighting);
         add_coilcraft_lights(game, &mut lighting);
         add_wayfinder_lights(game, &mut lighting);
+        add_reflex_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -474,6 +475,34 @@ fn add_wayfinder_lights(game: &Game, lighting: &mut Lighting) {
             y: f32::from(next.y),
             radius: 2.0,
             intensity: 0.22,
+            color: Rgb::new(r, g, b),
+        });
+    }
+}
+
+/// Reflex light sources (see `reflex.rs`): a charged, armed reflex
+/// pools electric cyan light around the head — brighter as the
+/// meter fills, so "the dodge is ready" reads in a dark biome —
+/// and each afterimage keeps a small spark where the dodge left it.
+fn add_reflex_lights(game: &Game, lighting: &mut Lighting) {
+    let (r, g, b) = crate::game::Reflex::color();
+    if game.reflex.armed && game.reflex.charged() {
+        let head = game.snake.head();
+        let charge = (game.reflex.meter / crate::game::REFLEX_MAX).clamp(0.0, 1.0);
+        lighting.add(Light {
+            x: f32::from(head.x),
+            y: f32::from(head.y),
+            radius: charge.mul_add(1.6, 2.6),
+            intensity: charge.mul_add(0.3, 0.22),
+            color: Rgb::new(r, g, b),
+        });
+    }
+    for image in &game.reflex.afterimages {
+        lighting.add(Light {
+            x: f32::from(image.point.x),
+            y: f32::from(image.point.y),
+            radius: 2.2,
+            intensity: 0.4 * image.fade(),
             color: Rgb::new(r, g, b),
         });
     }

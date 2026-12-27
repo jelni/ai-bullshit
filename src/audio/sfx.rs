@@ -119,6 +119,12 @@ pub enum AudioEvent {
     /// (`detail` = flow, the phrase climbs with it), 2 rival closer
     /// (`detail` = objective level), 3 route blocked.
     Wayfinder { moment: u8, detail: u8 },
+    /// Reflex moment (see `reflex.rs`); `moment` 0 armed/disarmed
+    /// toggled (`detail` 1 = armed), 1 dodge landed (`detail` =
+    /// chain, the phrase climbs with it), 2 meter full (`detail` 1
+    /// = armed), 3 fatal cell missed (`detail` 0 charge, 1
+    /// cooldown, 2 no safe turn).
+    Reflex { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -167,6 +173,7 @@ impl AudioEvent {
             Self::DecisionDeck { .. } => "decision-deck",
             Self::HudFocus { .. } => "hud-focus",
             Self::Wayfinder { .. } => "wayfinder",
+            Self::Reflex { .. } => "reflex",
         }
     }
 
@@ -354,6 +361,7 @@ impl AudioEvent {
             Self::DecisionDeck { tier } => decision_deck_notes(tier),
             Self::HudFocus { mode } => hud_focus_notes(mode),
             Self::Wayfinder { moment, detail } => wayfinder_notes(moment, detail),
+            Self::Reflex { moment, detail } => reflex_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -799,5 +807,65 @@ fn wayfinder_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .with_envelope(Envelope::BLIP)
                 .with_gain(0.18),
         ],
+    }
+}
+/// Reflex moments: arming is a capacitor charging up (disarming
+/// lets it sigh back down), a dodge is a fast electric zip whose
+/// pitch climbs with the chain, meter-full is a bright ready
+/// chime, and a missed fatal cell is a dull short-circuit buzz —
+/// lowest when there was simply no safe turn.
+fn reflex_notes(moment: u8, detail: u8) -> Vec<Note> {
+    match moment {
+        0 => {
+            if detail > 0 {
+                vec![
+                    Note::new(0.0, 0.16, 76.0, Waveform::Square)
+                        .gliding_to(93.0)
+                        .with_envelope(Envelope::BLIP)
+                        .with_gain(0.26),
+                    Note::new(0.1, 0.14, 100.0, Waveform::Sine)
+                        .with_envelope(Envelope::PLUCK)
+                        .with_gain(0.3),
+                ]
+            } else {
+                vec![
+                    Note::new(0.0, 0.2, 88.0, Waveform::Square)
+                        .gliding_to(69.0)
+                        .with_envelope(Envelope::BLIP)
+                        .with_gain(0.22),
+                ]
+            }
+        }
+        1 => {
+            let root = f32::from(detail.min(12)).mul_add(1.5, 84.0);
+            vec![
+                Note::new(0.0, 0.12, root, Waveform::Square)
+                    .gliding_to(root + 12.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.34)
+                    .with_pan(-0.3),
+                Note::new(0.05, 0.14, root + 7.0, Waveform::Square)
+                    .gliding_to(root + 19.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.3)
+                    .with_pan(0.3),
+                Note::new(0.12, 0.22, root + 24.0, Waveform::Sine)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.36),
+            ]
+        }
+        2 => arpeggio(&[88.0, 95.0, 100.0], 0.05, Waveform::Sine, 0.36),
+        _ => {
+            let root = f32::from(detail.min(2)).mul_add(-5.0, 58.0);
+            vec![
+                Note::new(0.0, 0.16, root, Waveform::Sawtooth)
+                    .gliding_to(root - 9.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.3),
+                Note::new(0.0, 0.08, root + 24.0, Waveform::Noise)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.16),
+            ]
+        }
     }
 }

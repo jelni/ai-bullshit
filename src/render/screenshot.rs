@@ -269,6 +269,35 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         }
     }
 
+    // Reflex afterimages: fading electric discs, with a glowing
+    // ring stamped on the would-be fatal cell (same model as web).
+    {
+        let (r, g, b) = crate::game::Reflex::color();
+        let color = scene.vision.adapt_rgb(Rgb::new(r, g, b));
+        for image in &game.reflex.afterimages {
+            let cell = image.point;
+            let cx = (f32::from(cell.x) + 0.5) * cellf;
+            let cy = (f32::from(cell.y) + 0.5) * cellf;
+            let fade = image.fade();
+            if image.fatal {
+                canvas.glow(cx, cy, cellf * 0.9, color, 0.6 * fade);
+                for step in 0..12 {
+                    let angle = step as f32 * std::f32::consts::TAU / 12.0;
+                    canvas.circle(
+                        (angle.cos() * cellf).mul_add(0.42, cx),
+                        (angle.sin() * cellf).mul_add(0.42, cy),
+                        cellf * 0.08,
+                        color,
+                        0.95 * fade,
+                    );
+                }
+            }
+            let size = if image.fatal { 0.2 } else { 0.3 } * fade;
+            canvas.circle(cx, cy, cellf * size, color, 0.85 * fade);
+            canvas.circle(cx, cy, cellf * 0.1 * fade, Rgb::WHITE, 0.8 * fade);
+        }
+    }
+
     // Forage patches: stage-sized discs with halos (same model
     // as web); golden glows warm, rotten sits dull.
     for patch in &game.forage.patches {

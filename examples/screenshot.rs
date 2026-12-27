@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -29,6 +29,8 @@
 //! `wayfinder` stages the Wayfinder trail: a golden truffle across
 //! the board with the breadcrumb route, chevrons, and pulsing ring
 //! routed around the snake's own body.
+//! `reflex` stages the Reflex dodge: a wall one cell ahead of the
+//! head, a full meter, and the cyan afterimage on the fatal cell.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -791,6 +793,28 @@ fn main() {
             game.wayfinder.flow,
             game.wayfinder.contested,
             game.wayfinder.hud_label()
+        );
+    }
+    if mode == "reflex" {
+        // Stage a fatal cell one step ahead of the staged head
+        // (26,6 heading Right) with a full meter, then drive real
+        // updates: the guard deflects, and the afterimage triple
+        // plus the charged head light are the game's own.
+        game.obstacles.insert(Point { x: 27, y: 6 });
+        game.obstacles.insert(Point { x: 28, y: 6 });
+        game.reflex.meter = snake_game::game::REFLEX_MAX;
+        game.auto_pilot = false;
+        for _ in 0..3 {
+            game.update();
+        }
+        eprintln!(
+            "reflex frame: meter={:.1} armed={} dodges={} chain={} afterimages={} hud={:?}",
+            game.reflex.meter,
+            game.reflex.armed,
+            game.reflex.dodges,
+            game.reflex.chain,
+            game.reflex.afterimages.len(),
+            game.reflex.hud_label()
         );
     }
     let (w, h, px) = if mode == "legacy" {

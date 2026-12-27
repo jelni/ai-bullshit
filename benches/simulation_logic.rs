@@ -3,7 +3,8 @@ use snake_game::game::{
     BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, ForageEngine, Game,
     CoilAbility, Coilcraft, DecisionDeck, GameMode, GameState, HudFocus, HudMode, HudPriority,
     HudSegment, Meteor, Momentum,
-    ObjectiveCandidate, ObjectiveKind, PendingInterrupt, QuestType, WayBoard, Wayfinder,
+    ObjectiveCandidate, ObjectiveKind, PendingInterrupt, QuestType, Reflex, WayBoard,
+    Wayfinder, choose_dodge,
     RemnantEngine, Theme,
 };
 use snake_game::snake::{Direction, Point};
@@ -204,6 +205,41 @@ fn bench_meta_systems(c: &mut Criterion) {
                     );
                 }
                 wayfinder
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("reflex_choose_dodge", |b| {
+        b.iter_batched(
+            || {
+                let mut lethal = std::collections::HashSet::new();
+                for i in 0..30u16 {
+                    lethal.insert(Point { x: 5 + i, y: 8 });
+                    lethal.insert(Point { x: 5 + i, y: 14 });
+                }
+                lethal.insert(Point { x: 21, y: 10 });
+                let mut reflex = Reflex::default();
+                reflex.meter = snake_game::game::REFLEX_MAX;
+                (reflex, lethal)
+            },
+            |(reflex, lethal)| {
+                let mut dodges = 0u32;
+                for _ in 0..100 {
+                    if reflex.ready()
+                        && choose_dodge(
+                            Point { x: 20, y: 10 },
+                            Direction::Right,
+                            40,
+                            20,
+                            false,
+                            &lethal,
+                        )
+                        .is_some()
+                    {
+                        dodges += 1;
+                    }
+                }
+                dodges
             },
             BatchSize::SmallInput,
         );

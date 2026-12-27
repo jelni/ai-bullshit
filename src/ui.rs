@@ -2456,6 +2456,37 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Reflex afterimages (see reflex.rs): the dodge leaves a
+    // fading electric ghost on the old head and deflection cells,
+    // and a lightning glyph on the cell that would have killed
+    // the snake. Drawn under the entity glyphs that follow.
+    for image in &game.reflex.afterimages {
+        let cell = image.point;
+        if !is_visible(cell.x, cell.y) || game.snake.body_map.contains_key(&cell) {
+            continue;
+        }
+        let (r, g, b) = crate::game::Reflex::color();
+        let fade = image.fade();
+        let scale = |channel: u8| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "faded channel stays inside u8"
+            )]
+            {
+                (f32::from(channel) * fade) as u8
+            }
+        };
+        stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+        stdout.queue(SetForegroundColor(
+            scene
+                .vision
+                .adapt_rgb(crate::render::Rgb::new(scale(r), scale(g), scale(b)))
+                .to_crossterm(),
+        ))?;
+        write!(stdout, "{}", if image.fatal { '\u{26a1}' } else { '\u{25cc}' })?;
+    }
+
     // Forage patches (see forage.rs): stage glyph in species
     // color; golden pulses, rotten sits dull as a warning.
     for patch in &game.forage.patches {
@@ -8236,6 +8267,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     summary.extend(game.coilcraft.summary_lines());
     summary.extend(game.hud_focus.summary_lines());
     summary.extend(game.wayfinder.summary_lines());
+    summary.extend(game.reflex.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

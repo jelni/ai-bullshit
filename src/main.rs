@@ -930,6 +930,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Cycle Wayfinder preference (Auto/Food/Forage/Remnant/Off).
             game.cycle_wayfinder();
         },
+        KeyCode::Char('r' | 'R') => {
+            // Toggle the Reflex dodge armed/disarmed.
+            game.toggle_reflex();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1326,6 +1330,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('y' | 'Y') => {
             game.cycle_wayfinder();
+        },
+        KeyCode::Char('r' | 'R') => {
+            game.toggle_reflex();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

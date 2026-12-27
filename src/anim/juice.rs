@@ -476,6 +476,21 @@ impl Juice {
                 };
                 self.popup(label, head, color, 1.1);
             },
+            AudioEvent::Reflex { moment, detail } => {
+                // Reflex moments over the head: armed/disarmed, the
+                // dodge itself (the floating text carries the
+                // points), meter full, and the missed fatal cell.
+                let (label, color) = match moment {
+                    1 => (format!("REFLEX x{}", detail.max(1)), Rgb::new(140, 240, 255)),
+                    2 => ("REFLEX FULL".to_string(), Rgb::new(190, 250, 255)),
+                    3 => ("REFLEX MISSED".to_string(), Rgb::new(255, 150, 120)),
+                    _ => (
+                        if detail > 0 { "REFLEX ARMED" } else { "REFLEX OFF" }.to_string(),
+                        Rgb::new(140, 240, 255),
+                    ),
+                };
+                self.popup(label, head, color, 1.0);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

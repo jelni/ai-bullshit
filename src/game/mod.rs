@@ -26,6 +26,7 @@ pub mod coilcraft;
 pub mod decision_deck;
 pub mod hud_focus;
 pub mod wayfinder;
+pub mod reflex;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -151,6 +152,15 @@ pub use wayfinder::{
     TRAILBLAZER_BONUS_CAP, TRAILBLAZER_MIN_ROUTE, TRAILBLAZER_SHARE_PERCENT, WayBoard,
     WayTarget, Wayfinder, WayfinderEvent, WayfinderPreference, bfs_path, chevron,
     manhattan,
+};
+pub use reflex::{
+    REFLEX_AFTERIMAGE_TTL, REFLEX_BASE_POINTS, REFLEX_CHAIN_POINTS,
+    REFLEX_CHAIN_WINDOW_TICKS, REFLEX_COOLDOWN_TICKS, REFLEX_COST,
+    REFLEX_DANGER_DRIP, REFLEX_ESCAPE_FILL, REFLEX_FOOD_FILL, REFLEX_GRAZE_FILL,
+    REFLEX_MAX, REFLEX_MIN_BODY, REFLEX_MISSED_WINDOW_TICKS, REFLEX_POINTS_CAP,
+    REFLEX_SPACE_CAP, REFLEX_START, REFLEX_TRAILBLAZER_FILL, Reflex,
+    ReflexAfterimage, ReflexKind, ReflexMiss, choose_dodge, direction_delta,
+    dodge_points, flood_space, next_cell, perpendiculars,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

@@ -1096,6 +1096,9 @@ impl Game {
                 } => {
                     if bonus > 0 {
                         self.score = self.score.saturating_add(bonus);
+                        // Trailblazer flow charges the reflex too.
+                        let reflex_full = self.reflex.on_trailblazer();
+                        self.reflex_note_fill(reflex_full);
                         self.director
                             .award(super::ScoreSource::Pickup, bonus);
                         let (chain, _) = self.director.combo.register_eat();

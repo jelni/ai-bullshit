@@ -124,6 +124,8 @@ pub struct Game {
     pub hud_focus: crate::game::HudFocus,
     /// Wayfinder Engine: breadcrumb trail to the best objective (see `wayfinder.rs`).
     pub wayfinder: crate::game::Wayfinder,
+    /// Reflex Engine: charged last-instant dodge (see `reflex.rs`).
+    pub reflex: crate::game::Reflex,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1620,6 +1622,7 @@ impl Game {
             coilcraft: crate::game::Coilcraft::default(),
             hud_focus: crate::game::HudFocus::new(),
             wayfinder: crate::game::Wayfinder::default(),
+            reflex: crate::game::Reflex::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2892,6 +2895,7 @@ impl Game {
             decision_deck: self.pending_interrupts.clone(),
             hud_focus: self.hud_focus.clone(),
             wayfinder: self.wayfinder.clone(),
+            reflex: self.reflex.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4018,6 +4022,7 @@ impl Game {
             self.pending_interrupts = state.decision_deck;
             self.hud_focus = state.hud_focus;
             self.wayfinder = state.wayfinder;
+            self.reflex = state.reflex;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38907,6 +38912,7 @@ impl Game {
         self.coilcraft.reset();
         self.hud_focus.reset();
         self.wayfinder.reset();
+        self.reflex.reset();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40563,6 +40569,7 @@ impl Game {
             self.pending_interrupts = state.decision_deck;
             self.hud_focus = state.hud_focus;
             self.wayfinder = state.wayfinder;
+            self.reflex = state.reflex;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41660,6 +41667,7 @@ impl Game {
             decision_deck: self.pending_interrupts.clone(),
             hud_focus: self.hud_focus.clone(),
             wayfinder: self.wayfinder.clone(),
+            reflex: self.reflex.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43098,6 +43106,7 @@ impl Game {
         self.update_coilcraft();
         self.update_decision_deck();
         self.update_wayfinder();
+        self.update_reflex(fx_food_before);
         // Focus HUD accounting (see `hud_focus.rs`): one layout per
         // tick at the standard budget, so overflow/urgent statistics
         // are real even though frontends redraw at their own width.
@@ -43858,6 +43867,9 @@ impl Game {
                 }
                 DangerEvent::NearMiss { streak, points } => {
                     self.score = self.score.saturating_add(points);
+                    // Grazes charge the reflex: risk feeds the dodge.
+                    let reflex_full = self.reflex.on_graze();
+                    self.reflex_note_fill(reflex_full);
                     // Grazes feed the verb: risk refuels speed.
                     if let Some(event) =
                         self.momentum.refuel(crate::game::GRAZE_REFUEL)
@@ -43884,6 +43896,8 @@ impl Game {
                     points,
                 } => {
                     self.score = self.score.saturating_add(points);
+                    let reflex_full = self.reflex.on_escape();
+                    self.reflex_note_fill(reflex_full);
                     self.emit_audio(crate::audio::AudioEvent::NearMiss { streak: 0 });
                     self.spawn_floating_text(
                         f32::from(head.x),
@@ -48257,6 +48271,14 @@ impl Game {
                 self.snake.direction = dir;
             }
         }
+        // Reflex guard (see `reflex.rs`): the direction for this
+        // tick has settled (autopilot plan and buffered turn both
+        // applied), so a fatal next cell now is a genuine
+        // last-instant mistake, not a turn that was about to
+        // happen. Deflect it if charge and a safe turn allow.
+        // Inside `update_tick`, so the sprint second tick is
+        // guarded too.
+        self.reflex_guard();
         let p2_dir = self
             .player2
             .as_mut()

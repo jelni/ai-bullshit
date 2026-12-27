@@ -277,6 +277,20 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.wayfinder.hud_label(),
     );
     println!(
+        "  reflex: meter={:.1} armed={} dodges={} missed={} missed_no_turn={} best_chain={} pts={} avoided=wall{}/body{}/hazard{} hud={:?}",
+        game.reflex.meter,
+        game.reflex.armed,
+        game.reflex.dodges,
+        game.reflex.missed,
+        game.reflex.missed_no_turn,
+        game.reflex.best_chain,
+        game.reflex.points_total,
+        game.reflex.avoided_wall,
+        game.reflex.avoided_body,
+        game.reflex.avoided_hazard,
+        game.reflex.hud_label(),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,

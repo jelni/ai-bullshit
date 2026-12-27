@@ -611,6 +611,21 @@ impl Game {
             };
             push("wayfinder", self.wayfinder.hud_label(), priority);
         }
+        if crate::game::Reflex::mode_supported(self.mode) {
+            // Always visible while supported: the dodge must be
+            // discoverable before the fatal cell, not after it.
+            let priority = if (self.reflex.ready()
+                && self.danger.assessment.level.severity() >= 3)
+                || self.reflex.recently_dodged(self.sim_tick)
+            {
+                HudPriority::High
+            } else if self.reflex.armed {
+                HudPriority::Normal
+            } else {
+                HudPriority::Low
+            };
+            push("reflex", self.reflex.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

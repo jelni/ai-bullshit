@@ -223,7 +223,9 @@ pub fn run() -> Result<(), JsValue> {
                     }
                 },
                 "r" | "R" => {
-                    if game.state == GameState::GameOver {
+                    if matches!(game.state, GameState::Playing | GameState::Paused) {
+                        game.toggle_reflex();
+                    } else if game.state == GameState::GameOver {
                         if game.mode == crate::game::GameMode::Campaign
                             && !game.stats.expedition.active
                         {
