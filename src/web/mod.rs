@@ -123,6 +123,21 @@ pub fn run() -> Result<(), JsValue> {
                 }
                 return;
             }
+            if game.state == GameState::Academy {
+                use crate::game::AcademyInput;
+                let input = match event.key().as_str() {
+                    "ArrowUp" | "w" | "W" => Some(AcademyInput::Previous),
+                    "ArrowDown" | "s" | "S" => Some(AcademyInput::Next),
+                    "Enter" | " " => Some(AcademyInput::Activate),
+                    "q" | "Q" | "Escape" => Some(AcademyInput::Back),
+                    _ => None,
+                };
+                if let Some(input) = input {
+                    event.prevent_default();
+                    game.handle_academy_input(input);
+                }
+                return;
+            }
             if game.state == GameState::SeedEntry {
                 use crate::game::SeedEntryInput;
                 let key = event.key();
@@ -235,7 +250,17 @@ pub fn run() -> Result<(), JsValue> {
                     } else if game.state == GameState::Paused {
                         game.state = GameState::Playing;
                     }
-                },
+                }
+                "v" | "V" => {
+                    if game.state == GameState::Playing {
+                        game.open_next_interrupt();
+                    }
+                }
+                "q" | "Q" => {
+                    if game.state == GameState::Playing && game.academy.is_active() {
+                        game.abandon_lesson();
+                    }
+                }
                 _ => {},
             }
         });

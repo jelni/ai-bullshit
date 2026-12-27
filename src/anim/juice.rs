@@ -227,6 +227,20 @@ impl Juice {
                 self.set_flash(Rgb::new(170, 200, 255), 0.25, 0.4);
                 self.popup("HIGHLIGHT".to_string(), head, Rgb::new(190, 215, 255), 1.1);
             },
+            AudioEvent::LessonStart => {
+                self.set_flash(Rgb::new(120, 220, 255), 0.28, 0.4);
+                self.popup("LESSON".to_string(), head, Rgb::new(150, 230, 255), 1.1);
+            },
+            AudioEvent::LessonComplete { stars } => {
+                self.add_trauma(0.15);
+                self.set_flash(Rgb::new(255, 225, 130), 0.4, 0.55);
+                self.popup(
+                    format!("LESSON CLEAR {}", "★".repeat(usize::from(stars.min(3)))),
+                    head,
+                    Rgb::new(255, 235, 160),
+                    1.6,
+                );
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

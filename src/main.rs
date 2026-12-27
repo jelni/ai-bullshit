@@ -445,6 +445,7 @@ fn handle_key_event(code: KeyCode, game: &mut Game, _stdout: &mut Stdout) -> Key
         GameState::ExpeditionMap => handle_expedition_input(code, game),
         GameState::ReplayTheater => handle_replay_input(code, game),
         GameState::SeedEntry => handle_seed_entry_input(code, game),
+        GameState::Academy => handle_academy_input(code, game),
     };
 
     if should_continue {
@@ -452,6 +453,21 @@ fn handle_key_event(code: KeyCode, game: &mut Game, _stdout: &mut Stdout) -> Key
     } else {
         KeyAction::Quit
     }
+}
+
+fn handle_academy_input(code: KeyCode, game: &mut Game) -> bool {
+    use game::AcademyInput;
+    let input = match code {
+        KeyCode::Up | KeyCode::Char('w' | 'W') => Some(AcademyInput::Previous),
+        KeyCode::Down | KeyCode::Char('s' | 'S') => Some(AcademyInput::Next),
+        KeyCode::Enter | KeyCode::Char(' ') => Some(AcademyInput::Activate),
+        KeyCode::Esc | KeyCode::Char('q' | 'Q') => Some(AcademyInput::Back),
+        _ => None,
+    };
+    if let Some(input) = input {
+        game.handle_academy_input(input);
+    }
+    true
 }
 
 fn handle_seed_entry_input(code: KeyCode, game: &mut Game) -> bool {
@@ -890,8 +906,12 @@ fn handle_level_editor_input(code: KeyCode, game: &mut Game) -> bool {
 fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
     match code {
         KeyCode::Char('q' | 'Q') => {
-            game.previous_state = Some(GameState::Playing);
-            game.state = GameState::ConfirmQuit;
+            if game.academy.is_active() {
+                game.abandon_lesson();
+            } else {
+                game.previous_state = Some(GameState::Playing);
+                game.state = GameState::ConfirmQuit;
+            }
         },
         KeyCode::Char('p' | 'P') => game.state = GameState::Paused,
         KeyCode::Char('v' | 'V') => {

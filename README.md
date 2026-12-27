@@ -336,6 +336,32 @@ announce locked runs. Judge it headlessly:
 screen, and the playtest example plays seed 1 twice and proves the
 fingerprints identical. Covered by `tests/test_seed.rs`.
 
+## 🎓 Snake Academy (nine lessons, every system taught)
+
+The game outgrew its help screen: a single 1,500-tick run now
+completes contracts, survives arena shifts, races live rivals,
+banks offers, and narrates itself — while Help still said "Arrow
+Keys / WASD: Move Snake" and mentioned none of it, and the menu
+catalog runs to 230 entries with no route in. **Snake Academy**
+(menu, search "tutorial") is the front door: nine short lessons
+played on the real board with the real systems, one at a time, in
+the order a run introduces them — First Bites, the Turn Queue
+(buffered double-turns), Combo Chain, Banked Offers (press **V**),
+Run Contract, Living Arena, Rival Race, Ghost Pace, and a
+Graduation Run with everything live at once. Each lesson locks its
+seed (same board every attempt, so practice is practice),
+suppresses the systems not yet taught, and primes the one being
+taught so it appears immediately: a merchant offer already banked,
+a Feast contract already issued, the arena about to shift, Vex
+already racing, a slow teaching ghost to beat on splits. The HUD
+tracks the objective (`Academy 3/9 Combo Chain 2/3`), the coach
+narrates, clearing pays coins and 1–3 stars against a par tick
+count, and progress persists in `stats.json`. **Q** during a lesson
+returns to the Academy. Judge it headlessly:
+`cargo run --example screenshot -- out.ppm academy` stages the
+lesson select, and the playtest example autopilots all nine lessons
+in order. Covered by `tests/test_academy.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

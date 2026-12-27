@@ -149,6 +149,8 @@ pub struct Game {
     pub seed_entry: crate::game::SeedEntry,
     /// Best-per-seed records, loaded lazily when persistence is on.
     pub seed_store: crate::game::SeedStore,
+    /// Snake Academy lesson state (see `academy.rs`).
+    pub academy: crate::game::AcademyRun,
     pub is_sprinting: bool,
     pub xp: u32,
     pub player_level: u32,
@@ -1620,6 +1622,7 @@ impl Game {
             fingerprint: crate::game::RunFingerprint::new(),
             seed_entry: crate::game::SeedEntry::default(),
             seed_store: crate::game::SeedStore::default(),
+            academy: crate::game::AcademyRun::default(),
             is_sprinting: false,
             xp: 0,
             player_level: 1,
@@ -3939,6 +3942,8 @@ impl Game {
                     p2.rebuild_map();
                 }
                 self.mode = state.mode;
+                // A loaded board is not the lesson's board.
+                self.academy.active = None;
                 self.snake = state.snake;
                 self.player2 = state.player2;
                 self.bots = state.bots;
@@ -38853,6 +38858,7 @@ impl Game {
         self.arena.reset();
         self.contracts.reset();
         self.rivals.reset();
+        self.academy.active = None;
         self.announcer.reset();
         self.anim.snap(&self.snake.body);
         self.last_food_tick = None;
@@ -40016,7 +40022,11 @@ impl Game {
                     | (Direction::Right, Direction::Left)
             );
             if !is_opposite && dir != current_dir {
+                let buffered = !self.snake.direction_queue.is_empty();
                 self.snake.direction_queue.push_back(dir);
+                if buffered {
+                    self.note_buffered_turn();
+                }
             }
         } else if player == 2
             && let Some(p2) = &mut self.player2
@@ -43146,6 +43156,7 @@ impl Game {
                 self.flow_field_targets = targets;
             }
         }
+        self.update_academy();
     }
 
     /// Narration hooks (see `crate::accessibility`): diff the run
@@ -43235,6 +43246,7 @@ impl Game {
             .kind
             .is_some_and(super::expedition::ExpeditionNodeKind::fields_rivals);
         if self.state != GameState::Playing
+            || self.rivals.suppressed
             || (!crate::game::RivalDirector::mode_supported(self.mode) && !expedition_rivals)
         {
             return;

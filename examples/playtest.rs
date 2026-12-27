@@ -5,7 +5,8 @@
 //! Usage: `cargo run --example playtest [ticks] [seeds]`
 //! Defaults: 20000 ticks, seeds 1..=5, default board 40x20, Normal.
 
-use snake_game::game::{Difficulty, Game, GameMode, GameState, Theme};
+use snake_game::game::{Difficulty, Game, GameMode, GameState, Lesson, Theme};
+use snake_game::snake::Direction;
 
 fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
     let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
@@ -427,8 +428,75 @@ fn determinism_report() {
     );
 }
 
+/// Academy evidence: autopilot every lesson in teaching order on
+/// its locked seed, exactly as a new player would meet them —
+/// buffered turns tapped by hand, the banked offer opened with the
+/// same call `V` makes — and report clears, ticks, and stars.
+fn academy_playtest() {
+    let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
+    for lesson in Lesson::ALL {
+        game.start_lesson(lesson);
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        let mut ticks = 0u32;
+        while game.academy.is_active() && ticks < 6_000 {
+            ticks += 1;
+            match game.state {
+                GameState::Playing => {
+                    if lesson == Lesson::TurnQueue && ticks % 40 == 0 {
+                        // Tap two turns inside one tick, as taught.
+                        let current = game.snake.direction;
+                        let first = match current {
+                            Direction::Up | Direction::Down => Direction::Left,
+                            Direction::Left | Direction::Right => Direction::Up,
+                        };
+                        let second = match first {
+                            Direction::Left => Direction::Down,
+                            _ => Direction::Right,
+                        };
+                        game.handle_input(first, 1);
+                        game.handle_input(second, 1);
+                    }
+                    if lesson == Lesson::BankedOffers && !game.pending_interrupts.is_empty() {
+                        game.open_next_interrupt();
+                        continue;
+                    }
+                    game.update();
+                }
+                // Offer/level-up screens: look, then come back.
+                GameState::MerchantShop | GameState::LevelUp => {
+                    game.state = GameState::Playing;
+                }
+                _ => break,
+            }
+        }
+        println!(
+            "academy lesson {}/{} {} cleared={} ticks={} progress={}/{} stars={} result={:?}",
+            lesson.index() + 1,
+            Lesson::ALL.len(),
+            lesson.def().title,
+            game.stats.academy.cleared(lesson),
+            ticks,
+            game.academy.progress,
+            lesson.def().target,
+            game.stats.academy.stars_for(lesson),
+            game.academy.last_result,
+        );
+    }
+    println!(
+        "academy: cleared={}/{} stars={}/{} graduated={} coins={}",
+        game.stats.academy.cleared_count(),
+        Lesson::ALL.len(),
+        game.stats.academy.total_stars(),
+        Lesson::ALL.len() * 3,
+        game.stats.academy.graduated,
+        game.stats.coins,
+    );
+}
+
 fn main() {
     accessibility_report();
+    academy_playtest();
     determinism_report();
     let args: Vec<String> = std::env::args().collect();
     let ticks: u32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(20_000);

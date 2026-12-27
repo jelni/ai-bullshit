@@ -108,4 +108,8 @@ pub struct Statistics {
     /// the current route, relics, carried run state, lifetime record.
     #[serde(default)]
     pub expedition: crate::game::ExpeditionProgress,
+    /// Snake Academy lesson progress (see `academy.rs`): stars,
+    /// best ticks, graduation.
+    #[serde(default)]
+    pub academy: crate::game::AcademyProgress,
 }

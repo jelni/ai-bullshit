@@ -243,6 +243,10 @@ pub struct RivalDirector {
     /// count (expedition Elite/Boss nodes field the pack at once).
     #[serde(default)]
     pub entry_food_floor: u32,
+    /// Academy suppression: rivals never enter while a lesson is
+    /// teaching something else (see `academy.rs`).
+    #[serde(default)]
+    pub suppressed: bool,
     rival_leading: bool,
     rng_state: u64,
 }
@@ -259,6 +263,7 @@ impl Default for RivalDirector {
             bounties_paid: 0,
             lead_changes: 0,
             entry_food_floor: 0,
+            suppressed: false,
             rival_leading: false,
             rng_state: 0x9E37_79B9_7F4A_7C15,
         }

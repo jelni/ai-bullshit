@@ -460,6 +460,7 @@ pub enum AnnouncementKind {
     Expedition,
     Replay,
     Seed,
+    Academy,
     Death,
     System,
 }

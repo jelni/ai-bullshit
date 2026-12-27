@@ -14,6 +14,7 @@ use std::{
 use web_time::{Duration, Instant};
 
 pub mod a_star_state;
+pub mod academy;
 pub mod arena;
 pub mod contracts;
 pub mod expedition;
@@ -65,6 +66,10 @@ pub mod weather;
 pub mod tests;
 
 pub use a_star_state::*;
+pub use academy::{
+    AcademyEvent, AcademyInput, AcademyProgress, AcademyRun, AcademySnapshot, Lesson,
+    LessonDef,
+};
 pub use arena::{ArenaDirector, ArenaPattern};
 pub use contracts::{
     Contract, ContractDirector, ContractKind, ContractOutcome, ContractSnapshot,

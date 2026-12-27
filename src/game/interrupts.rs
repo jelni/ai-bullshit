@@ -115,6 +115,7 @@ impl Game {
     pub fn open_next_interrupt(&mut self) -> bool {
         let opened = self.pending_interrupts.pop_next();
         if opened.is_some() {
+            self.note_offer_opened();
             self.emit_audio(AudioEvent::OfferOpened);
         }
         match opened {

@@ -70,6 +70,38 @@ fn draw_menu_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64)
     let _ = ctx.fill_text("T: toggle bot | Y: Replay Theater", center_x, canvas_height - 8.0);
 }
 
+fn draw_academy_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64) {
+    let canvas_width = f64::from(game.width) * 15.0;
+    let canvas_height = f64::from(game.height) * 15.0;
+    ctx.set_fill_style_str("#000000");
+    ctx.fill_rect(0.0, 0.0, canvas_width, canvas_height);
+    ctx.set_text_align("left");
+    let mut y = 26.0;
+    for (index, line) in game
+        .academy
+        .screen_lines(&game.stats.academy)
+        .iter()
+        .enumerate()
+    {
+        if index == 0 {
+            ctx.set_fill_style_str("#FFFF00");
+            ctx.set_font("bold 16px 'Courier New', Courier, monospace");
+        } else if line.starts_with('>') {
+            ctx.set_fill_style_str("#00FFFF");
+            ctx.set_font("bold 12px 'Courier New', Courier, monospace");
+        } else if line.contains("locked") {
+            ctx.set_fill_style_str("#888888");
+            ctx.set_font("12px 'Courier New', Courier, monospace");
+        } else {
+            ctx.set_fill_style_str("#FFFFFF");
+            ctx.set_font("12px 'Courier New', Courier, monospace");
+        }
+        let line: String = line.chars().take(84).collect();
+        let _ = ctx.fill_text(&line, 24.0, y);
+        y += 17.0;
+    }
+}
+
 fn draw_seed_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64) {
     let canvas_width = f64::from(game.width) * 15.0;
     let canvas_height = f64::from(game.height) * 15.0;
@@ -5294,6 +5326,10 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         combo.push_str("  ");
         combo.push_str(&expedition);
     }
+    if let Some(academy) = game.academy.hud_label() {
+        combo.push_str("  ");
+        combo.push_str(&academy);
+    }
     combo.push_str("  ");
     combo.push_str(&crate::game::seed_hud_label(game.run_seed, game.seed_locked));
     if let Some(vision) = game.stats.accessibility.vision.hud_label() {
@@ -5321,6 +5357,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         GameState::ExpeditionMap => draw_expedition_overlay(game, ctx, center_x),
         GameState::ReplayTheater => draw_replay_overlay(game, ctx, center_x),
         GameState::SeedEntry => draw_seed_overlay(game, ctx, center_x),
+        GameState::Academy => draw_academy_overlay(game, ctx, center_x),
         GameState::Paused => {
             let _ = ctx.fill_text("--- PAUSED ---", center_x, center_y - 10.0);
             let _ = ctx.fill_text("Press 'p' to Resume", center_x, center_y + 10.0);

@@ -71,6 +71,10 @@ pub enum AudioEvent {
     ReplayHighlight,
     /// A seeded run was locked in (entered, daily, or retried).
     SeedLocked,
+    /// An Academy lesson started.
+    LessonStart,
+    /// An Academy lesson was cleared; `stars` lifts the fanfare.
+    LessonComplete { stars: u8 },
 }
 
 impl AudioEvent {
@@ -104,6 +108,8 @@ impl AudioEvent {
             Self::ExpeditionRelic => "expedition-relic",
             Self::ReplayHighlight => "replay-highlight",
             Self::SeedLocked => "seed-locked",
+            Self::LessonStart => "lesson-start",
+            Self::LessonComplete { .. } => "lesson-complete",
         }
     }
 
@@ -255,6 +261,18 @@ impl AudioEvent {
             // A projector-room chime: two soft ticks and a warm third.
             Self::ReplayHighlight => arpeggio(&[72.0, 79.0, 84.0], 0.09, Waveform::Sine, 0.38),
             Self::SeedLocked => arpeggio(&[64.0, 71.0, 76.0, 83.0], 0.06, Waveform::Triangle, 0.42),
+            Self::LessonStart => arpeggio(&[72.0, 76.0, 79.0], 0.07, Waveform::Triangle, 0.4),
+            Self::LessonComplete { stars } => {
+                let root = f32::from(stars.min(3)).mul_add(4.0, 72.0);
+                let mut notes =
+                    arpeggio(&[root, root + 4.0, root + 7.0, root + 12.0], 0.08, Waveform::Triangle, 0.5);
+                notes.push(
+                    Note::new(0.34, 0.6, root + 16.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.4),
+                );
+                notes
+            }
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)

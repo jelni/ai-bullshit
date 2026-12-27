@@ -62,6 +62,7 @@ pub fn draw<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         GameState::ExpeditionMap => draw_expedition_map(game, stdout)?,
         GameState::ReplayTheater => draw_replay_theater(game, stdout)?,
         GameState::SeedEntry => draw_seed_entry(game, stdout)?,
+        GameState::Academy => draw_academy(game, stdout)?,
     }
 
     stdout.flush()?;
@@ -176,6 +177,34 @@ fn draw_expedition_map<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> 
 /// timeline with highlight markers, and transport controls.
 /// Seeded-run entry: type a seed or a shared `SNAKE-SEED-1.…`
 /// code, take today's daily seed, or roll a fresh recorded one.
+/// Snake Academy lesson select: stars, locks, and the selected
+/// lesson's coach card (see `academy.rs`).
+fn draw_academy<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
+    for (index, line) in game
+        .academy
+        .screen_lines(&game.stats.academy)
+        .iter()
+        .enumerate()
+    {
+        let color = if index == 0 {
+            Color::Yellow
+        } else if line.starts_with('>') {
+            Color::Cyan
+        } else if line.contains("locked") {
+            Color::DarkGrey
+        } else if line.starts_with("Up/Down") {
+            Color::Cyan
+        } else {
+            Color::White
+        };
+        stdout.queue(SetForegroundColor(color))?;
+        stdout.queue(cursor::MoveTo(0, u16::try_from(index).unwrap_or(0)))?;
+        write!(stdout, "{line}")?;
+    }
+    stdout.queue(SetForegroundColor(Color::Reset))?;
+    Ok(())
+}
+
 fn draw_seed_entry<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     for (index, line) in game.seed_entry.lines(&game.seed_store).iter().enumerate() {
         let color = match index {
@@ -967,6 +996,9 @@ fn draw_help<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "Space/Enter: Shoot Laser (P1/P2 in-game)",
         "T: Toggle Bot (Autopilot)",
         "Z: Rewind Time",
+        "V: Open Banked Offer (merchant / level-up)",
+        "New here? Snake Academy in the menu teaches every system:",
+        "contracts, arena shifts, rivals, ghost pace, seeds, replay.",
     ];
     let skin_line = format!("{} : Snake Body", game.skin);
     let legend = [
@@ -5735,6 +5767,10 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         combo_str.push_str(" | ");
         combo_str.push_str(&expedition);
     }
+    if let Some(academy) = game.academy.hud_label() {
+        combo_str.push_str(" | ");
+        combo_str.push_str(&academy);
+    }
     combo_str.push_str(" | ");
     combo_str.push_str(&crate::game::seed_hud_label(game.run_seed, game.seed_locked));
     if let Some(vision) = game.stats.accessibility.vision.hud_label() {
@@ -8161,7 +8197,7 @@ mod tests {
         let output = String::from_utf8(buf).expect("Valid operation in tests");
 
         assert!(output.contains("> Quit <"));
-        assert!(output.contains("218-229 of 229 matches"));
+        assert!(output.contains("219-230 of 230 matches"));
         assert!(!output.contains("Single Player"));
     }
 

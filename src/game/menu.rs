@@ -341,6 +341,11 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Pothole Patcher", GameMode::PotholePatcher, "pothole patcher asphalt patch tamp stop patching roadworks hazard"),
     alias("Crack Sealer", GameMode::CrackSealer, "crack sealer sealant strip kettle stop sealing roadworks hazard"),
     utility(
+        "Snake Academy",
+        MenuAction::Open(GameState::Academy),
+        "academy tutorial lessons learn teach onboarding help utility",
+    ),
+    utility(
         "Seeded Run",
         MenuAction::Open(GameState::SeedEntry),
         "seed seeded run code daily retry share deterministic utility",
@@ -536,6 +541,9 @@ impl Game {
             MenuAction::Open(GameState::SeedEntry) => {
                 self.open_seed_entry();
             },
+            MenuAction::Open(GameState::Academy) => {
+                self.open_academy();
+            },
             MenuAction::Open(state) => self.state = state,
             MenuAction::OpenResetSelection(state) => {
                 self.state = state;
@@ -611,7 +619,7 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 229);
+        assert_eq!(MENU_ITEMS.len(), 230);
         assert_eq!(GameMode::ALL.len(), 195);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 

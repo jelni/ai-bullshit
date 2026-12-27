@@ -46,4 +46,6 @@ pub enum GameState {
     ReplayTheater,
     /// Seeded-run entry screen (see `seed.rs`).
     SeedEntry,
+    /// Snake Academy lesson select (see `academy.rs`).
+    Academy,
 }

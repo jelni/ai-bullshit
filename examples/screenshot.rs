@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy] [theme]`
+//! `academy` stages the Snake Academy lesson select: early lessons
+//! cleared with stars, the next lesson's coach card selected.
 //! `seed` stages the Seeded Run entry screen: a typed share code,
 //! today's daily seed on offer, and best-per-seed records.
 //! `replay` stages the Replay Theater mid-playback: a recorded
@@ -483,6 +485,31 @@ fn main() {
         game.seed_entry.buffer = code.encode();
         eprintln!("seed frame: code={} daily={}", code.encode(), game.seed_entry.daily_seed);
         for line in game.seed_entry.lines(&game.seed_store) {
+            eprintln!("{line}");
+        }
+    }
+    if mode == "academy" {
+        // Stage the lesson select mid-curriculum: three lessons
+        // cleared with stars, Banked Offers up next.
+        use snake_game::game::Lesson;
+        for (lesson, stars, ticks) in [
+            (Lesson::FirstBites, 3, 210),
+            (Lesson::TurnQueue, 2, 520),
+            (Lesson::ComboChain, 3, 430),
+        ] {
+            game.stats.academy.record_clear(lesson, stars, ticks);
+        }
+        game.stats.academy.attempts = 5;
+        game.open_academy();
+        game.academy.last_result =
+            Some("Combo Chain cleared ★★★ in 430t — +45 coins. Next lesson unlocked.".to_string());
+        eprintln!(
+            "academy frame: cleared={} stars={} selection={}",
+            game.stats.academy.cleared_count(),
+            game.stats.academy.total_stars(),
+            game.academy.selection
+        );
+        for line in game.academy.screen_lines(&game.stats.academy) {
             eprintln!("{line}");
         }
     }
