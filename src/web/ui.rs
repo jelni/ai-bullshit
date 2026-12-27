@@ -560,6 +560,36 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Forage patches (see forage.rs): stage-sized discs in
+    // species color with a halo; golden is biggest and brightest,
+    // rotten dull. Same model as screenshot.
+    for patch in &game.forage.patches {
+        if !is_visible(f64::from(patch.point.x), f64::from(patch.point.y)) {
+            continue;
+        }
+        let stage = patch.stage();
+        let (r, g, b) = patch.species.color(stage);
+        let color = crate::render::Rgb::new(r, g, b);
+        let cx = (f64::from(patch.point.x) + 0.5) * cell_size;
+        let cy = (f64::from(patch.point.y) + 0.5) * cell_size;
+        let (size, alpha) = match stage {
+            crate::game::ForageStage::Sprout => (0.20, 0.75),
+            crate::game::ForageStage::Ripe => (0.32, 1.0),
+            crate::game::ForageStage::Golden => (0.42, 1.0),
+            crate::game::ForageStage::Rotten => (0.30, 0.7),
+        };
+        ctx.set_global_alpha(0.30 * alpha);
+        ctx.set_fill_style_str(&color.to_css());
+        ctx.begin_path();
+        let _ = ctx.arc(cx, cy, cell_size * 0.8, 0.0, std::f64::consts::TAU);
+        ctx.fill();
+        ctx.set_global_alpha(alpha);
+        ctx.begin_path();
+        let _ = ctx.arc(cx, cy, cell_size * size, 0.0, std::f64::consts::TAU);
+        ctx.fill();
+        ctx.set_global_alpha(1.0);
+    }
+
     // Draw fortress walls (Fortress mode)
     if game.mode == crate::game::GameMode::Fortress {
         ctx.set_fill_style_str("#555555");
@@ -5377,6 +5407,12 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     }
     combo.push_str("  ");
     combo.push_str(&game.momentum.hud_label(game.is_sprinting));
+    if crate::game::ForageEngine::mode_supported(game.mode)
+        && !game.forage.hud_label().is_empty()
+    {
+        combo.push_str("  ");
+        combo.push_str(&game.forage.hud_label());
+    }
     if let Some(academy) = game.academy.hud_label() {
         combo.push_str("  ");
         combo.push_str(&academy);
@@ -5425,6 +5461,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.rivals.summary_lines(game.food_eaten_session));
             summary.extend(game.danger.summary_lines());
             summary.extend(game.momentum.summary_lines());
+            summary.extend(game.forage.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

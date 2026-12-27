@@ -231,6 +231,25 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         }
     }
 
+    // Forage patches: stage-sized discs with halos (same model
+    // as web); golden glows warm, rotten sits dull.
+    for patch in &game.forage.patches {
+        let stage = patch.stage();
+        let (r, g, b) = patch.species.color(stage);
+        let color = scene.vision.adapt_rgb(Rgb::new(r, g, b));
+        let cx = (f32::from(patch.point.x) + 0.5) * cellf;
+        let cy = (f32::from(patch.point.y) + 0.5) * cellf;
+        let (size, glow) = match stage {
+            crate::game::ForageStage::Sprout => (0.20, 0.25),
+            crate::game::ForageStage::Ripe => (0.32, 0.4),
+            crate::game::ForageStage::Golden => (0.42, 0.75),
+            crate::game::ForageStage::Rotten => (0.30, 0.15),
+        };
+        canvas.glow(cx, cy, cellf * 1.4, color, glow);
+        canvas.circle(cx, cy, cellf * size, color, 1.0);
+        canvas.circle(cx, cy, cellf * 0.11, Rgb::WHITE, 0.85);
+    }
+
     // Contract beacon: golden diamond with halo, same model as web.
     if let Some(beacon) = game.contracts.beacon() {
         let cx = (f32::from(beacon.x) + 0.5) * cellf;

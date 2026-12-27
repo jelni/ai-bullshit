@@ -19,6 +19,7 @@ pub mod arena;
 pub mod biome;
 pub mod contracts;
 pub mod danger;
+pub mod forage;
 pub mod momentum;
 pub mod expedition;
 pub mod achievement;
@@ -83,6 +84,12 @@ pub use contracts::{
 };
 pub use danger::{
     DangerAssessment, DangerBoard, DangerEvent, DangerLevel, DangerSense, DeathAutopsy,
+};
+pub use forage::{
+    ForageCombo, ForageEngine, ForageEvent, ForageHarvest, ForagePatch, ForageSpecies,
+    ForageStage, GOLDEN_STREAK_BONUS, GOLDEN_STREAK_BONUS_CAP, GOLDEN_TICKS,
+    RIPE_TICKS, ROTTEN_PENALTY, ROTTEN_TICKS, SPROUT_COOLDOWN_TICKS,
+    SPROUT_HEAD_CLEARANCE, SPROUT_TICKS,
 };
 pub use momentum::{
     FOOD_REFUEL, GRAZE_REFUEL, MAX_STAMINA, Momentum, MomentumEvent, MomentumTier,

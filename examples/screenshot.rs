@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -603,6 +603,47 @@ fn main() {
             game.momentum.stamina,
             game.momentum.straight,
             game.momentum.hud_label(game.is_sprinting)
+        );
+    }
+    if mode == "forage" {
+        // Stage the whole life cycle at once: sprout, ripe berry,
+        // golden truffle, rotten pepper, driven through real
+        // updates so glyphs, glow, and HUD are the game's own.
+        use snake_game::game::{ForagePatch, ForageSpecies};
+        game.forage.seeded = true;
+        game.forage.spawn_cooldown = u32::MAX;
+        game.forage.patches = vec![
+            ForagePatch {
+                point: Point { x: 8, y: 5 },
+                species: ForageSpecies::Berry,
+                age_ticks: 10,
+            },
+            ForagePatch {
+                point: Point { x: 16, y: 5 },
+                species: ForageSpecies::Berry,
+                age_ticks: 200,
+            },
+            ForagePatch {
+                point: Point { x: 24, y: 5 },
+                species: ForageSpecies::Truffle,
+                age_ticks: 700,
+            },
+            ForagePatch {
+                point: Point { x: 32, y: 5 },
+                species: ForageSpecies::Pepper,
+                age_ticks: 420,
+            },
+            ForagePatch {
+                point: Point { x: 20, y: 15 },
+                species: ForageSpecies::Pepper,
+                age_ticks: 150,
+            },
+        ];
+        game.update();
+        eprintln!(
+            "forage frame: patches={} hud={:?}",
+            game.forage.patches.len(),
+            game.forage.hud_label()
         );
     }
     let (w, h, px) = if mode == "legacy" {

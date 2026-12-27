@@ -1,8 +1,7 @@
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use snake_game::game::{
-    BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, Game, GameMode, GameState,
-    Momentum,
-    Meteor, QuestType, Theme,
+    BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, ForageEngine, Game,
+    GameMode, GameState, Meteor, Momentum, QuestType, Theme,
 };
 use snake_game::snake::{Direction, Point};
 
@@ -49,6 +48,24 @@ fn bench_meta_systems(c: &mut Criterion) {
                     let _ = m.on_food(1);
                 }
                 m
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("forage_tick", |b| {
+        b.iter_batched(
+            || {
+                let mut engine = ForageEngine::default();
+                engine.reset(42);
+                engine
+            },
+            |mut engine| {
+                let occupied = std::collections::HashSet::new();
+                let head = Point { x: 20, y: 10 };
+                for _ in 0..100 {
+                    let _ = engine.tick(40, 20, &occupied, head);
+                }
+                engine
             },
             BatchSize::SmallInput,
         );

@@ -146,6 +146,7 @@ impl Scene {
         });
 
         add_biome_terrain_lights(game, &mut lighting);
+        add_forage_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -355,6 +356,30 @@ fn add_biome_terrain_lights(game: &Game, lighting: &mut Lighting) {
         lighting.add(Light {
             x: f32::from(tile.point.x),
             y: f32::from(tile.point.y),
+            radius,
+            intensity,
+            color: Rgb::new(r, g, b),
+        });
+    }
+}
+
+/// Forage light sources (see `forage.rs`): golden patches are
+/// lanterns worth routing for, ripe patches glow faintly in species
+/// color, sprouts and rotten patches stay dark.
+fn add_forage_lights(game: &Game, lighting: &mut Lighting) {
+    for patch in &game.forage.patches {
+        let stage = patch.stage();
+        let (radius, intensity) = match stage {
+            crate::game::ForageStage::Golden => (5.0, 0.65),
+            crate::game::ForageStage::Ripe => (2.2, 0.22),
+            crate::game::ForageStage::Sprout | crate::game::ForageStage::Rotten => {
+                continue;
+            }
+        };
+        let (r, g, b) = patch.species.color(stage);
+        lighting.add(Light {
+            x: f32::from(patch.point.x),
+            y: f32::from(patch.point.y),
             radius,
             intensity,
             color: Rgb::new(r, g, b),

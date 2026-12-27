@@ -93,6 +93,10 @@ pub enum AudioEvent {
     MomentumExhausted,
     /// Exhaustion cleared; sprint available again.
     MomentumRecovered,
+    /// Harvested a wild forage patch; `stage` 0 sprout, 1 ripe,
+    /// 2 golden, 3 rotten (see `forage.rs`). The pluck climbs with
+    /// ripeness and sours when rotten.
+    Forage { stage: u8 },
 }
 
 impl AudioEvent {
@@ -135,6 +139,7 @@ impl AudioEvent {
             Self::MomentumTier { .. } => "momentum-tier",
             Self::MomentumExhausted => "momentum-exhausted",
             Self::MomentumRecovered => "momentum-recovered",
+            Self::Forage { .. } => "forage",
         }
     }
 
@@ -316,6 +321,7 @@ impl AudioEvent {
             Self::MomentumRecovered => {
                 arpeggio(&[72.0, 79.0], 0.07, Waveform::Sine, 0.32)
             }
+            Self::Forage { stage } => forage_notes(stage),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -515,6 +521,35 @@ fn near_miss_notes(streak: u32) -> Vec<Note> {
             .with_envelope(Envelope::PLUCK)
             .with_gain(0.3),
     ]
+}
+
+/// Forage pluck: a soft triangle arpeggio that climbs with
+/// ripeness; golden rings a high sparkle, rotten sours downward.
+fn forage_notes(stage: u8) -> Vec<Note> {
+    match stage {
+        0 => arpeggio(&[67.0, 72.0], 0.06, Waveform::Triangle, 0.3),
+        1 => arpeggio(&[72.0, 76.0, 79.0], 0.055, Waveform::Triangle, 0.36),
+        2 => {
+            let mut notes =
+                arpeggio(&[79.0, 84.0, 88.0, 91.0], 0.05, Waveform::Triangle, 0.42);
+            notes.push(
+                Note::new(0.18, 0.35, 103.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.3),
+            );
+            notes
+        }
+        _ => vec![
+            Note::new(0.0, 0.3, 58.0, Waveform::Sawtooth)
+                .gliding_to(47.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.36),
+            Note::new(0.04, 0.18, 64.0, Waveform::Square)
+                .gliding_to(55.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.2),
+        ],
+    }
 }
 
 /// Momentum riser: a climbing arpeggio whose root and pace lift

@@ -315,6 +315,33 @@ impl Juice {
             AudioEvent::MomentumRecovered => {
                 self.squash = self.squash.max(0.1);
             },
+            AudioEvent::Forage { stage } => {
+                // Harvest made visible: green pluck, gold flash at
+                // golden, a sour grey thud when rotten.
+                self.squash = self.squash.max(0.12);
+                match stage {
+                    2 => {
+                        self.set_flash(Rgb::new(255, 205, 60), 0.28, 0.5);
+                        self.popup(
+                            "GOLDEN HARVEST".to_string(),
+                            head,
+                            Rgb::new(255, 215, 90),
+                            1.1,
+                        );
+                    }
+                    3 => {
+                        self.add_trauma(0.12);
+                        self.set_flash(Rgb::new(150, 130, 90), 0.25, 0.45);
+                        self.popup(
+                            "ROTTEN".to_string(),
+                            head,
+                            Rgb::new(190, 165, 110),
+                            1.0,
+                        );
+                    }
+                    _ => {}
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

@@ -113,6 +113,8 @@ pub struct Game {
     pub danger: crate::game::DangerSense,
     /// Momentum Engine: stamina-gated sprint, tiers (see `momentum.rs`).
     pub momentum: crate::game::Momentum,
+    /// Forage Engine: wild patches that ripen, gild, and rot (see `forage.rs`).
+    pub forage: crate::game::ForageEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1604,6 +1606,7 @@ impl Game {
             biome: crate::game::BiomeDirector::default(),
             danger: crate::game::DangerSense::default(),
             momentum: crate::game::Momentum::default(),
+            forage: crate::game::ForageEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2870,6 +2873,7 @@ impl Game {
             biome: self.biome.clone(),
             danger: self.danger.clone(),
             momentum: self.momentum.clone(),
+            forage: self.forage.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -3990,6 +3994,7 @@ impl Game {
             self.biome = state.biome;
             self.danger = state.danger;
             self.momentum = state.momentum;
+            self.forage = state.forage;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38874,6 +38879,7 @@ impl Game {
         self.biome.reset(self.run_seed);
         self.danger.reset();
         self.momentum.reset();
+        self.forage.reset(self.run_seed);
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40524,6 +40530,7 @@ impl Game {
             self.biome = state.biome;
             self.danger = state.danger;
             self.momentum = state.momentum;
+            self.forage = state.forage;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41615,6 +41622,7 @@ impl Game {
             biome: self.biome.clone(),
             danger: self.danger.clone(),
             momentum: self.momentum.clone(),
+            forage: self.forage.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43045,6 +43053,7 @@ impl Game {
         self.update_danger();
         self.update_contracts();
         self.update_rivals();
+        self.update_forage();
         self.update_expedition_objective();
         let mut replay_ghost_split = false;
         if let Some(split) = self.ghost.record(
@@ -43987,6 +43996,195 @@ impl Game {
             let spec = self.biome.current.ambient_spec();
             self.particles
                 .biome_ambient(self.width, self.height, spec);
+        }
+    }
+
+    /// Forage Engine tick (see `forage.rs`): wild patches age,
+    /// ripen, gild, and rot on the floor; the player harvests by
+    /// crossing one, rivals steal ripe/golden patches they cross,
+    /// and replacements sprout under the cap. Runs after rivals
+    /// move so every head is final for this tick.
+    fn update_forage(&mut self) {
+        use crate::game::forage::{ForageCombo, ForageEvent, ForageStage};
+        if self.state != GameState::Playing
+            || !crate::game::ForageEngine::mode_supported(self.mode)
+        {
+            return;
+        }
+        let head = self.snake.head();
+        let mut occupied = self.biome_occupied();
+        occupied.extend(self.biome.tiles.iter().map(|tile| tile.point));
+        let events = self.forage.tick(self.width, self.height, &occupied, head);
+        for event in events {
+            match event {
+                ForageEvent::Sprouted { patch } => {
+                    self.spawn_particles(
+                        f32::from(patch.point.x),
+                        f32::from(patch.point.y),
+                        5,
+                        crate::color::Color::Green,
+                        patch.stage().glyph(),
+                    );
+                }
+                ForageEvent::TurnedGolden { patch } => {
+                    self.spawn_floating_text(
+                        f32::from(patch.point.x),
+                        f32::from(patch.point.y.saturating_sub(1)),
+                        format!("\u{2726} GOLDEN {}", patch.species.name()),
+                        crate::color::Color::Yellow,
+                    );
+                    self.spawn_particles(
+                        f32::from(patch.point.x),
+                        f32::from(patch.point.y),
+                        16,
+                        crate::color::Color::Yellow,
+                        '\u{2726}',
+                    );
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Forage,
+                        format!(
+                            "A {} patch turned golden: harvest it before a rival or the rot does",
+                            patch.species.name().to_lowercase()
+                        ),
+                    );
+                }
+                ForageEvent::TurnedRotten { patch } => {
+                    self.spawn_particles(
+                        f32::from(patch.point.x),
+                        f32::from(patch.point.y),
+                        8,
+                        crate::color::Color::DarkYellow,
+                        '\u{2716}',
+                    );
+                }
+                ForageEvent::Withered { .. } => {}
+            }
+        }
+
+        // Rivals forage too: ripe/golden patches under a rival head
+        // are taken and banked into that rival's score.
+        let rival_heads: Vec<(usize, Point, &'static str)> = self
+            .rivals
+            .rivals
+            .iter()
+            .enumerate()
+            .filter(|(_, rival)| rival.alive)
+            .filter_map(|(index, rival)| {
+                rival
+                    .head()
+                    .map(|point| (index, point, rival.personality.name()))
+            })
+            .collect();
+        for (index, rival_head, name) in rival_heads {
+            if let Some((patch, points)) = self.forage.rival_steal_at(rival_head) {
+                if let Some(rival) = self.rivals.rivals.get_mut(index) {
+                    rival.score = rival.score.saturating_add(points);
+                }
+                self.emit_audio(crate::audio::AudioEvent::RivalSteal);
+                self.spawn_floating_text(
+                    f32::from(patch.point.x),
+                    f32::from(patch.point.y.saturating_sub(1)),
+                    format!(
+                        "{name} TOOK THE {} {}",
+                        patch.stage().name(),
+                        patch.species.name()
+                    ),
+                    crate::color::Color::Magenta,
+                );
+                if patch.stage() == ForageStage::Golden {
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Forage,
+                        format!(
+                            "{name} harvested the golden {} first",
+                            patch.species.name().to_lowercase()
+                        ),
+                    );
+                }
+            }
+        }
+
+        // Player harvest.
+        if let Some(harvest) = self.forage.harvest_at(head) {
+            let (hx, hy) = (f32::from(head.x), f32::from(head.y));
+            self.emit_audio(crate::audio::AudioEvent::Forage {
+                stage: harvest.stage.level(),
+            });
+            if harvest.stage == ForageStage::Rotten {
+                let singed = crate::game::ROTTEN_PENALTY.min(self.score);
+                self.score -= singed;
+                self.director.combo.break_chain();
+                self.combo = 0;
+                self.spawn_particles(hx, hy, 18, crate::color::Color::DarkYellow, '\u{2716}');
+                self.spawn_floating_text(
+                    hx,
+                    hy,
+                    format!("ROTTEN {} -{singed}", harvest.patch.species.name()),
+                    crate::color::Color::DarkYellow,
+                );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Forage,
+                    "Rotten patch: combo broken, score singed".to_string(),
+                );
+            } else {
+                self.score = self.score.saturating_add(harvest.points);
+                self.director
+                    .award(crate::game::ScoreSource::Pickup, harvest.points);
+                match harvest.combo {
+                    ForageCombo::Refresh if self.director.combo.active => {
+                        self.director.combo.ticks_since_eat = 0;
+                    }
+                    ForageCombo::Chain => {
+                        let (chain, _) = self.director.combo.register_eat();
+                        self.combo = chain;
+                    }
+                    _ => {}
+                }
+                if let Some(event) = self.momentum.refuel(harvest.stamina) {
+                    self.handle_momentum_events(vec![event]);
+                }
+                let color = match harvest.stage {
+                    ForageStage::Golden => crate::color::Color::Yellow,
+                    ForageStage::Ripe => crate::color::Color::Green,
+                    _ => crate::color::Color::DarkGreen,
+                };
+                self.spawn_particles(
+                    hx,
+                    hy,
+                    10 + usize::from(harvest.stage.level()) * 8,
+                    color,
+                    harvest.stage.glyph(),
+                );
+                let streak = if harvest.golden_streak > 1 {
+                    format!(" x{} streak", harvest.golden_streak)
+                } else {
+                    String::new()
+                };
+                self.spawn_floating_text(
+                    hx,
+                    hy,
+                    format!(
+                        "{} {} +{}{streak}",
+                        harvest.stage.name(),
+                        harvest.patch.species.name(),
+                        harvest.points
+                    ),
+                    color,
+                );
+                if harvest.stage == ForageStage::Golden {
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Forage,
+                        format!(
+                            "Golden {} harvested for {} points",
+                            harvest.patch.species.name().to_lowercase(),
+                            harvest.points
+                        ),
+                    );
+                }
+            }
         }
     }
 

@@ -2391,6 +2391,29 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Forage patches (see forage.rs): stage glyph in species
+    // color; golden pulses, rotten sits dull as a warning.
+    for patch in &game.forage.patches {
+        if !is_visible(patch.point.x, patch.point.y) {
+            continue;
+        }
+        let stage = patch.stage();
+        if stage == crate::game::ForageStage::Golden
+            && (game.tick_counter / 3).is_multiple_of(2)
+        {
+            continue;
+        }
+        let (r, g, b) = patch.species.color(stage);
+        stdout.queue(cursor::MoveTo(patch.point.x, patch.point.y))?;
+        stdout.queue(SetForegroundColor(
+            scene
+                .vision
+                .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                .to_crossterm(),
+        ))?;
+        write!(stdout, "{}", stage.glyph())?;
+    }
+
     // Draw fortress walls (Fortress mode)
     if game.mode == crate::game::GameMode::Fortress {
         stdout.queue(SetForegroundColor(Color::DarkGrey))?;
@@ -5815,6 +5838,12 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     }
     combo_str.push_str(" | ");
     combo_str.push_str(&game.momentum.hud_label(game.is_sprinting));
+    if crate::game::ForageEngine::mode_supported(game.mode)
+        && !game.forage.hud_label().is_empty()
+    {
+        combo_str.push_str(" | ");
+        combo_str.push_str(&game.forage.hud_label());
+    }
     if let Some(academy) = game.academy.hud_label() {
         combo_str.push_str(" | ");
         combo_str.push_str(&academy);
@@ -8111,6 +8140,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         summary.extend(game.rivals.summary_lines(game.food_eaten_session));
         summary.extend(game.danger.summary_lines());
         summary.extend(game.momentum.summary_lines());
+        summary.extend(game.forage.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

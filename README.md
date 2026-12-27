@@ -418,6 +418,28 @@ danger` stages a pocket smaller than the snake, and the playtest
 example reports warnings, grazes, escapes, and autopsies per run.
 Covered by `tests/test_danger_sense.rs`.
 
+## 🌿 Forage Engine (the board grows food, food has a life cycle)
+
+The floor used to offer exactly one routing decision: the single
+food point, which rivals steal and which pays a minor share of the
+score. Now **wild patches sprout across the board** — Berry (fast,
+balanced), Pepper (quick, stamina-rich, rots fast), Truffle (slow,
+golden jackpot) — and every patch lives a life: **♧ Sprout → ● Ripe
+→ ✦ Golden → ✖ Rotten → withered**. Eating early is safe and small;
+waiting for Golden pays big, chains the combo, and refuels sprint
+stamina, but a rival may take it first (rivals forage too, and bank
+the points), and waiting too long leaves a rotten trap that breaks
+your chain and singes your score. Consecutive golden harvests build
+a streak bonus; losing a golden to a rival ends it. The HUD counts
+what is ripe and golden and when the next golden lands
+(`🌿 ripe×2 ✦×1`), golden patches glow as lanterns in the lighting
+pass, narration calls goldens and rotten traps, and the game-over
+summary reports the harvest. Placement comes from a private seeded
+stream, so seeded runs stay seeded. Judge it headlessly:
+`cargo run --example screenshot -- out.ppm forage` stages the whole
+life cycle, and the playtest example reports sprouted/harvested/
+stolen counts per run. Covered by `tests/test_forage.rs`.
+
 ## ⚡ Momentum Engine (sprint is a verb now)
 
 Sprint used to be a bare boolean on **F**: double tick rate,

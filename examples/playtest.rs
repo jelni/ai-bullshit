@@ -149,6 +149,20 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.momentum.hud_label(game.is_sprinting),
     );
     println!(
+        "  forage: sprouted={} eaten sprout={} ripe={} golden={} rotten={} stolen={} withered={} pts={} best_streak={} live={} hud={:?}",
+        game.forage.sprouted,
+        game.forage.eaten_sprout,
+        game.forage.eaten_ripe,
+        game.forage.eaten_golden,
+        game.forage.eaten_rotten,
+        game.forage.stolen,
+        game.forage.withered,
+        game.forage.points_total,
+        game.forage.best_golden_streak,
+        game.forage.patches.len(),
+        game.forage.hud_label(),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,
