@@ -656,6 +656,26 @@ impl Game {
             };
             push("hunt", self.hunt.hud_label(self.snake.head()), priority);
         }
+        if crate::game::SeasonEngine::mode_supported(self.mode) {
+            // Attune-ready and a hard front inside the forecast
+            // warning are routing decisions; the turning sky
+            // otherwise stays readable at normal priority.
+            let priority = if self.season.attune_ready()
+                || (self.season.front_ticks_left
+                    <= crate::game::FORECAST_WARN_TICKS
+                    && matches!(
+                        self.season.next_front,
+                        crate::game::Front::Storm
+                            | crate::game::Front::Frost
+                            | crate::game::Front::Heatwave
+                    ))
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("season", self.season.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

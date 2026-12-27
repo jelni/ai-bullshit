@@ -942,6 +942,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Hunt scent-ring markers.
             game.toggle_hunt_markers();
         },
+        KeyCode::Char('j' | 'J') => {
+            // Attune to the current weather front.
+            game.attune_season();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },

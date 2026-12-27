@@ -6,6 +6,7 @@ use snake_game::game::{
     ObjectiveCandidate, ObjectiveKind, PendingInterrupt, QuestType, Reflex, TURF_PLAYER,
     Territory, WayBoard,
     HuntEngine, Prey, PreySpecies,
+    Front, Season, SeasonEngine,
     Wayfinder, choose_dodge,
     RemnantEngine, Theme,
 };
@@ -292,6 +293,33 @@ fn bench_meta_systems(c: &mut Criterion) {
                         .len();
                 }
                 events + hunt.prey.len()
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("season_front_tick", |b| {
+        b.iter_batched(
+            || {
+                let mut season = SeasonEngine::default();
+                season.reset(42);
+                season.season = Season::Winter;
+                season.front = Front::Snowfall;
+                season.intensity = 3;
+                season.front_ticks_left = 300;
+                season
+            },
+            |mut season| {
+                let mut events = 0usize;
+                let mut precip = 0usize;
+                for tick in 0..60 {
+                    events += season.tick().len();
+                    for y in 1..19 {
+                        for x in 1..39 {
+                            precip += usize::from(season.precip_at(x, y, tick));
+                        }
+                    }
+                }
+                events + precip
             },
             BatchSize::SmallInput,
         );

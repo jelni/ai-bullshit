@@ -542,6 +542,25 @@ impl Juice {
                 };
                 self.popup(label, head, color, 1.1);
             },
+            AudioEvent::Season { moment, detail } => {
+                // Season moments over the head: the front arriving,
+                // the year turning, the sky answering an
+                // attunement, and the forecast tolling.
+                let (label, color) = match moment {
+                    1 => (
+                        ["SPRING", "SUMMER", "AUTUMN", "WINTER"]
+                            [usize::from(detail.min(3))]
+                        .to_string(),
+                        Rgb::new(255, 225, 140),
+                    ),
+                    2 => ("ATTUNED!".to_string(), Rgb::new(140, 235, 255)),
+                    3 => ("NO EXPOSURE".to_string(), Rgb::new(255, 120, 120)),
+                    4 => ("FRONT INCOMING".to_string(), Rgb::new(190, 200, 255)),
+                    5 => ("ATTUNE READY [J]".to_string(), Rgb::new(140, 235, 255)),
+                    _ => ("FRONT ARRIVES".to_string(), Rgb::new(170, 215, 255)),
+                };
+                self.popup(label, head, color, 1.1);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

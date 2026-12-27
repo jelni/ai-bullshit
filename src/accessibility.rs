@@ -473,6 +473,7 @@ pub enum AnnouncementKind {
     Reflex,
     Territory,
     Hunt,
+    Season,
     Death,
     System,
 }

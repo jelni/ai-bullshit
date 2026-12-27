@@ -153,6 +153,7 @@ impl Scene {
         add_reflex_lights(game, &mut lighting);
         add_territory_lights(game, &mut lighting);
         add_hunt_lights(game, &mut lighting);
+        add_season_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -568,4 +569,30 @@ fn add_hunt_lights(game: &Game, lighting: &mut Lighting) {
             color: Rgb::new(r, g, b),
         });
     }
+}
+
+/// Season light (see `season.rs`): the sky itself is a light
+/// source — a wide, soft front-colored glow over the head,
+/// brighter and tighter when attunement is ready, so the
+/// weather reads in a dark biome before the HUD does.
+fn add_season_lights(game: &Game, lighting: &mut Lighting) {
+    if game.season.front == crate::game::Front::Clear
+        && !game.season.attune_ready()
+    {
+        return;
+    }
+    let head = game.snake.head();
+    let (r, g, b) = game.season.front.color();
+    let (radius, intensity) = if game.season.attune_ready() {
+        (6.0, 0.55)
+    } else {
+        (9.0, 0.28)
+    };
+    lighting.add(Light {
+        x: f32::from(head.x),
+        y: f32::from(head.y),
+        radius,
+        intensity,
+        color: Rgb::new(r, g, b),
+    });
 }

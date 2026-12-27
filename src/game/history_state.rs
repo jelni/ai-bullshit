@@ -38,6 +38,7 @@ pub struct HistoryState {
     pub reflex: super::Reflex,
     pub territory: super::Territory,
     pub hunt: super::HuntEngine,
+    pub season: super::SeasonEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

@@ -782,6 +782,56 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Season sky (see season.rs): a translucent front tint over
+    // the board plus deterministic precipitation marks on empty
+    // cells, density by intensity; fog thickens with distance
+    // from the head. Same model as screenshot.
+    {
+        let (r, g, b) = game.season.front.color();
+        let tint = crate::render::Rgb::new(r, g, b);
+        ctx.set_global_alpha(0.07);
+        ctx.set_fill_style_str(&tint.to_css());
+        ctx.fill_rect(
+            cell_size,
+            cell_size,
+            f64::from(game.width.saturating_sub(2)) * cell_size,
+            f64::from(game.height.saturating_sub(2)) * cell_size,
+        );
+        if game.season.front.precip_glyph().is_some() {
+            ctx.set_fill_style_str(&tint.to_css());
+            for y in 1..game.height.saturating_sub(1) {
+                for x in 1..game.width.saturating_sub(1) {
+                    if !game.season.precip_at(x, y, game.tick_counter)
+                        || !is_visible(f64::from(x), f64::from(y))
+                    {
+                        continue;
+                    }
+                    let head = game.snake.head();
+                    let dist = f64::from(x.abs_diff(head.x))
+                        + f64::from(y.abs_diff(head.y));
+                    let alpha = if game.season.front
+                        == crate::game::Front::Fog
+                    {
+                        (0.12 + dist * 0.03).min(0.75)
+                    } else {
+                        0.4
+                    };
+                    ctx.set_global_alpha(alpha);
+                    ctx.begin_path();
+                    let _ = ctx.arc(
+                        (f64::from(x) + 0.5) * cell_size,
+                        (f64::from(y) + 0.5) * cell_size,
+                        cell_size * 0.09,
+                        0.0,
+                        std::f64::consts::TAU,
+                    );
+                    ctx.fill();
+                }
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Remnant graves and shards (see remnant.rs): kind-sized discs
     // with halos, draining to ghost-grey as they fade; graves are
     // dull markers under everything. Same model as screenshot.
@@ -5712,6 +5762,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.reflex.summary_lines());
             summary.extend(game.territory.summary_lines());
             summary.extend(game.hunt.summary_lines());
+            summary.extend(game.season.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

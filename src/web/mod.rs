@@ -284,6 +284,11 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_hunt_markers();
                     }
                 }
+                "j" | "J" => {
+                    if game.state == GameState::Playing {
+                        game.attune_season();
+                    }
+                }
                 "f" | "F" => {
                     if game.state == GameState::Playing {
                         game.toggle_sprint();

@@ -135,6 +135,10 @@ pub enum AudioEvent {
     /// prey caught (`detail` = species level 0 mouse, 1 hare,
     /// 2 fawn).
     Hunt { moment: u8, detail: u8 },
+    /// Season moment (see `season.rs`); `moment` 0 front arrived,
+    /// 1 season turned, 2 attuned, 3 attune refused, 4 forecast
+    /// warning, 5 attune ready (`detail` = front/season level).
+    Season { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -186,6 +190,7 @@ impl AudioEvent {
             Self::Reflex { .. } => "reflex",
             Self::Territory { .. } => "territory",
             Self::Hunt { .. } => "hunt",
+            Self::Season { .. } => "season",
         }
     }
 
@@ -376,6 +381,7 @@ impl AudioEvent {
             Self::Reflex { moment, detail } => reflex_notes(moment, detail),
             Self::Territory { moment, detail } => territory_notes(moment, detail),
             Self::Hunt { moment, detail } => hunt_notes(moment, detail),
+            Self::Season { moment, detail } => season_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1009,5 +1015,75 @@ fn hunt_notes(moment: u8, detail: u8) -> Vec<Note> {
             ));
             notes
         }
+    }
+}
+
+/// Season moments: a front arriving is weather rolling in (a
+/// low swell under a falling figure, darker with front level),
+/// a season turning is a slow four-note year chime, attuning is
+/// the sky answering in a bright arpeggio, refusal is a dull
+/// thud, the forecast warning is two distant tolls, and
+/// attune-ready is a soft chime that says the verb is loaded.
+fn season_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let level = f32::from(detail.min(3));
+    match moment {
+        0 => {
+            let root = level.mul_add(-3.0, 62.0);
+            vec![
+                Note::new(0.0, 0.34, root - 12.0, Waveform::Sine)
+                    .gliding_to(root - 17.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.34),
+                Note::new(0.05, 0.22, root + 12.0, Waveform::Triangle)
+                    .gliding_to(root + 5.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.28),
+                Note::new(0.16, 0.26, root + 7.0, Waveform::Triangle)
+                    .gliding_to(root)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.24),
+            ]
+        }
+        1 => arpeggio(
+            &[57.0 + level * 2.0, 64.0 + level * 2.0, 69.0 + level * 2.0, 76.0 + level * 2.0],
+            0.11,
+            Waveform::Sine,
+            0.34,
+        ),
+        2 => {
+            let root = level.mul_add(3.0, 66.0);
+            let mut notes = vec![Note::new(0.0, 0.2, root - 24.0, Waveform::Sine)
+                .gliding_to(root - 12.0)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.4)];
+            notes.extend(arpeggio(
+                &[root, root + 7.0, root + 12.0, root + 19.0],
+                0.05,
+                Waveform::Triangle,
+                0.36,
+            ));
+            notes
+        }
+        3 => vec![Note::new(0.0, 0.16, 45.0, Waveform::Sine)
+            .gliding_to(38.0)
+            .with_envelope(Envelope::BASS)
+            .with_gain(0.36)],
+        4 => vec![
+            Note::new(0.0, 0.24, 52.0 + level * 2.0, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.3),
+            Note::new(0.22, 0.3, 52.0 + level * 2.0, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.26),
+        ],
+        _ => vec![
+            Note::new(0.0, 0.16, 84.0, Waveform::Sine)
+                .gliding_to(91.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.26),
+            Note::new(0.09, 0.18, 96.0, Waveform::Triangle)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.28),
+        ],
     }
 }

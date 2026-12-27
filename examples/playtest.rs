@@ -62,6 +62,14 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
                         // Browse and leave; the dividend already paid.
                         game.state = GameState::Playing;
                     }
+                } else if game.season.attune_ready()
+                    && game.danger.assessment.level.severity() <= 1
+                {
+                    // Scripted player using the Season verb: banked
+                    // exposure spent at a safe moment, as the
+                    // attune-ready chime prompts a human.
+                    game.attune_season();
+                    game.update();
                 } else {
                     // Scripted player using the Momentum verb: sprint
                     // when the board reads safe and stamina is healthy,
@@ -322,6 +330,25 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.hunt.prey.len(),
         game.hunt.rank(),
         game.hunt.hud_label(game.snake.head()),
+    );
+    println!(
+        "  season: {} front={} int={} left={} next={} exposure={:.0} peak={:.0} fronts={} turns={} years={} attunements={} refused={} pts={} coins={} rank={} hud={:?}",
+        game.season.season.name(),
+        game.season.front.name(),
+        game.season.intensity,
+        game.season.front_ticks_left,
+        game.season.next_front.name(),
+        game.season.exposure,
+        game.season.exposure_peak,
+        game.season.fronts_seen,
+        game.season.seasons_turned,
+        game.season.years,
+        game.season.attunements,
+        game.season.refused,
+        game.season.points_total,
+        game.season.coins_total,
+        game.season.rank(),
+        game.season.hud_label(),
     );
     println!(
         "  fx: live={} peak={} spawned={}",

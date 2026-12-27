@@ -598,6 +598,17 @@ Playtesting showed eating as the least valuable verb in the game: `SinglePlayer`
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm hunt` stages a fattened fawn, a bolting hare, and a winded mouse, and the playtest example reports spawned/caught by species, stolen, winded catches, points, and longest chase per run. Covered by `tests/test_hunt.rs`.
 
+## 🌦️ Season Engine (the year turns, weather is a resource)
+
+Playtesting showed a frozen environment: `SinglePlayer` seed 3's biome never shifted in 1031 ticks (biomes advance only when you eat, so a starving run's world stops), seeds 1 and 2 sat in one biome from first shift to game over, and the `Weather` enum every mode carries never changed in normal play. Nothing lived in the sky. Now every supported board has a year:
+
+- **Four seasons turn on a clock** — Spring, Summer, Autumn, Winter, 720 ticks each, starting season rolled from the run seed. Each turn is announced and pays a seasonal gift (forage burst, stamina, harvest coins, Reflex charge), so time itself is a resource the run routes around.
+- **Weather fronts roll through each season** — Bloom/Rain/Storm in spring, Heatwave/Gale/Fog in summer, Leaf-Fall/Gale/Rain in autumn, Snowfall/Frost/Fog in winter, with Clear spells between — and every front is **forecast**: the next front is rolled when the current one arrives and the HUD counts it down (`❄ Winter · 🌨 Snowfall 55t · exposure ▰▰▰▰▱ [J attune!] · next Frost 55t`), with a warning toll 60 ticks out. Precipitation (pollen, rain, leaves, snow, fog) renders in terminal, web, and screenshot, density by front intensity, from a deterministic cell hash.
+- **Fronts bend the ecology you already play.** Rain and Bloom hurry forage sprouting and refresh prey; a Heatwave drains sprint stamina unless you ride your own turf (territory is shade); a Gale pays stamina downwind and taxes it upwind; Fog and Storm sharpen Reflex; Snowfall and Frost freeze your ink in place and slow prey; Leaf-Fall preserves ink under cover.
+- **Exposure is weather you bank.** Standing in a front fills the meter; **J attunes** — spending 50 exposure to turn the sky into a verb: Rain washes mines away, Storm calls lightning that shatters obstacles, Gale becomes a tailwind, Fog clears into Reflex, Snowfall deep-freezes prey and ink, Heatwave flares points off your turf, Leaf-Fall pays a harvest. In a Clear spell the season itself answers, so banked exposure never rots. Front/season/attune/forecast sounds, popups, and narration included; the game-over card reports fronts, season turns, and attunements with a weatherkeeper rank. Private splitmix stream seeded by the run seed, so seeded runs stay seeded; state persists in save/history (old saves default) and academy lessons are gated out.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm season` stages a full-intensity winter snowfall with exposure banked, attune ready, and frost on the forecast, and the playtest example reports season/front/exposure/fronts/turns/attunements per run. Covered by `tests/test_season.rs`.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

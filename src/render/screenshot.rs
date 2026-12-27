@@ -343,6 +343,34 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         canvas.circle(cx, cy, cellf * 0.11, Rgb::WHITE, 0.85);
     }
 
+    // Season sky (see season.rs): front tint wash plus
+    // deterministic precipitation dots, fog thickening away
+    // from the head (same model as web).
+    {
+        let (r, g, b) = game.season.front.color();
+        let tint = scene.vision.adapt_rgb(Rgb::new(r, g, b));
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let cx = (f32::from(x) + 0.5) * cellf;
+                let cy = (f32::from(y) + 0.5) * cellf;
+                canvas.circle(cx, cy, cellf * 0.5, tint, 0.05);
+                if game.season.precip_at(x, y, game.tick_counter) {
+                    let head = game.snake.head();
+                    let dist = f32::from(x.abs_diff(head.x))
+                        + f32::from(y.abs_diff(head.y));
+                    let alpha = if game.season.front
+                        == crate::game::Front::Fog
+                    {
+                        (0.15 + dist * 0.035).min(0.8)
+                    } else {
+                        0.55
+                    };
+                    canvas.circle(cx, cy, cellf * 0.1, tint, alpha);
+                }
+            }
+        }
+    }
+
     // Hunt prey: plumpness-sized discs with halos (same model
     // as web); fleeing prey glow warm, winded dim, scent rings
     // circle the sense radius when markers are on.

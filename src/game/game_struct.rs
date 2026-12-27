@@ -130,6 +130,8 @@ pub struct Game {
     pub territory: crate::game::Territory,
     /// Hunt Engine: living prey that graze, flee, and tire (see `hunt.rs`).
     pub hunt: crate::game::HuntEngine,
+    /// Season Engine: seasons, weather fronts, attunement (see `season.rs`).
+    pub season: crate::game::SeasonEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1629,6 +1631,7 @@ impl Game {
             reflex: crate::game::Reflex::default(),
             territory: crate::game::Territory::default(),
             hunt: crate::game::HuntEngine::default(),
+            season: crate::game::SeasonEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2904,6 +2907,7 @@ impl Game {
             reflex: self.reflex.clone(),
             territory: self.territory.clone(),
             hunt: self.hunt.clone(),
+            season: self.season.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4033,6 +4037,7 @@ impl Game {
             self.reflex = state.reflex;
             self.territory = state.territory;
             self.hunt = state.hunt;
+            self.season = state.season;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38925,6 +38930,7 @@ impl Game {
         self.reflex.reset();
         self.territory.reset();
         self.hunt.reset(self.run_seed);
+        self.season.reset(self.run_seed);
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40584,6 +40590,7 @@ impl Game {
             self.reflex = state.reflex;
             self.territory = state.territory;
             self.hunt = state.hunt;
+            self.season = state.season;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41684,6 +41691,7 @@ impl Game {
             reflex: self.reflex.clone(),
             territory: self.territory.clone(),
             hunt: self.hunt.clone(),
+            season: self.season.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43125,6 +43133,7 @@ impl Game {
         self.update_reflex(fx_food_before);
         self.update_territory();
         self.update_hunt();
+        self.update_season();
         // Focus HUD accounting (see `hud_focus.rs`): one layout per
         // tick at the standard budget, so overflow/urgent statistics
         // are real even though frontends redraw at their own width.

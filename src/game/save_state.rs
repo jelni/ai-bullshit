@@ -76,6 +76,8 @@ pub struct SaveState {
     #[serde(default)]
     pub hunt: super::HuntEngine,
     #[serde(default)]
+    pub season: super::SeasonEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -37,6 +37,9 @@
 //! `hunt` stages the Hunt prey: a fattened fawn grazing with its
 //! scent ring up, a hare bolting from the head, and a winded
 //! mouse cornered near the wall.
+//! `season` stages the Season sky: winter snowfall at full
+//! intensity over the board, exposure banked, attune ready,
+//! frost forecast on the HUD.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -909,6 +912,42 @@ fn main() {
                     prey.catch_points()
                 ))
                 .collect::<Vec<_>>()
+        );
+    }
+    if mode == "season" {
+        // Stage a winter snowfall through the real state: full
+        // intensity, exposure banked past the attune cost, frost
+        // forecast inside the warning window, then drive real
+        // updates so precip, HUD, and lights are the game's.
+        use snake_game::game::{Front, Season};
+        game.season.season = Season::Winter;
+        game.season.season_ticks_left = 400;
+        game.season.front = Front::Snowfall;
+        game.season.intensity = 3;
+        game.season.front_ticks_left = 55;
+        game.season.next_front = Front::Frost;
+        game.season.next_intensity = 2;
+        game.season.exposure = 72.0;
+        game.season.fronts_seen = 3;
+        game.auto_pilot = true;
+        for _ in 0..3 {
+            game.update();
+        }
+        let precip = (1..game.height - 1)
+            .flat_map(|y| (1..game.width - 1).map(move |x| (x, y)))
+            .filter(|(x, y)| game.season.precip_at(*x, *y, game.tick_counter))
+            .count();
+        eprintln!(
+            "season frame: season={} front={} int={} left={} next={} exposure={:.0} ready={} precip_cells={} hud={:?}",
+            game.season.season.name(),
+            game.season.front.name(),
+            game.season.intensity,
+            game.season.front_ticks_left,
+            game.season.next_front.name(),
+            game.season.exposure,
+            game.season.attune_ready(),
+            precip,
+            game.season.hud_label(),
         );
     }
     let (w, h, px) = if mode == "legacy" {

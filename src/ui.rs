@@ -2610,6 +2610,36 @@ fn draw_entities<W: Write>(
         write!(stdout, "{}", prey.species.glyph())?;
     }
 
+    // Season precipitation (see season.rs): pollen, rain,
+    // leaves, snow, fog drifting over empty cells only, from
+    // the deterministic cell hash, density by front intensity.
+    // Drawn late but never over a body, food, obstacle, or mine.
+    if let Some(glyph) = game.season.front.precip_glyph() {
+        let (r, g, b) = game.season.front.color();
+        stdout.queue(SetForegroundColor(
+            scene
+                .vision
+                .adapt_rgb(crate::render::Rgb::new(r / 2, g / 2, b / 2))
+                .to_crossterm(),
+        ))?;
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                if !game.season.precip_at(x, y, game.tick_counter)
+                    || !is_visible(x, y)
+                    || game.snake.body_map.contains_key(&point)
+                    || game.food == point
+                    || game.obstacles.contains(&point)
+                    || game.mines.contains(&point)
+                {
+                    continue;
+                }
+                stdout.queue(cursor::MoveTo(x, y))?;
+                write!(stdout, "{glyph}")?;
+            }
+        }
+    }
+
     // Remnant graves and shards (see remnant.rs): graves sit dull
     // under everything; shards pulse by kind glyph, draining to
     // ghost-grey as they fade.
@@ -8370,6 +8400,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     summary.extend(game.reflex.summary_lines());
     summary.extend(game.territory.summary_lines());
     summary.extend(game.hunt.summary_lines());
+    summary.extend(game.season.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

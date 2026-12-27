@@ -29,6 +29,7 @@ pub mod wayfinder;
 pub mod reflex;
 pub mod territory;
 pub mod hunt;
+pub mod season;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -179,6 +180,12 @@ pub use hunt::{
     HUNT_CATCH_REFLEX_FILL, HUNT_CHASE_BONUS_CAP, HUNT_SPAWN_COOLDOWN_TICKS,
     HUNT_SPAWN_HEAD_CLEARANCE, HUNT_WINDED_BONUS_PERCENT, HuntCatch,
     HuntEngine, HuntEvent, Prey, PreyMood, PreySpecies,
+};
+pub use season::{
+    ATTUNE_COOLDOWN_TICKS, ATTUNE_COST, AttuneRefusal, Attunement,
+    EXPOSURE_MAX, FORECAST_WARN_TICKS, FORECAST_WINDOW_TICKS,
+    FRONT_MAX_TICKS, FRONT_MIN_TICKS, Front, SEASON_LENGTH_TICKS,
+    SEASON_SETTLING_TICKS, Season, SeasonEngine, SeasonEvent,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;
