@@ -31,6 +31,7 @@ pub mod territory;
 pub mod hunt;
 pub mod season;
 pub mod digestion;
+pub mod calm;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -196,6 +197,10 @@ pub use digestion::{
     PERISTALSIS_MIN_MILLI,
     PERISTALSIS_OVERDRIVE_MILLI, PERISTALSIS_SPRINT_MILLI,
     PERISTALSIS_SURGE_MILLI, Swallow,
+};
+pub use calm::{
+    CalmChannelStats, CalmEngine, CalmMode, CalmPriority, audio_kind_key, audio_priority,
+    narration_priority,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

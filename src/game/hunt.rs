@@ -876,7 +876,7 @@ impl Game {
             moment: 0,
             detail: u8::from(markers),
         });
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Hunt,
             if markers {
@@ -940,7 +940,7 @@ impl Game {
                     crate::color::Color::Magenta,
                 );
                 if prey.species == PreySpecies::Fawn {
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Hunt,
                         format!("{name} caught the fawn first"),
@@ -1000,7 +1000,7 @@ impl Game {
                 crate::color::Color::Yellow,
                 prey.species.glyph(),
             );
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Hunt,
                 format!(
@@ -1041,7 +1041,7 @@ impl Game {
                             "A FAWN GRAZES".to_string(),
                             crate::color::Color::Yellow,
                         );
-                        self.announcer.push(
+                        self.narrate(
                             self.tick_counter,
                             crate::accessibility::AnnouncementKind::Hunt,
                             "A fawn is grazing: skittish and valuable, let it fatten or hunt it now"
@@ -1073,7 +1073,7 @@ impl Game {
                         format!("{} WINDED", prey.species.name()),
                         crate::color::Color::Yellow,
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Hunt,
                         format!(

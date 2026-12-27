@@ -779,7 +779,7 @@ impl Game {
             format!("Academy: {} — {}", def.title, def.objective),
             Color::Cyan,
         ));
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Academy,
             format!(
@@ -852,7 +852,7 @@ impl Game {
                     lesson.def().target
                 ));
                 self.state = GameState::Academy;
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Academy,
                     format!("Lesson failed: {}", lesson.def().title),
@@ -894,7 +894,7 @@ impl Game {
             f32::from(head.y),
             u32::from(stars) * 2,
         );
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Academy,
             format!("Lesson cleared: {} {star_text}", def.title),

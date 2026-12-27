@@ -8425,6 +8425,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     summary.extend(game.hunt.summary_lines());
     summary.extend(game.season.summary_lines());
     summary.extend(game.digestion.summary_lines());
+    summary.extend(game.calm.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

@@ -620,6 +620,17 @@ Playtesting showed eating — the core verb — paying about 7% of the score (se
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm digestion` stages a long snake carrying golden, prey, bonus, and plain meals at swollen segments with gut view on, and the playtest example reports eaten by kind, digested, gut/peak, chain, bonus points, and stuffed time per run. Covered by `tests/test_digestion.rs`.
 
+## ◐ Calm Engine (every subsystem was shouting; now one governor decides)
+
+Playtesting showed the feedback layer out-shouting the game (seed 1, 679 ticks: 6225 particles spawned, popup peak 10, 214 audio events, 140 narration lines — one every five ticks, HUD 597 raw columns). Every engine announces at full volume all the time, and death, a reflex dodge, or a golden card drowns in gulps, ghost splits, and ambient motes. The Calm Engine is the sensory-priority arbiter that was missing:
+
+- **Every signal has a priority.** Critical (death, game over, victory, reflex dodge, golden forage/card, heart/legacy reclaim) is *never* suppressed in any mode. High (eating, level-ups, self-explaining refusals) is never coalesced or budget-dropped. Normal routine repeats coalesce inside a short tick window; Low ambient chatter (gulps, ghost splits, UI ticks, biome tiles) hushes first when the rolling intensity meter is over budget.
+- **Four central choke points, no scattered checks**: `emit_audio` (a hushed event also skips its juice, so sight and sound never drift), the juice popup layer (priority eviction under a concurrent cap; rapid `+N` score popups merge into one summed popup), the particle spawn path (density scaling plus a soft live cap; death shatter always spawns whole), and `narrate` (exact-repeat dedup plus per-kind repeat windows for Low/Normal lines).
+- **I cycles the intensity dial** — Full (legacy everything-at-once) → **Balanced** (default) → Calm → Minimal — in terminal and web, playing and paused, announced by popup, narration, and a settling chime. The HUD segment is always visible (`◐ calm Balanced · intensity ▰▰▱▱▱ · hushed 37 [I]`) and raises itself when intensity is pinned or the dial leaves Balanced. Reduced motion stacks: its particle density multiplies the Calm density and the popup cap tightens by one.
+- **Presentation only**: no gameplay, score, trajectory, or RNG stream is touched — the same seed plays identically, only quieter. The game-over card reports offered vs hushed per channel, peak intensity, popup peak, critical signals kept, and an arbiter rank (Static → Zen Master). State persists in save/history (old saves default to Balanced) and academy lessons run unarbitrated.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm calm` stages a popup flood where a critical golden-card popup evicts noise and survives, and the playtest example reports offered/hushed per channel, peak intensity, and rank per run. Covered by `tests/test_calm.rs`.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

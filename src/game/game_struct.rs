@@ -134,6 +134,8 @@ pub struct Game {
     pub season: crate::game::SeasonEngine,
     /// Digestion Engine: meals travel the body (see `digestion.rs`).
     pub digestion: crate::game::DigestionEngine,
+    /// Calm Engine: sensory-priority arbiter (see `calm.rs`).
+    pub calm: crate::game::CalmEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1467,7 +1469,10 @@ impl Game {
         theme: Theme,
         difficulty: Difficulty,
     ) -> Self {
-        Self::new_internal(width, height, wrap_mode, skin, theme, difficulty, false)
+        let mut game =
+            Self::new_internal(width, height, wrap_mode, skin, theme, difficulty, false);
+        game.sync_calm_budgets();
+        game
     }
 
     #[must_use]
@@ -1479,7 +1484,10 @@ impl Game {
         theme: Theme,
         difficulty: Difficulty,
     ) -> Self {
-        Self::new_internal(width, height, wrap_mode, skin, theme, difficulty, true)
+        let mut game =
+            Self::new_internal(width, height, wrap_mode, skin, theme, difficulty, true);
+        game.sync_calm_budgets();
+        game
     }
 
     #[expect(
@@ -1635,6 +1643,7 @@ impl Game {
             hunt: crate::game::HuntEngine::default(),
             season: crate::game::SeasonEngine::default(),
             digestion: crate::game::DigestionEngine::default(),
+            calm: crate::game::CalmEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2912,6 +2921,7 @@ impl Game {
             hunt: self.hunt.clone(),
             season: self.season.clone(),
             digestion: self.digestion.clone(),
+            calm: self.calm.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4043,6 +4053,7 @@ impl Game {
             self.hunt = state.hunt;
             self.season = state.season;
             self.digestion = state.digestion;
+            self.calm = state.calm;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38937,6 +38948,9 @@ impl Game {
         self.hunt.reset(self.run_seed);
         self.season.reset(self.run_seed);
         self.digestion.reset();
+        self.calm.reset();
+        self.anim.juice.reset_calm_stats();
+        self.sync_calm_budgets();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40598,6 +40612,7 @@ impl Game {
             self.hunt = state.hunt;
             self.season = state.season;
             self.digestion = state.digestion;
+            self.calm = state.calm;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41700,6 +41715,7 @@ impl Game {
             hunt: self.hunt.clone(),
             season: self.season.clone(),
             digestion: self.digestion.clone(),
+            calm: self.calm.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43143,6 +43159,7 @@ impl Game {
         self.update_hunt();
         self.update_season();
         self.update_digestion();
+        self.update_calm();
         // Focus HUD accounting (see `hud_focus.rs`): one layout per
         // tick at the standard budget, so overflow/urgent statistics
         // are real even though frontends redraw at their own width.
@@ -43165,7 +43182,7 @@ impl Game {
                 split.delta_ticks >= 0,
             );
             replay_ghost_split = true;
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Ghost,
                 if split.delta_ticks >= 0 {
@@ -43309,7 +43326,7 @@ impl Game {
     fn announce_tick_events(&mut self, food_before: u32, level_before: u32, deaths_before: u32) {
         use crate::accessibility::AnnouncementKind;
         if self.director.deaths > deaths_before {
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 AnnouncementKind::Death,
                 format!(
@@ -43320,7 +43337,7 @@ impl Game {
             );
         }
         if self.player_level > level_before {
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 AnnouncementKind::LevelUp,
                 format!("Level {} reached", self.player_level),
@@ -43328,7 +43345,7 @@ impl Game {
         }
         let chain = self.director.combo.chain;
         if self.food_eaten_session > food_before && chain >= 5 && chain.is_multiple_of(5) {
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 AnnouncementKind::Food,
                 format!("Combo chain x{chain}"),
@@ -43437,7 +43454,7 @@ impl Game {
                         ),
                         personality.color(),
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Rival,
                         format!(
@@ -43466,7 +43483,7 @@ impl Game {
                         format!("{} STOLE FOOD ({rival_food})", personality.name().to_uppercase()),
                         personality.color(),
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Rival,
                         format!(
@@ -43487,7 +43504,7 @@ impl Game {
                         format!("{} STOLE BONUS", personality.name().to_uppercase()),
                         personality.color(),
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Rival,
                         format!("{} stole the bonus food", personality.name()),
@@ -43517,7 +43534,7 @@ impl Game {
                         ),
                         crate::color::Color::Yellow,
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Rival,
                         if knocked_out {
@@ -43534,7 +43551,7 @@ impl Game {
                     );
                 },
                 RivalEvent::LeadChanged { rival_leading } => {
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Rival,
                         if rival_leading {
@@ -43623,7 +43640,7 @@ impl Game {
                     ),
                     crate::color::Color::Yellow,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Contract,
                     format!("New contract: {kind_name} {target}"),
@@ -43657,7 +43674,7 @@ impl Game {
                     format!("CONTRACT DONE +{coins} coins"),
                     crate::color::Color::Yellow,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Contract,
                     format!("Contract complete: +{coins} coins, streak {streak}"),
@@ -43674,7 +43691,7 @@ impl Game {
                     format!("CONTRACT LOST: {}", kind.name()),
                     crate::color::Color::Red,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Contract,
                     format!("Contract failed: {}", kind.name()),
@@ -43749,7 +43766,7 @@ impl Game {
     /// surprise acceleration. Returns the new intent.
     pub fn toggle_sprint(&mut self) -> bool {
         if !self.is_sprinting && self.momentum.exhausted {
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Momentum,
                 "Exhausted: sprint locked until stamina recovers".to_string(),
@@ -43782,7 +43799,7 @@ impl Game {
                             crate::color::Color::Cyan
                         },
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Momentum,
                         format!(
@@ -43801,7 +43818,7 @@ impl Game {
                         "EXHAUSTED".to_string(),
                         crate::color::Color::DarkGrey,
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Momentum,
                         "Exhausted: sprint locked until stamina recovers".to_string(),
@@ -43809,7 +43826,7 @@ impl Game {
                 }
                 MomentumEvent::Recovered => {
                     self.emit_audio(crate::audio::AudioEvent::MomentumRecovered);
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Momentum,
                         "Stamina recovered: sprint ready (F)".to_string(),
@@ -43889,7 +43906,7 @@ impl Game {
                     self.emit_audio(crate::audio::AudioEvent::DangerWarning {
                         severity: level.severity(),
                     });
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Danger,
                         format!(
@@ -43921,7 +43938,7 @@ impl Game {
                     );
                     self.particles
                         .ghost_flash(f32::from(head.x), f32::from(head.y), true);
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Danger,
                         format!("Near miss graze x{streak}, +{points} points"),
@@ -43941,7 +43958,7 @@ impl Game {
                         format!("ESCAPED +{points}"),
                         crate::color::Color::Green,
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Danger,
                         format!("Escaped the pocket after {ticks_trapped} ticks, +{points} points"),
@@ -43999,7 +44016,7 @@ impl Game {
                 ),
                 biome.tile_color(),
             );
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Biome,
                 format!(
@@ -44074,7 +44091,7 @@ impl Game {
                         format!("VENT BURST -{singed}"),
                         crate::color::Color::Red,
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Biome,
                         "Caught on an erupting vent: combo lost".to_string(),
@@ -44113,7 +44130,7 @@ impl Game {
         for event in self.remnant.tick() {
             match event {
                 RemnantEvent::TurnedGhost { shards, .. } => {
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Remnant,
                         format!(
@@ -44122,7 +44139,7 @@ impl Game {
                     );
                 }
                 RemnantEvent::Dissolved { shards, .. } => {
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Remnant,
                         format!("{shards} remnant shard(s) dissolved unreclaimed"),
@@ -44158,7 +44175,7 @@ impl Game {
                     crate::color::Color::Magenta,
                 );
                 if shard.kind == RemnantKind::Heart {
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Remnant,
                         format!("{name} took your heart shard: the legacy is broken"),
@@ -44240,7 +44257,7 @@ impl Game {
                 color,
             );
             if reclaim.shard.kind == RemnantKind::Heart {
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Remnant,
                     format!(
@@ -44257,7 +44274,7 @@ impl Game {
                     format!("LEGACY RECLAIMED +{}", reclaim.legacy_bonus),
                     crate::color::Color::Yellow,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Remnant,
                     format!(
@@ -44278,7 +44295,7 @@ impl Game {
                 format!("HERE FELL A {}-LONG SNAKE", grave.body_len),
                 crate::color::Color::White,
             );
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Remnant,
                 format!(
@@ -44319,7 +44336,7 @@ impl Game {
                 )),
             };
             if let Some(text) = text {
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Coilcraft,
                     text,
@@ -44373,7 +44390,7 @@ impl Game {
                     denial.message(ability),
                     crate::color::Color::Grey,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Coilcraft,
                     denial.message(ability),
@@ -44402,7 +44419,7 @@ impl Game {
                     format!("COIL GUARD ARMED (-{cost} seg)"),
                     crate::color::Color::Cyan,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Coilcraft,
                     format!(
@@ -44472,7 +44489,7 @@ impl Game {
                     },
                     crate::color::Color::Yellow,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Coilcraft,
                     format!(
@@ -44498,7 +44515,7 @@ impl Game {
                     format!("SHED SKIN — PHASE (-{cost} seg)"),
                     crate::color::Color::Green,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Coilcraft,
                     format!(
@@ -44623,7 +44640,7 @@ impl Game {
                         crate::color::Color::Yellow,
                         '\u{2726}',
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Forage,
                         format!(
@@ -44676,7 +44693,7 @@ impl Game {
                     crate::color::Color::Magenta,
                 );
                 if patch.stage() == ForageStage::Golden {
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Forage,
                         format!(
@@ -44706,7 +44723,7 @@ impl Game {
                     format!("ROTTEN {} -{singed}", harvest.patch.species.name()),
                     crate::color::Color::DarkYellow,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Forage,
                     "Rotten patch: combo broken, score singed".to_string(),
@@ -44766,7 +44783,7 @@ impl Game {
                     color,
                 );
                 if harvest.stage == ForageStage::Golden {
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Forage,
                         format!(
@@ -44878,7 +44895,7 @@ impl Game {
                 format!("ARENA SHIFT: {}", pattern.name()),
                 crate::color::Color::Yellow,
             );
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Arena,
                 format!(
@@ -59917,7 +59934,7 @@ if self.mode == GameMode::Sludge {
                 ability: 0,
                 success: true,
             });
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Coilcraft,
                 format!(
@@ -59964,7 +59981,7 @@ if self.mode == GameMode::Sludge {
             u32::try_from(self.sim_tick).unwrap_or(u32::MAX),
             body_len,
         );
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Danger,
             format!(
@@ -59993,7 +60010,7 @@ if self.mode == GameMode::Sludge {
                     format!("LEGACY LEFT: {left} SHARDS"),
                     crate::color::Color::Magenta,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Remnant,
                     format!(

@@ -381,6 +381,27 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.particles.spawned_total
     );
     println!(
+        "  calm: mode={} offered={} hushed={} ({}%) audio={}/{} popup={}/{} particle={}/{} narration={}/{} peak_intensity={:.1} popup_peak={} critical={}/{} rank={} hud={:?}",
+        game.calm.mode.name(),
+        game.calm.offered_total(),
+        game.calm.hushed_total(),
+        game.calm.hushed_percent(),
+        game.calm.audio.hushed(),
+        game.calm.audio.offered,
+        game.calm.popup.hushed(),
+        game.calm.popup.offered,
+        game.calm.particle.hushed(),
+        game.calm.particle.offered,
+        game.calm.narration.hushed(),
+        game.calm.narration.offered,
+        game.calm.peak_intensity,
+        game.calm.popup_peak,
+        game.calm.critical_offered - game.calm.critical_suppressed,
+        game.calm.critical_offered,
+        game.calm.rank(),
+        game.calm.hud_label(),
+    );
+    println!(
         "  rivals: entered={} alive={} stolen={} bonus_stolen={} knockouts={} deaths={} bounties={} lead_changes={} hud={:?} standings={:?}",
         game.rivals.entered_total,
         game.rivals.alive_count(),

@@ -976,7 +976,7 @@ impl Game {
                 } else if !self.stats.expedition.pending_relics.is_empty() {
                     if let Some(relic) = self.stats.expedition.choose_relic() {
                         self.emit_audio(crate::audio::AudioEvent::ExpeditionRelic);
-                        self.announcer.push(
+                        self.narrate(
                             self.tick_counter,
                             crate::accessibility::AnnouncementKind::Expedition,
                             format!("Relic taken: {} — {}", relic.name(), relic.description()),
@@ -1024,7 +1024,7 @@ impl Game {
         self.reset();
         self.apply_expedition_node_setup(&node);
         self.state = GameState::Playing;
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Expedition,
             format!(
@@ -1297,7 +1297,7 @@ impl Game {
                 depth: u32::from(node.depth),
             });
         }
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Expedition,
             format!(
@@ -1333,7 +1333,7 @@ impl Game {
         self.stats.expedition.second_wind_used = true;
         self.lives = 1;
         self.emit_audio(crate::audio::AudioEvent::ExpeditionRelic);
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Expedition,
             "Second Wind: the expedition refuses to fall. 1 life left.".to_string(),

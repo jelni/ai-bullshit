@@ -917,7 +917,7 @@ impl Game {
             moment: 0,
             detail: preference.audio_code(),
         });
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Wayfinder,
             format!("Wayfinder {}", preference.name()),
@@ -1086,7 +1086,7 @@ impl Game {
                         moment: 2,
                         detail: kind.level(),
                     });
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Wayfinder,
                         format!(
@@ -1100,7 +1100,7 @@ impl Game {
                         moment: 3,
                         detail: kind.level(),
                     });
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Wayfinder,
                         format!(
@@ -1146,7 +1146,7 @@ impl Game {
                             format!("TRAILBLAZER +{bonus}"),
                             crate::color::Color::Cyan,
                         );
-                        self.announcer.push(
+                        self.narrate(
                             self.tick_counter,
                             crate::accessibility::AnnouncementKind::Wayfinder,
                             format!(

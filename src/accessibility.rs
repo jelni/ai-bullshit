@@ -475,6 +475,7 @@ pub enum AnnouncementKind {
     Hunt,
     Season,
     Digestion,
+    Calm,
     Death,
     System,
 }

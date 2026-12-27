@@ -38,6 +38,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::calm::CalmChannelStats;
 use super::particle::{Particle, ParticleKind};
 use crate::color::Color;
 use crate::snake::Point;
@@ -74,6 +75,37 @@ pub struct ParticleEngine {
     pub peak: usize,
     /// Fractional ambient-mote accumulator.
     ambient_credit: f32,
+    /// Calm Engine density multiplier (see `calm.rs`), re-asserted
+    /// by the game every tick from the intensity dial. The
+    /// standalone default is legacy Full (1.0); `Game` asserts
+    /// the Balanced budget at construction.
+    #[serde(default = "default_calm_density")]
+    pub calm_density: f32,
+    /// Calm Engine soft live ceiling: Low/Normal spawns past it
+    /// drop (counted); Critical bursts always spawn.
+    #[serde(default = "default_calm_soft_cap")]
+    pub calm_soft_cap: usize,
+    /// Calm ledger for this channel.
+    #[serde(default)]
+    calm_offered: u64,
+    #[serde(default)]
+    calm_suppressed: u64,
+    /// Fractional accumulator thinning Low direct spawns
+    /// (trail embers, ambient motes) by `calm_density`.
+    #[serde(default)]
+    calm_credit: f32,
+    /// Positive while a Critical burst (death shatter) spawns:
+    /// density and soft cap stand down.
+    #[serde(default)]
+    critical_depth: u32,
+}
+
+const fn default_calm_density() -> f32 {
+    1.0
+}
+
+const fn default_calm_soft_cap() -> usize {
+    usize::MAX
 }
 
 impl Default for ParticleEngine {
@@ -85,6 +117,12 @@ impl Default for ParticleEngine {
             spawned_total: 0,
             peak: 0,
             ambient_credit: 0.0,
+            calm_density: default_calm_density(),
+            calm_soft_cap: default_calm_soft_cap(),
+            calm_offered: 0,
+            calm_suppressed: 0,
+            calm_credit: 0.0,
+            critical_depth: 0,
         }
     }
 }
@@ -115,6 +153,10 @@ impl ParticleEngine {
         self.spawned_total = 0;
         self.peak = 0;
         self.ambient_credit = 0.0;
+        self.calm_offered = 0;
+        self.calm_suppressed = 0;
+        self.calm_credit = 0.0;
+        self.critical_depth = 0;
         self.rng_state = 0x9E37_79B9_7F4A_7C15;
     }
 
@@ -142,24 +184,71 @@ impl ParticleEngine {
         unit.mul_add(hi - lo, lo)
     }
 
-    /// Scale an emitter count by density; real bursts always emit
-    /// at least one particle so feedback never fully vanishes.
-    fn scaled(&self, count: usize) -> usize {
+    /// Scale an emitter count by density (reduced motion) and the
+    /// Calm Engine density; real bursts always emit at least one
+    /// particle so feedback never fully vanishes. Critical bursts
+    /// spawn whole. The difference is the Calm ledger's
+    /// suppressed count.
+    fn scaled(&mut self, count: usize) -> usize {
+        self.calm_offered += count as u64;
+        if self.critical_depth > 0 {
+            return count;
+        }
         #[expect(
             clippy::cast_precision_loss,
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "emitter counts are small and density is clamped"
         )]
-        let n = (count as f32 * self.density.clamp(0.0, 1.0)).round() as usize;
-        if count > 0 {
-            n.max(1)
-        } else {
-            0
+        let n = (count as f32
+            * self.density.clamp(0.0, 1.0)
+            * self.calm_density.clamp(0.0, 1.0))
+        .round() as usize;
+        let n = if count > 0 { n.max(1) } else { 0 };
+        self.calm_suppressed += (count - n) as u64;
+        n
+    }
+
+    /// Calm ledger for the particle channel (see `calm.rs`).
+    #[must_use]
+    pub const fn calm_stats(&self) -> CalmChannelStats {
+        CalmChannelStats {
+            offered: self.calm_offered,
+            suppressed: self.calm_suppressed,
+            coalesced: 0,
         }
     }
 
     fn insert(&mut self, particle: Particle) {
+        // Calm arbitration (see `calm.rs`): Low direct spawns
+        // (trail embers, ambient motes) thin by the dial density;
+        // Low/Normal spawns past the soft cap drop. Shatter
+        // fragments and confetti always land, and a Critical
+        // burst in flight bypasses everything.
+        if self.critical_depth == 0 {
+            match particle.kind {
+                ParticleKind::Mote | ParticleKind::Trail => {
+                    self.calm_offered += 1;
+                    self.calm_credit += self.calm_density.clamp(0.0, 1.0);
+                    if self.calm_credit < 1.0 {
+                        self.calm_suppressed += 1;
+                        return;
+                    }
+                    self.calm_credit -= 1.0;
+                    if self.particles.len() >= self.calm_soft_cap {
+                        self.calm_suppressed += 1;
+                        return;
+                    }
+                },
+                ParticleKind::Spark | ParticleKind::Ring | ParticleKind::Dust => {
+                    if self.particles.len() >= self.calm_soft_cap {
+                        self.calm_suppressed += 1;
+                        return;
+                    }
+                },
+                ParticleKind::Confetti | ParticleKind::Shatter => {},
+            }
+        }
         if self.particles.len() >= MAX_PARTICLES {
             // Evict the oldest quarter in one drain so a shatter
             // burst does not pay an O(n) shift per particle.
@@ -273,6 +362,8 @@ impl ParticleEngine {
         if body.is_empty() {
             return;
         }
+        // Critical burst: the Calm arbiter never thins a death.
+        self.critical_depth += 1;
         let step = (body.len() / 24).max(1);
         for segment in body.iter().step_by(step) {
             self.radial(
@@ -288,6 +379,7 @@ impl ParticleEngine {
         }
         let head = body[0];
         self.ring(f32::from(head.x), f32::from(head.y), Color::Red, 16);
+        self.critical_depth -= 1;
     }
 
     /// Level-up: a fountain of confetti from the head plus a ring.

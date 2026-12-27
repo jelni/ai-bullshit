@@ -790,7 +790,7 @@ impl Game {
                         ),
                         crate::color::Color::Cyan,
                     );
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Season,
                         format!(
@@ -845,7 +845,7 @@ impl Game {
                             self.reflex_note_fill(full);
                         }
                     }
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Season,
                         format!(
@@ -860,7 +860,7 @@ impl Game {
                         moment: 4,
                         detail: front.level(),
                     });
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Season,
                         format!(
@@ -1017,7 +1017,7 @@ impl Game {
                     refusal.line().to_uppercase(),
                     crate::color::Color::Red,
                 );
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Season,
                     refusal.line().to_string(),
@@ -1181,7 +1181,7 @@ impl Game {
             crate::color::Color::Cyan,
             attunement.front.glyph(),
         );
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Season,
             format!(

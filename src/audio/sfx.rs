@@ -145,6 +145,10 @@ pub enum AudioEvent {
     /// gut view toggled (`detail` 1 = shown), 4 gut spilled at
     /// death (`detail` = meals lost).
     Digestion { moment: u8, detail: u8 },
+    /// Calm Engine intensity dial cycled (see `calm.rs`); `mode`
+    /// 0 Full, 1 Balanced, 2 Calm, 3 Minimal. The phrase settles
+    /// lower and softer as the dial quiets.
+    Calm { mode: u8 },
 }
 
 impl AudioEvent {
@@ -198,6 +202,7 @@ impl AudioEvent {
             Self::Hunt { .. } => "hunt",
             Self::Season { .. } => "season",
             Self::Digestion { .. } => "digestion",
+            Self::Calm { .. } => "calm",
         }
     }
 
@@ -390,6 +395,7 @@ impl AudioEvent {
             Self::Hunt { moment, detail } => hunt_notes(moment, detail),
             Self::Season { moment, detail } => season_notes(moment, detail),
             Self::Digestion { moment, detail } => digestion_notes(moment, detail),
+            Self::Calm { mode } => calm_notes(mode),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1100,6 +1106,21 @@ fn season_notes(moment: u8, detail: u8) -> Vec<Note> {
 /// for richer meals), a digestion is a warm chime that climbs
 /// with the chain, stuffed is a low groan, gut view is a soft
 /// two-note toggle, and a death spill is a falling scatter.
+/// Calm dial confirmation: Full opens bright and wide, each
+/// quieter step settles lower and softer — the sound of the
+/// room exhaling.
+fn calm_notes(mode: u8) -> Vec<Note> {
+    let step = f32::from(mode.min(3));
+    let root = step.mul_add(-6.0, 84.0);
+    let gain = step.mul_add(-0.07, 0.42);
+    arpeggio(
+        &[root, root - 5.0, root - 12.0],
+        0.09,
+        Waveform::Sine,
+        gain,
+    )
+}
+
 fn digestion_notes(moment: u8, detail: u8) -> Vec<Note> {
     let level = f32::from(detail.min(9));
     match moment {

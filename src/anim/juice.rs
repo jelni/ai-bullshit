@@ -9,6 +9,7 @@
 use super::easing::Easing;
 use super::motion::FPos;
 use crate::audio::AudioEvent;
+use crate::game::calm::{CalmChannelStats, CalmPriority, audio_priority};
 use crate::render::Rgb;
 
 /// A rising, fading text popup anchored to a board cell ("+24", "x8",
@@ -23,6 +24,9 @@ pub struct Popup {
     pub age: f32,
     /// Total lifetime in seconds.
     pub life: f32,
+    /// Calm Engine priority (see `calm.rs`): decides who keeps a
+    /// slot when the popup budget is full.
+    pub priority: CalmPriority,
 }
 
 impl Popup {
@@ -86,7 +90,7 @@ impl Flash {
 
 /// The juice state for one run. Frontends call [`Juice::advance`] with
 /// real frame time; the game calls [`Juice::on_event`] as things happen.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Juice {
     /// Screen-shake energy `0.0..=1.0`. Shake amplitude is trauma², so
     /// small bumps barely register and big hits slam — the standard
@@ -104,6 +108,43 @@ pub struct Juice {
     /// carry information), motion interpolation is disabled by the
     /// frontend via `AnimState::reduced_motion`.
     pub reduced_motion: bool,
+    /// Calm Engine popup budget (see `calm.rs`): concurrent
+    /// popups allowed before priority eviction kicks in. The
+    /// game re-asserts it every tick from the intensity dial;
+    /// the standalone default is the legacy cap.
+    pub calm_cap: usize,
+    /// Calm Engine: merge rapid "+N" score popups into one
+    /// summed popup instead of stacking them.
+    pub calm_merge: bool,
+    /// Priority of the event currently being juiced; popups it
+    /// raises inherit it.
+    current_priority: CalmPriority,
+    /// Calm ledger for this channel.
+    calm_offered: u64,
+    calm_suppressed: u64,
+    calm_coalesced: u64,
+    calm_peak: usize,
+}
+
+impl Default for Juice {
+    fn default() -> Self {
+        Self {
+            trauma: 0.0,
+            clock: 0.0,
+            flash: None,
+            popups: Vec::new(),
+            squash: 0.0,
+            combo_pulse: 0.0,
+            reduced_motion: false,
+            calm_cap: MAX_POPUPS,
+            calm_merge: false,
+            current_priority: CalmPriority::Normal,
+            calm_offered: 0,
+            calm_suppressed: 0,
+            calm_coalesced: 0,
+            calm_peak: 0,
+        }
+    }
 }
 
 const MAX_POPUPS: usize = 12;
@@ -111,6 +152,7 @@ const MAX_POPUPS: usize = 12;
 impl Juice {
     #[expect(clippy::too_many_lines, reason = "one juice response per audio event")]
     pub fn on_event(&mut self, event: AudioEvent, head: FPos, score_delta: u32) {
+        self.current_priority = audio_priority(event);
         match event {
             AudioEvent::Eat { combo } => {
                 self.squash = 0.18;
@@ -594,21 +636,74 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Calm { mode } => {
+                // The dial confirms itself over the head, softer
+                // as it quiets — even Minimal announces the change.
+                let (label, color) = match mode {
+                    0 => ("CALM FULL", Rgb::new(255, 220, 100)),
+                    2 => ("CALM CALM", Rgb::new(150, 220, 255)),
+                    3 => ("CALM MINIMAL", Rgb::new(170, 190, 230)),
+                    _ => ("CALM BALANCED", Rgb::new(140, 255, 215)),
+                };
+                self.popup(label.to_string(), head, color, 1.1);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }
     }
 
     /// The "+N" popup for points just scored, anchored at the head.
+    /// Low priority, and under Calm arbitration rapid score popups
+    /// merge into one summed popup instead of stacking.
     pub fn score_popup(&mut self, score_delta: u32, head: FPos) {
-        if score_delta > 0 {
-            self.popup(format!("+{score_delta}"), head, Rgb::new(255, 230, 120), 0.8);
+        if score_delta == 0 {
+            return;
         }
+        self.current_priority = CalmPriority::Low;
+        if self.calm_merge
+            && let Some(existing) = self
+                .popups
+                .iter_mut()
+                .find(|p| p.priority == CalmPriority::Low && p.text.starts_with('+') && p.age < 0.4)
+            && let Ok(prev) = existing.text[1..].parse::<u32>()
+        {
+            existing.text = format!("+{}", prev + score_delta);
+            existing.at = head;
+            existing.age = 0.0;
+            self.calm_offered += 1;
+            self.calm_coalesced += 1;
+            return;
+        }
+        self.popup(format!("+{score_delta}"), head, Rgb::new(255, 230, 120), 0.8);
     }
 
+    /// Raise a popup under the Calm budget: when the budget is
+    /// full, a higher-priority popup evicts the lowest-priority
+    /// oldest resident; a Low popup is dropped instead of
+    /// evicting anyone. Critical always lands.
     fn popup(&mut self, text: String, at: FPos, color: Rgb, life: f32) {
-        if self.popups.len() >= MAX_POPUPS {
-            self.popups.remove(0);
+        self.calm_offered += 1;
+        let priority = self.current_priority;
+        let cap = self.calm_cap.clamp(1, MAX_POPUPS);
+        if self.popups.len() >= cap {
+            let victim = self
+                .popups
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, p)| p.priority)
+                .map(|(idx, p)| (idx, p.priority));
+            match victim {
+                Some((idx, lowest))
+                    if priority > lowest || priority == CalmPriority::Critical =>
+                {
+                    self.popups.remove(idx);
+                    self.calm_suppressed += 1;
+                },
+                _ => {
+                    self.calm_suppressed += 1;
+                    return;
+                },
+            }
         }
         self.popups.push(Popup {
             text,
@@ -616,7 +711,25 @@ impl Juice {
             color,
             age: 0.0,
             life,
+            priority,
         });
+        self.calm_peak = self.calm_peak.max(self.popups.len());
+    }
+
+    /// Calm ledger for the popup channel (see `calm.rs`).
+    #[must_use]
+    pub const fn calm_stats(&self) -> CalmChannelStats {
+        CalmChannelStats {
+            offered: self.calm_offered,
+            suppressed: self.calm_suppressed,
+            coalesced: self.calm_coalesced,
+        }
+    }
+
+    /// Peak concurrent popups after arbitration.
+    #[must_use]
+    pub const fn calm_popup_peak(&self) -> usize {
+        self.calm_peak
     }
 
     pub fn add_trauma(&mut self, amount: f32) {
@@ -709,5 +822,13 @@ impl Juice {
         self.popups.clear();
         self.squash = 0.0;
         self.combo_pulse = 0.0;
+    }
+
+    /// Fresh run: zero the Calm ledger (respawn snaps keep it).
+    pub const fn reset_calm_stats(&mut self) {
+        self.calm_offered = 0;
+        self.calm_suppressed = 0;
+        self.calm_coalesced = 0;
+        self.calm_peak = 0;
     }
 }

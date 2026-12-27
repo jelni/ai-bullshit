@@ -950,6 +950,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Digestion gut view.
             game.toggle_gut_view();
         },
+        KeyCode::Char('i' | 'I') => {
+            // Cycle the Calm Engine intensity dial.
+            game.cycle_calm_mode();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1358,6 +1362,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('o' | 'O') => {
             game.toggle_gut_view();
+        },
+        KeyCode::Char('i' | 'I') => {
+            game.cycle_calm_mode();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

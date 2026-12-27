@@ -651,7 +651,7 @@ impl Game {
             moment: 0,
             detail: u8::from(armed),
         });
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Reflex,
             if armed {
@@ -823,7 +823,7 @@ impl Game {
             moment: 1,
             detail: u8::try_from(chain.min(24)).unwrap_or(24),
         });
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Reflex,
             format!(
@@ -847,7 +847,7 @@ impl Game {
                 ReflexMiss::NoSafeTurn => 2,
             },
         });
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Reflex,
             format!(
@@ -879,7 +879,7 @@ impl Game {
                 moment: 2,
                 detail: u8::from(self.reflex.armed),
             });
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Reflex,
                 "Reflex meter full: the dodge is charged".to_string(),

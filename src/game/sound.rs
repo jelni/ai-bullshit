@@ -32,7 +32,19 @@ pub(crate) struct SoundSnapshot {
 
 impl Game {
     /// Queue a sound for the frontend to play.
+    ///
+    /// Calm Engine choke point (see `calm.rs`): the arbiter may
+    /// coalesce or hush routine repeats before they sound. A
+    /// hushed event also skips its juice side-effect below, so
+    /// sight and sound stay in lockstep — the arbiter quiets a
+    /// moment, never just one sense of it. Critical and High
+    /// events (death, eating, golden moments, refusals) are
+    /// never hushed.
     pub fn emit_audio(&mut self, event: AudioEvent) {
+        let effective = self.calm_effective_mode();
+        if !self.calm.admit_audio(event, self.sim_tick, effective) {
+            return;
+        }
         if self.audio_events.len() >= MAX_QUEUED_EVENTS {
             self.audio_events.remove(0);
         }

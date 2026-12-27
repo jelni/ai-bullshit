@@ -689,6 +689,19 @@ impl Game {
             };
             push("digestion", self.digestion.hud_label(), priority);
         }
+        {
+            // The governor is always visible; it raises itself
+            // when intensity is pinned or the player has dialed
+            // away from the Balanced default.
+            let priority = if self.calm.intensity_pinned()
+                || self.calm.mode != crate::game::CalmMode::Balanced
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("calm", self.calm.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }
@@ -736,7 +749,7 @@ impl Game {
         self.emit_audio(AudioEvent::HudFocus {
             mode: mode.audio_code(),
         });
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::HudFocus,
             format!("HUD mode {}", mode.name()),

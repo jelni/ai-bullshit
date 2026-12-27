@@ -8,6 +8,7 @@ use snake_game::game::{
     HuntEngine, Prey, PreySpecies,
     Front, Season, SeasonEngine,
     BolusKind, DigestionEngine, MomentumTier,
+    CalmEngine, CalmMode,
     Wayfinder, choose_dodge,
     RemnantEngine, Theme,
 };
@@ -353,6 +354,37 @@ fn bench_meta_systems(c: &mut Criterion) {
                     events += digestion.hud_label().len();
                 }
                 events + digestion.boluses.len()
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("calm_arbitration", |b| {
+        b.iter_batched(
+            || CalmEngine::default(),
+            |mut calm| {
+                let mut admitted = 0usize;
+                for tick in 0..600u64 {
+                    calm.tick();
+                    for event in [
+                        snake_game::audio::AudioEvent::Eat { combo: 3 },
+                        snake_game::audio::AudioEvent::GhostSplit { delta_ticks: 4 },
+                        snake_game::audio::AudioEvent::Digestion { moment: 0, detail: 1 },
+                        snake_game::audio::AudioEvent::NearMiss { streak: 2 },
+                        snake_game::audio::AudioEvent::DangerWarning { severity: 2 },
+                    ] {
+                        admitted += usize::from(
+                            calm.admit_audio(event, tick, CalmMode::Balanced),
+                        );
+                    }
+                    admitted += usize::from(calm.admit_narration(
+                        snake_game::accessibility::AnnouncementKind::Ghost,
+                        "Ghost split: 4 ticks ahead of your best",
+                        tick,
+                        CalmMode::Balanced,
+                    ));
+                    admitted += calm.hud_label().len();
+                }
+                admitted + calm.hushed_total() as usize
             },
             BatchSize::SmallInput,
         );

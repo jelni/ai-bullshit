@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -43,6 +43,9 @@
 //! `digestion` stages the Digestion gut: a long snake carrying
 //! a golden meal, a prey catch, and plain food at swollen
 //! segments, gut view on, chain live.
+//! `calm` stages the Calm Engine: a busy board flooded with
+//! routine popups, where a critical golden-card popup evicts
+//! noise and survives under the Balanced budget.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -1017,6 +1020,51 @@ fn main() {
                     bolus.swell()
                 ))
                 .collect::<Vec<_>>()
+        );
+    }
+    if mode == "calm" {
+        // Stage a sensory flood through the real choke points:
+        // routine events every tick, then one critical golden
+        // card. Balanced arbitration coalesces the repeats, caps
+        // the popups, and the critical popup survives.
+        use snake_game::audio::AudioEvent;
+        game.auto_pilot = true;
+        for tick in 0..40u64 {
+            game.sim_tick = tick;
+            game.emit_audio(AudioEvent::GhostSplit { delta_ticks: 3 });
+            game.emit_audio(AudioEvent::Digestion { moment: 0, detail: 0 });
+            game.emit_audio(AudioEvent::NearMiss { streak: 2 });
+            game.anim.juice.score_popup(12, snake_game::anim::FPos::of(game.snake.head()));
+            if tick % 4 == 0 {
+                game.update();
+            }
+        }
+        game.sim_tick = 41;
+        game.emit_audio(AudioEvent::DecisionDeck { tier: 2 });
+        game.emit_audio(AudioEvent::Eat { combo: 6 });
+        game.update();
+        eprintln!(
+            "calm frame: mode={} intensity={:.1} peak={:.1} hushed={}/{} audio={}/{} popup={}/{} particle={}/{} narration={}/{} popups={:?} hud={:?}",
+            game.calm.mode.name(),
+            game.calm.intensity,
+            game.calm.peak_intensity,
+            game.calm.hushed_total(),
+            game.calm.offered_total(),
+            game.calm.audio.hushed(),
+            game.calm.audio.offered,
+            game.calm.popup.hushed(),
+            game.calm.popup.offered,
+            game.calm.particle.hushed(),
+            game.calm.particle.offered,
+            game.calm.narration.hushed(),
+            game.calm.narration.offered,
+            game.anim
+                .juice
+                .popups
+                .iter()
+                .map(|p| p.text.as_str())
+                .collect::<Vec<_>>(),
+            game.calm.hud_label(),
         );
     }
     let (w, h, px) = if mode == "legacy" {

@@ -64,7 +64,7 @@ impl Game {
                 ),
                 Color::Magenta,
             ));
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::DecisionDeck,
                 format!(
@@ -136,7 +136,7 @@ impl Game {
             ),
             Color::Yellow,
         ));
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::DecisionDeck,
             format!(
@@ -189,7 +189,7 @@ impl Game {
                         ),
                         Color::Yellow,
                     ));
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::DecisionDeck,
                         format!("{} card turned golden: open it before it goes stale", kind.label()),
@@ -201,7 +201,7 @@ impl Game {
                         format!("✖ {} card went stale. The jackpot window closed.", kind.label()),
                         Color::Red,
                     ));
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::DecisionDeck,
                         format!("{} card went stale", kind.label()),
@@ -223,7 +223,7 @@ impl Game {
                 format!("Board is calm — good moment to spend a card. {label}"),
                 Color::Cyan,
             ));
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::DecisionDeck,
                 format!(

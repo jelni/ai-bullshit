@@ -656,7 +656,7 @@ impl Game {
             moment: 0,
             detail: u8::from(visible),
         });
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Territory,
             if visible {
@@ -810,7 +810,7 @@ impl Game {
                         moment: 1,
                         detail: u8::try_from((cells / 8).min(24)).unwrap_or(24),
                     });
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Territory,
                         format!(
@@ -837,7 +837,7 @@ impl Game {
                         moment: 2,
                         detail: u8::try_from(percent.min(100)).unwrap_or(100),
                     });
-                    self.announcer.push(
+                    self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Territory,
                         format!(

@@ -1415,7 +1415,7 @@ impl Game {
         self.state = GameState::ReplayTheater;
         if let Some(recording) = self.replay.current() {
             let label = recording.summary_lines().into_iter().next().unwrap_or_default();
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Replay,
                 format!("Replay Theater: {label}"),
@@ -1433,7 +1433,7 @@ impl Game {
             },
             ReplayAction::Highlight(highlight) => {
                 self.emit_audio(crate::audio::AudioEvent::ReplayHighlight);
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Replay,
                     format!("Highlight at tick {}: {}", highlight.tick, highlight.label),
@@ -1451,7 +1451,7 @@ impl Game {
         }
         if let Some(highlight) = self.replay.advance(1.0) {
             self.emit_audio(crate::audio::AudioEvent::ReplayHighlight);
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Replay,
                 format!("Highlight: {}", highlight.label),

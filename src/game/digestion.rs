@@ -864,7 +864,7 @@ impl Game {
             moment: 3,
             detail: u8::from(view),
         });
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Digestion,
             if view {
@@ -942,7 +942,7 @@ impl Game {
                 ),
                 crate::color::Color::Yellow,
             );
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Digestion,
                 format!(
@@ -1015,7 +1015,7 @@ impl Game {
             if digested.chain >= DIGESTION_CHAIN_BONUS_AT
                 && digested.bonus > 0
             {
-                self.announcer.push(
+                self.narrate(
                     self.tick_counter,
                     crate::accessibility::AnnouncementKind::Digestion,
                     format!(
@@ -1064,7 +1064,7 @@ impl Game {
             ),
             crate::color::Color::Yellow,
         );
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Digestion,
             format!(
@@ -1168,7 +1168,7 @@ impl Game {
                 ),
                 crate::color::Color::Green,
             );
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Digestion,
                 format!(
@@ -1185,7 +1185,7 @@ impl Game {
                 "LAST MEAL LOST".to_string(),
                 crate::color::Color::Green,
             );
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Digestion,
                 format!(

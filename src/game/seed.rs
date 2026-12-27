@@ -573,7 +573,7 @@ impl Game {
 
     fn announce_seed_locked(&mut self, verb: &str) {
         self.emit_audio(crate::audio::AudioEvent::SeedLocked);
-        self.announcer.push(
+        self.narrate(
             self.tick_counter,
             crate::accessibility::AnnouncementKind::Seed,
             format!(
@@ -675,7 +675,7 @@ impl Game {
             .record(&code, self.score, self.food_eaten_session, &fingerprint);
         self.save_seed_store();
         if new_best {
-            self.announcer.push(
+            self.narrate(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Seed,
                 format!(
