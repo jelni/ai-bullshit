@@ -125,6 +125,11 @@ pub enum AudioEvent {
     /// = armed), 3 fatal cell missed (`detail` 0 charge, 1
     /// cooldown, 2 no safe turn).
     Reflex { moment: u8, detail: u8 },
+    /// Territory moment (see `territory.rs`); `moment` 0 overlay
+    /// toggled (`detail` 1 = shown), 1 enclosure claimed
+    /// (`detail` = size tier), 2 coverage milestone (`detail` =
+    /// percent held).
+    Territory { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -174,6 +179,7 @@ impl AudioEvent {
             Self::HudFocus { .. } => "hud-focus",
             Self::Wayfinder { .. } => "wayfinder",
             Self::Reflex { .. } => "reflex",
+            Self::Territory { .. } => "territory",
         }
     }
 
@@ -362,6 +368,7 @@ impl AudioEvent {
             Self::HudFocus { mode } => hud_focus_notes(mode),
             Self::Wayfinder { moment, detail } => wayfinder_notes(moment, detail),
             Self::Reflex { moment, detail } => reflex_notes(moment, detail),
+            Self::Territory { moment, detail } => territory_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -866,6 +873,61 @@ fn reflex_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_envelope(Envelope::BLIP)
                     .with_gain(0.16),
             ]
+        }
+    }
+}
+
+/// Territory moments: showing the overlay is a brush sweeping
+/// up (hiding lets it sigh back down), an enclosure is a stamp
+/// landing — a low thump under a rising claim arpeggio that
+/// climbs with the size tier — and a coverage milestone is a
+/// banner fanfare whose root climbs with the percent held.
+fn territory_notes(moment: u8, detail: u8) -> Vec<Note> {
+    match moment {
+        0 => {
+            if detail > 0 {
+                vec![
+                    Note::new(0.0, 0.18, 64.0, Waveform::Sine)
+                        .gliding_to(79.0)
+                        .with_envelope(Envelope::BLIP)
+                        .with_gain(0.26),
+                    Note::new(0.08, 0.16, 86.0, Waveform::Triangle)
+                        .with_envelope(Envelope::PLUCK)
+                        .with_gain(0.3),
+                ]
+            } else {
+                vec![
+                    Note::new(0.0, 0.2, 79.0, Waveform::Sine)
+                        .gliding_to(62.0)
+                        .with_envelope(Envelope::BLIP)
+                        .with_gain(0.22),
+                ]
+            }
+        }
+        1 => {
+            let root = f32::from(detail.min(12)).mul_add(1.0, 67.0);
+            let mut notes = vec![
+                Note::new(0.0, 0.22, 43.0, Waveform::Sine)
+                    .gliding_to(36.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.42),
+            ];
+            notes.extend(arpeggio(
+                &[root, root + 7.0, root + 12.0, root + 19.0],
+                0.055,
+                Waveform::Triangle,
+                0.34,
+            ));
+            notes
+        }
+        _ => {
+            let root = (f32::from(detail.min(100)) / 100.0).mul_add(12.0, 69.0);
+            arpeggio(
+                &[root, root + 4.0, root + 7.0, root + 12.0, root + 16.0],
+                0.07,
+                Waveform::Sine,
+                0.36,
+            )
         }
     }
 }

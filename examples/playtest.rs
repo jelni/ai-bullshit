@@ -291,6 +291,22 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.reflex.hud_label(),
     );
     println!(
+        "  territory: turf={}% peak={}% rivals={} painted={} stolen={} lost={} faded={} enclosures={} enclosed_cells={} best={} pts={} rank={} hud={:?}",
+        game.territory.coverage_percent(),
+        game.territory.peak_permille / 10,
+        game.territory.rival_cells(),
+        game.territory.painted_total,
+        game.territory.stolen_from_rivals,
+        game.territory.lost_to_rivals,
+        game.territory.faded_total,
+        game.territory.enclosures,
+        game.territory.enclosed_cells_total,
+        game.territory.best_enclosure,
+        game.territory.points_total,
+        game.territory.rank(),
+        game.territory.hud_label(),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,

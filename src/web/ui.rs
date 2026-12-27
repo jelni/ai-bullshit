@@ -351,6 +351,51 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Territory ink (see territory.rs): translucent owner-color
+    // wash over the floor, fortified turf stronger with an inset
+    // rim, alpha following paint age. Same model as screenshot.
+    if game.territory.visible {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                let owner = game.territory.owner_at(point);
+                if owner == crate::game::TURF_NONE
+                    || !is_visible(f64::from(x), f64::from(y))
+                {
+                    continue;
+                }
+                let (r, g, b) = crate::game::Territory::color(owner);
+                let color = crate::render::Rgb::new(r, g, b);
+                let fade = f64::from(game.territory.fade_at(point));
+                let fortified = game.territory.is_fortified(point);
+                ctx.set_global_alpha(if fortified {
+                    0.34f64.mul_add(fade, 0.10)
+                } else {
+                    0.22f64.mul_add(fade, 0.04)
+                });
+                ctx.set_fill_style_str(&color.to_css());
+                ctx.fill_rect(
+                    f64::from(x) * cell_size,
+                    f64::from(y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+                if fortified {
+                    ctx.set_global_alpha(0.55f64.mul_add(fade, 0.15));
+                    ctx.set_stroke_style_str(&color.to_css());
+                    ctx.set_line_width(1.5);
+                    ctx.stroke_rect(
+                        f64::from(x) * cell_size + 1.5,
+                        f64::from(y) * cell_size + 1.5,
+                        cell_size - 3.0,
+                        cell_size - 3.0,
+                    );
+                }
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     if game.mode == crate::game::GameMode::TurfWar {
         for (pt, &id) in &game.painted_tiles {
             if is_visible(f64::from(pt.x), f64::from(pt.y)) {
@@ -5616,6 +5661,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.hud_focus.summary_lines());
             summary.extend(game.wayfinder.summary_lines());
             summary.extend(game.reflex.summary_lines());
+            summary.extend(game.territory.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

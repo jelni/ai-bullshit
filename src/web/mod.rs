@@ -274,6 +274,11 @@ pub fn run() -> Result<(), JsValue> {
                         game.cycle_wayfinder();
                     }
                 }
+                "k" | "K" => {
+                    if matches!(game.state, GameState::Playing | GameState::Paused) {
+                        game.toggle_territory();
+                    }
+                }
                 "f" | "F" => {
                     if game.state == GameState::Playing {
                         game.toggle_sprint();

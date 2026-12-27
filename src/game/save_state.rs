@@ -72,6 +72,8 @@ pub struct SaveState {
     #[serde(default)]
     pub reflex: super::Reflex,
     #[serde(default)]
+    pub territory: super::Territory,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

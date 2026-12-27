@@ -151,6 +151,7 @@ impl Scene {
         add_coilcraft_lights(game, &mut lighting);
         add_wayfinder_lights(game, &mut lighting);
         add_reflex_lights(game, &mut lighting);
+        add_territory_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -506,4 +507,42 @@ fn add_reflex_lights(game: &Game, lighting: &mut Lighting) {
             color: Rgb::new(r, g, b),
         });
     }
+}
+
+/// Territory light (see `territory.rs`): held turf glows faintly
+/// emerald from its centroid, radius and intensity growing with
+/// coverage, so a claimed quarter of the board reads as home
+/// ground in a dark biome without a light per painted cell.
+fn add_territory_lights(game: &Game, lighting: &mut Lighting) {
+    if !game.territory.visible {
+        return;
+    }
+    let coverage = game.territory.coverage_permille();
+    if coverage < 50 {
+        return;
+    }
+    let (mut sx, mut sy, mut n) = (0.0f32, 0.0f32, 0.0f32);
+    for y in 1..game.height.saturating_sub(1) {
+        for x in 1..game.width.saturating_sub(1) {
+            let point = crate::snake::Point { x, y };
+            if game.territory.owner_at(point) == crate::game::TURF_PLAYER {
+                sx += f32::from(x);
+                sy += f32::from(y);
+                n += 1.0;
+            }
+        }
+    }
+    if n == 0.0 {
+        return;
+    }
+    let (r, g, b) = crate::game::Territory::color(crate::game::TURF_PLAYER);
+    #[expect(clippy::cast_precision_loss, reason = "coverage permille is small")]
+    let share = coverage as f32 / 1000.0;
+    lighting.add(Light {
+        x: sx / n,
+        y: sy / n,
+        radius: share.mul_add(10.0, 4.0),
+        intensity: share.mul_add(0.35, 0.10),
+        color: Rgb::new(r, g, b),
+    });
 }

@@ -27,6 +27,7 @@ pub mod decision_deck;
 pub mod hud_focus;
 pub mod wayfinder;
 pub mod reflex;
+pub mod territory;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -161,6 +162,17 @@ pub use reflex::{
     REFLEX_SPACE_CAP, REFLEX_START, REFLEX_TRAILBLAZER_FILL, Reflex,
     ReflexAfterimage, ReflexKind, ReflexMiss, choose_dodge, direction_delta,
     dodge_points, flood_space, next_cell, perpendiculars,
+};
+pub use territory::{
+    PaintOutcome, TERRITORY_ENCLOSE_MAX_SHARE_PERCENT,
+    TERRITORY_ENCLOSE_MIN_CELLS, TERRITORY_ENCLOSE_POINTS_CAP,
+    TERRITORY_ENCLOSE_POINTS_COOLDOWN_TICKS,
+    TERRITORY_ENCLOSE_POINTS_PER_CELL, TERRITORY_ENCLOSE_REFLEX_FILL,
+    TERRITORY_FORTIFIED_TTL, TERRITORY_MILESTONES,
+    TERRITORY_MILESTONE_REFLEX_FILL, TERRITORY_PLAYER_TTL,
+    TERRITORY_POINTS_MIN_BODY, TERRITORY_RIVAL_TTL, TURF_NONE, TURF_OWNERS,
+    TURF_PLAYER, TURF_RIVAL_BASE, Territory, TerritoryEvent, enclosure_points,
+    milestone_points,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

@@ -471,6 +471,7 @@ pub enum AnnouncementKind {
     HudFocus,
     Wayfinder,
     Reflex,
+    Territory,
     Death,
     System,
 }

@@ -626,6 +626,23 @@ impl Game {
             };
             push("reflex", self.reflex.hud_label(), priority);
         }
+        if crate::game::Territory::mode_supported(self.mode) {
+            // Coverage is a progression track, so it stays
+            // visible; a fresh enclosure or rival paint ahead of
+            // yours raises it.
+            let priority = if self.territory.recently_enclosed(self.sim_tick)
+                || (self.territory.rival_cells()
+                    > self.territory.cells_of(crate::game::TURF_PLAYER)
+                    && self.territory.rival_cells() > 0)
+            {
+                HudPriority::High
+            } else if self.territory.visible {
+                HudPriority::Normal
+            } else {
+                HudPriority::Low
+            };
+            push("territory", self.territory.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

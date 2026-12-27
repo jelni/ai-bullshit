@@ -141,6 +141,32 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             );
         }
     }
+    // Territory ink (see territory.rs): owner-color wash blended
+    // into the floor, fortified turf stronger. Same model as web.
+    if game.territory.visible {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                let owner = game.territory.owner_at(point);
+                if owner == crate::game::TURF_NONE {
+                    continue;
+                }
+                let (r, g, b) = crate::game::Territory::color(owner);
+                let color = scene.vision.adapt_rgb(Rgb::new(r, g, b));
+                let fade = game.territory.fade_at(point);
+                let alpha = if game.territory.is_fortified(point) {
+                    0.34f32.mul_add(fade, 0.10)
+                } else {
+                    0.22f32.mul_add(fade, 0.04)
+                };
+                for py in usize::from(y) * cell..(usize::from(y) + 1) * cell {
+                    for px in usize::from(x) * cell..(usize::from(x) + 1) * cell {
+                        canvas.blend(px, py, color, alpha);
+                    }
+                }
+            }
+        }
+    }
     let perimeter = f32::from(game.width + game.height);
     for y in 0..game.height {
         for x in 0..game.width {

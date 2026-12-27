@@ -126,6 +126,8 @@ pub struct Game {
     pub wayfinder: crate::game::Wayfinder,
     /// Reflex Engine: charged last-instant dodge (see `reflex.rs`).
     pub reflex: crate::game::Reflex,
+    /// Territory Engine: ink, enclosures, turf war (see `territory.rs`).
+    pub territory: crate::game::Territory,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1623,6 +1625,7 @@ impl Game {
             hud_focus: crate::game::HudFocus::new(),
             wayfinder: crate::game::Wayfinder::default(),
             reflex: crate::game::Reflex::default(),
+            territory: crate::game::Territory::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2896,6 +2899,7 @@ impl Game {
             hud_focus: self.hud_focus.clone(),
             wayfinder: self.wayfinder.clone(),
             reflex: self.reflex.clone(),
+            territory: self.territory.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4023,6 +4027,7 @@ impl Game {
             self.hud_focus = state.hud_focus;
             self.wayfinder = state.wayfinder;
             self.reflex = state.reflex;
+            self.territory = state.territory;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38913,6 +38918,7 @@ impl Game {
         self.hud_focus.reset();
         self.wayfinder.reset();
         self.reflex.reset();
+        self.territory.reset();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40570,6 +40576,7 @@ impl Game {
             self.hud_focus = state.hud_focus;
             self.wayfinder = state.wayfinder;
             self.reflex = state.reflex;
+            self.territory = state.territory;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41668,6 +41675,7 @@ impl Game {
             hud_focus: self.hud_focus.clone(),
             wayfinder: self.wayfinder.clone(),
             reflex: self.reflex.clone(),
+            territory: self.territory.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43107,6 +43115,7 @@ impl Game {
         self.update_decision_deck();
         self.update_wayfinder();
         self.update_reflex(fx_food_before);
+        self.update_territory();
         // Focus HUD accounting (see `hud_focus.rs`): one layout per
         // tick at the standard budget, so overflow/urgent statistics
         // are real even though frontends redraw at their own width.

@@ -491,6 +491,29 @@ impl Juice {
                 };
                 self.popup(label, head, color, 1.0);
             },
+            AudioEvent::Territory { moment, detail } => {
+                // Territory moments over the head: overlay
+                // shown/hidden, the enclosure stamp (floating
+                // text carries the points), and the coverage
+                // milestone banner.
+                let (label, color) = match moment {
+                    1 => ("ENCLOSED!".to_string(), Rgb::new(64, 230, 160)),
+                    2 => (
+                        format!("TURF {detail}%"),
+                        Rgb::new(120, 255, 190),
+                    ),
+                    _ => (
+                        if detail > 0 {
+                            "TERRITORY ON"
+                        } else {
+                            "TERRITORY OFF"
+                        }
+                        .to_string(),
+                        Rgb::new(64, 230, 160),
+                    ),
+                };
+                self.popup(label, head, color, 1.1);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

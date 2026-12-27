@@ -3,7 +3,8 @@ use snake_game::game::{
     BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, ForageEngine, Game,
     CoilAbility, Coilcraft, DecisionDeck, GameMode, GameState, HudFocus, HudMode, HudPriority,
     HudSegment, Meteor, Momentum,
-    ObjectiveCandidate, ObjectiveKind, PendingInterrupt, QuestType, Reflex, WayBoard,
+    ObjectiveCandidate, ObjectiveKind, PendingInterrupt, QuestType, Reflex, TURF_PLAYER,
+    Territory, WayBoard,
     Wayfinder, choose_dodge,
     RemnantEngine, Theme,
 };
@@ -240,6 +241,29 @@ fn bench_meta_systems(c: &mut Criterion) {
                     }
                 }
                 dodges
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("territory_paint_and_enclose", |b| {
+        b.iter_batched(
+            || {
+                let mut territory = Territory::default();
+                territory.ensure_board(40, 20);
+                territory
+            },
+            |mut territory| {
+                let blocked = std::collections::HashSet::new();
+                let mut claimed = 0usize;
+                for round in 0..20u16 {
+                    let y = 2 + (round % 14);
+                    for x in 2..38u16 {
+                        territory.paint(Point { x, y }, TURF_PLAYER);
+                    }
+                    territory.decay_tick();
+                    claimed += territory.claim_enclosed(&blocked).len();
+                }
+                claimed + territory.coverage_percent() as usize
             },
             BatchSize::SmallInput,
         );

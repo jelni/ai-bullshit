@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -31,6 +31,9 @@
 //! routed around the snake's own body.
 //! `reflex` stages the Reflex dodge: a wall one cell ahead of the
 //! head, a full meter, and the cyan afterimage on the fatal cell.
+//! `territory` stages the Territory ink: a closed loop claiming
+//! its fortified inside, a rival trail crossing the board, and
+//! coverage on the HUD.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -815,6 +818,45 @@ fn main() {
             game.reflex.chain,
             game.reflex.afterimages.len(),
             game.reflex.hud_label()
+        );
+    }
+    if mode == "territory" {
+        // Stage a drawn loop through the real paint + enclosure
+        // path: ink a rectangle, claim its inside as fortified
+        // turf, lay a rival trail across the lower board, then
+        // drive real updates so head ink and HUD are the game's.
+        use snake_game::game::{TURF_PLAYER, TURF_RIVAL_BASE};
+        game.territory.ensure_board(game.width, game.height);
+        for x in 6..=22 {
+            game.territory.paint(Point { x, y: 4 }, TURF_PLAYER);
+            game.territory.paint(Point { x, y: 13 }, TURF_PLAYER);
+        }
+        for y in 4..=13 {
+            game.territory.paint(Point { x: 6, y }, TURF_PLAYER);
+            game.territory.paint(Point { x: 22, y }, TURF_PLAYER);
+        }
+        let enclosed = game.territory.claim_enclosed(&game.obstacles);
+        let cells = u32::try_from(enclosed.len()).unwrap_or(0);
+        game.territory.settle_enclosure(cells, game.sim_tick);
+        for x in 24..=36 {
+            game.territory
+                .paint(Point { x, y: 16 }, TURF_RIVAL_BASE);
+            game.territory
+                .paint(Point { x, y: 17 }, TURF_RIVAL_BASE + 1);
+        }
+        game.auto_pilot = true;
+        for _ in 0..4 {
+            game.update();
+        }
+        eprintln!(
+            "territory frame: turf={}% peak={}% rivals={} enclosures={} enclosed_cells={} pts={} hud={:?}",
+            game.territory.coverage_percent(),
+            game.territory.peak_permille / 10,
+            game.territory.rival_cells(),
+            game.territory.enclosures,
+            game.territory.enclosed_cells_total,
+            game.territory.points_total,
+            game.territory.hud_label()
         );
     }
     let (w, h, px) = if mode == "legacy" {

@@ -576,6 +576,17 @@ Danger Sense telegraphs the trap and the Wayfinder shows the route, but playtest
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm reflex` stages a wall one cell ahead of the head with the afterimage on the fatal cell, and the playtest example reports meter, dodges, misses, best chain, and avoided wall/body/hazard counts per run. Covered by `tests/test_reflex.rs`.
 
+## 🖌️ Territory Engine (the board remembers where you have been)
+
+Playtesting showed traversal as dead time: `SinglePlayer` seed 7 went 405 ticks between foods (16 food in 1097 ticks) and seed 1 went 181, traversing most of the board while the board showed nothing for it and the ledger stayed pickup-dominated. `TurfWar` proved painting is fun, then locked it in one mode. Now every supported mode has **ink**:
+
+- **Your head paints emerald; rivals paint their personality colors.** Paint fades over ~700 ticks (rivals ~500), so the map is a living record of the last minute of routing. Crossing rival paint steals the cell; rivals crossing yours steal it back. The wash renders on the floor in terminal (density glyphs), web, and screenshot, held turf glows faintly from its centroid, and **K toggles the overlay** (playing or paused) for a clean floor.
+- **Closing a loop claims its inside.** When your ink plus the border and solid obstacles encloses an area, everything inside becomes fortified turf at once — brighter, twice as long-lived — and enclosures of 8+ cells pay 1 point per cell (capped at 100, at most once per 300 ticks — claims still happen during the cooldown, only the payout waits; without it playtest ink farmed 43 paid loops in one run) into the Bonus ledger, with a stamp sound, popup, narration, and Reflex charge. A line that merely splits the board (>40% on the far side) claims nothing, so the verb is drawing loops, not bisecting. Long food gaps become route-drawing instead of wandering.
+- **Coverage is a progression track.** Holding 10/25/40/55/70/85% of the interior pays once each per run (10–130 points) and charges the Reflex meter; the HUD always shows `🖌 turf 23% (rivals 9%) [K]`, and the game-over card reports peak coverage, enclosures, and the turf-war steal/loss counts with a cartographer rank.
+- **Plain painting pays nothing** and enclosure/milestone points need a body of 6+, so staged movement tests keep their exact scores. Pure grid arithmetic and flood fill, no RNG — seeded runs stay seeded; grid, preference, and stats persist in save/history, and academy lessons are gated out.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm territory` stages a closed loop claiming its fortified inside with a rival trail across the board, and the playtest example reports coverage, peak, rival cells, steals/losses, enclosures, and points per run. Covered by `tests/test_territory.rs`.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

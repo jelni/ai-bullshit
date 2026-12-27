@@ -1523,8 +1523,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     write!(stdout, " ")?;
                     continue;
                 }
+                // Territory ink (see territory.rs): painted floor
+                // shows as a density glyph in the owner's color,
+                // fortified turf denser, fading as the paint ages.
+                let turf_point = crate::snake::Point { x, y };
+                let turf_owner = if game.territory.visible {
+                    game.territory.owner_at(turf_point)
+                } else {
+                    crate::game::TURF_NONE
+                };
                 let density = scene.light_density(x, y);
-                let (glyph, brighten) = if density > 0.38 {
+                let (glyph, brighten) = if turf_owner != crate::game::TURF_NONE {
+                    if game.territory.is_fortified(turf_point) {
+                        ('\u{2593}', 1.0)
+                    } else {
+                        ('\u{2591}', 1.0)
+                    }
+                } else if density > 0.38 {
                     ('▒', 3.0)
                 } else if density > 0.20 {
                     ('░', 2.4)
@@ -1534,7 +1549,18 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (' ', 1.0)
                 };
                 if glyph != ' ' {
-                    let color = scene.floor_rgb(x, y).scale(brighten).quantized(8);
+                    let color = if turf_owner == crate::game::TURF_NONE {
+                        scene.floor_rgb(x, y).scale(brighten).quantized(8)
+                    } else {
+                        let (r, g, b) =
+                            crate::game::Territory::color(turf_owner);
+                        let fade = game.territory.fade_at(turf_point);
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.65f32.mul_add(fade, 0.35))
+                            .quantized(8)
+                    };
                     if last_color != Some(color) {
                         stdout.queue(SetForegroundColor(color.to_crossterm()))?;
                         last_color = Some(color);
@@ -8268,6 +8294,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     summary.extend(game.hud_focus.summary_lines());
     summary.extend(game.wayfinder.summary_lines());
     summary.extend(game.reflex.summary_lines());
+    summary.extend(game.territory.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

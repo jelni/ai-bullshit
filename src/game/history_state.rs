@@ -36,6 +36,7 @@ pub struct HistoryState {
     pub hud_focus: super::HudFocus,
     pub wayfinder: super::Wayfinder,
     pub reflex: super::Reflex,
+    pub territory: super::Territory,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,
