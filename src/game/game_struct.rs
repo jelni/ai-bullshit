@@ -132,6 +132,8 @@ pub struct Game {
     pub rivals: crate::game::RivalDirector,
     /// Expedition Campaign node being played (see `expedition.rs`).
     pub expedition: crate::game::ExpeditionRun,
+    /// Replay Theater recorder/library/playback (see `replay.rs`).
+    pub replay: crate::game::ReplayTheater,
     /// Narration log of run events (see `crate::accessibility`).
     pub announcer: crate::accessibility::Announcer,
     pub is_sprinting: bool,
@@ -1585,6 +1587,7 @@ impl Game {
             contracts: crate::game::ContractDirector::default(),
             rivals: crate::game::RivalDirector::default(),
             expedition: crate::game::ExpeditionRun::default(),
+            replay: crate::game::ReplayTheater::default(),
             announcer: crate::accessibility::Announcer::default(),
             is_sprinting: false,
             xp: 0,
@@ -35987,6 +35990,156 @@ impl Game {
         #[cfg(target_arch = "wasm32")]
         let _ = run;
     }
+    /// Load the persisted replay library into the theater when
+    /// this session has not recorded or loaded one yet.
+    pub fn load_replay_library(&mut self) {
+        if !self.persistence_enabled || self.replay.has_replay() {
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let store = File::open(crate::game::REPLAY_STORE_FILE)
+                .ok()
+                .and_then(|f| {
+                    let mut content = String::new();
+                    f.take(64 * 1024 * 1024).read_to_string(&mut content).ok()?;
+                    serde_json::from_str(&content).ok()
+                })
+                .unwrap_or_default();
+            self.replay.load_store(store);
+        }
+    }
+
+    /// Finish the replay film at run end and persist the library.
+    /// Bot-driven runs stay watchable in-session but never overwrite
+    /// the stored last/best recordings.
+    fn finish_replay_recording(&mut self, cause: &str) {
+        let bot_driven = self.used_bot_this_session;
+        let Some((_recording, _new_best)) =
+            self.replay
+                .finish(self.score, self.food_eaten_session, cause, bot_driven)
+        else {
+            return;
+        };
+        if !self.persistence_enabled || bot_driven {
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if let Ok(json) = serde_json::to_string(&self.replay.store()) {
+                let _ = Self::atomic_write(crate::game::REPLAY_STORE_FILE, json);
+            }
+        }
+    }
+
+    /// Record this tick into the Replay Theater film (see
+    /// `replay.rs`), diffing the run state across the tick for
+    /// event flags and highlight detection.
+    #[expect(clippy::too_many_arguments, reason = "tick diff inputs, kept explicit")]
+    fn record_replay_frame(
+        &mut self,
+        food_before: u32,
+        level_before: u32,
+        shifts_before: u32,
+        deaths_before: u32,
+        knockouts_before: u32,
+        stolen_before: u32,
+        contracts_before: u32,
+        bonus_before: Option<Point>,
+        ghost_split: bool,
+    ) {
+        use crate::game::replay_event as ev;
+        if !self.replay.recording {
+            return;
+        }
+        let mut events: u16 = 0;
+        if self.food_eaten_session > food_before {
+            events |= ev::ATE;
+            if bonus_before.is_some() && self.bonus_food.is_none() {
+                events |= ev::BONUS;
+            }
+        }
+        if self.director.deaths > deaths_before {
+            events |= ev::DIED;
+        }
+        if self.player_level > level_before {
+            events |= ev::LEVEL_UP;
+        }
+        if self.arena.shifts > shifts_before {
+            events |= ev::ARENA_SHIFT;
+        }
+        if self.rivals.knockouts > knockouts_before {
+            events |= ev::RIVAL_DOWN;
+        }
+        if self.rivals.food_stolen + self.rivals.bonus_stolen > stolen_before {
+            events |= ev::RIVAL_STEAL;
+        }
+        if self.contracts.completed > contracts_before {
+            events |= ev::CONTRACT;
+        }
+        if ghost_split {
+            events |= ev::GHOST_SPLIT;
+        }
+        // Near miss: survived a tick with death one cell away —
+        // border, obstacle/arena wall, or own body (not the neck).
+        let head = self.snake.head();
+        let near_miss = events & ev::DIED == 0
+            && [(1_i32, 0_i32), (-1, 0), (0, 1), (0, -1)]
+                .into_iter()
+                .any(|(dx, dy)| {
+                    let x = i32::from(head.x) + dx;
+                    let y = i32::from(head.y) + dy;
+                    if x <= 0 || y <= 0 || x >= i32::from(self.width) - 1 || y >= i32::from(self.height) - 1 {
+                        return !self.wrap_mode;
+                    }
+                    let cell = Point {
+                        x: u16::try_from(x).unwrap_or(0),
+                        y: u16::try_from(y).unwrap_or(0),
+                    };
+                    self.obstacles.contains(&cell)
+                        || self
+                            .snake
+                            .body
+                            .iter()
+                            .skip(2)
+                            .any(|segment| *segment == cell)
+                });
+        if near_miss {
+            events |= ev::NEAR_MISS;
+        }
+        let rivals = self
+            .rivals
+            .rivals
+            .iter()
+            .map(|rival| crate::game::RivalFrame {
+                head: rival.head().unwrap_or(head),
+                len: u16::try_from(rival.body.len()).unwrap_or(u16::MAX),
+                alive: rival.alive,
+                personality: u8::try_from(
+                    crate::game::RivalPersonality::ALL
+                        .iter()
+                        .position(|&p| p == rival.personality)
+                        .unwrap_or(0),
+                )
+                .unwrap_or(0),
+            })
+            .collect();
+        self.replay.record(crate::game::ReplaySnapshot {
+            head,
+            len: self.snake.body.len(),
+            food: self.food,
+            bonus: self.bonus_food.map(|(point, _)| point),
+            score: self.score,
+            food_eaten: self.food_eaten_session,
+            lives: self.lives,
+            combo: self.director.combo.chain,
+            level: self.player_level,
+            rivals,
+            walls: self.arena.walls.iter().copied().collect(),
+            events,
+        });
+    }
+
     #[expect(clippy::too_many_lines, reason = "Game reset handles logic for different game modes")]
     #[doc = " # Panics"]
     #[doc = ""]
@@ -36719,6 +36872,7 @@ impl Game {
         let ghost_best = self.load_ghost_best();
         self.ghost
             .begin(self.mode, self.width, self.height, ghost_best);
+        self.replay.begin(self.mode, self.width, self.height);
         self.is_sprinting = false;
 
         if self.mode == GameMode::DungeonCrawler && self.dungeon_grid.is_empty() {
@@ -42853,6 +43007,10 @@ impl Game {
         let fx_level_before = self.player_level;
         let fx_shifts_before = self.arena.shifts;
         let deaths_before = self.director.deaths;
+        let replay_knockouts_before = self.rivals.knockouts;
+        let replay_stolen_before = self.rivals.food_stolen + self.rivals.bonus_stolen;
+        let replay_contracts_before = self.contracts.completed;
+        let replay_bonus_before = self.bonus_food.map(|(point, _)| point);
         self.just_died = self.director.on_tick();
         self.combo = self.director.combo.chain;
         self.update_tick();
@@ -42865,6 +43023,7 @@ impl Game {
         self.update_contracts();
         self.update_rivals();
         self.update_expedition_objective();
+        let mut replay_ghost_split = false;
         if let Some(split) = self.ghost.record(
             self.snake.head(),
             self.snake.body.len(),
@@ -42880,6 +43039,7 @@ impl Game {
                 f32::from(head.y),
                 split.delta_ticks >= 0,
             );
+            replay_ghost_split = true;
             self.announcer.push(
                 self.tick_counter,
                 crate::accessibility::AnnouncementKind::Ghost,
@@ -42893,6 +43053,17 @@ impl Game {
                 },
             );
         }
+        self.record_replay_frame(
+            fx_food_before,
+            fx_level_before,
+            fx_shifts_before,
+            deaths_before,
+            replay_knockouts_before,
+            replay_stolen_before,
+            replay_contracts_before,
+            replay_bonus_before,
+            replay_ghost_split,
+        );
         self.update_particles_fx(fx_food_before, fx_level_before, fx_shifts_before);
         self.announce_tick_events(fx_food_before, fx_level_before, deaths_before);
         self.director.reconcile(self.score);
@@ -52605,6 +52776,7 @@ if self.mode == GameMode::Sludge {
         self.save_stats();
         self.check_achievements();
         self.finish_ghost_race();
+        self.finish_replay_recording("won");
         let is_high_score = self.high_scores.len() < 5
             || self.score > self.high_scores.last().map_or(0, |(_, s)| *s);
         if is_high_score && self.score > 0 {
@@ -58544,6 +58716,7 @@ if self.mode == GameMode::Sludge {
         if self.lives == 0 && self.mode != GameMode::Sandbox {
             self.fail_expedition_if_active();
             self.finish_ghost_race();
+            self.finish_replay_recording(cause);
             self.stats.games_played += 1;
             self.stats.total_time_s += self.start_time.elapsed().as_secs();
             self.save_stats();

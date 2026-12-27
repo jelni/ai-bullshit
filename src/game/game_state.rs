@@ -42,4 +42,6 @@ pub enum GameState {
     Gacha,
     /// Expedition Campaign route map (see `expedition.rs`).
     ExpeditionMap,
+    /// Replay Theater playback screen (see `replay.rs`).
+    ReplayTheater,
 }

@@ -340,6 +340,11 @@ pub const MENU_ITEMS: &[MenuEntry] = &[
     alias("Guardrail Installer", GameMode::GuardrailInstaller, "guardrail installer rail section post stop fitting roadworks hazard"),
     alias("Pothole Patcher", GameMode::PotholePatcher, "pothole patcher asphalt patch tamp stop patching roadworks hazard"),
     alias("Crack Sealer", GameMode::CrackSealer, "crack sealer sealant strip kettle stop sealing roadworks hazard"),
+    utility(
+        "Replay Theater",
+        MenuAction::Open(GameState::ReplayTheater),
+        "replay theater watch film highlights share utility",
+    ),
     utility("Quit", MenuAction::Quit, "exit confirm utility"),
 ];
 
@@ -517,6 +522,9 @@ impl Game {
             MenuAction::LoadGame => {
                 let _ = self.load_game();
             },
+            MenuAction::Open(GameState::ReplayTheater) => {
+                self.open_replay_theater(GameState::Menu);
+            },
             MenuAction::Open(state) => self.state = state,
             MenuAction::OpenResetSelection(state) => {
                 self.state = state;
@@ -592,7 +600,7 @@ mod tests {
 
     #[test]
     fn catalog_covers_every_entry_and_mode_exactly_once() {
-        assert_eq!(MENU_ITEMS.len(), 227);
+        assert_eq!(MENU_ITEMS.len(), 228);
         assert_eq!(GameMode::ALL.len(), 195);
         assert_eq!(filtered_menu_items("", true).len(), GameMode::ALL.len());
 

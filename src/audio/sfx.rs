@@ -67,6 +67,8 @@ pub enum AudioEvent {
     ExpeditionNode { depth: u32 },
     /// Took an expedition relic (or Second Wind saved the run).
     ExpeditionRelic,
+    /// Playback crossed (or jumped to) a replay highlight.
+    ReplayHighlight,
 }
 
 impl AudioEvent {
@@ -98,6 +100,7 @@ impl AudioEvent {
             Self::RivalDown => "rival-down",
             Self::ExpeditionNode { .. } => "expedition-node",
             Self::ExpeditionRelic => "expedition-relic",
+            Self::ReplayHighlight => "replay-highlight",
         }
     }
 
@@ -246,6 +249,8 @@ impl AudioEvent {
                 notes
             }
             Self::ExpeditionRelic => arpeggio(&[83.0, 88.0, 95.0, 100.0], 0.11, Waveform::Sine, 0.4),
+            // A projector-room chime: two soft ticks and a warm third.
+            Self::ReplayHighlight => arpeggio(&[72.0, 79.0, 84.0], 0.09, Waveform::Sine, 0.38),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)

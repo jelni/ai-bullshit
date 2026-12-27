@@ -67,7 +67,75 @@ fn draw_menu_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64)
         "/: search | Enter/Space: start"
     };
     let _ = ctx.fill_text(controls, center_x, canvas_height - 28.0);
-    let _ = ctx.fill_text("T: toggle bot", center_x, canvas_height - 8.0);
+    let _ = ctx.fill_text("T: toggle bot | Y: Replay Theater", center_x, canvas_height - 8.0);
+}
+
+fn draw_replay_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64) {
+    let canvas_width = f64::from(game.width) * 15.0;
+    let canvas_height = f64::from(game.height) * 15.0;
+    ctx.set_fill_style_str("#000000");
+    ctx.fill_rect(0.0, 0.0, canvas_width, canvas_height);
+    ctx.set_text_align("center");
+    let theater = &game.replay;
+    let slot = match theater.slot {
+        crate::game::ReplaySlot::Last => "LAST RUN",
+        crate::game::ReplaySlot::Best => "BEST RUN",
+    };
+    ctx.set_fill_style_str("#FFFF00");
+    ctx.set_font("bold 16px 'Courier New', Courier, monospace");
+    let _ = ctx.fill_text(&format!("REPLAY THEATER — {slot}"), center_x, 18.0);
+    let Some(recording) = theater.current() else {
+        ctx.set_fill_style_str("#FFFFFF");
+        ctx.set_font("12px 'Courier New', Courier, monospace");
+        let _ = ctx.fill_text("No replay recorded yet. Finish a run first.", center_x, 48.0);
+        let _ = ctx.fill_text("Q: back", center_x, 70.0);
+        return;
+    };
+    ctx.set_font("11px 'Courier New', Courier, monospace");
+    ctx.set_fill_style_str("#FFFFFF");
+    if let Some(line) = recording.summary_lines().into_iter().next() {
+        let line: String = line.chars().take(88).collect();
+        let _ = ctx.fill_text(&line, center_x, 34.0);
+    }
+    let index = theater.cursor_index();
+    ctx.set_text_align("left");
+    ctx.set_font("9px 'Courier New', Courier, monospace");
+    ctx.set_fill_style_str("#00FF00");
+    let board_x = (canvas_width - f64::from(recording.width) * 5.4) / 2.0;
+    let mut y = 48.0;
+    for line in recording.board_lines(index) {
+        let _ = ctx.fill_text(&line, board_x, y);
+        y += 9.5;
+    }
+    ctx.set_text_align("center");
+    ctx.set_font("11px 'Courier New', Courier, monospace");
+    ctx.set_fill_style_str("#FFFFFF");
+    if let Some(frame) = recording.frame_at(index) {
+        let _ = ctx.fill_text(
+            &format!(
+                "tick {}/{}  score {}  food {}  lives {}  combo x{}",
+                index + 1,
+                recording.frames.len(),
+                frame.score,
+                frame.food_eaten,
+                frame.lives,
+                frame.combo
+            ),
+            center_x,
+            y + 4.0,
+        );
+    }
+    ctx.set_fill_style_str("#00FFFF");
+    let _ = ctx.fill_text(&recording.timeline(index, 64), center_x, y + 18.0);
+    let _ = ctx.fill_text(
+        &format!(
+            "Space: {}  Arrows: step/speed ({}x)  ,/.: seek  N/P: highlight  Tab: last/best  Q: back",
+            if theater.playing { "pause" } else { "play" },
+            theater.speed()
+        ),
+        center_x,
+        canvas_height - 6.0,
+    );
 }
 
 fn draw_expedition_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64) {
@@ -5233,6 +5301,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     match game.state {
         GameState::Menu => draw_menu_overlay(game, ctx, center_x),
         GameState::ExpeditionMap => draw_expedition_overlay(game, ctx, center_x),
+        GameState::ReplayTheater => draw_replay_overlay(game, ctx, center_x),
         GameState::Paused => {
             let _ = ctx.fill_text("--- PAUSED ---", center_x, center_y - 10.0);
             let _ = ctx.fill_text("Press 'p' to Resume", center_x, center_y + 10.0);
@@ -5244,6 +5313,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.contracts.summary_lines());
             summary.extend(game.rivals.summary_lines(game.food_eaten_session));
             summary.extend(game.stats.expedition.summary_lines());
+            summary.extend(game.replay.summary_lines());
             if game.stats.accessibility.narration {
                 summary.extend(game.announcer.summary_lines());
             }
@@ -5251,7 +5321,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 let offset = -46.0 + f64::from(u16::try_from(i).unwrap_or(0)) * 20.0;
                 let _ = ctx.fill_text(line, center_x, center_y + offset);
             }
-            let _ = ctx.fill_text("Press 'r' to Restart", center_x, center_y + 90.0);
+            let _ = ctx.fill_text("Press 'r' to Restart, 't' for Replay Theater", center_x, center_y + 90.0);
         },
         _ => {},
     }

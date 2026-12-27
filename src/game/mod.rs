@@ -106,6 +106,7 @@ pub mod flow_field;
 pub use flow_field::*;
 pub mod floating_text;
 pub mod quest;
+pub mod replay;
 pub mod rivals;
 pub use floating_text::FloatingText;
 pub use planet::*;
@@ -113,6 +114,12 @@ pub use power_up::*;
 pub use power_up_type::*;
 pub use run_director::{ComboMeter, RunDirector, ScoreLedger, ScoreSource};
 pub use quest::*;
+pub use replay::{
+    Highlight, HighlightKind, MAX_REPLAY_FRAMES, REPLAY_SPEEDS, REPLAY_STORE_FILE,
+    ReplayAction, ReplayFrame, ReplayInput, ReplayRecording, ReplaySlot, ReplaySnapshot,
+    ReplayStore, ReplayTheater, RivalFrame, SHARE_CODE_PREFIX, decode_share_code,
+    encode_share_code, replay_event,
+};
 pub use rivals::{
     Rival, RivalBoard, RivalDirector, RivalEvent, RivalPersonality,
 };

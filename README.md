@@ -246,6 +246,34 @@ rivals mid-race, and the playtest example reports entries, steals,
 knockouts, bounties, and standings per run. Covered by
 `tests/test_rivals.rs`.
 
+## 🎬 Replay Theater (every run is a watchable film)
+
+A run used to end on a static summary card: thousands of ticks of
+combo chains, arena shifts, rival knockouts and contract beats,
+gone. The ghost recording raced you live but could not be watched,
+scrubbed, or shared. Now every run is recorded frame by frame
+(`src/game/replay.rs`) — head trail (body rebuilt from it), food
+and bonus positions, score/food/lives/combo/level, every live
+rival, deduplicated living-arena wall snapshots, and per-tick
+event flags — with **highlights detected as they happen**: combo
+milestones, level-ups, arena shifts, rival knockouts, contract
+completions, near misses at combo speed, and deaths. At run end
+the film becomes the theater's **last run**; the best human run is
+kept as **best run** (bot runs never take that slot); both persist
+in `replays.json`. Open the theater from the menu ("Replay
+Theater"), with **T** on the game-over card, or **Y** in the web
+menu. Playback runs 0.25x–4x with frame stepping, ±10s seeks,
+highlight jumps (N/P), a timeline bar with highlight markers, a
+title card, narration, and a synthesized highlight chime —
+terminal and web share the same transport model. A recording also
+encodes to a compact checksummed **share code**
+(`SNAKE-REPLAY-1.…`, binary + base64url) that another copy of the
+game can import and watch: the run itself is portable. Judge it
+headlessly: `cargo run --example screenshot -- out.ppm replay`
+stages the theater mid-playback, and the playtest example records
+a full autopilot run, then reports its highlights, share-code
+round-trip, and playback. Covered by `tests/test_replay.rs`.
+
 ## 🗺️ Expedition Campaign (Campaign Mode is a routed roguelite)
 
 Campaign Mode used to be a corridor: eat enough food and the

@@ -9,6 +9,11 @@ use wasm_bindgen::prelude::*;
 
 fn handle_menu_key(event: &web_sys::KeyboardEvent, game: &mut Game) {
     let key = event.key();
+    if !game.menu_search_active && matches!(key.as_str(), "y" | "Y") {
+        game.open_replay_theater(GameState::Menu);
+        event.prevent_default();
+        return;
+    }
     if !game.menu_search_active && matches!(key.as_str(), "t" | "T") {
         game.auto_pilot = !game.auto_pilot;
         if game.auto_pilot {
@@ -118,6 +123,29 @@ pub fn run() -> Result<(), JsValue> {
                 }
                 return;
             }
+            if game.state == GameState::ReplayTheater {
+                use crate::game::ReplayInput;
+                let input = match event.key().as_str() {
+                    " " | "k" | "K" | "Enter" => Some(ReplayInput::TogglePlay),
+                    "ArrowLeft" | "h" | "H" => Some(ReplayInput::StepBack),
+                    "ArrowRight" | "l" | "L" => Some(ReplayInput::StepForward),
+                    "," => Some(ReplayInput::SeekBack),
+                    "." => Some(ReplayInput::SeekForward),
+                    "ArrowUp" => Some(ReplayInput::SpeedUp),
+                    "ArrowDown" => Some(ReplayInput::SpeedDown),
+                    "n" | "N" => Some(ReplayInput::NextHighlight),
+                    "p" | "P" => Some(ReplayInput::PrevHighlight),
+                    "Tab" => Some(ReplayInput::SwitchSlot),
+                    "r" | "R" => Some(ReplayInput::Restart),
+                    "q" | "Q" | "Escape" | "Backspace" => Some(ReplayInput::Back),
+                    _ => None,
+                };
+                if let Some(input) = input {
+                    event.prevent_default();
+                    game.handle_replay_input(input);
+                }
+                return;
+            }
             match event.key().as_str() {
                 "w" | "W" => {
                     game.handle_input(Direction::Up, 1);
@@ -150,6 +178,10 @@ pub fn run() -> Result<(), JsValue> {
                     if game.state == GameState::Playing {
                         game.shoot_laser(1);
                     }
+                },
+                "t" | "T" if matches!(game.state, GameState::GameOver | GameState::GameWon) => {
+                    let from = game.state;
+                    game.open_replay_theater(from);
                 },
                 "t" | "T" => {
                     game.auto_pilot = !game.auto_pilot;
@@ -201,6 +233,13 @@ pub fn run() -> Result<(), JsValue> {
         const TICK_MS: f64 = 100.0;
         let delta = (time - last_time).clamp(0.0, 250.0);
         last_time = time;
+        if game_ref.state == GameState::ReplayTheater {
+            tick_accumulator += delta;
+            while tick_accumulator >= TICK_MS {
+                game_ref.tick_replay();
+                tick_accumulator -= TICK_MS;
+            }
+        }
         if game_ref.state == GameState::Playing {
             tick_accumulator += delta;
             while tick_accumulator >= TICK_MS {
@@ -218,7 +257,7 @@ pub fn run() -> Result<(), JsValue> {
             {
                 game_ref.anim.alpha = (tick_accumulator / TICK_MS) as f32;
             }
-        } else {
+        } else if game_ref.state != GameState::ReplayTheater {
             tick_accumulator = 0.0;
             game_ref.anim.alpha = 1.0;
         }

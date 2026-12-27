@@ -60,6 +60,7 @@ pub fn draw<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         GameState::AuctionHouse => draw_auction_house(game, stdout)?,
         GameState::Gacha => draw_gacha(game, stdout)?,
         GameState::ExpeditionMap => draw_expedition_map(game, stdout)?,
+        GameState::ReplayTheater => draw_replay_theater(game, stdout)?,
     }
 
     stdout.flush()?;
@@ -166,6 +167,82 @@ fn draw_expedition_map<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> 
             "Left/Right or A/D: route   Enter: enter node   Q: menu",
         )?;
     }
+    stdout.queue(SetForegroundColor(Color::Reset))?;
+    Ok(())
+}
+
+/// Replay Theater: the recorded board at the playhead, title card,
+/// timeline with highlight markers, and transport controls.
+fn draw_replay_theater<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
+    let theater = &game.replay;
+    let mut row = 0u16;
+    let mut write_line = |stdout: &mut W, color: Color, text: &str| -> io::Result<()> {
+        stdout.queue(SetForegroundColor(color))?;
+        stdout.queue(cursor::MoveTo(0, row))?;
+        write!(stdout, "{text}")?;
+        row += 1;
+        Ok(())
+    };
+    let slot = match theater.slot {
+        crate::game::ReplaySlot::Last => "LAST RUN",
+        crate::game::ReplaySlot::Best => "BEST RUN",
+    };
+    write_line(stdout, Color::Yellow, &format!("REPLAY THEATER — {slot}"))?;
+    let Some(recording) = theater.current() else {
+        write_line(stdout, Color::White, "No replay recorded yet. Finish a run and it will be saved here.")?;
+        write_line(stdout, Color::Cyan, "Q: back")?;
+        stdout.queue(SetForegroundColor(Color::Reset))?;
+        return Ok(());
+    };
+    for line in recording.summary_lines() {
+        write_line(stdout, Color::White, &line)?;
+    }
+    let index = theater.cursor_index();
+    for line in recording.board_lines(index) {
+        write_line(stdout, Color::Green, &line)?;
+    }
+    if let Some(frame) = recording.frame_at(index) {
+        write_line(
+            stdout,
+            Color::White,
+            &format!(
+                "tick {}/{}  score {}  food {}  lives {}  combo x{}  level {}",
+                index + 1,
+                recording.frames.len(),
+                frame.score,
+                frame.food_eaten,
+                frame.lives,
+                frame.combo,
+                frame.level
+            ),
+        )?;
+    }
+    write_line(stdout, Color::Cyan, &recording.timeline(index, 64))?;
+    if let Some(highlight) = recording
+        .highlights
+        .iter()
+        .rev()
+        .find(|h| h.tick <= u32::try_from(index).unwrap_or(u32::MAX) + 1)
+    {
+        write_line(
+            stdout,
+            Color::Yellow,
+            &format!("{} tick {}: {}", highlight.kind.glyph(), highlight.tick, highlight.label),
+        )?;
+    }
+    if let Some(code) = theater.share_code() {
+        let preview: String = code.chars().take(72).collect();
+        write_line(stdout, Color::DarkGrey, &format!("share: {preview}… ({} chars)", code.len()))?;
+    }
+    write_line(
+        stdout,
+        Color::Cyan,
+        &format!(
+            "Space: {}  ←/→: step  ,/.: ±10s  ↑/↓: speed ({}x)  N/P: highlight  Tab: last/best  R: restart  Q: back",
+            if theater.playing { "pause" } else { "play" },
+            theater.speed()
+        ),
+    )?;
     stdout.queue(SetForegroundColor(Color::Reset))?;
     Ok(())
 }
@@ -7938,6 +8015,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         summary.extend(game.contracts.summary_lines());
         summary.extend(game.rivals.summary_lines(game.food_eaten_session));
         summary.extend(game.stats.expedition.summary_lines());
+        summary.extend(game.replay.summary_lines());
         if game.stats.accessibility.narration {
             summary.extend(game.announcer.summary_lines());
         }
@@ -7949,7 +8027,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
             row += 1;
         }
 
-        let sub_msg = "Press 'q' to quit, 'r' to restart";
+        let sub_msg = "Press 'q' to quit, 'r' to restart, 't' for Replay Theater";
         let sub_msg_len = u16::try_from(sub_msg.len()).unwrap_or(0);
         let x_sub = (game.width / 2).saturating_sub(sub_msg_len / 2);
         stdout.queue(cursor::MoveTo(x_sub, row))?;
@@ -8071,7 +8149,7 @@ mod tests {
         let output = String::from_utf8(buf).expect("Valid operation in tests");
 
         assert!(output.contains("> Quit <"));
-        assert!(output.contains("216-227 of 227 matches"));
+        assert!(output.contains("217-228 of 228 matches"));
         assert!(!output.contains("Single Player"));
     }
 

@@ -219,6 +219,10 @@ impl Juice {
                 self.set_flash(Rgb::new(190, 160, 255), 0.35, 0.5);
                 self.popup("RELIC".to_string(), head, Rgb::new(215, 190, 255), 1.3);
             },
+            AudioEvent::ReplayHighlight => {
+                self.set_flash(Rgb::new(170, 200, 255), 0.25, 0.4);
+                self.popup("HIGHLIGHT".to_string(), head, Rgb::new(190, 215, 255), 1.1);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

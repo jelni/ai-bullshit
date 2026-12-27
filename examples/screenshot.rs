@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay] [theme]`
+//! `replay` stages the Replay Theater mid-playback: a recorded
+//! autopilot run rewound to a highlight, timeline and share code.
 //! `expedition` stages the Campaign route map mid-expedition:
 //! start cleared, three lanes open, a relic already banked.
 //! `rivals` stages the live-rival race: Vex, Moss, and Rook on the
@@ -411,6 +413,49 @@ fn main() {
         );
         for line in game.stats.expedition.map_lines() {
             eprintln!("{line}");
+        }
+    }
+    if mode == "replay" {
+        // Record a real autopilot run, finish the film, open the
+        // theater and jump to a highlight so the frame shows the
+        // recorded board, timeline, and transport state.
+        use snake_game::game::ReplayInput;
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        for _ in 0..900 {
+            if game.state != GameState::Playing {
+                break;
+            }
+            game.update();
+        }
+        if game.replay.last.is_none() {
+            game.replay
+                .finish(game.score, game.food_eaten_session, "screenshot", true);
+        }
+        game.open_replay_theater(GameState::Menu);
+        game.handle_replay_input(ReplayInput::NextHighlight);
+        game.handle_replay_input(ReplayInput::NextHighlight);
+        if let Some(recording) = game.replay.current().cloned() {
+            let index = game.replay.cursor_index();
+            // Pose the live board at the film frame so the PPM
+            // render matches the theater's recorded moment.
+            game.snake.body = recording.body_at(index).into_iter().collect();
+            if let Some(frame) = recording.frame_at(index) {
+                game.food = frame.food;
+                game.score = frame.score;
+            }
+            eprintln!(
+                "replay frame: frames={} highlights={} cursor={} speed={}x share_code_chars={}",
+                recording.frames.len(),
+                recording.highlights.len(),
+                index,
+                game.replay.speed(),
+                game.replay.share_code().map_or(0, |code| code.len()),
+            );
+            eprintln!("{}", recording.timeline(index, 64));
+            for line in recording.board_lines(index) {
+                eprintln!("{line}");
+            }
         }
     }
     let (w, h, px) = if mode == "legacy" {

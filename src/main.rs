@@ -274,6 +274,12 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
         current_tick_rate = current_tick_rate
             .mul_f32(1.0 / game.stats.accessibility.assist_speed.factor());
 
+        // The Replay Theater plays at the nominal 10 ticks/s the
+        // film was recorded at, whatever the last run's speed was.
+        if game.state == GameState::ReplayTheater {
+            current_tick_rate = Duration::from_millis(100);
+        }
+
         let mut timeout = current_tick_rate
             .checked_sub(last_tick.elapsed())
             .unwrap_or_else(|| Duration::from_secs(0));
@@ -358,6 +364,12 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
             if game.state == GameState::Playing {
                 game.update();
             }
+            if game.state == GameState::ReplayTheater {
+                game.tick_replay();
+                for event in game.drain_audio_events() {
+                    audio.play(event);
+                }
+            }
             game.anim.advance(last_draw.elapsed().as_secs_f32());
             ui::draw(&game, stdout)?;
             last_tick = Instant::now();
@@ -434,6 +446,7 @@ fn handle_key_event(code: KeyCode, game: &mut Game, _stdout: &mut Stdout) -> Key
         GameState::AuctionHouse => handle_auction_house_input(code, game),
         GameState::Gacha => handle_gacha_input(code, game),
         GameState::ExpeditionMap => handle_expedition_input(code, game),
+        GameState::ReplayTheater => handle_replay_input(code, game),
     };
 
     if should_continue {
@@ -460,6 +473,31 @@ fn handle_expedition_input(code: KeyCode, game: &mut Game) -> bool {
     };
     if let Some(input) = input {
         game.handle_expedition_input(input);
+    }
+    true
+}
+
+fn handle_replay_input(code: KeyCode, game: &mut Game) -> bool {
+    use game::ReplayInput;
+    let input = match code {
+        KeyCode::Char(' ' | 'k' | 'K') | KeyCode::Enter => {
+            Some(ReplayInput::TogglePlay)
+        },
+        KeyCode::Left | KeyCode::Char('h' | 'H') => Some(ReplayInput::StepBack),
+        KeyCode::Right | KeyCode::Char('l' | 'L') => Some(ReplayInput::StepForward),
+        KeyCode::Char(',') => Some(ReplayInput::SeekBack),
+        KeyCode::Char('.') => Some(ReplayInput::SeekForward),
+        KeyCode::Up => Some(ReplayInput::SpeedUp),
+        KeyCode::Down => Some(ReplayInput::SpeedDown),
+        KeyCode::Char('n' | 'N') => Some(ReplayInput::NextHighlight),
+        KeyCode::Char('p' | 'P') => Some(ReplayInput::PrevHighlight),
+        KeyCode::Tab => Some(ReplayInput::SwitchSlot),
+        KeyCode::Char('r' | 'R') => Some(ReplayInput::Restart),
+        KeyCode::Char('q' | 'Q') | KeyCode::Esc | KeyCode::Backspace => Some(ReplayInput::Back),
+        _ => None,
+    };
+    if let Some(input) = input {
+        game.handle_replay_input(input);
     }
     true
 }
@@ -1254,6 +1292,10 @@ fn handle_game_over_input(code: KeyCode, game: &mut Game) -> bool {
             } else {
                 game.reset();
             }
+        },
+        KeyCode::Char('t' | 'T') => {
+            let from = game.state;
+            game.open_replay_theater(from);
         },
         _ => {},
     }

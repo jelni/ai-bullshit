@@ -349,6 +349,64 @@ fn expedition_playtest(max_ticks: u32) {
     );
 }
 
+/// Replay Theater evidence: record a full autopilot run, then
+/// prove the film plays back, jumps between highlights, and
+/// round-trips through its share code.
+fn replay_playtest() {
+    use snake_game::game::{ReplayInput, decode_share_code};
+    let mut game = play(GameMode::SinglePlayer, 7, 6000);
+    if game.replay.last.is_none() {
+        // Tick-capped run: finish the film as run-end would.
+        game.replay
+            .finish(game.score, game.food_eaten_session, "tick cap", true);
+    }
+    let Some(recording) = game.replay.last.clone() else {
+        println!("replay: no film recorded");
+        return;
+    };
+    let code = game.replay.share_code().unwrap_or_default();
+    let round_trip = decode_share_code(&code).is_ok_and(|decoded| decoded == recording);
+    game.open_replay_theater(GameState::GameOver);
+    let mut jumps = Vec::new();
+    for _ in 0..4 {
+        let before = game.replay.cursor_index();
+        game.handle_replay_input(ReplayInput::NextHighlight);
+        if game.replay.cursor_index() == before {
+            break;
+        }
+        jumps.push(game.replay.cursor_index() + 1);
+    }
+    for _ in 0..30 {
+        game.tick_replay();
+    }
+    println!(
+        "replay: frames={} ticks={} score={} food={} highlights={} {:?} wall_snapshots={} share_code_chars={} round_trip={} highlight_jumps={:?} cursor_after_30_ticks={} timeline={}",
+        recording.frames.len(),
+        recording.ticks,
+        recording.score,
+        recording.food,
+        recording.highlights.len(),
+        recording
+            .highlights
+            .iter()
+            .map(|h| format!("{:?}@{}", h.kind, h.tick))
+            .collect::<Vec<_>>(),
+        recording.wall_snapshots.len(),
+        code.len(),
+        round_trip,
+        jumps,
+        game.replay.cursor_index(),
+        recording.timeline(game.replay.cursor_index(), 64),
+    );
+    if let Some(last) = recording.highlights.last() {
+        let index = (last.tick as usize).saturating_sub(1);
+        println!("replay final highlight board (tick {}):", last.tick);
+        for line in recording.board_lines(index) {
+            println!("  {line}");
+        }
+    }
+}
+
 fn main() {
     accessibility_report();
     let args: Vec<String> = std::env::args().collect();
@@ -366,4 +424,5 @@ fn main() {
         }
     }
     ghost_race();
+    replay_playtest();
 }
