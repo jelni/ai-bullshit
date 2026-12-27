@@ -115,6 +115,8 @@ pub struct Game {
     pub momentum: crate::game::Momentum,
     /// Forage Engine: wild patches that ripen, gild, and rot (see `forage.rs`).
     pub forage: crate::game::ForageEngine,
+    /// Remnant Engine: death leaves reclaimable shards (see `remnant.rs`).
+    pub remnant: crate::game::RemnantEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1607,6 +1609,7 @@ impl Game {
             danger: crate::game::DangerSense::default(),
             momentum: crate::game::Momentum::default(),
             forage: crate::game::ForageEngine::default(),
+            remnant: crate::game::RemnantEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2874,6 +2877,7 @@ impl Game {
             danger: self.danger.clone(),
             momentum: self.momentum.clone(),
             forage: self.forage.clone(),
+            remnant: self.remnant.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -3995,6 +3999,7 @@ impl Game {
             self.danger = state.danger;
             self.momentum = state.momentum;
             self.forage = state.forage;
+            self.remnant = state.remnant;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38880,6 +38885,7 @@ impl Game {
         self.danger.reset();
         self.momentum.reset();
         self.forage.reset(self.run_seed);
+        self.remnant.reset();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40531,6 +40537,7 @@ impl Game {
             self.danger = state.danger;
             self.momentum = state.momentum;
             self.forage = state.forage;
+            self.remnant = state.remnant;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41623,6 +41630,7 @@ impl Game {
             danger: self.danger.clone(),
             momentum: self.momentum.clone(),
             forage: self.forage.clone(),
+            remnant: self.remnant.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43054,6 +43062,7 @@ impl Game {
         self.update_contracts();
         self.update_rivals();
         self.update_forage();
+        self.update_remnant();
         self.update_expedition_objective();
         let mut replay_ghost_split = false;
         if let Some(split) = self.ghost.record(
@@ -43996,6 +44005,198 @@ impl Game {
             let spec = self.biome.current.ambient_spec();
             self.particles
                 .biome_ambient(self.width, self.height, spec);
+        }
+    }
+
+
+    /// Remnant Engine tick (see `remnant.rs`): shards fade and
+    /// dissolve, rivals bank shards they cross, the player reclaims
+    /// points/length/stamina/chain by crossing their own remains,
+    /// and graves pay an epitaph visit. Runs after rivals move so
+    /// every head is final for this tick.
+    fn update_remnant(&mut self) {
+        use crate::game::remnant::{RemnantEvent, RemnantKind};
+        if self.state != GameState::Playing
+            || !crate::game::RemnantEngine::mode_supported(self.mode)
+        {
+            return;
+        }
+        for event in self.remnant.tick() {
+            match event {
+                RemnantEvent::TurnedGhost { shards, .. } => {
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Remnant,
+                        format!(
+                            "{shards} remnant shard(s) turned ghost: last chance to reclaim them"
+                        ),
+                    );
+                }
+                RemnantEvent::Dissolved { shards, .. } => {
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Remnant,
+                        format!("{shards} remnant shard(s) dissolved unreclaimed"),
+                    );
+                }
+            }
+        }
+
+        // Rivals desecrate too: shards under a rival head are banked
+        // into that rival's score, heart included.
+        let rival_heads: Vec<(usize, Point, &'static str)> = self
+            .rivals
+            .rivals
+            .iter()
+            .enumerate()
+            .filter(|(_, rival)| rival.alive)
+            .filter_map(|(index, rival)| {
+                rival
+                    .head()
+                    .map(|point| (index, point, rival.personality.name()))
+            })
+            .collect();
+        for (index, rival_head, name) in rival_heads {
+            if let Some((shard, points)) = self.remnant.rival_steal_at(rival_head) {
+                if let Some(rival) = self.rivals.rivals.get_mut(index) {
+                    rival.score = rival.score.saturating_add(points);
+                }
+                self.emit_audio(crate::audio::AudioEvent::RivalSteal);
+                self.spawn_floating_text(
+                    f32::from(shard.point.x),
+                    f32::from(shard.point.y.saturating_sub(1)),
+                    format!("{name} TOOK YOUR {}", shard.kind.name()),
+                    crate::color::Color::Magenta,
+                );
+                if shard.kind == RemnantKind::Heart {
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Remnant,
+                        format!("{name} took your heart shard: the legacy is broken"),
+                    );
+                }
+            }
+        }
+
+        let head = self.snake.head();
+        if let Some(reclaim) = self.remnant.reclaim_at(head) {
+            let (hx, hy) = (f32::from(head.x), f32::from(head.y));
+            self.emit_audio(crate::audio::AudioEvent::Remnant {
+                kind: reclaim.shard.kind.level(),
+                legacy: reclaim.legacy_complete,
+            });
+            let mut awarded = reclaim.points;
+            if reclaim.legacy_complete {
+                awarded = awarded.saturating_add(reclaim.legacy_bonus);
+            }
+            self.score = self.score.saturating_add(awarded);
+            self.director
+                .award(crate::game::ScoreSource::Pickup, awarded);
+            // Regrow the length death took, one segment per shard.
+            for _ in 0..reclaim.growth {
+                if let Some(tail) = self.snake.body.back().copied() {
+                    self.snake.body.push_back(tail);
+                    *self.snake.body_map.entry(tail).or_insert(0) += 1;
+                }
+            }
+            if reclaim.restore_chain > 0 {
+                self.director.combo.chain =
+                    self.director.combo.chain.max(reclaim.restore_chain);
+                self.director.combo.active = true;
+                self.director.combo.ticks_since_eat = 0;
+                self.director.combo.best_chain = self
+                    .director
+                    .combo
+                    .best_chain
+                    .max(self.director.combo.chain);
+                self.combo = self.director.combo.chain;
+            } else {
+                let (chain, _) = self.director.combo.register_eat();
+                self.combo = chain;
+            }
+            if let Some(event) = self.momentum.refuel(reclaim.stamina) {
+                self.handle_momentum_events(vec![event]);
+            }
+            if reclaim.life_mended
+                && self.lives < crate::game::REMNANT_MAX_LIVES
+            {
+                self.lives += 1;
+                self.spawn_floating_text(
+                    hx,
+                    (hy - 2.0).max(0.0),
+                    "+1 LIFE MENDED".to_string(),
+                    crate::color::Color::Green,
+                );
+            }
+            let color = match reclaim.shard.kind {
+                RemnantKind::Heart => crate::color::Color::Red,
+                RemnantKind::Soul => crate::color::Color::Magenta,
+                RemnantKind::Echo => crate::color::Color::Cyan,
+            };
+            self.spawn_particles(
+                hx,
+                hy,
+                12 + reclaim.growth * 8,
+                color,
+                reclaim.shard.kind.glyph(),
+            );
+            self.spawn_floating_text(
+                hx,
+                hy,
+                format!(
+                    "{} RECLAIMED +{}",
+                    reclaim.shard.kind.name(),
+                    reclaim.points
+                ),
+                color,
+            );
+            if reclaim.shard.kind == RemnantKind::Heart {
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Remnant,
+                    format!(
+                        "Heart reclaimed for {} points; your chain is restored",
+                        reclaim.points
+                    ),
+                );
+            }
+            if reclaim.legacy_complete {
+                self.spawn_particles(hx, hy, 40, crate::color::Color::Yellow, '\u{2020}');
+                self.spawn_floating_text(
+                    hx,
+                    (hy - 1.0).max(0.0),
+                    format!("LEGACY RECLAIMED +{}", reclaim.legacy_bonus),
+                    crate::color::Color::Yellow,
+                );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Remnant,
+                    format!(
+                        "Legacy reclaimed: bonus {} points and a heart fragment",
+                        reclaim.legacy_bonus
+                    ),
+                );
+            }
+        }
+
+        if let Some(grave) = self.remnant.visit_grave_at(head) {
+            if let Some(event) = self.momentum.refuel(10.0) {
+                self.handle_momentum_events(vec![event]);
+            }
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y.saturating_sub(1)),
+                format!("HERE FELL A {}-LONG SNAKE", grave.body_len),
+                crate::color::Color::White,
+            );
+            self.announcer.push(
+                self.tick_counter,
+                crate::accessibility::AnnouncementKind::Remnant,
+                format!(
+                    "Grave visited: a {}-long snake fell here ({})",
+                    grave.body_len, grave.cause
+                ),
+            );
         }
     }
 
@@ -55843,6 +56044,24 @@ if self.mode == GameMode::Sludge {
         if let Some(beacon) = self.contracts.beacon() {
             targets.insert(0, beacon);
         }
+        // Remnant shards expire and rivals steal them, so the heart
+        // outranks food and the nearest shard joins the targets
+        // (see `remnant.rs`) — but never dive straight back into
+        // the pocket that killed you: while Danger Sense reads
+        // above Alert, survival outranks the legacy.
+        if self.danger.assessment.level <= crate::game::DangerLevel::Alert {
+            // Only trek for the heart when it is reasonably close;
+            // a cross-board corpse run through arena walls kills
+            // more often than the legacy pays (playtest 2026-12-27).
+            let heart_near = self.remnant.heart_point().filter(|heart| {
+                heart.x.abs_diff(start.x) + heart.y.abs_diff(start.y) <= 14
+            });
+            if let Some(heart) = heart_near {
+                targets.insert(0, heart);
+            } else if let Some(shard) = self.remnant.nearest_shard(start) {
+                targets.push(shard);
+            }
+        }
         // Merchants are deliberately not autopilot targets: a banked shop
         // visit is collected incidentally, never by detouring from food.
         if self.mode == GameMode::Farmstead {
@@ -59302,6 +59521,35 @@ if self.mode == GameMode::Sludge {
                 autopsy.advice
             ),
         );
+        // Remnant Engine: the dead body crystallises where it fell
+        // (see `remnant.rs`) before respawn discards it.
+        if crate::game::RemnantEngine::mode_supported(self.mode) {
+            let body: Vec<Point> = self.snake.body.iter().copied().collect();
+            let lost_chain = self.combo.max(self.director.combo.chain);
+            let left = self.remnant.on_death(&body, cause, lost_chain);
+            if left > 0 {
+                self.spawn_particles(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    24,
+                    crate::color::Color::Magenta,
+                    '\u{2665}',
+                );
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y.saturating_sub(1)),
+                    format!("LEGACY LEFT: {left} SHARDS"),
+                    crate::color::Color::Magenta,
+                );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Remnant,
+                    format!(
+                        "Your body left {left} remnant shards: reclaim your heart before they dissolve, or a rival will"
+                    ),
+                );
+            }
+        }
         self.combo = 0;
         if self.lives == 0 && self.mode != GameMode::Sandbox {
             self.fail_expedition_if_active();

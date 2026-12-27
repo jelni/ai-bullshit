@@ -250,6 +250,29 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         canvas.circle(cx, cy, cellf * 0.11, Rgb::WHITE, 0.85);
     }
 
+    // Remnant graves and shards: kind-sized discs with halos
+    // (same model as web); the heart glows rose, ghosts sit pale.
+    for grave in &game.remnant.graves {
+        let color = scene.vision.adapt_rgb(Rgb::new(150, 150, 165));
+        let cx = (f32::from(grave.point.x) + 0.5) * cellf;
+        let cy = (f32::from(grave.point.y) + 0.5) * cellf;
+        canvas.circle(cx, cy, cellf * 0.22, color, 0.85);
+    }
+    for shard in &game.remnant.shards {
+        let (r, g, b) = shard.kind.color(shard.fade());
+        let color = scene.vision.adapt_rgb(Rgb::new(r, g, b));
+        let cx = (f32::from(shard.point.x) + 0.5) * cellf;
+        let cy = (f32::from(shard.point.y) + 0.5) * cellf;
+        let (size, glow) = match shard.kind {
+            crate::game::RemnantKind::Heart => (0.44, 0.8),
+            crate::game::RemnantKind::Soul => (0.32, 0.45),
+            crate::game::RemnantKind::Echo => (0.22, 0.3),
+        };
+        canvas.glow(cx, cy, cellf * 1.5, color, glow);
+        canvas.circle(cx, cy, cellf * size, color, 1.0);
+        canvas.circle(cx, cy, cellf * 0.11, Rgb::WHITE, 0.85);
+    }
+
     // Contract beacon: golden diamond with halo, same model as web.
     if let Some(beacon) = game.contracts.beacon() {
         let cx = (f32::from(beacon.x) + 0.5) * cellf;

@@ -2414,6 +2414,42 @@ fn draw_entities<W: Write>(
         write!(stdout, "{}", stage.glyph())?;
     }
 
+    // Remnant graves and shards (see remnant.rs): graves sit dull
+    // under everything; shards pulse by kind glyph, draining to
+    // ghost-grey as they fade.
+    for grave in &game.remnant.graves {
+        if !is_visible(grave.point.x, grave.point.y) {
+            continue;
+        }
+        stdout.queue(cursor::MoveTo(grave.point.x, grave.point.y))?;
+        stdout.queue(SetForegroundColor(
+            scene
+                .vision
+                .adapt_rgb(crate::render::Rgb::new(150, 150, 165))
+                .to_crossterm(),
+        ))?;
+        write!(stdout, "\u{2020}")?;
+    }
+    for shard in &game.remnant.shards {
+        if !is_visible(shard.point.x, shard.point.y) {
+            continue;
+        }
+        if shard.kind == crate::game::RemnantKind::Heart
+            && (game.tick_counter / 3).is_multiple_of(2)
+        {
+            continue;
+        }
+        let (r, g, b) = shard.kind.color(shard.fade());
+        stdout.queue(cursor::MoveTo(shard.point.x, shard.point.y))?;
+        stdout.queue(SetForegroundColor(
+            scene
+                .vision
+                .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                .to_crossterm(),
+        ))?;
+        write!(stdout, "{}", shard.kind.glyph())?;
+    }
+
     // Draw fortress walls (Fortress mode)
     if game.mode == crate::game::GameMode::Fortress {
         stdout.queue(SetForegroundColor(Color::DarkGrey))?;
@@ -5844,6 +5880,12 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         combo_str.push_str(" | ");
         combo_str.push_str(&game.forage.hud_label());
     }
+    if crate::game::RemnantEngine::mode_supported(game.mode)
+        && !game.remnant.hud_label().is_empty()
+    {
+        combo_str.push_str(" | ");
+        combo_str.push_str(&game.remnant.hud_label());
+    }
     if let Some(academy) = game.academy.hud_label() {
         combo_str.push_str(" | ");
         combo_str.push_str(&academy);
@@ -8141,6 +8183,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         summary.extend(game.danger.summary_lines());
         summary.extend(game.momentum.summary_lines());
         summary.extend(game.forage.summary_lines());
+        summary.extend(game.remnant.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

@@ -60,6 +60,8 @@ pub struct SaveState {
     #[serde(default)]
     pub forage: super::ForageEngine,
     #[serde(default)]
+    pub remnant: super::RemnantEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

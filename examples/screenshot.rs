@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -644,6 +644,42 @@ fn main() {
             "forage frame: patches={} hud={:?}",
             game.forage.patches.len(),
             game.forage.hud_label()
+        );
+    }
+    if mode == "remnant" {
+        // Stage a death legacy mid-reclaim: a fresh heart and soul
+        // trail where the old body fell, a fading batch, a ghost
+        // echo, and the grave — driven through a real update so
+        // glyphs, glow, and HUD are the game's own.
+        use snake_game::game::{RemnantKind, RemnantShard};
+        let dead_body: Vec<Point> = (0..14)
+            .map(|i| Point { x: 26 - i, y: 6 })
+            .collect();
+        game.remnant.on_death(&dead_body, "You Died!", 9);
+        for shard in &mut game.remnant.shards {
+            shard.age_ticks = 60;
+        }
+        // One fading soul and one ghost echo from an older death.
+        game.remnant.shards.push(RemnantShard {
+            point: Point { x: 10, y: 14 },
+            kind: RemnantKind::Soul,
+            batch: 0,
+            body_len: 12,
+            age_ticks: 320,
+        });
+        game.remnant.shards.push(RemnantShard {
+            point: Point { x: 14, y: 14 },
+            kind: RemnantKind::Echo,
+            batch: 0,
+            body_len: 12,
+            age_ticks: 560,
+        });
+        game.update();
+        eprintln!(
+            "remnant frame: shards={} graves={} hud={:?}",
+            game.remnant.shards.len(),
+            game.remnant.graves.len(),
+            game.remnant.hud_label()
         );
     }
     let (w, h, px) = if mode == "legacy" {

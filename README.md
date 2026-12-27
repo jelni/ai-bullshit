@@ -418,6 +418,33 @@ danger` stages a pocket smaller than the snake, and the playtest
 example reports warnings, grazes, escapes, and autopsies per run.
 Covered by `tests/test_danger_sense.rs`.
 
+## † Remnant Engine (death leaves a legacy, not an erasure)
+
+Death used to be pure loss: the body you spent hundreds of ticks
+growing vanished, the combo chain broke, and respawn restarted at
+length 3 with a generic "You Died!". Now **your dead body
+crystallises where it fell** — a **♥ Heart** shard at the head,
+**✦ Soul** shards along the body, a **· Echo** at the tail, and a
+**† grave** that stays for the rest of the run. Shards fade
+**Fresh → Fading → Ghost → dissolved** over 720 ticks, paying less
+the longer you wait; crossing one reclaims its points, regrows a
+segment death took, refuels sprint stamina, and chains the combo,
+and the Heart restores the chain death broke. Reclaiming the Heart
+plus half of a death's shards completes the **Legacy**: a
+bonus and a heart fragment (two fragments mend into +1 life), with
+a legacy streak for doing it death after death. Rivals bank shards
+they cross — a rival taking your Heart breaks the legacy — so the
+route back to your own corpse is contested. The HUD counts live
+shards and the dissolve clock (`† remnant×7 ♥ 320t`), fresh hearts
+glow as lanterns in the lighting pass, narration calls the legacy,
+the ghost warning, and the reclaim, graves pay a one-time epitaph
+visit, and the autopilot routes for its own Heart first. Everything
+is derived from the dead body, so seeded runs stay seeded. Judge it
+headlessly: `cargo run --example screenshot -- out.ppm remnant`
+stages a legacy mid-reclaim, and the playtest example reports
+shards left/reclaimed/stolen/dissolved and legacies per run.
+Covered by `tests/test_remnant.rs`.
+
 ## 🌿 Forage Engine (the board grows food, food has a life cycle)
 
 The floor used to offer exactly one routing decision: the single

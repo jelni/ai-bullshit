@@ -30,6 +30,7 @@ pub struct HistoryState {
     pub danger: super::DangerSense,
     pub momentum: super::Momentum,
     pub forage: super::ForageEngine,
+    pub remnant: super::RemnantEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

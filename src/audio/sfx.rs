@@ -97,6 +97,10 @@ pub enum AudioEvent {
     /// 2 golden, 3 rotten (see `forage.rs`). The pluck climbs with
     /// ripeness and sours when rotten.
     Forage { stage: u8 },
+    /// Reclaimed a remnant shard; `kind` 0 heart, 1 soul, 2 echo
+    /// (see `remnant.rs`). A warm minor arpeggio resolving upward;
+    /// `legacy` adds the completion bell.
+    Remnant { kind: u8, legacy: bool },
 }
 
 impl AudioEvent {
@@ -140,6 +144,7 @@ impl AudioEvent {
             Self::MomentumExhausted => "momentum-exhausted",
             Self::MomentumRecovered => "momentum-recovered",
             Self::Forage { .. } => "forage",
+            Self::Remnant { .. } => "remnant",
         }
     }
 
@@ -322,6 +327,7 @@ impl AudioEvent {
                 arpeggio(&[72.0, 79.0], 0.07, Waveform::Sine, 0.32)
             }
             Self::Forage { stage } => forage_notes(stage),
+            Self::Remnant { kind, legacy } => remnant_notes(kind, legacy),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -521,6 +527,36 @@ fn near_miss_notes(streak: u32) -> Vec<Note> {
             .with_envelope(Envelope::PLUCK)
             .with_gain(0.3),
     ]
+}
+
+/// Remnant reclaim: a soft minor arpeggio that resolves upward —
+/// coming back to yourself. The heart is lowest and warmest; a
+/// completed legacy rings a bell over the top.
+fn remnant_notes(kind: u8, legacy: bool) -> Vec<Note> {
+    let root = match kind {
+        0 => 57.0,
+        1 => 64.0,
+        _ => 69.0,
+    };
+    let mut notes = arpeggio(
+        &[root, root + 3.0, root + 7.0, root + 12.0],
+        0.06,
+        Waveform::Sine,
+        0.38,
+    );
+    if legacy {
+        notes.push(
+            Note::new(0.22, 0.5, 88.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.34),
+        );
+        notes.push(
+            Note::new(0.22, 0.5, 76.0, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.26),
+        );
+    }
+    notes
 }
 
 /// Forage pluck: a soft triangle arpeggio that climbs with

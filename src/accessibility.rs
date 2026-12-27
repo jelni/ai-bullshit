@@ -465,6 +465,7 @@ pub enum AnnouncementKind {
     Danger,
     Momentum,
     Forage,
+    Remnant,
     Death,
     System,
 }

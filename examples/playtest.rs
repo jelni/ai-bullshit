@@ -163,6 +163,23 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.forage.hud_label(),
     );
     println!(
+        "  remnant: deaths={} shards_left={} reclaimed={} hearts={} stolen={} hearts_stolen={} dissolved={} legacies={} best_streak={} frag={} pts={} graves={} live={} hud={:?}",
+        game.remnant.deaths_remembered,
+        game.remnant.shards_left,
+        game.remnant.reclaimed,
+        game.remnant.hearts_reclaimed,
+        game.remnant.stolen,
+        game.remnant.hearts_stolen,
+        game.remnant.dissolved,
+        game.remnant.legacies,
+        game.remnant.best_legacy_streak,
+        game.remnant.fragments,
+        game.remnant.points_total,
+        game.remnant.graves.len(),
+        game.remnant.shards.len(),
+        game.remnant.hud_label(),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,

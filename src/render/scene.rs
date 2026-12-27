@@ -147,6 +147,7 @@ impl Scene {
 
         add_biome_terrain_lights(game, &mut lighting);
         add_forage_lights(game, &mut lighting);
+        add_remnant_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -380,6 +381,33 @@ fn add_forage_lights(game: &Game, lighting: &mut Lighting) {
         lighting.add(Light {
             x: f32::from(patch.point.x),
             y: f32::from(patch.point.y),
+            radius,
+            intensity,
+            color: Rgb::new(r, g, b),
+        });
+    }
+}
+
+/// Remnant light sources (see `remnant.rs`): a fresh heart is a
+/// lantern worth routing for, soul shards glow faintly in kind
+/// color, ghost shards and graves stay dark.
+fn add_remnant_lights(game: &Game, lighting: &mut Lighting) {
+    for shard in &game.remnant.shards {
+        let fade = shard.fade();
+        let (radius, intensity) = match (shard.kind, fade) {
+            (crate::game::RemnantKind::Heart, crate::game::RemnantFade::Fresh) => {
+                (5.5, 0.7)
+            }
+            (crate::game::RemnantKind::Heart, _) => (3.0, 0.35),
+            (crate::game::RemnantKind::Soul, crate::game::RemnantFade::Fresh) => {
+                (2.4, 0.25)
+            }
+            _ => continue,
+        };
+        let (r, g, b) = shard.kind.color(fade);
+        lighting.add(Light {
+            x: f32::from(shard.point.x),
+            y: f32::from(shard.point.y),
             radius,
             intensity,
             color: Rgb::new(r, g, b),

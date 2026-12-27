@@ -21,6 +21,7 @@ pub mod contracts;
 pub mod danger;
 pub mod forage;
 pub mod momentum;
+pub mod remnant;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -94,6 +95,13 @@ pub use forage::{
 pub use momentum::{
     FOOD_REFUEL, GRAZE_REFUEL, MAX_STAMINA, Momentum, MomentumEvent, MomentumTier,
     OVERDRIVE_AT, RECOVER_AT, SURGE_AT,
+};
+pub use remnant::{
+    FRAGMENTS_PER_LIFE, REMNANT_FADING_TICKS, REMNANT_FRESH_TICKS,
+    REMNANT_GHOST_TICKS, REMNANT_GRACE_TICKS, REMNANT_LIFETIME_TICKS,
+    REMNANT_MAX_GRAVES, REMNANT_MAX_LIVES, REMNANT_MAX_SHARDS,
+    REMNANT_MIN_BODY, RemnantEngine, RemnantEvent, RemnantFade,
+    RemnantGrave, RemnantKind, RemnantReclaim, RemnantShard,
 };
 pub use expedition::{
     EXPEDITION_DEPTHS, EXPEDITION_LANES, ExpeditionInput, ExpeditionMap, ExpeditionNode,

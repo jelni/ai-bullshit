@@ -1,7 +1,7 @@
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use snake_game::game::{
     BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, ForageEngine, Game,
-    GameMode, GameState, Meteor, Momentum, QuestType, Theme,
+    GameMode, GameState, Meteor, Momentum, QuestType, RemnantEngine, Theme,
 };
 use snake_game::snake::{Direction, Point};
 
@@ -64,6 +64,28 @@ fn bench_meta_systems(c: &mut Criterion) {
                 let head = Point { x: 20, y: 10 };
                 for _ in 0..100 {
                     let _ = engine.tick(40, 20, &occupied, head);
+                }
+                engine
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("remnant_tick", |b| {
+        b.iter_batched(
+            || {
+                let mut engine = RemnantEngine::default();
+                let body: Vec<Point> = (0..40)
+                    .map(|i| Point {
+                        x: 30 - (i % 30),
+                        y: 5 + i / 30,
+                    })
+                    .collect();
+                engine.on_death(&body, "You Died!", 9);
+                engine
+            },
+            |mut engine| {
+                for _ in 0..100 {
+                    let _ = engine.tick();
                 }
                 engine
             },

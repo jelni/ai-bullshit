@@ -342,6 +342,28 @@ impl Juice {
                     _ => {}
                 }
             },
+            AudioEvent::Remnant { kind, legacy } => {
+                // Reclaim made visible: a heartbeat squash, rose
+                // flash for the heart, gold celebration for a legacy.
+                self.squash = self.squash.max(0.16);
+                if legacy {
+                    self.set_flash(Rgb::new(255, 215, 90), 0.35, 0.55);
+                    self.popup(
+                        "LEGACY RECLAIMED".to_string(),
+                        head,
+                        Rgb::new(255, 215, 90),
+                        1.4,
+                    );
+                } else if kind == 0 {
+                    self.set_flash(Rgb::new(255, 110, 140), 0.3, 0.5);
+                    self.popup(
+                        "HEART RECLAIMED".to_string(),
+                        head,
+                        Rgb::new(255, 140, 165),
+                        1.2,
+                    );
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }
