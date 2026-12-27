@@ -55,7 +55,8 @@ pub struct Game {
     pub food: Point,
     pub bonus_food: Option<(Point, u64)>,
     pub merchant: Option<Point>,
-    /// Banked merchant visits / level-up choices, opened on demand (see interrupts.rs).
+    /// Decision Deck hand of banked merchant visits / level-up choices:
+    /// cards that age and pay a dividend when opened (see decision_deck.rs).
     pub pending_interrupts: crate::game::InterruptQueue,
     /// Queued sound events for the frontend (see `sound.rs`).
     pub audio_events: Vec<crate::audio::AudioEvent>,
@@ -1560,7 +1561,7 @@ impl Game {
             food,
             bonus_food: None,
             merchant: None,
-            pending_interrupts: crate::game::InterruptQueue::new(),
+            pending_interrupts: crate::game::DecisionDeck::new(),
             audio_events: Vec::new(),
             poison_food: None,
             power_up: initial_power_up,
@@ -2882,6 +2883,7 @@ impl Game {
             forage: self.forage.clone(),
             remnant: self.remnant.clone(),
             coilcraft: self.coilcraft.clone(),
+            decision_deck: self.pending_interrupts.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4005,6 +4007,7 @@ impl Game {
             self.forage = state.forage;
             self.remnant = state.remnant;
             self.coilcraft = state.coilcraft;
+            self.pending_interrupts = state.decision_deck;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -40545,6 +40548,7 @@ impl Game {
             self.forage = state.forage;
             self.remnant = state.remnant;
             self.coilcraft = state.coilcraft;
+            self.pending_interrupts = state.decision_deck;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41639,6 +41643,7 @@ impl Game {
             forage: self.forage.clone(),
             remnant: self.remnant.clone(),
             coilcraft: self.coilcraft.clone(),
+            decision_deck: self.pending_interrupts.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43075,6 +43080,7 @@ impl Game {
         self.update_forage();
         self.update_remnant();
         self.update_coilcraft();
+        self.update_decision_deck();
         self.update_expedition_objective();
         let mut replay_ghost_split = false;
         if let Some(split) = self.ghost.record(

@@ -915,8 +915,12 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('p' | 'P') => game.state = GameState::Paused,
         KeyCode::Char('v' | 'V') => {
-            // Open the oldest banked offer (merchant visit / level-up choice).
+            // Open the selected Decision Deck card.
             game.open_next_interrupt();
+        },
+        KeyCode::Char('b' | 'B') => {
+            // Cycle the Decision Deck selection.
+            game.cycle_decision_deck();
         },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
@@ -1305,6 +1309,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         KeyCode::Char('p' | 'P') => game.state = GameState::Playing,
         KeyCode::Char('v' | 'V') => {
             game.open_next_interrupt();
+        },
+        KeyCode::Char('b' | 'B') => {
+            game.cycle_decision_deck();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

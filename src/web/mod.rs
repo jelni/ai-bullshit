@@ -256,6 +256,11 @@ pub fn run() -> Result<(), JsValue> {
                         game.open_next_interrupt();
                     }
                 }
+                "b" | "B" => {
+                    if game.state == GameState::Playing {
+                        game.cycle_decision_deck();
+                    }
+                }
                 "f" | "F" => {
                     if game.state == GameState::Playing {
                         game.toggle_sprint();

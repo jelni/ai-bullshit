@@ -467,6 +467,7 @@ pub enum AnnouncementKind {
     Forage,
     Remnant,
     Coilcraft,
+    DecisionDeck,
     Death,
     System,
 }

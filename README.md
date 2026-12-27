@@ -531,9 +531,17 @@ guard over a shed husk, and the playtest example reports casts,
 saves, lash hits and segments spent per run. Covered by
 `tests/test_coilcraft.rs`.
 
-## 🎁 Banked Offers (non-blocking interrupts)
+## 🃏 Decision Deck (banked offers are a hand of cards)
 
-Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.
+Merchants and level-ups no longer hijack a run — and they no longer pile up forgotten either. Playtesting showed the old banked-offer queue finishing a run with **nine offers banked and never opened** (player level 6, zero level-up choices taken): the queue was invisible, strictly FIFO, and waiting cost and paid nothing. Now every banked merchant visit / level-up choice is a **card in a visible hand** (`🃏 ▶⬆✦+70 · 🛒◐ · ⬆○ (V open · B cycle)`) that ages **Fresh ○ → Ripening ◐ → Golden ✦ → Stale ✖**:
+
+- **Timing pays a dividend.** Opening Fresh pays tempo points/coins/stamina and builds a tempo streak; Ripening pays more; Golden pays the jackpot (+60–70 pts, +25 coins, +30 stamina) with a fanfare and gold flash; Stale pays a pittance and breaks the streak. Wait for gold, or cash tempo now — a real decision layered on the run.
+- **The hand is selectable.** **B** cycles the highlighted card, **V** opens the selected one (while playing or paused), so a level-up you need now never waits behind merchant visits you don't.
+- **The hand has a limit (5).** Banking past it liquidates the oldest card into consolation points/coins, announced loudly — offers can never silently pile to nine again.
+- **The deck prompts.** Golden/Stale transitions are narrated, and when the board reads calm with 3+ cards in hand, a chime + popup says this is a good moment to spend one.
+- A deck rank (Undealt → Master of the Deck) tracks how the hand was played; hand and stats persist in save/history. Pure arithmetic, no RNG, so seeded runs stay seeded.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm deck` stages a Golden/Ripening/Fresh hand, and the playtest example's scripted player now spends Golden (or piling-up) cards at safe moments and reports banked/opened/liquidated/golden/tempo per run. Covered by `tests/test_decision_deck.rs`.
 
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.

@@ -167,7 +167,11 @@ fn eating_through_game_books_ledger_and_caps_score() {
     assert_eq!(game.director.combo.chain, 200);
     assert_eq!(game.director.combo.multiplier(), 8);
     assert!(game.score <= 200 * 2 * 8, "score {} must stay bounded", game.score);
-    assert_eq!(game.director.ledger.food, game.score);
+    // Level-ups bank Decision Deck cards; past the hand limit the
+    // oldest liquidates into bonus points, so the ledger total (food
+    // + deck bonus) explains the score, not food alone.
+    assert!(game.director.ledger.bonus > 0, "deck liquidations booked");
+    assert_eq!(game.director.ledger.total(), game.score);
     assert_eq!(game.director.eats, 200);
 }
 

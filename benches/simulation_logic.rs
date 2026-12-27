@@ -1,7 +1,8 @@
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use snake_game::game::{
     BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, ForageEngine, Game,
-    CoilAbility, Coilcraft, GameMode, GameState, Meteor, Momentum, QuestType,
+    CoilAbility, Coilcraft, DecisionDeck, GameMode, GameState, Meteor, Momentum,
+    PendingInterrupt, QuestType,
     RemnantEngine, Theme,
 };
 use snake_game::snake::{Direction, Point};
@@ -107,6 +108,25 @@ fn bench_meta_systems(c: &mut Criterion) {
                     let _ = engine.hud_label(12);
                 }
                 engine
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("decision_deck_tick", |b| {
+        b.iter_batched(
+            || {
+                let mut deck = DecisionDeck::new();
+                for _ in 0..4 {
+                    let _ = deck.push(PendingInterrupt::LevelUpChoice);
+                }
+                deck
+            },
+            |mut deck| {
+                for _ in 0..100 {
+                    let _ = deck.tick();
+                    let _ = deck.hud_label();
+                }
+                deck
             },
             BatchSize::SmallInput,
         );

@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -706,6 +706,25 @@ fn main() {
             game.coilcraft.husk.len(),
             game.snake.body.len(),
             game.coilcraft.hud_label(game.snake.body.len())
+        );
+    }
+    if mode == "deck" {
+        // Stage a full Decision Deck hand mid-run: a Golden level-up
+        // card selected, a Ripening merchant, a Fresh level-up —
+        // dealt through the real queue path, aged by hand, then a
+        // real update so HUD glyphs are the game's own.
+        use snake_game::game::PendingInterrupt;
+        game.queue_interrupt(PendingInterrupt::LevelUpChoice);
+        game.queue_interrupt(PendingInterrupt::MerchantVisit);
+        game.queue_interrupt(PendingInterrupt::LevelUpChoice);
+        game.pending_interrupts.hand[0].age_ticks = 400;
+        game.pending_interrupts.hand[1].age_ticks = 200;
+        game.pending_interrupts.hand[2].age_ticks = 30;
+        game.update();
+        eprintln!(
+            "deck frame: hand={} hud={:?}",
+            game.pending_interrupts.len(),
+            game.pending_interrupts.hud_label()
         );
     }
     let (w, h, px) = if mode == "legacy" {

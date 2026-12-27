@@ -23,6 +23,7 @@ pub mod forage;
 pub mod momentum;
 pub mod remnant;
 pub mod coilcraft;
+pub mod decision_deck;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -134,6 +135,11 @@ pub use game_struct::*;
 pub use ghost::{GhostFrame, GhostPace, GhostRival, GhostRun, GhostSplit, GhostStore};
 pub use goblin::*;
 pub use history_state::*;
+pub use decision_deck::{
+    DECK_GOLDEN_TICKS, DECK_HAND_LIMIT, DECK_PROMPT_COOLDOWN, DECK_PROMPT_HAND,
+    DECK_RIPENING_TICKS, DECK_STALE_TICKS, DeckCard, DeckDividend, DeckEvent, DeckTier,
+    DecisionDeck, LiquidatedCard, OpenedCard,
+};
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;
 pub use laser::*;

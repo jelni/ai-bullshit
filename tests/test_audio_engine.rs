@@ -203,5 +203,12 @@ fn banked_offers_chime_and_opening_answers() {
         vec![AudioEvent::OfferBanked, AudioEvent::LevelUp]
     );
     assert!(game.open_next_interrupt());
-    assert_eq!(game.drain_audio_events(), vec![AudioEvent::OfferOpened]);
+    assert_eq!(
+        game.drain_audio_events(),
+        vec![
+            AudioEvent::DecisionDeck { tier: 0 },
+            AudioEvent::OfferOpened
+        ],
+        "opening a Fresh card plays the deck tempo tick, then the offer"
+    );
 }

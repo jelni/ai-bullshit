@@ -35,10 +35,9 @@ fn stepping_on_a_merchant_banks_a_visit_instead_of_hijacking_the_run() {
         game.pending_interrupts.count(PendingInterrupt::MerchantVisit),
         1
     );
-    assert_eq!(
-        game.pending_interrupts.hud_label().as_deref(),
-        Some("Offers: 1 (V)")
-    );
+    let hud = game.pending_interrupts.hud_label().expect("hand shown");
+    assert!(hud.contains('🃏'), "deck hand in HUD: {hud}");
+    assert!(hud.contains("V open"), "open key taught: {hud}");
 }
 
 #[test]

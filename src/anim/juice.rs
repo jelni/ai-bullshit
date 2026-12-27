@@ -397,6 +397,53 @@ impl Juice {
                     self.squash = self.squash.max(0.06);
                 }
             },
+            AudioEvent::DecisionDeck { tier } => {
+                // Card moments made visible: golden flashes gold,
+                // stale greys out, the prompt is a soft nudge.
+                match tier {
+                    2 => {
+                        self.set_flash(Rgb::new(255, 210, 80), 0.35, 0.5);
+                        self.popup(
+                            "GOLDEN CARD".to_string(),
+                            head,
+                            Rgb::new(255, 220, 100),
+                            1.3,
+                        );
+                    }
+                    3 => {
+                        self.popup(
+                            "CARD STALE".to_string(),
+                            head,
+                            Rgb::new(150, 150, 150),
+                            1.0,
+                        );
+                    }
+                    4 => {
+                        self.popup(
+                            "LIQUIDATED".to_string(),
+                            head,
+                            Rgb::new(220, 140, 255),
+                            1.1,
+                        );
+                    }
+                    5 => {
+                        self.popup(
+                            "SPEND A CARD (V)".to_string(),
+                            head,
+                            Rgb::new(140, 230, 255),
+                            1.2,
+                        );
+                    }
+                    _ => {
+                        self.popup(
+                            "CARD OPENED".to_string(),
+                            head,
+                            Rgb::new(200, 170, 255),
+                            1.0,
+                        );
+                    }
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

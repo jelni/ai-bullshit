@@ -105,6 +105,11 @@ pub enum AudioEvent {
     /// (see `coilcraft.rs`). `success` false is the dull refusal thud
     /// for a verb you cannot afford yet.
     Coilcraft { ability: u8, success: bool },
+    /// Decision Deck moment (see `decision_deck.rs`); `tier` 0 Fresh
+    /// open, 1 Ripening open, 2 Golden (ready or opened), 3 Stale,
+    /// 4 liquidation, 5 safe-moment prompt. The phrase climbs with
+    /// the card's value and sours when the window closes.
+    DecisionDeck { tier: u8 },
 }
 
 impl AudioEvent {
@@ -150,6 +155,7 @@ impl AudioEvent {
             Self::Forage { .. } => "forage",
             Self::Remnant { .. } => "remnant",
             Self::Coilcraft { .. } => "coilcraft",
+            Self::DecisionDeck { .. } => "decision-deck",
         }
     }
 
@@ -334,6 +340,7 @@ impl AudioEvent {
             Self::Forage { stage } => forage_notes(stage),
             Self::Remnant { kind, legacy } => remnant_notes(kind, legacy),
             Self::Coilcraft { ability, success } => coilcraft_notes(ability, success),
+            Self::DecisionDeck { tier } => decision_deck_notes(tier),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -657,6 +664,47 @@ fn coilcraft_notes(ability: u8, success: bool) -> Vec<Note> {
                 .gliding_to(71.0)
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.2),
+        ],
+    }
+}
+
+/// Decision Deck moments: the phrase climbs with the card's value —
+/// Fresh is a tempo tick, Golden the jackpot fanfare — and sours when
+/// the window closes (Stale) or the hand overflows (liquidation).
+fn decision_deck_notes(tier: u8) -> Vec<Note> {
+    match tier {
+        0 => arpeggio(&[76.0, 81.0], 0.06, Waveform::Triangle, 0.4),
+        1 => arpeggio(&[72.0, 79.0, 84.0], 0.07, Waveform::Triangle, 0.42),
+        2 => {
+            let mut notes =
+                arpeggio(&[72.0, 76.0, 79.0, 84.0, 88.0], 0.07, Waveform::Triangle, 0.45);
+            notes.push(
+                Note::new(0.35, 0.45, 91.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.4),
+            );
+            notes
+        }
+        3 => vec![
+            Note::new(0.0, 0.2, 70.0, Waveform::Triangle)
+                .gliding_to(63.0)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.35),
+            Note::new(0.12, 0.28, 63.0, Waveform::Triangle)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.3),
+        ],
+        4 => arpeggio(&[88.0, 84.0, 79.0], 0.05, Waveform::Square, 0.25),
+        _ => vec![
+            Note::new(0.0, 0.3, 79.0, Waveform::Sine)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.32)
+                .with_pan(-0.25),
+            Note::new(0.14, 0.36, 86.0, Waveform::Sine)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.32)
+                .with_pan(0.25),
         ],
     }
 }

@@ -35,13 +35,42 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         ticks_run = tick;
         match game.state {
             GameState::Playing => {
-                // Scripted player using the Momentum verb: sprint
-                // when the board reads safe and stamina is healthy,
-                // cruise (and recover) when Danger Sense objects.
-                game.is_sprinting = game.danger.assessment.level.severity() <= 1
-                    && game.momentum.stamina > 30.0
-                    && !game.momentum.exhausted;
-                game.update();
+                // Scripted player using the Decision Deck: when the
+                // board reads safe and a card is Golden (or the hand
+                // is piling up), cycle to the Golden card and spend
+                // it — the prompt a human gets, acted on. Before the
+                // deck this player finished seed 1 with 9 unopened
+                // offers and zero level-up choices taken.
+                let deck = &game.pending_interrupts;
+                let spend = game.danger.assessment.level.severity() <= 1
+                    && !deck.is_empty()
+                    && (deck.hand.iter().any(|c| c.tier() == snake_game::game::DeckTier::Golden)
+                        || deck.len() >= 3);
+                if spend {
+                    for _ in 0..deck.len() {
+                        if game
+                            .pending_interrupts
+                            .selected_card()
+                            .is_some_and(|c| c.tier() == snake_game::game::DeckTier::Golden)
+                        {
+                            break;
+                        }
+                        game.cycle_decision_deck();
+                    }
+                    game.open_next_interrupt();
+                    if game.state == GameState::MerchantShop {
+                        // Browse and leave; the dividend already paid.
+                        game.state = GameState::Playing;
+                    }
+                } else {
+                    // Scripted player using the Momentum verb: sprint
+                    // when the board reads safe and stamina is healthy,
+                    // cruise (and recover) when Danger Sense objects.
+                    game.is_sprinting = game.danger.assessment.level.severity() <= 1
+                        && game.momentum.stamina > 30.0
+                        && !game.momentum.exhausted;
+                    game.update();
+                }
             }
             GameState::LevelUp => {
                 level_ups += 1;
@@ -194,6 +223,21 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.coilcraft.phase_ticks,
         game.coilcraft.husk.len(),
         game.coilcraft.hud_label(game.snake.body.len()),
+    );
+    println!(
+        "  deck: rank={} banked={} opened={} liquidated={} golden={} stale={} best_tempo={} pts={} coins={} prompts={} hand={} hud={:?}",
+        game.pending_interrupts.rank(),
+        game.pending_interrupts.banked,
+        game.pending_interrupts.opened,
+        game.pending_interrupts.liquidated,
+        game.pending_interrupts.golden_opened,
+        game.pending_interrupts.stale_opened,
+        game.pending_interrupts.best_tempo_streak,
+        game.pending_interrupts.points_total,
+        game.pending_interrupts.coins_total,
+        game.pending_interrupts.prompts,
+        game.pending_interrupts.len(),
+        game.pending_interrupts.hud_label(),
     );
     println!(
         "  fx: live={} peak={} spawned={}",
