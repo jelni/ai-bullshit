@@ -9,7 +9,7 @@
 use super::lighting::{vignette, Light, Lighting};
 use super::palette::{legacy_rgb, Rgb, ThemePalette};
 use crate::accessibility::VisionMode;
-use crate::game::{Game, Particle, TimeOfDay, Weather};
+use crate::game::{Biome, Game, Particle, TimeOfDay, Weather};
 
 /// Everything needed to shade one frame.
 #[derive(Clone, Debug)]
@@ -29,21 +29,27 @@ impl Scene {
     #[must_use]
     pub fn from_game(game: &Game) -> Self {
         let vision = game.stats.accessibility.vision;
-        let palette = vision.adapt_palette(ThemePalette::for_theme(game.theme));
+        // Biome identity (see `biome.rs`): floor/border/accent blend
+        // from the previous biome to the current one over the
+        // migration transition, then vision adaptation applies on
+        // top so color-vision modes keep working in every place.
+        let palette = vision.adapt_palette(biome_blended_palette(game));
         #[expect(
             clippy::cast_possible_truncation,
             reason = "Animation phase does not need f64 precision"
         )]
         let phase = game.start_time.elapsed().as_secs_f64() as f32;
 
-        let ambient = match game.time_of_day {
-            TimeOfDay::Day => 1.0,
-            TimeOfDay::Night => 0.45,
-        } * match game.weather {
-            Weather::Fog | Weather::Sandstorm | Weather::Eclipse => 0.7,
-            Weather::Storm | Weather::Rain => 0.85,
-            _ => 1.0,
-        };
+        let ambient = biome_ambient(game)
+            * match game.time_of_day {
+                TimeOfDay::Day => 1.0,
+                TimeOfDay::Night => 0.45,
+            }
+            * match game.weather {
+                Weather::Fog | Weather::Sandstorm | Weather::Eclipse => 0.7,
+                Weather::Storm | Weather::Rain => 0.85,
+                _ => 1.0,
+            };
         let mut lighting = Lighting::new(ambient);
 
         // The snake carries its own light: the board is brightest where
@@ -102,6 +108,8 @@ impl Scene {
             intensity: pulse.mul_add(0.25, 0.45),
             color: palette.food,
         });
+
+        add_biome_terrain_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -234,5 +242,86 @@ impl Scene {
         self.vision
             .adapt_rgb(legacy_rgb(particle.color))
             .scale(0.95f32.mul_add(frac, 0.25))
+    }
+}
+
+/// Theme palette with the current biome's identity blended in:
+/// previous biome -> current biome by the transition factor, then
+/// into the theme by the biome's strength. Snake/food/obstacle
+/// stops stay the theme's, so the actors never change identity —
+/// only the place does.
+fn biome_blended_palette(game: &Game) -> ThemePalette {
+    let mut palette = ThemePalette::for_theme(game.theme);
+    if !crate::game::BiomeDirector::mode_supported(game.mode) {
+        return palette;
+    }
+    let blend = game.biome.blend();
+    let from = game.biome.previous.palette();
+    let to = game.biome.current.palette();
+    let strength = (to.strength - from.strength).mul_add(blend, from.strength);
+    let stop = |a: (u8, u8, u8), b: (u8, u8, u8)| {
+        Rgb::new(a.0, a.1, a.2).lerp(Rgb::new(b.0, b.1, b.2), blend)
+    };
+    palette.floor_deep = palette
+        .floor_deep
+        .lerp(stop(from.floor_deep, to.floor_deep), strength);
+    palette.floor_light = palette
+        .floor_light
+        .lerp(stop(from.floor_light, to.floor_light), strength);
+    palette.border_a = palette
+        .border_a
+        .lerp(stop(from.border_a, to.border_a), strength);
+    palette.border_b = palette
+        .border_b
+        .lerp(stop(from.border_b, to.border_b), strength);
+    palette.accent = palette
+        .accent
+        .lerp(stop(from.accent, to.accent), strength);
+    palette
+}
+
+/// Ambient-light multiplier from the biome: the Abyssal Deep is
+/// near-dark unless a glowshroom flare is burning.
+fn biome_ambient(game: &Game) -> f32 {
+    if !crate::game::BiomeDirector::mode_supported(game.mode) {
+        return 1.0;
+    }
+    let blend = game.biome.blend();
+    let from = game.biome.previous.palette().ambient;
+    let to = game.biome.current.palette().ambient;
+    let mut ambient = (to - from).mul_add(blend, from);
+    if game.biome.light_flare_ticks > 0 {
+        ambient = ambient.max(0.85);
+    }
+    ambient
+}
+
+/// Terrain light sources (see `biome.rs`): glowshrooms light the
+/// Abyssal Deep, vents burn by cycle state, crystals sparkle.
+fn add_biome_terrain_lights(game: &Game, lighting: &mut Lighting) {
+    // Biome terrain glows where it matters: glowshrooms are
+    // light sources in the Abyssal Deep, warning/erupting vents
+    // burn, crystals sparkle. Dormant tiles stay quiet.
+    for tile in &game.biome.tiles {
+        let (radius, intensity) = match game.biome.current {
+            Biome::AbyssalDeep => (4.5, 0.55),
+            Biome::CrystalCavern => (2.5, 0.3),
+            Biome::EmberWastes => {
+                match crate::game::vent_state(*tile, game.tick_counter) {
+                    crate::game::VentState::Erupting => (4.0, 0.7),
+                    crate::game::VentState::Warning => (2.5, 0.35),
+                    crate::game::VentState::Dormant => (1.5, 0.12),
+                }
+            }
+            Biome::Meadow | Biome::Frostfall => (2.0, 0.18),
+        };
+        let (r, g, b) = game.biome.current.palette().accent;
+        lighting.add(Light {
+            x: f32::from(tile.point.x),
+            y: f32::from(tile.point.y),
+            radius,
+            intensity,
+            color: Rgb::new(r, g, b),
+        });
     }
 }

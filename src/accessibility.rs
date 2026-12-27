@@ -461,6 +461,7 @@ pub enum AnnouncementKind {
     Replay,
     Seed,
     Academy,
+    Biome,
     Death,
     System,
 }

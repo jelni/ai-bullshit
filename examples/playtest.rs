@@ -99,6 +99,17 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.contracts.hud_label(game.snake.head()),
     );
     println!(
+        "  biome: current={} shifts={} cycle={} tiles={} collected={} vent_hits={} bonus_pts={} hud={:?}",
+        game.biome.current.name(),
+        game.biome.shifts,
+        game.biome.cycle(),
+        game.biome.tiles.len(),
+        game.biome.collected_total,
+        game.biome.vent_hits,
+        game.biome.bonus_points_total,
+        game.biome.hud_label(game.food_eaten_session),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,

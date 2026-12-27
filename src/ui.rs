@@ -2349,6 +2349,48 @@ fn draw_entities<W: Write>(
         write!(stdout, "{glyph}")?;
     }
 
+    // Biome terrain (see biome.rs): blooms/shards/vents/
+    // glowshrooms/crystals in the biome's accent. Vents read their
+    // cycle: dim dormant, blinking warning, bright erupting.
+    {
+        let (ar, ag, ab) = game.biome.current.palette().accent;
+        for tile in &game.biome.tiles {
+            if !is_visible(tile.point.x, tile.point.y) {
+                continue;
+            }
+            let (glyph, color) = if game.biome.current
+                == crate::game::Biome::EmberWastes
+            {
+                match crate::game::vent_state(*tile, game.tick_counter) {
+                    crate::game::VentState::Dormant => (
+                        '\u{25b3}',
+                        crate::render::Rgb::new(140, 70, 40),
+                    ),
+                    crate::game::VentState::Warning => {
+                        if (game.tick_counter / 3).is_multiple_of(2) {
+                            ('\u{25b2}', crate::render::Rgb::new(255, 170, 60))
+                        } else {
+                            ('\u{25b3}', crate::render::Rgb::new(200, 100, 40))
+                        }
+                    }
+                    crate::game::VentState::Erupting => {
+                        ('\u{25b2}', crate::render::Rgb::new(255, 70, 30))
+                    }
+                }
+            } else {
+                (
+                    game.biome.current.tile_glyph(),
+                    crate::render::Rgb::new(ar, ag, ab),
+                )
+            };
+            stdout.queue(cursor::MoveTo(tile.point.x, tile.point.y))?;
+            stdout.queue(SetForegroundColor(
+                scene.vision.adapt_rgb(color).to_crossterm(),
+            ))?;
+            write!(stdout, "{glyph}")?;
+        }
+    }
+
     // Draw fortress walls (Fortress mode)
     if game.mode == crate::game::GameMode::Fortress {
         stdout.queue(SetForegroundColor(Color::DarkGrey))?;
@@ -5770,6 +5812,10 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     if let Some(academy) = game.academy.hud_label() {
         combo_str.push_str(" | ");
         combo_str.push_str(&academy);
+    }
+    if crate::game::BiomeDirector::mode_supported(game.mode) {
+        combo_str.push_str(" | ");
+        combo_str.push_str(&game.biome.hud_label(game.food_eaten_session));
     }
     combo_str.push_str(" | ");
     combo_str.push_str(&crate::game::seed_hud_label(game.run_seed, game.seed_locked));

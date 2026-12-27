@@ -26,6 +26,7 @@ pub struct HistoryState {
     pub combo: u32,
     pub director: super::RunDirector,
     pub arena: super::ArenaDirector,
+    pub biome: super::BiomeDirector,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

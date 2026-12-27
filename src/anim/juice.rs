@@ -241,6 +241,30 @@ impl Juice {
                     1.6,
                 );
             },
+            AudioEvent::BiomeShift { index } => {
+                // The world changes place: a soft flash in the new
+                // biome's accent, no trauma — migration is wonder,
+                // not impact.
+                let accent = crate::game::Biome::ALL[usize::from(index.min(4))]
+                    .palette()
+                    .accent;
+                self.set_flash(
+                    Rgb::new(accent.0, accent.1, accent.2),
+                    0.32,
+                    0.6,
+                );
+                self.popup(
+                    crate::game::Biome::ALL[usize::from(index.min(4))]
+                        .name()
+                        .to_uppercase(),
+                    head,
+                    Rgb::new(accent.0, accent.1, accent.2),
+                    1.6,
+                );
+            },
+            AudioEvent::BiomeTile { .. } => {
+                self.squash = self.squash.max(0.12);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

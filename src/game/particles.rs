@@ -435,6 +435,50 @@ impl ParticleEngine {
         }
     }
 
+    /// Biome air (see `biome.rs`): petals drift, snow falls,
+    /// embers rise, spores hang, sparkles twinkle. Same trickle
+    /// budget as ambient motes, scaled by the biome's rate; stands
+    /// down under reduced motion.
+    pub fn biome_ambient(
+        &mut self,
+        width: u16,
+        height: u16,
+        spec: super::biome::AmbientSpec,
+    ) {
+        if self.density < 0.5 || width < 4 || height < 4 {
+            return;
+        }
+        self.ambient_credit = (f32::from(width) * f32::from(height) / 2600.0)
+            .mul_add(spec.rate, self.ambient_credit);
+        #[expect(
+            clippy::while_float,
+            reason = "credit accumulator drains by exactly 1.0 per mote"
+        )]
+        while self.ambient_credit >= 1.0 {
+            self.ambient_credit -= 1.0;
+            // Rising air (embers/spores) spawns low; falling air
+            // (snow/petals) spawns high, so the board fills evenly.
+            let y = if spec.vy < 0.0 {
+                self.range(f32::from(height) * 0.5, f32::from(height - 1))
+            } else {
+                self.range(1.0, f32::from(height) * 0.5)
+            };
+            let mut p = Particle::new(
+                self.range(1.0, f32::from(width - 1)),
+                y,
+                self.range(-0.04, 0.04),
+                spec.vy * self.range(0.7, 1.3),
+                self.range(50.0, 110.0),
+                ParticleKind::Mote,
+                spec.color,
+            );
+            p.symbol = spec.glyph;
+            p.size = 0.55;
+            p.flutter = self.range(0.0, std::f32::consts::TAU);
+            self.insert(p);
+        }
+    }
+
     /// Advance every particle one tick: gravity, drag, flutter,
     /// floor/wall bounce, glyph aging, and culling.
     pub fn step(&mut self, width: u16, height: u16) {

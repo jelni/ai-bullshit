@@ -362,6 +362,35 @@ returns to the Academy. Judge it headlessly:
 lesson select, and the playtest example autopilots all nine lessons
 in order. Covered by `tests/test_academy.rs`.
 
+## 🌍 Biome Engine (the world itself migrates)
+
+The board used to be one place for the whole run: same palette,
+same empty floor at food #1 and food #200, with long food gaps
+where nothing on the board was worth routing for. Now every 15
+food the **world migrates** through five biomes — ❀ Meadow →
+❄ Frostfall → 🔥 Ember Wastes → 🌊 Abyssal Deep → 💎 Crystal
+Cavern — and each is a real place, not a recolor. The render
+scene blends floor/border/accent palettes over the migration,
+ambient particles follow the place (petals, snowfall, rising
+embers, spores, sparkles), and each biome scatters its own
+terrain: **blooms** refresh the combo window, **frost shards**
+freeze the combo clock, **ember vents** telegraph then erupt
+(caught on one: combo lost and score singed, never a life),
+**glowshrooms** flare back the Abyssal Deep's near-darkness
+(food and shrooms become the light sources), and **crystals**
+chain for escalating points. Riskier biomes pay a per-food
+bonus, tiles respawn as you use them so there is always
+something worth routing for between foods, and each full cycle
+scatters denser terrain and pays richer bonuses. Terrain is
+seeded from the run seed on a private RNG stream, so seeded
+runs migrate through the same world. The HUD tracks the place
+(`❄ Frostfall · frost shard x3 · Ember Wastes in 7 food`).
+Judge it headlessly: `cargo run --example screenshot -- out.ppm
+biome` stages the Abyssal Deep (`biome-frost`, `biome-ember`,
+`biome-crystal`, `biome-meadow` for the others), and the playtest
+example reports migrations, collections, and vent hits per run.
+Covered by `tests/test_biome.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

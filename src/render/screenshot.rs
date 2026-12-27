@@ -200,6 +200,37 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         0.85,
     );
 
+    // Biome terrain: accent diamonds with halos; vents burn by
+    // cycle state (same model as web).
+    {
+        let (ar, ag, ab) = game.biome.current.palette().accent;
+        for tile in &game.biome.tiles {
+            let cx = (f32::from(tile.point.x) + 0.5) * cellf;
+            let cy = (f32::from(tile.point.y) + 0.5) * cellf;
+            let (color, size) = if game.biome.current
+                == crate::game::Biome::EmberWastes
+            {
+                match crate::game::vent_state(*tile, game.tick_counter) {
+                    crate::game::VentState::Dormant => {
+                        (Rgb::new(140, 70, 40), 0.30)
+                    }
+                    crate::game::VentState::Warning => {
+                        (Rgb::new(255, 170, 60), 0.38)
+                    }
+                    crate::game::VentState::Erupting => {
+                        (Rgb::new(255, 70, 30), 0.48)
+                    }
+                }
+            } else {
+                (Rgb::new(ar, ag, ab), 0.34)
+            };
+            let color = scene.vision.adapt_rgb(color);
+            canvas.glow(cx, cy, cellf * 1.3, color, 0.45);
+            canvas.circle(cx, cy, cellf * size, color, 1.0);
+            canvas.circle(cx, cy, cellf * 0.13, Rgb::WHITE, 0.9);
+        }
+    }
+
     // Contract beacon: golden diamond with halo, same model as web.
     if let Some(beacon) = game.contracts.beacon() {
         let cx = (f32::from(beacon.x) + 0.5) * cellf;

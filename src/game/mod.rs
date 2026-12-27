@@ -16,6 +16,7 @@ use web_time::{Duration, Instant};
 pub mod a_star_state;
 pub mod academy;
 pub mod arena;
+pub mod biome;
 pub mod contracts;
 pub mod expedition;
 pub mod achievement;
@@ -71,6 +72,10 @@ pub use academy::{
     LessonDef,
 };
 pub use arena::{ArenaDirector, ArenaPattern};
+pub use biome::{
+    AmbientSpec, Biome, BiomeDirector, BiomePalette, FOOD_PER_BIOME, TerrainTile,
+    TileOutcome, TRANSITION_TICKS, VentState, vent_state,
+};
 pub use contracts::{
     Contract, ContractDirector, ContractKind, ContractOutcome, ContractSnapshot,
 };

@@ -75,6 +75,11 @@ pub enum AudioEvent {
     LessonStart,
     /// An Academy lesson was cleared; `stars` lifts the fanfare.
     LessonComplete { stars: u8 },
+    /// The world migrated to a new biome; `index` picks the place's
+    /// root note (see `biome.rs`).
+    BiomeShift { index: u8 },
+    /// Used a biome terrain tile (bloom/shard/glowshroom/crystal).
+    BiomeTile { index: u8 },
 }
 
 impl AudioEvent {
@@ -110,6 +115,8 @@ impl AudioEvent {
             Self::SeedLocked => "seed-locked",
             Self::LessonStart => "lesson-start",
             Self::LessonComplete { .. } => "lesson-complete",
+            Self::BiomeShift { .. } => "biome-shift",
+            Self::BiomeTile { .. } => "biome-tile",
         }
     }
 
@@ -273,6 +280,8 @@ impl AudioEvent {
                 );
                 notes
             }
+            Self::BiomeShift { index } => biome_shift_notes(index),
+            Self::BiomeTile { index } => biome_tile_notes(index),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -382,4 +391,38 @@ fn contract_complete_notes(streak: u32) -> Vec<Note> {
             .with_gain(0.35),
     );
     notes
+}
+
+/// Each biome has a root note; migration is a slow pad swell from
+/// the old place's root to the new one's, so you hear the world
+/// change before the banner finishes.
+fn biome_root(index: u8) -> f32 {
+    // Meadow C, Frostfall E, Ember G, Abyss A(low), Crystal D(high).
+    [60.0, 64.0, 67.0, 57.0, 74.0][usize::from(index.min(4))]
+}
+
+fn biome_shift_notes(index: u8) -> Vec<Note> {
+    let root = biome_root(index);
+    let mut notes = arpeggio(
+        &[root, root + 7.0, root + 12.0, root + 16.0],
+        0.14,
+        Waveform::Sine,
+        0.42,
+    );
+    notes.push(
+        Note::new(0.56, 0.8, root + 19.0, Waveform::Triangle)
+            .with_envelope(Envelope::PAD)
+            .with_gain(0.38),
+    );
+    notes.push(
+        Note::new(0.0, 0.9, root - 12.0, Waveform::Sine)
+            .with_envelope(Envelope::PAD)
+            .with_gain(0.3),
+    );
+    notes
+}
+
+fn biome_tile_notes(index: u8) -> Vec<Note> {
+    let root = biome_root(index) + 24.0;
+    arpeggio(&[root, root + 7.0], 0.06, Waveform::Sine, 0.36)
 }

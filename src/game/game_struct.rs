@@ -107,6 +107,8 @@ pub struct Game {
     pub director: crate::game::RunDirector,
     /// Living-arena phase escalation (see `arena.rs`).
     pub arena: crate::game::ArenaDirector,
+    /// Biome migration / terrain state (see `biome.rs`).
+    pub biome: crate::game::BiomeDirector,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1595,6 +1597,7 @@ impl Game {
             combo: 0,
             director: crate::game::RunDirector::default(),
             arena: crate::game::ArenaDirector::default(),
+            biome: crate::game::BiomeDirector::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2858,6 +2861,7 @@ impl Game {
             combo: self.combo,
             director: self.director.clone(),
             arena: self.arena.clone(),
+            biome: self.biome.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -3975,6 +3979,7 @@ impl Game {
                 self.combo = state.combo;
             self.director = state.director;
             self.arena = state.arena;
+            self.biome = state.biome;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38856,6 +38861,7 @@ impl Game {
         self.combo = 0;
         self.director.reset();
         self.arena.reset();
+        self.biome.reset(self.run_seed);
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40503,6 +40509,7 @@ impl Game {
             self.combo = state.combo;
                 self.director = state.director;
             self.arena = state.arena;
+            self.biome = state.biome;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41591,6 +41598,7 @@ impl Game {
             combo: self.combo,
             director: self.director.clone(),
             arena: self.arena.clone(),
+            biome: self.biome.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43003,6 +43011,7 @@ impl Game {
         }
         self.anim.on_tick(&self.snake.body);
         self.update_arena();
+        self.update_biome(fx_food_before);
         self.update_contracts();
         self.update_rivals();
         self.update_expedition_objective();
@@ -43228,7 +43237,10 @@ impl Game {
         if self.state == GameState::Playing && (chain >= 3 || self.is_sprinting) {
             self.particles.trail_ember(hx, hy, chain);
         }
-        if self.state == GameState::Playing {
+        if self.state == GameState::Playing
+            && !crate::game::BiomeDirector::mode_supported(self.mode)
+        {
+            // Supported modes get biome air instead (update_biome).
             self.particles.ambient(self.width, self.height);
         }
     }
@@ -43560,6 +43572,180 @@ impl Game {
             }
         }
         None
+    }
+
+    /// Cells biome terrain must never occupy: walls, mines, the
+    /// snake, and every pickup already worth routing for.
+    fn biome_occupied(&self) -> std::collections::HashSet<Point> {
+        let mut occupied = self.obstacles.clone();
+        occupied.extend(self.mines.iter().copied());
+        occupied.extend(self.snake.body.iter().copied());
+        occupied.insert(self.food);
+        if let Some((point, _)) = self.bonus_food {
+            occupied.insert(point);
+        }
+        if let Some((point, _)) = self.poison_food {
+            occupied.insert(point);
+        }
+        if let Some(power_up) = &self.power_up {
+            occupied.insert(power_up.location);
+        }
+        if let Some(merchant) = self.merchant {
+            occupied.insert(merchant);
+        }
+        if let Some(beacon) = self.contracts.beacon() {
+            occupied.insert(beacon);
+        }
+        for rival in &self.rivals.rivals {
+            occupied.extend(rival.body.iter().copied());
+        }
+        occupied
+    }
+
+    /// Biome tick (see `biome.rs`): seed the starting terrain, pay
+    /// the per-food biome bonus, migrate the world every
+    /// `FOOD_PER_BIOME` food, resolve terrain under the head, and
+    /// hold the combo clock while it is frozen.
+    fn update_biome(&mut self, food_before: u32) {
+        use crate::game::biome::TileOutcome;
+        if self.state != GameState::Playing
+            || !crate::game::BiomeDirector::mode_supported(self.mode)
+        {
+            return;
+        }
+        self.biome.tick_timers();
+        if self.biome.combo_freeze_ticks > 0 && self.director.combo.active {
+            // Frozen: the combo window does not drain this tick.
+            self.director.combo.ticks_since_eat = 0;
+        }
+        if !self.biome.seeded {
+            let occupied = self.biome_occupied();
+            self.biome.scatter(self.width, self.height, &occupied);
+        }
+        // Per-food biome bonus: the dark/dangerous places pay.
+        let eaten = self.food_eaten_session.saturating_sub(food_before);
+        let bonus = self.biome.food_bonus_now().saturating_mul(eaten);
+        if bonus > 0 {
+            self.score = self.score.saturating_add(bonus);
+            self.director
+                .award(crate::game::ScoreSource::Bonus, bonus);
+            self.biome.bonus_points_total =
+                self.biome.bonus_points_total.saturating_add(bonus);
+        }
+        // Migration: the world changes place.
+        if self.food_eaten_session >= self.biome.next_shift_food {
+            let occupied = self.biome_occupied();
+            let biome = self.biome.migrate(self.width, self.height, &occupied);
+            self.emit_audio(crate::audio::AudioEvent::BiomeShift {
+                index: u8::try_from(biome.index()).unwrap_or(0),
+            });
+            self.spawn_floating_text(
+                f32::from(self.width) / 2.0,
+                f32::from(self.height) / 2.0,
+                format!(
+                    "{} {} — {}",
+                    biome.glyph(),
+                    biome.name().to_uppercase(),
+                    biome.tagline()
+                ),
+                biome.tile_color(),
+            );
+            self.announcer.push(
+                self.tick_counter,
+                crate::accessibility::AnnouncementKind::Biome,
+                format!(
+                    "The world migrates to {}: {}",
+                    biome.name(),
+                    biome.tagline()
+                ),
+            );
+            let head = self.snake.head();
+            self.spawn_particles(
+                f32::from(head.x),
+                f32::from(head.y),
+                28,
+                biome.tile_color(),
+                biome.tile_glyph(),
+            );
+        }
+        // Terrain under the head.
+        let head = self.snake.head();
+        if let Some(outcome) = self.biome.use_tile_at(head, self.tick_counter) {
+            let biome = self.biome.current;
+            let (hx, hy) = (f32::from(head.x), f32::from(head.y));
+            match outcome {
+                TileOutcome::Bloom { points }
+                | TileOutcome::FrostShard { points }
+                | TileOutcome::Glowshroom { points } => {
+                    self.score = self.score.saturating_add(points);
+                    self.director
+                        .award(crate::game::ScoreSource::Pickup, points);
+                    if matches!(outcome, TileOutcome::Bloom { .. })
+                        && self.director.combo.active
+                    {
+                        self.director.combo.ticks_since_eat = 0;
+                    }
+                    self.emit_audio(crate::audio::AudioEvent::BiomeTile {
+                        index: u8::try_from(biome.index()).unwrap_or(0),
+                    });
+                    self.spawn_particles(hx, hy, 14, biome.tile_color(), biome.tile_glyph());
+                    self.spawn_floating_text(
+                        hx,
+                        hy,
+                        format!("{} +{points}", biome.tile_name().to_uppercase()),
+                        biome.tile_color(),
+                    );
+                }
+                TileOutcome::Crystal { points, chain } => {
+                    self.score = self.score.saturating_add(points);
+                    self.director
+                        .award(crate::game::ScoreSource::Pickup, points);
+                    self.emit_audio(crate::audio::AudioEvent::BiomeTile {
+                        index: u8::try_from(biome.index()).unwrap_or(0),
+                    });
+                    self.spawn_particles(hx, hy, 10 + chain as usize * 4, biome.tile_color(), biome.tile_glyph());
+                    self.spawn_floating_text(
+                        hx,
+                        hy,
+                        format!("CRYSTAL x{chain} +{points}"),
+                        biome.tile_color(),
+                    );
+                }
+                TileOutcome::VentBurst { penalty } => {
+                    let singed = penalty.min(self.score);
+                    self.score -= singed;
+                    self.director.combo.chain = 0;
+                    self.director.combo.active = false;
+                    self.combo = 0;
+                    self.emit_audio(crate::audio::AudioEvent::Hurt);
+                    self.spawn_particles(hx, hy, 24, crate::color::Color::Red, '*');
+                    self.spawn_floating_text(
+                        hx,
+                        hy,
+                        format!("VENT BURST -{singed}"),
+                        crate::color::Color::Red,
+                    );
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Biome,
+                        "Caught on an erupting vent: combo lost".to_string(),
+                    );
+                }
+            }
+            // Keep the board populated: a replacement tile appears
+            // somewhere else worth routing for.
+            let occupied = self.biome_occupied();
+            if let Some(tile) = self.biome.place_one(self.width, self.height, &occupied) {
+                self.biome.tiles.push(tile);
+            }
+        }
+        // The air of the place: petals / snow / embers / spores /
+        // sparkles, from the particle engine's private stream.
+        if self.state == GameState::Playing {
+            let spec = self.biome.current.ambient_spec();
+            self.particles
+                .biome_ambient(self.width, self.height, spec);
+        }
     }
 
     /// Living Arena tick (see `arena.rs`): telegraph the next wall

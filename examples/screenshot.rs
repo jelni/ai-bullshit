@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow] [theme]`
 //! `academy` stages the Snake Academy lesson select: early lessons
 //! cleared with stars, the next lesson's coach card selected.
 //! `seed` stages the Seeded Run entry screen: a typed share code,
@@ -512,6 +512,41 @@ fn main() {
         for line in game.academy.screen_lines(&game.stats.academy) {
             eprintln!("{line}");
         }
+    }
+    if mode.starts_with("biome") {
+        // Stage a migrated world: biome identity palette, terrain
+        // tiles, and the place's ambient air mid-drift.
+        use snake_game::game::Biome;
+        let biome = match mode {
+            "biome-frost" => Biome::Frostfall,
+            "biome-ember" => Biome::EmberWastes,
+            "biome-crystal" => Biome::CrystalCavern,
+            "biome-meadow" => Biome::Meadow,
+            _ => Biome::AbyssalDeep,
+        };
+        game.biome.reset(42);
+        game.biome.previous = biome;
+        game.biome.current = biome;
+        game.biome.shifts = biome.index() as u32;
+        let mut occupied = game.obstacles.clone();
+        occupied.extend(game.snake.body.iter().copied());
+        occupied.insert(game.food);
+        game.biome.scatter(game.width, game.height, &occupied);
+        // Stagger vent phases so dormant/warning/erupting all show.
+        for (i, tile) in game.biome.tiles.iter_mut().enumerate() {
+            tile.phase_seed = (i as u32 * 47) % 260;
+        }
+        for _ in 0..90 {
+            game.particles
+                .biome_ambient(game.width, game.height, biome.ambient_spec());
+            game.particles.step(game.width, game.height);
+        }
+        eprintln!(
+            "biome frame: {} tiles={} hud={:?}",
+            biome.name(),
+            game.biome.tiles.len(),
+            game.biome.hud_label(game.food_eaten_session)
+        );
     }
     let (w, h, px) = if mode == "legacy" {
         legacy_pixels(&game, 20)

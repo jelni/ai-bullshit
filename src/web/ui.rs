@@ -515,6 +515,51 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.fill();
     }
 
+    // Biome terrain (see biome.rs): accent diamonds with a halo;
+    // ember vents burn brighter as their cycle heats up.
+    {
+        let (ar, ag, ab) = game.biome.current.palette().accent;
+        let accent = crate::render::Rgb::new(ar, ag, ab);
+        for tile in &game.biome.tiles {
+            if !is_visible(f64::from(tile.point.x), f64::from(tile.point.y)) {
+                continue;
+            }
+            let cx = (f64::from(tile.point.x) + 0.5) * cell_size;
+            let cy = (f64::from(tile.point.y) + 0.5) * cell_size;
+            let (color, alpha, size) = if game.biome.current
+                == crate::game::Biome::EmberWastes
+            {
+                match crate::game::vent_state(*tile, game.tick_counter) {
+                    crate::game::VentState::Dormant => {
+                        (crate::render::Rgb::new(140, 70, 40), 0.8, 0.30)
+                    }
+                    crate::game::VentState::Warning => {
+                        (crate::render::Rgb::new(255, 170, 60), 1.0, 0.38)
+                    }
+                    crate::game::VentState::Erupting => {
+                        (crate::render::Rgb::new(255, 70, 30), 1.0, 0.48)
+                    }
+                }
+            } else {
+                (accent, 1.0, 0.34)
+            };
+            ctx.set_global_alpha(0.30 * alpha);
+            ctx.set_fill_style_str(&color.to_css());
+            ctx.begin_path();
+            let _ = ctx.arc(cx, cy, cell_size * 0.75, 0.0, std::f64::consts::TAU);
+            ctx.fill();
+            ctx.set_global_alpha(alpha);
+            ctx.begin_path();
+            ctx.move_to(cx, cy - cell_size * size);
+            ctx.line_to(cx + cell_size * size, cy);
+            ctx.line_to(cx, cy + cell_size * size);
+            ctx.line_to(cx - cell_size * size, cy);
+            ctx.close_path();
+            ctx.fill();
+            ctx.set_global_alpha(1.0);
+        }
+    }
+
     // Draw fortress walls (Fortress mode)
     if game.mode == crate::game::GameMode::Fortress {
         ctx.set_fill_style_str("#555555");
@@ -5329,6 +5374,10 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     if let Some(academy) = game.academy.hud_label() {
         combo.push_str("  ");
         combo.push_str(&academy);
+    }
+    if crate::game::BiomeDirector::mode_supported(game.mode) {
+        combo.push_str("  ");
+        combo.push_str(&game.biome.hud_label(game.food_eaten_session));
     }
     combo.push_str("  ");
     combo.push_str(&crate::game::seed_hud_label(game.run_seed, game.seed_locked));
