@@ -938,6 +938,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Territory ink overlay.
             game.toggle_territory();
         },
+        KeyCode::Char('h' | 'H') => {
+            // Toggle the Hunt scent-ring markers.
+            game.toggle_hunt_markers();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1340,6 +1344,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('k' | 'K') => {
             game.toggle_territory();
+        },
+        KeyCode::Char('h' | 'H') => {
+            game.toggle_hunt_markers();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

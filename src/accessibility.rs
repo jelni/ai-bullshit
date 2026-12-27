@@ -472,6 +472,7 @@ pub enum AnnouncementKind {
     Wayfinder,
     Reflex,
     Territory,
+    Hunt,
     Death,
     System,
 }

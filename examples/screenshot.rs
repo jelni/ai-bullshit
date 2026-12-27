@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -34,6 +34,9 @@
 //! `territory` stages the Territory ink: a closed loop claiming
 //! its fortified inside, a rival trail crossing the board, and
 //! coverage on the HUD.
+//! `hunt` stages the Hunt prey: a fattened fawn grazing with its
+//! scent ring up, a hare bolting from the head, and a winded
+//! mouse cornered near the wall.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -857,6 +860,55 @@ fn main() {
             game.territory.enclosed_cells_total,
             game.territory.points_total,
             game.territory.hud_label()
+        );
+    }
+    if mode == "hunt" {
+        // Stage three prey through the real state: a fattened
+        // fawn grazing far off, a hare mid-bolt near the head,
+        // and a winded mouse by the wall, then drive real updates
+        // so movement, mood, and HUD are the game's.
+        use snake_game::game::{Prey, PreySpecies};
+        game.hunt.prey.clear();
+        game.hunt.seeded = true;
+        let head = game.snake.head();
+        let mut fawn = Prey::new(Point { x: 32, y: 4 }, PreySpecies::Fawn);
+        fawn.age_ticks = 900;
+        let mut hare = Prey::new(
+            Point {
+                x: head.x.saturating_add(3).min(game.width - 2),
+                y: head.y,
+            },
+            PreySpecies::Hare,
+        );
+        hare.flee_ticks = 24;
+        hare.stamina = 55.0;
+        let mut mouse = Prey::new(Point { x: 2, y: 16 }, PreySpecies::Mouse);
+        mouse.stamina = 0.0;
+        mouse.mood = 3;
+        game.hunt.prey = vec![fawn, hare, mouse];
+        game.hunt.spawned = 3;
+        game.auto_pilot = true;
+        for _ in 0..3 {
+            game.update();
+        }
+        eprintln!(
+            "hunt frame: live={} caught={} hud={:?} prey={:?}",
+            game.hunt.prey.len(),
+            game.hunt.caught,
+            game.hunt.hud_label(game.snake.head()),
+            game.hunt
+                .prey
+                .iter()
+                .map(|prey| format!(
+                    "{} {:?} @{},{} fat={} pts={}",
+                    prey.species.name(),
+                    prey.mood(),
+                    prey.point.x,
+                    prey.point.y,
+                    prey.fat_points(),
+                    prey.catch_points()
+                ))
+                .collect::<Vec<_>>()
         );
     }
     let (w, h, px) = if mode == "legacy" {

@@ -5,6 +5,7 @@ use snake_game::game::{
     HudSegment, Meteor, Momentum,
     ObjectiveCandidate, ObjectiveKind, PendingInterrupt, QuestType, Reflex, TURF_PLAYER,
     Territory, WayBoard,
+    HuntEngine, Prey, PreySpecies,
     Wayfinder, choose_dodge,
     RemnantEngine, Theme,
 };
@@ -264,6 +265,33 @@ fn bench_meta_systems(c: &mut Criterion) {
                     claimed += territory.claim_enclosed(&blocked).len();
                 }
                 claimed + territory.coverage_percent() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("hunt_prey_tick", |b| {
+        b.iter_batched(
+            || {
+                let mut hunt = HuntEngine::default();
+                hunt.reset(42);
+                hunt.prey = vec![
+                    Prey::new(Point { x: 8, y: 8 }, PreySpecies::Mouse),
+                    Prey::new(Point { x: 20, y: 10 }, PreySpecies::Hare),
+                    Prey::new(Point { x: 32, y: 5 }, PreySpecies::Fawn),
+                ];
+                hunt.seeded = true;
+                hunt
+            },
+            |mut hunt| {
+                let occupied = std::collections::HashSet::new();
+                let predators = [Point { x: 18, y: 10 }, Point { x: 30, y: 8 }];
+                let mut events = 0usize;
+                for _ in 0..60 {
+                    events += hunt
+                        .tick(40, 20, &occupied, &predators, predators[0])
+                        .len();
+                }
+                events + hunt.prey.len()
             },
             BatchSize::SmallInput,
         );

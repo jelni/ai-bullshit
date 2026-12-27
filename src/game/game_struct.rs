@@ -128,6 +128,8 @@ pub struct Game {
     pub reflex: crate::game::Reflex,
     /// Territory Engine: ink, enclosures, turf war (see `territory.rs`).
     pub territory: crate::game::Territory,
+    /// Hunt Engine: living prey that graze, flee, and tire (see `hunt.rs`).
+    pub hunt: crate::game::HuntEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1626,6 +1628,7 @@ impl Game {
             wayfinder: crate::game::Wayfinder::default(),
             reflex: crate::game::Reflex::default(),
             territory: crate::game::Territory::default(),
+            hunt: crate::game::HuntEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2900,6 +2903,7 @@ impl Game {
             wayfinder: self.wayfinder.clone(),
             reflex: self.reflex.clone(),
             territory: self.territory.clone(),
+            hunt: self.hunt.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4028,6 +4032,7 @@ impl Game {
             self.wayfinder = state.wayfinder;
             self.reflex = state.reflex;
             self.territory = state.territory;
+            self.hunt = state.hunt;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38919,6 +38924,7 @@ impl Game {
         self.wayfinder.reset();
         self.reflex.reset();
         self.territory.reset();
+        self.hunt.reset(self.run_seed);
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40577,6 +40583,7 @@ impl Game {
             self.wayfinder = state.wayfinder;
             self.reflex = state.reflex;
             self.territory = state.territory;
+            self.hunt = state.hunt;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41676,6 +41683,7 @@ impl Game {
             wayfinder: self.wayfinder.clone(),
             reflex: self.reflex.clone(),
             territory: self.territory.clone(),
+            hunt: self.hunt.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43116,6 +43124,7 @@ impl Game {
         self.update_wayfinder();
         self.update_reflex(fx_food_before);
         self.update_territory();
+        self.update_hunt();
         // Focus HUD accounting (see `hud_focus.rs`): one layout per
         // tick at the standard budget, so overflow/urgent statistics
         // are real even though frontends redraw at their own width.
@@ -43690,7 +43699,7 @@ impl Game {
 
     /// Cells biome terrain must never occupy: walls, mines, the
     /// snake, and every pickup already worth routing for.
-    fn biome_occupied(&self) -> std::collections::HashSet<Point> {
+    pub(crate) fn biome_occupied(&self) -> std::collections::HashSet<Point> {
         let mut occupied = self.obstacles.clone();
         occupied.extend(self.mines.iter().copied());
         occupied.extend(self.snake.body.iter().copied());

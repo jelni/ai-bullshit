@@ -343,6 +343,42 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         canvas.circle(cx, cy, cellf * 0.11, Rgb::WHITE, 0.85);
     }
 
+    // Hunt prey: plumpness-sized discs with halos (same model
+    // as web); fleeing prey glow warm, winded dim, scent rings
+    // circle the sense radius when markers are on.
+    for prey in &game.hunt.prey {
+        let (r, g, b) = prey.species.color();
+        let color = scene.vision.adapt_rgb(Rgb::new(r, g, b));
+        let cx = (f32::from(prey.point.x) + 0.5) * cellf;
+        let cy = (f32::from(prey.point.y) + 0.5) * cellf;
+        if game.hunt.markers {
+            let ring = f32::from(prey.species.sense_radius()) * cellf;
+            for step in 0..48 {
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "ring step count is tiny"
+                )]
+                let angle = step as f32 / 48.0 * std::f32::consts::TAU;
+                canvas.circle(
+                    ring.mul_add(angle.cos(), cx),
+                    ring.mul_add(angle.sin(), cy),
+                    cellf * 0.06,
+                    color,
+                    0.35,
+                );
+            }
+        }
+        let mood = prey.mood();
+        let glow = match mood {
+            crate::game::PreyMood::Fleeing => 0.8,
+            crate::game::PreyMood::Winded => 0.2,
+            _ => 0.45,
+        };
+        canvas.glow(cx, cy, cellf * 1.5, color, glow);
+        canvas.circle(cx, cy, cellf * prey.plumpness(), color, 1.0);
+        canvas.circle(cx, cy, cellf * 0.11, Rgb::WHITE, 0.85);
+    }
+
     // Remnant graves and shards: kind-sized discs with halos
     // (same model as web); the heart glows rose, ghosts sit pale.
     for grave in &game.remnant.graves {

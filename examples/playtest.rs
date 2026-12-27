@@ -307,6 +307,23 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.territory.hud_label(),
     );
     println!(
+        "  hunt: spawned={} caught={} mouse={} hare={} fawn={} stolen={} winded={} pts={} best={} longest_chase={} streak={} live={} rank={} hud={:?}",
+        game.hunt.spawned,
+        game.hunt.caught,
+        game.hunt.caught_mouse,
+        game.hunt.caught_hare,
+        game.hunt.caught_fawn,
+        game.hunt.stolen,
+        game.hunt.winded_catches,
+        game.hunt.points_total,
+        game.hunt.best_catch,
+        game.hunt.longest_chase,
+        game.hunt.streak,
+        game.hunt.prey.len(),
+        game.hunt.rank(),
+        game.hunt.hud_label(game.snake.head()),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,

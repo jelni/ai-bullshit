@@ -733,6 +733,55 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Hunt prey (see hunt.rs): plumpness-sized discs in species
+    // color with a halo; fleeing prey burn brighter, winded dim,
+    // and scent rings (H) circle each prey's sense radius. Same
+    // model as screenshot.
+    for prey in &game.hunt.prey {
+        if !is_visible(f64::from(prey.point.x), f64::from(prey.point.y)) {
+            continue;
+        }
+        let (r, g, b) = prey.species.color();
+        let color = crate::render::Rgb::new(r, g, b);
+        let cx = (f64::from(prey.point.x) + 0.5) * cell_size;
+        let cy = (f64::from(prey.point.y) + 0.5) * cell_size;
+        if game.hunt.markers {
+            ctx.set_global_alpha(0.28);
+            ctx.set_stroke_style_str(&color.to_css());
+            ctx.begin_path();
+            let _ = ctx.arc(
+                cx,
+                cy,
+                cell_size * f64::from(prey.species.sense_radius()),
+                0.0,
+                std::f64::consts::TAU,
+            );
+            ctx.stroke();
+        }
+        let mood = prey.mood();
+        let alpha = match mood {
+            crate::game::PreyMood::Fleeing => 1.0,
+            crate::game::PreyMood::Winded => 0.55,
+            _ => 0.9,
+        };
+        ctx.set_global_alpha(0.32 * alpha);
+        ctx.set_fill_style_str(&color.to_css());
+        ctx.begin_path();
+        let _ = ctx.arc(cx, cy, cell_size * 0.85, 0.0, std::f64::consts::TAU);
+        ctx.fill();
+        ctx.set_global_alpha(alpha);
+        ctx.begin_path();
+        let _ = ctx.arc(
+            cx,
+            cy,
+            cell_size * f64::from(prey.plumpness()),
+            0.0,
+            std::f64::consts::TAU,
+        );
+        ctx.fill();
+        ctx.set_global_alpha(1.0);
+    }
+
     // Remnant graves and shards (see remnant.rs): kind-sized discs
     // with halos, draining to ghost-grey as they fade; graves are
     // dull markers under everything. Same model as screenshot.
@@ -5662,6 +5711,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.wayfinder.summary_lines());
             summary.extend(game.reflex.summary_lines());
             summary.extend(game.territory.summary_lines());
+            summary.extend(game.hunt.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

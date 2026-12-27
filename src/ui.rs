@@ -2536,6 +2536,80 @@ fn draw_entities<W: Write>(
         write!(stdout, "{}", stage.glyph())?;
     }
 
+    // Hunt prey (see hunt.rs): species glyph in species color;
+    // fleeing prey flash, winded prey dim and stagger-marked,
+    // and scent rings (H) dot each prey's sense radius so the
+    // player can read exactly when it will bolt.
+    if game.hunt.markers {
+        for prey in &game.hunt.prey {
+            let radius = i32::from(prey.species.sense_radius());
+            let (r, g, b) = prey.species.color();
+            for step in 0..(radius * 4) {
+                let (dx, dy) = match step / radius.max(1) {
+                    0 => (step % radius.max(1), step % radius.max(1) - radius),
+                    1 => (radius - step % radius.max(1), step % radius.max(1)),
+                    2 => (-(step % radius.max(1)), radius - step % radius.max(1)),
+                    _ => (step % radius.max(1) - radius, -(step % radius.max(1))),
+                };
+                let (rx, ry) = (
+                    i32::from(prey.point.x) + dx,
+                    i32::from(prey.point.y) + dy,
+                );
+                if rx <= 0
+                    || ry <= 0
+                    || rx >= i32::from(game.width) - 1
+                    || ry >= i32::from(game.height) - 1
+                {
+                    continue;
+                }
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "ring cells are interior-checked above"
+                )]
+                let (x, y) = (rx as u16, ry as u16);
+                if !is_visible(x, y)
+                    || game.snake.body_map.contains_key(&crate::snake::Point { x, y })
+                {
+                    continue;
+                }
+                stdout.queue(cursor::MoveTo(x, y))?;
+                stdout.queue(SetForegroundColor(
+                    scene
+                        .vision
+                        .adapt_rgb(crate::render::Rgb::new(r / 2, g / 2, b / 2))
+                        .to_crossterm(),
+                ))?;
+                write!(stdout, "\u{b7}")?;
+            }
+        }
+    }
+    for prey in &game.hunt.prey {
+        if !is_visible(prey.point.x, prey.point.y) {
+            continue;
+        }
+        let mood = prey.mood();
+        if mood == crate::game::PreyMood::Fleeing
+            && (game.tick_counter / 2).is_multiple_of(2)
+        {
+            continue;
+        }
+        let (r, g, b) = prey.species.color();
+        let (r, g, b) = if mood == crate::game::PreyMood::Winded {
+            (r / 2, g / 2, b / 2)
+        } else {
+            (r, g, b)
+        };
+        stdout.queue(cursor::MoveTo(prey.point.x, prey.point.y))?;
+        stdout.queue(SetForegroundColor(
+            scene
+                .vision
+                .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                .to_crossterm(),
+        ))?;
+        write!(stdout, "{}", prey.species.glyph())?;
+    }
+
     // Remnant graves and shards (see remnant.rs): graves sit dull
     // under everything; shards pulse by kind glyph, draining to
     // ghost-grey as they fade.
@@ -8295,6 +8369,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     summary.extend(game.wayfinder.summary_lines());
     summary.extend(game.reflex.summary_lines());
     summary.extend(game.territory.summary_lines());
+    summary.extend(game.hunt.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

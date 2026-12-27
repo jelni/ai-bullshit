@@ -587,6 +587,17 @@ Playtesting showed traversal as dead time: `SinglePlayer` seed 7 went 405 ticks 
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm territory` stages a closed loop claiming its fortified inside with a rival trail across the board, and the playtest example reports coverage, peak, rival cells, steals/losses, enclosures, and points per run. Covered by `tests/test_territory.rs`.
 
+## 🏹 Hunt Engine (dinner runs away)
+
+Playtesting showed eating as the least valuable verb in the game: `SinglePlayer` seed 1's food paid 136 of 2336 points (pickups paid 1184), seed 7 ate 16 food in 1097 ticks with a 405-tick gap, and the rival Vex out-ate the player. One static point, contested by rivals, worth almost nothing. Now every supported board is alive:
+
+- **Three species graze the arena.** Mice (`m`) are slow and common, hares (`h`) match your speed in a straight line, fawns (`f`) are rare, skittish, and worth a feast. Grazing prey **fattens** the longer it lives unmolested, so letting a fawn fatten across the board while you hunt mice is a real bet against a rival taking it first. Prey render as species glyphs/discs that visibly plump up, with scent rings showing each animal's sense radius (**H toggles the markers**, playing or paused).
+- **Prey senses predators and bolts.** Inside its sense radius prey goes alert and sidles away; inside its flee radius it runs from the nearest head — yours or a rival's — choosing the escape cell with the most room, not just the farthest step. A hare cannot be outrun, only cornered against your body, arena walls, or the border.
+- **Prey tires.** Fleeing drains stamina; a **winded** prey staggers and pays a cornered bonus, so a long chase matures like an investment. Grazing restores stamina (and fatness), so breaking off lets it recover. Rivals hunt too and bank what they catch — prey fleeing you may bolt into a rival, and prey fleeing a rival may bolt into you.
+- **A catch is a feast:** points scale with species, fatness, chase length, and winded state into the Food ledger, the snake grows a segment, the combo chains, sprint stamina refuels, and the Reflex meter charges, with bolt/winded/catch sounds, popups, and narration. The HUD always shows the nearest prey (`🏹 hare fleeing 4 · 3 prey [H]`, raised while a chase is live) and the game-over card reports catches by species with a hunter rank. Placement and wander come from a private splitmix stream seeded by the run seed, so seeded runs stay seeded; state persists in save/history and academy lessons are gated out.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm hunt` stages a fattened fawn, a bolting hare, and a winded mouse, and the playtest example reports spawned/caught by species, stolen, winded catches, points, and longest chase per run. Covered by `tests/test_hunt.rs`.
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

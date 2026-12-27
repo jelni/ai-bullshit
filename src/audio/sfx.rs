@@ -130,6 +130,11 @@ pub enum AudioEvent {
     /// (`detail` = size tier), 2 coverage milestone (`detail` =
     /// percent held).
     Territory { moment: u8, detail: u8 },
+    /// Hunt moment (see `hunt.rs`); `moment` 0 markers toggled
+    /// (`detail` 1 = shown), 1 prey bolted, 2 prey winded, 3
+    /// prey caught (`detail` = species level 0 mouse, 1 hare,
+    /// 2 fawn).
+    Hunt { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -180,6 +185,7 @@ impl AudioEvent {
             Self::Wayfinder { .. } => "wayfinder",
             Self::Reflex { .. } => "reflex",
             Self::Territory { .. } => "territory",
+            Self::Hunt { .. } => "hunt",
         }
     }
 
@@ -369,6 +375,7 @@ impl AudioEvent {
             Self::Wayfinder { moment, detail } => wayfinder_notes(moment, detail),
             Self::Reflex { moment, detail } => reflex_notes(moment, detail),
             Self::Territory { moment, detail } => territory_notes(moment, detail),
+            Self::Hunt { moment, detail } => hunt_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -928,6 +935,79 @@ fn territory_notes(moment: u8, detail: u8) -> Vec<Note> {
                 Waveform::Sine,
                 0.36,
             )
+        }
+    }
+}
+
+/// Hunt moments: showing markers is a soft scent chime (hiding
+/// lets it sigh down), a bolt is a startled scurry of short
+/// descending chirps, winded is a panting two-note wheeze, and a
+/// catch is a pounce — a low thump under a rising feast arpeggio
+/// that climbs with the species.
+fn hunt_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let level = f32::from(detail.min(2));
+    match moment {
+        0 => {
+            if detail > 0 {
+                vec![
+                    Note::new(0.0, 0.16, 72.0, Waveform::Sine)
+                        .gliding_to(84.0)
+                        .with_envelope(Envelope::BLIP)
+                        .with_gain(0.24),
+                    Note::new(0.07, 0.14, 91.0, Waveform::Triangle)
+                        .with_envelope(Envelope::PLUCK)
+                        .with_gain(0.26),
+                ]
+            } else {
+                vec![Note::new(0.0, 0.18, 84.0, Waveform::Sine)
+                    .gliding_to(70.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.2)]
+            }
+        }
+        1 => {
+            let root = level.mul_add(3.0, 88.0);
+            vec![
+                Note::new(0.0, 0.07, root, Waveform::Triangle)
+                    .gliding_to(root - 9.0)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.3),
+                Note::new(0.06, 0.07, root - 4.0, Waveform::Triangle)
+                    .gliding_to(root - 13.0)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.26),
+                Note::new(0.12, 0.09, root - 8.0, Waveform::Triangle)
+                    .gliding_to(root - 17.0)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.22),
+            ]
+        }
+        2 => {
+            let root = level.mul_add(2.0, 64.0);
+            vec![
+                Note::new(0.0, 0.14, root, Waveform::Sine)
+                    .gliding_to(root - 5.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.3),
+                Note::new(0.16, 0.18, root - 2.0, Waveform::Sine)
+                    .gliding_to(root - 8.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.26),
+            ]
+        }
+        _ => {
+            let root = level.mul_add(4.0, 65.0);
+            let mut notes = vec![Note::new(0.0, 0.2, 41.0, Waveform::Sine)
+                .gliding_to(34.0)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.44)];
+            notes.extend(arpeggio(
+                &[root, root + 7.0, root + 12.0, root + 16.0, root + 19.0],
+                0.05,
+                Waveform::Triangle,
+                0.36,
+            ));
+            notes
         }
     }
 }

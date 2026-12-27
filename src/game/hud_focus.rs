@@ -643,6 +643,19 @@ impl Game {
             };
             push("territory", self.territory.hud_label(), priority);
         }
+        if crate::game::HuntEngine::mode_supported(self.mode) {
+            // A live chase is the most time-sensitive routing
+            // decision on the board; grazing prey stays visible
+            // at normal priority so the hunt is discoverable.
+            let priority = if self.hunt.chase_live() {
+                HudPriority::High
+            } else if self.hunt.markers {
+                HudPriority::Normal
+            } else {
+                HudPriority::Low
+            };
+            push("hunt", self.hunt.hud_label(self.snake.head()), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

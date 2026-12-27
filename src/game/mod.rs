@@ -28,6 +28,7 @@ pub mod hud_focus;
 pub mod wayfinder;
 pub mod reflex;
 pub mod territory;
+pub mod hunt;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -173,6 +174,11 @@ pub use territory::{
     TERRITORY_POINTS_MIN_BODY, TERRITORY_RIVAL_TTL, TURF_NONE, TURF_OWNERS,
     TURF_PLAYER, TURF_RIVAL_BASE, Territory, TerritoryEvent, enclosure_points,
     milestone_points,
+};
+pub use hunt::{
+    HUNT_CATCH_REFLEX_FILL, HUNT_CHASE_BONUS_CAP, HUNT_SPAWN_COOLDOWN_TICKS,
+    HUNT_SPAWN_HEAD_CLEARANCE, HUNT_WINDED_BONUS_PERCENT, HuntCatch,
+    HuntEngine, HuntEvent, Prey, PreyMood, PreySpecies,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

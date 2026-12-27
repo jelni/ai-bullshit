@@ -514,6 +514,34 @@ impl Juice {
                 };
                 self.popup(label, head, color, 1.1);
             },
+            AudioEvent::Hunt { moment, detail } => {
+                // Hunt moments over the head: markers shown/hidden,
+                // the bolt and winded calls (floating text carries
+                // the species), and the catch feast banner.
+                let (label, color) = match moment {
+                    1 => ("BOLTED!".to_string(), Rgb::new(255, 220, 150)),
+                    2 => ("WINDED!".to_string(), Rgb::new(255, 190, 90)),
+                    3 => (
+                        match detail {
+                            2 => "FAWN FEAST!",
+                            1 => "HARE CAUGHT!",
+                            _ => "MOUSE CAUGHT!",
+                        }
+                        .to_string(),
+                        Rgb::new(255, 205, 80),
+                    ),
+                    _ => (
+                        if detail > 0 {
+                            "HUNT MARKERS ON"
+                        } else {
+                            "HUNT MARKERS OFF"
+                        }
+                        .to_string(),
+                        Rgb::new(255, 205, 80),
+                    ),
+                };
+                self.popup(label, head, color, 1.1);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

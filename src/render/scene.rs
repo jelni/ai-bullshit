@@ -152,6 +152,7 @@ impl Scene {
         add_wayfinder_lights(game, &mut lighting);
         add_reflex_lights(game, &mut lighting);
         add_territory_lights(game, &mut lighting);
+        add_hunt_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -545,4 +546,26 @@ fn add_territory_lights(game: &Game, lighting: &mut Lighting) {
         intensity: share.mul_add(0.35, 0.10),
         color: Rgb::new(r, g, b),
     });
+}
+
+/// Hunt light sources (see `hunt.rs`): fleeing prey are lanterns
+/// worth chasing in a dark biome, grazing prey glow faintly in
+/// species color, winded prey gutter low.
+fn add_hunt_lights(game: &Game, lighting: &mut Lighting) {
+    for prey in &game.hunt.prey {
+        let (radius, intensity) = match prey.mood() {
+            crate::game::PreyMood::Fleeing => (4.5, 0.6),
+            crate::game::PreyMood::Alert => (2.6, 0.3),
+            crate::game::PreyMood::Grazing => (2.0, 0.18),
+            crate::game::PreyMood::Winded => (1.6, 0.12),
+        };
+        let (r, g, b) = prey.species.color();
+        lighting.add(Light {
+            x: f32::from(prey.point.x),
+            y: f32::from(prey.point.y),
+            radius,
+            intensity,
+            color: Rgb::new(r, g, b),
+        });
+    }
 }

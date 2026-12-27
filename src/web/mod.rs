@@ -279,6 +279,11 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_territory();
                     }
                 }
+                "h" | "H" => {
+                    if matches!(game.state, GameState::Playing | GameState::Paused) {
+                        game.toggle_hunt_markers();
+                    }
+                }
                 "f" | "F" => {
                     if game.state == GameState::Playing {
                         game.toggle_sprint();

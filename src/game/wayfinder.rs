@@ -127,7 +127,9 @@ impl WayfinderPreference {
             Self::Auto => true,
             Self::Food => matches!(
                 kind,
-                ObjectiveKind::Food | ObjectiveKind::BonusFood
+                ObjectiveKind::Food
+                    | ObjectiveKind::BonusFood
+                    | ObjectiveKind::Prey
             ),
             Self::Forage => matches!(
                 kind,
@@ -153,6 +155,7 @@ pub enum ObjectiveKind {
     RemnantHeart,
     RemnantShard,
     ContractBeacon,
+    Prey,
 }
 
 impl ObjectiveKind {
@@ -166,6 +169,7 @@ impl ObjectiveKind {
             Self::RemnantHeart => "heart shard",
             Self::RemnantShard => "remnant shard",
             Self::ContractBeacon => "contract beacon",
+            Self::Prey => "prey",
         }
     }
 
@@ -180,6 +184,7 @@ impl ObjectiveKind {
             Self::RemnantHeart => "heart",
             Self::RemnantShard => "shard",
             Self::ContractBeacon => "beacon",
+            Self::Prey => "prey",
         }
     }
 
@@ -194,10 +199,11 @@ impl ObjectiveKind {
             Self::RemnantHeart => '\u{2665}',   // ♥
             Self::RemnantShard => '\u{2020}',   // †
             Self::ContractBeacon => '\u{25c6}', // ◆
+            Self::Prey => '\u{1f3f9}',         // 🏹
         }
     }
 
-    /// 0..=6, for audio pitch (the heart sings lowest and warmest).
+    /// 0..=7, for audio pitch (the heart sings lowest and warmest).
     #[must_use]
     pub const fn level(self) -> u8 {
         match self {
@@ -208,6 +214,7 @@ impl ObjectiveKind {
             Self::RemnantShard => 4,
             Self::Food => 5,
             Self::RipeForage => 6,
+            Self::Prey => 7,
         }
     }
 
@@ -223,6 +230,7 @@ impl ObjectiveKind {
             Self::RemnantHeart => (255, 110, 145),
             Self::RemnantShard => (190, 160, 255),
             Self::ContractBeacon => (255, 215, 90),
+            Self::Prey => (255, 178, 92),
         }
     }
 
@@ -985,6 +993,20 @@ impl Game {
                     shard.point,
                     value,
                     Some(shard.ticks_left()),
+                ));
+            }
+        }
+        if super::HuntEngine::mode_supported(self.mode) {
+            for prey in &self.hunt.prey {
+                candidates.push(ObjectiveCandidate::new(
+                    ObjectiveKind::Prey,
+                    prey.point,
+                    // Discounted: prey runs, so its face value
+                    // overstates the route; at full value the
+                    // trail (and autopilot) farmed prey and
+                    // starved on food (seed 7 gap 5210 ticks).
+                    (prey.catch_points() / 4).clamp(8, 35),
+                    None,
                 ));
             }
         }
