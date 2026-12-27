@@ -101,6 +101,10 @@ pub enum AudioEvent {
     /// (see `remnant.rs`). A warm minor arpeggio resolving upward;
     /// `legacy` adds the completion bell.
     Remnant { kind: u8, legacy: bool },
+    /// Cast a Coilcraft body verb; `ability` 0 guard, 1 lash, 2 shed
+    /// (see `coilcraft.rs`). `success` false is the dull refusal thud
+    /// for a verb you cannot afford yet.
+    Coilcraft { ability: u8, success: bool },
 }
 
 impl AudioEvent {
@@ -145,6 +149,7 @@ impl AudioEvent {
             Self::MomentumRecovered => "momentum-recovered",
             Self::Forage { .. } => "forage",
             Self::Remnant { .. } => "remnant",
+            Self::Coilcraft { .. } => "coilcraft",
         }
     }
 
@@ -328,6 +333,7 @@ impl AudioEvent {
             }
             Self::Forage { stage } => forage_notes(stage),
             Self::Remnant { kind, legacy } => remnant_notes(kind, legacy),
+            Self::Coilcraft { ability, success } => coilcraft_notes(ability, success),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -608,4 +614,49 @@ fn momentum_tier_notes(tier: u8) -> Vec<Note> {
         );
     }
     notes
+}
+
+/// Coilcraft casts: guard is a low armoured hum resolving up, lash is
+/// a whip-crack noise snap over a falling tone, shed is a soft skin
+/// shimmer sliding down. A refused cast is one dull thud — the verb
+/// you cannot afford must sound different from the one you can.
+fn coilcraft_notes(ability: u8, success: bool) -> Vec<Note> {
+    if !success {
+        return vec![
+            Note::new(0.0, 0.12, 45.0, Waveform::Sine)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.35),
+        ];
+    }
+    match ability {
+        0 => {
+            let mut notes = arpeggio(&[57.0, 64.0, 69.0], 0.06, Waveform::Triangle, 0.45);
+            notes.push(
+                Note::new(0.18, 0.5, 76.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.3),
+            );
+            notes
+        },
+        1 => vec![
+            Note::new(0.0, 0.07, 96.0, Waveform::Noise)
+                .gliding_to(60.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.5),
+            Note::new(0.02, 0.16, 81.0, Waveform::Sawtooth)
+                .gliding_to(52.0)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.4),
+        ],
+        _ => vec![
+            Note::new(0.0, 0.35, 88.0, Waveform::Sine)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.32),
+            Note::new(0.08, 0.3, 95.0, Waveform::Triangle)
+                .gliding_to(71.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.2),
+        ],
+    }
 }

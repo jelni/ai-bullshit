@@ -2450,6 +2450,22 @@ fn draw_entities<W: Write>(
         write!(stdout, "{}", shard.kind.glyph())?;
     }
 
+    // Coilcraft husk (see coilcraft.rs): the shed skin sits pale and
+    // hollow where the body was, fading as its timer runs down.
+    for part in &game.coilcraft.husk {
+        if !is_visible(part.x, part.y) {
+            continue;
+        }
+        stdout.queue(cursor::MoveTo(part.x, part.y))?;
+        stdout.queue(SetForegroundColor(
+            scene
+                .vision
+                .adapt_rgb(crate::render::Rgb::new(170, 220, 180))
+                .to_crossterm(),
+        ))?;
+        write!(stdout, "\u{25cc}")?;
+    }
+
     // Draw fortress walls (Fortress mode)
     if game.mode == crate::game::GameMode::Fortress {
         stdout.queue(SetForegroundColor(Color::DarkGrey))?;
@@ -5528,6 +5544,12 @@ fn draw_entities<W: Write>(
                     Direction::Right => '>',
                 };
                 write!(stdout, "{head_char}")?;
+            } else if game.coilcraft.phase_active() {
+                // Phasing body: hollow, passing through the world.
+                write!(stdout, "\u{25cc}")?;
+            } else if game.coilcraft.guard_active() && i % 2 == 0 {
+                // Armoured coil: ringed segments while the guard holds.
+                write!(stdout, "\u{25ce}")?;
             } else {
                 // Body
                 write!(stdout, "{}", game.skin)?;
@@ -5885,6 +5907,10 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     {
         combo_str.push_str(" | ");
         combo_str.push_str(&game.remnant.hud_label());
+    }
+    if crate::game::Coilcraft::mode_supported(game.mode) {
+        combo_str.push_str(" | ");
+        combo_str.push_str(&game.coilcraft.hud_label(game.snake.body.len()));
     }
     if let Some(academy) = game.academy.hud_label() {
         combo_str.push_str(" | ");
@@ -8184,6 +8210,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         summary.extend(game.momentum.summary_lines());
         summary.extend(game.forage.summary_lines());
         summary.extend(game.remnant.summary_lines());
+    summary.extend(game.coilcraft.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

@@ -364,6 +364,39 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Coilcraft { ability, success } => {
+                // Body verbs made visible: guard flash, lash trauma,
+                // shed shimmer; a refusal is a small grey shrug.
+                if success {
+                    match ability {
+                        0 => {
+                            self.squash = self.squash.max(0.18);
+                            self.set_flash(Rgb::new(140, 220, 255), 0.3, 0.5);
+                            self.popup(
+                                "COIL GUARD".to_string(),
+                                head,
+                                Rgb::new(160, 225, 255),
+                                1.1,
+                            );
+                        },
+                        1 => {
+                            self.add_trauma(0.16);
+                            self.squash = self.squash.max(0.22);
+                        },
+                        _ => {
+                            self.set_flash(Rgb::new(200, 255, 210), 0.28, 0.45);
+                            self.popup(
+                                "SHED SKIN".to_string(),
+                                head,
+                                Rgb::new(190, 255, 205),
+                                1.1,
+                            );
+                        },
+                    }
+                } else {
+                    self.squash = self.squash.max(0.06);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

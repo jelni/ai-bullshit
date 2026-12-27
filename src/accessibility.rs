@@ -466,6 +466,7 @@ pub enum AnnouncementKind {
     Momentum,
     Forage,
     Remnant,
+    Coilcraft,
     Death,
     System,
 }

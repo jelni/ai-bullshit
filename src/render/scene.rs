@@ -148,6 +148,7 @@ impl Scene {
         add_biome_terrain_lights(game, &mut lighting);
         add_forage_lights(game, &mut lighting);
         add_remnant_lights(game, &mut lighting);
+        add_coilcraft_lights(game, &mut lighting);
 
         // Particle bursts glow briefly where they erupt.
         for p in game.particles.iter().take(24) {
@@ -411,6 +412,39 @@ fn add_remnant_lights(game: &Game, lighting: &mut Lighting) {
             radius,
             intensity,
             color: Rgb::new(r, g, b),
+        });
+    }
+}
+
+/// Coilcraft light sources (see `coilcraft.rs`): an armed guard is a
+/// cyan lantern on the head, phasing glows pale green, and a fresh
+/// husk keeps a faint light where the old body lies.
+fn add_coilcraft_lights(game: &Game, lighting: &mut Lighting) {
+    let head = game.snake.head();
+    if game.coilcraft.guard_active() {
+        lighting.add(Light {
+            x: f32::from(head.x),
+            y: f32::from(head.y),
+            radius: 5.0,
+            intensity: 0.55,
+            color: Rgb::new(95, 212, 255),
+        });
+    } else if game.coilcraft.phase_active() {
+        lighting.add(Light {
+            x: f32::from(head.x),
+            y: f32::from(head.y),
+            radius: 4.0,
+            intensity: 0.4,
+            color: Rgb::new(174, 242, 188),
+        });
+    }
+    if let Some(husk_head) = game.coilcraft.husk.first() {
+        lighting.add(Light {
+            x: f32::from(husk_head.x),
+            y: f32::from(husk_head.y),
+            radius: 3.0,
+            intensity: 0.25,
+            color: Rgb::new(170, 220, 180),
         });
     }
 }

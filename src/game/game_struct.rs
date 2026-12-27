@@ -117,6 +117,8 @@ pub struct Game {
     pub forage: crate::game::ForageEngine,
     /// Remnant Engine: death leaves reclaimable shards (see `remnant.rs`).
     pub remnant: crate::game::RemnantEngine,
+    /// Coilcraft Engine: length-paid body verbs (see `coilcraft.rs`).
+    pub coilcraft: crate::game::Coilcraft,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1610,6 +1612,7 @@ impl Game {
             momentum: crate::game::Momentum::default(),
             forage: crate::game::ForageEngine::default(),
             remnant: crate::game::RemnantEngine::default(),
+            coilcraft: crate::game::Coilcraft::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2878,6 +2881,7 @@ impl Game {
             momentum: self.momentum.clone(),
             forage: self.forage.clone(),
             remnant: self.remnant.clone(),
+            coilcraft: self.coilcraft.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4000,6 +4004,7 @@ impl Game {
             self.momentum = state.momentum;
             self.forage = state.forage;
             self.remnant = state.remnant;
+            self.coilcraft = state.coilcraft;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38886,6 +38891,7 @@ impl Game {
         self.momentum.reset();
         self.forage.reset(self.run_seed);
         self.remnant.reset();
+        self.coilcraft.reset();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40538,6 +40544,7 @@ impl Game {
             self.momentum = state.momentum;
             self.forage = state.forage;
             self.remnant = state.remnant;
+            self.coilcraft = state.coilcraft;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41631,6 +41638,7 @@ impl Game {
             momentum: self.momentum.clone(),
             forage: self.forage.clone(),
             remnant: self.remnant.clone(),
+            coilcraft: self.coilcraft.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43036,6 +43044,9 @@ impl Game {
         let replay_bonus_before = self.bonus_food.map(|(point, _)| point);
         self.just_died = self.director.on_tick();
         self.combo = self.director.combo.chain;
+        if self.auto_pilot {
+            self.autopilot_coilcraft();
+        }
         let direction_before = self.snake.direction;
         self.update_tick();
         self.update_bounty_progress(crate::game::BountyType::SurviveTime(0), 1);
@@ -43063,6 +43074,7 @@ impl Game {
         self.update_rivals();
         self.update_forage();
         self.update_remnant();
+        self.update_coilcraft();
         self.update_expedition_objective();
         let mut replay_ghost_split = false;
         if let Some(split) = self.ghost.record(
@@ -44197,6 +44209,297 @@ impl Game {
                     grave.body_len, grave.cause
                 ),
             );
+        }
+    }
+
+
+    /// Coilcraft tick (see `coilcraft.rs`): guard/phase/husk timers
+    /// and cooldowns run down, and expiries are narrated so the
+    /// player knows the moment they are solid and unguarded again.
+    fn update_coilcraft(&mut self) {
+        use crate::game::coilcraft::CoilEvent;
+        if self.state != GameState::Playing
+            || !crate::game::Coilcraft::mode_supported(self.mode)
+        {
+            return;
+        }
+        for event in self.coilcraft.tick() {
+            let text = match event {
+                CoilEvent::GuardExpired => {
+                    Some("Coil Guard expired untested".to_string())
+                },
+                CoilEvent::PhaseExpired => {
+                    Some("Phasing ended: your body is solid again".to_string())
+                },
+                CoilEvent::HuskDissolved => {
+                    Some("Your shed husk dissolved".to_string())
+                },
+                CoilEvent::AbilityReady { ability } => Some(format!(
+                    "{} ready ([{}], {} segments)",
+                    ability.name(),
+                    ability.key(),
+                    ability.cost()
+                )),
+            };
+            if let Some(text) = text {
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Coilcraft,
+                    text,
+                );
+            }
+        }
+    }
+
+    /// Spend `cost` segments off the tail: the price of every
+    /// Coilcraft verb, paid from the body itself.
+    fn spend_tail_segments(&mut self, cost: usize) {
+        for _ in 0..cost {
+            if self.snake.body.len() <= crate::game::MIN_BODY_AFTER_CAST {
+                break;
+            }
+            if let Some(tail) = self.snake.body.pop_back()
+                && let Some(count) = self.snake.body_map.get_mut(&tail)
+            {
+                *count -= 1;
+                if *count == 0 {
+                    self.snake.body_map.remove(&tail);
+                }
+            }
+        }
+    }
+
+    /// Cast a Coilcraft body verb (see `coilcraft.rs`), paying its
+    /// segment cost off the tail. Returns whether the cast happened;
+    /// a refusal is explained on screen and in narration, never
+    /// silent. Keys: `G` Coil Guard, `X` Tail Lash, `C` Shed Skin.
+    pub fn cast_coilcraft(&mut self, ability: crate::game::CoilAbility) -> bool {
+        use crate::game::CoilAbility;
+        if self.state != GameState::Playing
+            || !crate::game::Coilcraft::mode_supported(self.mode)
+        {
+            return false;
+        }
+        let head = self.snake.head();
+        let tail = self.snake.body.back().copied().unwrap_or(head);
+        let body_before: Vec<Point> = self.snake.body.iter().copied().collect();
+        let cost = match self.coilcraft.cast(ability, self.snake.body.len()) {
+            Ok(cost) => cost,
+            Err(denial) => {
+                self.emit_audio(crate::audio::AudioEvent::Coilcraft {
+                    ability: ability.level(),
+                    success: false,
+                });
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y.saturating_sub(1)),
+                    denial.message(ability),
+                    crate::color::Color::Grey,
+                );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Coilcraft,
+                    denial.message(ability),
+                );
+                return false;
+            },
+        };
+        self.spend_tail_segments(cost);
+        self.emit_audio(crate::audio::AudioEvent::Coilcraft {
+            ability: ability.level(),
+            success: true,
+        });
+        match ability {
+            CoilAbility::CoilGuard => {
+                self.spawn_particles(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    24,
+                    crate::color::Color::Cyan,
+                    '\u{25ce}',
+                );
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y.saturating_sub(1)),
+                    format!("COIL GUARD ARMED (-{cost} seg)"),
+                    crate::color::Color::Cyan,
+                );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Coilcraft,
+                    format!(
+                        "Coil Guard armed for {} ticks: the next fatal blow shatters it instead of killing you",
+                        crate::game::GUARD_TICKS
+                    ),
+                );
+            },
+            CoilAbility::TailLash => {
+                let cells =
+                    crate::game::Coilcraft::lash_cells(tail, self.width, self.height);
+                let mut cleared = 0u32;
+                for cell in &cells {
+                    if self.obstacles.remove(cell) {
+                        cleared += 1;
+                    }
+                    if self.mines.remove(cell) {
+                        cleared += 1;
+                    }
+                    if self.arena.walls.remove(cell) {
+                        cleared += 1;
+                    }
+                }
+                let mut rivals_hit = 0u32;
+                for rival in &mut self.rivals.rivals {
+                    if !rival.alive
+                        || !rival.body.iter().any(|part| cells.contains(part))
+                    {
+                        continue;
+                    }
+                    rivals_hit += 1;
+                    for _ in 0..crate::game::LASH_RIVAL_SEGMENTS {
+                        if rival.body.len() > 3 {
+                            rival.body.pop_back();
+                        }
+                    }
+                    rival.score = rival.score.saturating_sub(10);
+                }
+                let mut bosses_hit = 0u32;
+                for boss in &mut self.bosses {
+                    if cells.contains(&boss.position) {
+                        bosses_hit += 1;
+                        boss.health =
+                            boss.health.saturating_sub(crate::game::LASH_BOSS_DAMAGE);
+                    }
+                }
+                let points = self.coilcraft.record_lash(rivals_hit, cleared, bosses_hit);
+                if points > 0 {
+                    self.score = self.score.saturating_add(points);
+                    self.director
+                        .award(crate::game::ScoreSource::Pickup, points);
+                }
+                self.spawn_particles(
+                    f32::from(tail.x),
+                    f32::from(tail.y),
+                    28,
+                    crate::color::Color::Yellow,
+                    '\u{3030}',
+                );
+                self.spawn_floating_text(
+                    f32::from(tail.x),
+                    f32::from(tail.y.saturating_sub(1)),
+                    if points > 0 {
+                        format!("TAIL LASH +{points}")
+                    } else {
+                        "TAIL LASH".to_string()
+                    },
+                    crate::color::Color::Yellow,
+                );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Coilcraft,
+                    format!(
+                        "Tail Lash: {cleared} tiles shattered, {rivals_hit} rivals maimed, {bosses_hit} bosses hit, +{points} points"
+                    ),
+                );
+            },
+            CoilAbility::ShedSkin => {
+                self.coilcraft.leave_husk(&body_before);
+                if let Some(event) = self.momentum.refuel(20.0) {
+                    self.handle_momentum_events(vec![event]);
+                }
+                self.spawn_particles(
+                    f32::from(head.x),
+                    f32::from(head.y),
+                    24,
+                    crate::color::Color::Green,
+                    '\u{25cc}',
+                );
+                self.spawn_floating_text(
+                    f32::from(head.x),
+                    f32::from(head.y.saturating_sub(1)),
+                    format!("SHED SKIN — PHASE (-{cost} seg)"),
+                    crate::color::Color::Green,
+                );
+                self.announcer.push(
+                    self.tick_counter,
+                    crate::accessibility::AnnouncementKind::Coilcraft,
+                    format!(
+                        "Skin shed: phasing through body and obstacles for {} ticks, husk left behind",
+                        crate::game::PHASE_TICKS
+                    ),
+                );
+            },
+        }
+        true
+    }
+
+    /// Guard-shatter recoil: the body reverses head-to-tail, so the
+    /// head re-forms at the old tail facing outward — the one cell
+    /// the snake just proved it can survive in.
+    fn coilcraft_recoil(&mut self) {
+        let body: Vec<Point> = self.snake.body.iter().rev().copied().collect();
+        if body.len() < 2 {
+            return;
+        }
+        let head = body[0];
+        let neck = body[1];
+        self.snake.direction = if head.x > neck.x {
+            Direction::Right
+        } else if head.x < neck.x {
+            Direction::Left
+        } else if head.y > neck.y {
+            Direction::Down
+        } else {
+            Direction::Up
+        };
+        self.snake.body = body.into_iter().collect();
+        self.snake.direction_queue.clear();
+        self.snake.rebuild_map();
+        self.is_sprinting = false;
+    }
+
+    /// Autopilot Coilcraft: the bot arms the guard when Danger Sense
+    /// reads Danger or worse and it is long and it has body to spare, sheds when
+    /// doomed with no guard available, and lashes rivals crowding
+    /// its tail. Conservative thresholds: segments are survival.
+    fn autopilot_coilcraft(&mut self) {
+        use crate::game::CoilAbility;
+        if self.state != GameState::Playing
+            || !crate::game::Coilcraft::mode_supported(self.mode)
+        {
+            return;
+        }
+        let severity = self.danger.assessment.level.severity();
+        let len = self.snake.body.len();
+        if severity >= 3
+            && len >= 8
+            && self.coilcraft.can_cast(CoilAbility::CoilGuard, len)
+        {
+            self.cast_coilcraft(CoilAbility::CoilGuard);
+            return;
+        }
+        if severity >= 4
+            && len >= 9
+            && self.coilcraft.can_cast(CoilAbility::ShedSkin, len)
+        {
+            self.cast_coilcraft(CoilAbility::ShedSkin);
+            return;
+        }
+        if len >= 7
+            && self.coilcraft.can_cast(CoilAbility::TailLash, len)
+            && let Some(tail) = self.snake.body.back().copied()
+        {
+            let cells = crate::game::Coilcraft::lash_cells(tail, self.width, self.height);
+            let rival_in_arc = self.rivals.rivals.iter().any(|rival| {
+                rival.alive && rival.body.iter().any(|part| cells.contains(part))
+            });
+            let clutter = cells
+                .iter()
+                .filter(|cell| self.obstacles.contains(cell) || self.mines.contains(cell))
+                .count();
+            if rival_in_arc || clutter >= 3 {
+                self.cast_coilcraft(CoilAbility::TailLash);
+            }
         }
     }
 
@@ -47249,6 +47552,7 @@ impl Game {
         }
         self.floating_texts.retain(|t| t.lifetime > 0.0);
         let is_invincible = self.mode == GameMode::Zen
+            || self.coilcraft.phase_active()
             || self.power_up.as_ref().is_some_and(|p| {
                 p.p_type == PowerUpType::Invincibility
                     && p.activation_time.is_some_and(|t| {
@@ -54712,6 +55016,7 @@ if self.mode == GameMode::Sludge {
     #[must_use]
     pub fn is_invincible_active(&self) -> bool {
         self.mode == GameMode::Zen
+            || self.coilcraft.phase_active()
             || self.power_up.as_ref().is_some_and(|pu| {
                 pu.p_type == PowerUpType::Invincibility
                     && pu.activation_time.is_some_and(|t| {
@@ -59474,6 +59779,44 @@ if self.mode == GameMode::Sludge {
             self.director.on_grace_save();
             self.just_died = true;
             beep();
+            return;
+        }
+        // Coilcraft: an armed Coil Guard shatters and absorbs the
+        // fatal blow — the body recoils head-to-tail and phases out,
+        // keeping life, length and combo (see `coilcraft.rs`).
+        if crate::game::Coilcraft::mode_supported(self.mode)
+            && let Some(points) = self.coilcraft.absorb_death()
+        {
+            let head = self.snake.head();
+            self.score = self.score.saturating_add(points);
+            self.director
+                .award(crate::game::ScoreSource::Pickup, points);
+            self.spawn_particles(
+                f32::from(head.x),
+                f32::from(head.y),
+                36,
+                crate::color::Color::Cyan,
+                '\u{25ce}',
+            );
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y.saturating_sub(1)),
+                format!("COIL SHATTERED — YOU LIVE +{points}"),
+                crate::color::Color::Cyan,
+            );
+            self.emit_audio(crate::audio::AudioEvent::Coilcraft {
+                ability: 0,
+                success: true,
+            });
+            self.announcer.push(
+                self.tick_counter,
+                crate::accessibility::AnnouncementKind::Coilcraft,
+                format!(
+                    "Coil Guard shattered and absorbed the fatal blow ({cause}); you recoil to your tail"
+                ),
+            );
+            self.coilcraft_recoil();
+            self.just_died = false;
             return;
         }
         let head = self.snake.head();

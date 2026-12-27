@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -680,6 +680,32 @@ fn main() {
             game.remnant.shards.len(),
             game.remnant.graves.len(),
             game.remnant.hud_label()
+        );
+    }
+    if mode == "coilcraft" {
+        // Stage the body verbs mid-run: a long snake with the Coil
+        // Guard armed (ringed segments, cyan head light) and its
+        // shed husk lying pale behind it — driven through real casts
+        // and an update so glyphs, glow, and HUD are the game's own.
+        use snake_game::game::CoilAbility;
+        use snake_game::snake::Point;
+        game.snake.body = (0..16)
+            .map(|i| Point { x: 28 - i, y: 8 })
+            .collect();
+        game.snake.rebuild_map();
+        game.snake.direction = snake_game::snake::Direction::Right;
+        let shed_body: Vec<Point> = (0..12)
+            .map(|i| Point { x: 24 - i, y: 13 })
+            .collect();
+        game.coilcraft.leave_husk(&shed_body);
+        game.cast_coilcraft(CoilAbility::CoilGuard);
+        game.update();
+        eprintln!(
+            "coilcraft frame: guard={} husk={} len={} hud={:?}",
+            game.coilcraft.guard_ticks,
+            game.coilcraft.husk.len(),
+            game.snake.body.len(),
+            game.coilcraft.hud_label(game.snake.body.len())
         );
     }
     let (w, h, px) = if mode == "legacy" {

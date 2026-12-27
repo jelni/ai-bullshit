@@ -921,6 +921,15 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
+        KeyCode::Char('g' | 'G') => {
+            game.cast_coilcraft(game::CoilAbility::CoilGuard);
+        },
+        KeyCode::Char('x' | 'X') => {
+            game.cast_coilcraft(game::CoilAbility::TailLash);
+        },
+        KeyCode::Char('c' | 'C') => {
+            game.cast_coilcraft(game::CoilAbility::ShedSkin);
+        },
         KeyCode::Char('t' | 'T') => {
             game.auto_pilot = !game.auto_pilot;
             if game.auto_pilot {

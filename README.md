@@ -493,6 +493,44 @@ drives a scripted player that sprints when Danger Sense reads safe
 and cruises to recover when it objects. Covered by
 `tests/test_momentum.rs`.
 
+## ◎ Coilcraft Engine (your length is a resource, your body is a toolkit)
+
+Length used to be pure liability: food made you longer, longer made
+you easier to kill, and once Danger Sense peaked at Doomed the only
+verbs were steer and sprint — playtest seeds died three times each
+with zero escapes. Now **the body itself is spendable**. Three verbs,
+each paid for in segments off your own tail, always shown in the HUD
+with key and cost (`◎ [G]coil 2seg · [X]lash 1seg · [C]shed 3seg`):
+
+- **Coil Guard (`G`, 2 segments)** — arm your coil as armour for 140
+  ticks. The next fatal blow shatters the guard instead of killing
+  you: the body recoils head-to-tail, you re-form at your own tail
+  facing outward and phase briefly, keeping life, length and combo
+  chain (+25 pts for surviving the unsurvivable).
+- **Tail Lash (`X`, 1 segment)** — the tail whips a radius-2 arc:
+  obstacles, mines and arena walls in the arc shatter for points,
+  rival snakes caught in it lose tail segments, bosses take damage.
+  The tail stops being the part you protect and becomes a weapon you
+  position.
+- **Shed Skin (`C`, 3 segments)** — leave a pale husk of your old
+  body on the board and slip out of it: 45 ticks phasing through
+  your own body and obstacles, so the classic self-trap finally has
+  an exit — one that costs something real.
+
+Every cast trades survival margin for agency, cooldowns keep the
+verbs from becoming the whole game, refused casts explain themselves
+("SHED SKIN needs length 6"), and a craft rank (Uncoiled → Master of
+Coils) tracks how much of your body you have spent learning them.
+Guarded segments render ringed (◎), phasing segments hollow (◌),
+the husk lies pale where you shed it, guard/phase light the head
+cyan/green, narration and per-verb audio call every cast, and the
+autopilot arms the guard when Danger Sense reads Critical. Pure
+arithmetic, no RNG, so seeded runs stay seeded. Judge it headlessly:
+`cargo run --example screenshot -- out.ppm coilcraft` stages an armed
+guard over a shed husk, and the playtest example reports casts,
+saves, lash hits and segments spent per run. Covered by
+`tests/test_coilcraft.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

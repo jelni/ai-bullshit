@@ -180,6 +180,22 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.remnant.hud_label(),
     );
     println!(
+        "  coilcraft: rank={} guards={} saves={} lashes={} rivals_hit={} cleared={} sheds={} segments_spent={} pts={} guard_left={} phase_left={} husk={} hud={:?}",
+        game.coilcraft.rank(),
+        game.coilcraft.guards_cast,
+        game.coilcraft.guard_saves,
+        game.coilcraft.lashes_cast,
+        game.coilcraft.lash_rivals_hit,
+        game.coilcraft.lash_cleared,
+        game.coilcraft.sheds_cast,
+        game.coilcraft.segments_spent,
+        game.coilcraft.points_total,
+        game.coilcraft.guard_ticks,
+        game.coilcraft.phase_ticks,
+        game.coilcraft.husk.len(),
+        game.coilcraft.hud_label(game.snake.body.len()),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,

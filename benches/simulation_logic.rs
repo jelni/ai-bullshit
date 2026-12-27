@@ -1,7 +1,8 @@
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use snake_game::game::{
     BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, ForageEngine, Game,
-    GameMode, GameState, Meteor, Momentum, QuestType, RemnantEngine, Theme,
+    CoilAbility, Coilcraft, GameMode, GameState, Meteor, Momentum, QuestType,
+    RemnantEngine, Theme,
 };
 use snake_game::snake::{Direction, Point};
 
@@ -86,6 +87,24 @@ fn bench_meta_systems(c: &mut Criterion) {
             |mut engine| {
                 for _ in 0..100 {
                     let _ = engine.tick();
+                }
+                engine
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("coilcraft_tick", |b| {
+        b.iter_batched(
+            || {
+                let mut engine = Coilcraft::default();
+                let _ = engine.cast(CoilAbility::CoilGuard, 20);
+                engine.leave_husk(&[Point { x: 5, y: 5 }, Point { x: 4, y: 5 }]);
+                engine
+            },
+            |mut engine| {
+                for _ in 0..100 {
+                    let _ = engine.tick();
+                    let _ = engine.hud_label(12);
                 }
                 engine
             },

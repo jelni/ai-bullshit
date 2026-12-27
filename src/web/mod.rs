@@ -261,6 +261,21 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_sprint();
                     }
                 }
+                "g" | "G" => {
+                    if game.state == GameState::Playing {
+                        game.cast_coilcraft(crate::game::CoilAbility::CoilGuard);
+                    }
+                }
+                "x" | "X" => {
+                    if game.state == GameState::Playing {
+                        game.cast_coilcraft(crate::game::CoilAbility::TailLash);
+                    }
+                }
+                "c" | "C" => {
+                    if game.state == GameState::Playing {
+                        game.cast_coilcraft(crate::game::CoilAbility::ShedSkin);
+                    }
+                }
                 "q" | "Q" => {
                     if game.state == GameState::Playing && game.academy.is_active() {
                         game.abandon_lesson();

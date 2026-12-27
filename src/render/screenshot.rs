@@ -273,6 +273,16 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         canvas.circle(cx, cy, cellf * 0.11, Rgb::WHITE, 0.85);
     }
 
+    // Coilcraft husk: pale hollow discs where the shed body was
+    // (same model as web).
+    for part in &game.coilcraft.husk {
+        let color = scene.vision.adapt_rgb(Rgb::new(170, 220, 180));
+        let cx = (f32::from(part.x) + 0.5) * cellf;
+        let cy = (f32::from(part.y) + 0.5) * cellf;
+        canvas.glow(cx, cy, cellf * 1.1, color, 0.3);
+        canvas.circle(cx, cy, cellf * 0.34, color, 0.5);
+    }
+
     // Contract beacon: golden diamond with halo, same model as web.
     if let Some(beacon) = game.contracts.beacon() {
         let cx = (f32::from(beacon.x) + 0.5) * cellf;

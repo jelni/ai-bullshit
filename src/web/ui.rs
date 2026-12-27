@@ -631,6 +631,22 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Coilcraft husk (see coilcraft.rs): pale hollow discs where the
+    // shed body was, fading with its timer (same model as screenshot).
+    for part in &game.coilcraft.husk {
+        if !is_visible(f64::from(part.x), f64::from(part.y)) {
+            continue;
+        }
+        let cx = (f64::from(part.x) + 0.5) * cell_size;
+        let cy = (f64::from(part.y) + 0.5) * cell_size;
+        ctx.set_global_alpha(0.45);
+        ctx.set_fill_style_str("#aae0b4");
+        ctx.begin_path();
+        let _ = ctx.arc(cx, cy, cell_size * 0.34, 0.0, std::f64::consts::TAU);
+        ctx.fill();
+        ctx.set_global_alpha(1.0);
+    }
+
     // Draw fortress walls (Fortress mode)
     if game.mode == crate::game::GameMode::Fortress {
         ctx.set_fill_style_str("#555555");
@@ -5343,6 +5359,31 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         }
     }
 
+    // Coilcraft guard/phase ring around the head: cyan armour while
+    // the guard holds, pale green while phasing (see coilcraft.rs).
+    if (game.coilcraft.guard_active() || game.coilcraft.phase_active())
+        && let Some(head) = positions.first()
+        && is_visible(f64::from(head.x), f64::from(head.y))
+    {
+        ctx.set_global_alpha(0.85);
+        ctx.set_stroke_style_str(if game.coilcraft.guard_active() {
+            "#5fd4ff"
+        } else {
+            "#aef2bc"
+        });
+        ctx.set_line_width(2.5);
+        ctx.begin_path();
+        let _ = ctx.arc(
+            (f64::from(head.x) + 0.5) * cell_size,
+            (f64::from(head.y) + 0.5) * cell_size,
+            cell_size * 0.62,
+            0.0,
+            std::f64::consts::TAU,
+        );
+        ctx.stroke();
+        ctx.set_global_alpha(1.0);
+    }
+
     // Rising score popups, anchored where the event happened.
     for popup in &game.anim.juice.popups {
         let pos = popup.position();
@@ -5460,6 +5501,10 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         combo.push_str("  ");
         combo.push_str(&game.remnant.hud_label());
     }
+    if crate::game::Coilcraft::mode_supported(game.mode) {
+        combo.push_str("  ");
+        combo.push_str(&game.coilcraft.hud_label(game.snake.body.len()));
+    }
     if let Some(academy) = game.academy.hud_label() {
         combo.push_str("  ");
         combo.push_str(&academy);
@@ -5510,6 +5555,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.momentum.summary_lines());
             summary.extend(game.forage.summary_lines());
             summary.extend(game.remnant.summary_lines());
+            summary.extend(game.coilcraft.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());
             summary.extend(crate::game::seed_summary_lines(

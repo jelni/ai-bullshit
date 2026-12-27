@@ -62,6 +62,8 @@ pub struct SaveState {
     #[serde(default)]
     pub remnant: super::RemnantEngine,
     #[serde(default)]
+    pub coilcraft: super::Coilcraft,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

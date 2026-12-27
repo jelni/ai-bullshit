@@ -22,6 +22,7 @@ pub mod danger;
 pub mod forage;
 pub mod momentum;
 pub mod remnant;
+pub mod coilcraft;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -95,6 +96,12 @@ pub use forage::{
 pub use momentum::{
     FOOD_REFUEL, GRAZE_REFUEL, MAX_STAMINA, Momentum, MomentumEvent, MomentumTier,
     OVERDRIVE_AT, RECOVER_AT, SURGE_AT,
+};
+pub use coilcraft::{
+    CoilAbility, CoilDenial, CoilEvent, Coilcraft, GUARD_COST, GUARD_COOLDOWN,
+    GUARD_SAVE_POINTS, GUARD_TICKS, HUSK_TICKS, LASH_BOSS_DAMAGE, LASH_CLEAR_POINTS,
+    LASH_COOLDOWN, LASH_COST, LASH_RADIUS, LASH_RIVAL_POINTS, LASH_RIVAL_SEGMENTS,
+    MIN_BODY_AFTER_CAST, PHASE_TICKS, SHED_COOLDOWN, SHED_COST,
 };
 pub use remnant::{
     FRAGMENTS_PER_LIFE, REMNANT_FADING_TICKS, REMNANT_FRESH_TICKS,
