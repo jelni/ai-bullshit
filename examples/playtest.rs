@@ -105,6 +105,29 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.particles.spawned_total
     );
     println!(
+        "  rivals: entered={} alive={} stolen={} bonus_stolen={} knockouts={} deaths={} bounties={} lead_changes={} hud={:?} standings={:?}",
+        game.rivals.entered_total,
+        game.rivals.alive_count(),
+        game.rivals.food_stolen,
+        game.rivals.bonus_stolen,
+        game.rivals.knockouts,
+        game.rivals.deaths,
+        game.rivals.bounties_paid,
+        game.rivals.lead_changes,
+        game.rivals.hud_label(game.food_eaten_session),
+        game.rivals
+            .rivals
+            .iter()
+            .map(|r| format!(
+                "{}:{}f/{}pts/len{}",
+                r.personality.name(),
+                r.food_eaten,
+                r.score,
+                r.body.len()
+            ))
+            .collect::<Vec<_>>(),
+    );
+    println!(
         "  a11y: narration_total={} narration_kept={} latest={:?}",
         game.announcer.total,
         game.announcer.len(),

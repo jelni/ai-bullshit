@@ -456,6 +456,7 @@ pub enum AnnouncementKind {
     Contract,
     Arena,
     Ghost,
+    Rival,
     Death,
     System,
 }

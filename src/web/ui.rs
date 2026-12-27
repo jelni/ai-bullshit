@@ -4875,6 +4875,55 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Draw live rivals under the player: tapered truecolor circles
+    // with a ringed head and name initial, so the race is readable
+    // even when bodies cross.
+    for rival in game.rivals.rivals.iter().filter(|r| r.alive) {
+        let (r, g, b) = rival.personality.rgb();
+        let base = scene.vision.adapt_rgb(crate::render::Rgb::new(r, g, b));
+        let len = rival.body.len().max(1);
+        for (i, part) in rival.body.iter().enumerate().rev() {
+            if !is_visible(f64::from(part.x), f64::from(part.y)) {
+                continue;
+            }
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "Segment ratio does not need exact precision"
+            )]
+            let t = i as f32 / len as f32;
+            ctx.set_fill_style_str(&base.scale(0.5f32.mul_add(-t, 1.0)).to_css());
+            ctx.begin_path();
+            let _ = ctx.arc(
+                (f64::from(part.x) + 0.5) * cell_size,
+                (f64::from(part.y) + 0.5) * cell_size,
+                cell_size * f64::from(0.16f32.mul_add(-t, 0.44)),
+                0.0,
+                std::f64::consts::TAU,
+            );
+            ctx.fill();
+        }
+        if let Some(head) = rival.head() {
+            ctx.set_stroke_style_str("#ffffff");
+            ctx.begin_path();
+            let _ = ctx.arc(
+                (f64::from(head.x) + 0.5) * cell_size,
+                (f64::from(head.y) + 0.5) * cell_size,
+                cell_size * 0.48,
+                0.0,
+                std::f64::consts::TAU,
+            );
+            ctx.stroke();
+            ctx.set_fill_style_str("#ffffff");
+            ctx.set_font("bold 11px 'Courier New', Courier, monospace");
+            ctx.set_text_align("center");
+            let _ = ctx.fill_text(
+                &rival.personality.glyph().to_string(),
+                (f64::from(head.x) + 0.5) * cell_size,
+                (f64::from(head.y) + 0.72) * cell_size,
+            );
+        }
+    }
+
     // Draw the snake as a gliding ribbon: segment positions are
     // interpolated between simulation ticks (see crate::anim), the
     // centerline is Chaikin-smoothed, and circles with a tapered radius
@@ -5047,6 +5096,10 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         combo.push_str("  ");
         combo.push_str(&contract);
     }
+    if let Some(rivals) = game.rivals.hud_label(game.food_eaten_session) {
+        combo.push_str("  ");
+        combo.push_str(&rivals);
+    }
     if let Some(vision) = game.stats.accessibility.vision.hud_label() {
         combo.push_str("  ");
         combo.push_str(vision);
@@ -5078,6 +5131,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             let mut summary = game.director.summary_lines(game.score);
             summary.extend(game.ghost.summary_lines(game.score));
             summary.extend(game.contracts.summary_lines());
+            summary.extend(game.rivals.summary_lines(game.food_eaten_session));
             if game.stats.accessibility.narration {
                 summary.extend(game.announcer.summary_lines());
             }

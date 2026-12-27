@@ -128,6 +128,8 @@ pub struct Game {
     pub ghost: crate::game::GhostRival,
     /// Rotating run-contract objective (see `contracts.rs`).
     pub contracts: crate::game::ContractDirector,
+    /// Live AI rivals racing for the same food (see `rivals.rs`).
+    pub rivals: crate::game::RivalDirector,
     /// Narration log of run events (see `crate::accessibility`).
     pub announcer: crate::accessibility::Announcer,
     pub is_sprinting: bool,
@@ -1579,6 +1581,7 @@ impl Game {
             goblin: None,
             ghost: crate::game::GhostRival::default(),
             contracts: crate::game::ContractDirector::default(),
+            rivals: crate::game::RivalDirector::default(),
             announcer: crate::accessibility::Announcer::default(),
             is_sprinting: false,
             xp: 0,
@@ -2816,6 +2819,7 @@ impl Game {
             arena: self.arena.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
+            rivals: self.rivals.clone(),
             last_food_time: self.last_food_time.map(|t| t.elapsed().as_secs()),
             lasers: self.lasers.clone(),
             boss: None,
@@ -3929,6 +3933,7 @@ impl Game {
             self.arena = state.arena;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
+            self.rivals = state.rivals;
                 self.last_food_time = state.last_food_time.and_then(|elapsed| {
                     web_time::Instant::now().checked_sub(Duration::from_secs(elapsed))
                 });
@@ -38699,6 +38704,7 @@ impl Game {
         self.director.reset();
         self.arena.reset();
         self.contracts.reset();
+        self.rivals.reset();
         self.announcer.reset();
         self.anim.snap(&self.snake.body);
         self.last_food_time = None;
@@ -40343,6 +40349,7 @@ impl Game {
             self.arena = state.arena;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
+            self.rivals = state.rivals;
             self.last_food_time = state.last_food_time;
             self.lasers = state.lasers;
             self.bosses = state.bosses;
@@ -41428,6 +41435,7 @@ impl Game {
             arena: self.arena.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
+            rivals: self.rivals.clone(),
             last_food_time: self.last_food_time,
             lasers: self.lasers.clone(),
             bosses: self.bosses.clone(),
@@ -42835,6 +42843,7 @@ impl Game {
         self.anim.on_tick(&self.snake.body);
         self.update_arena();
         self.update_contracts();
+        self.update_rivals();
         if let Some(split) = self.ghost.record(
             self.snake.head(),
             self.snake.body.len(),
@@ -43038,6 +43047,194 @@ impl Game {
         }
         if self.state == GameState::Playing {
             self.particles.ambient(self.width, self.height);
+        }
+    }
+
+    /// Live-rival tick (see `rivals.rs`): feed the board to the
+    /// rival director and apply what it reports — respawn stolen
+    /// food, clear stolen bonus, pay bounties, and make every beat
+    /// visible/audible/narrated. Rivals never consume `Game::rng`
+    /// for routing; only the food respawn below does, exactly as if
+    /// the player had eaten it.
+    fn update_rivals(&mut self) {
+        use crate::game::rivals::{RivalBoard, RivalEvent};
+        if self.state != GameState::Playing
+            || !crate::game::RivalDirector::mode_supported(self.mode)
+        {
+            return;
+        }
+        let board = RivalBoard {
+            width: self.width,
+            height: self.height,
+            wrap_mode: self.wrap_mode,
+            obstacles: &self.obstacles,
+            player_body: &self.snake.body,
+            food: self.food,
+            bonus_food: self.bonus_food.map(|(point, _)| point),
+            player_food: self.food_eaten_session,
+        };
+        let events = self.rivals.tick(&board);
+        for event in events {
+            match event {
+                RivalEvent::Entered { personality, at }
+                | RivalEvent::Returned { personality, at } => {
+                    self.emit_audio(crate::audio::AudioEvent::RivalEnter);
+                    self.spawn_particles(
+                        f32::from(at.x),
+                        f32::from(at.y),
+                        18,
+                        personality.color(),
+                        '*',
+                    );
+                    self.spawn_floating_text(
+                        f32::from(self.width) / 2.0,
+                        f32::from(self.height) / 3.0,
+                        format!(
+                            "{} ENTERS THE RACE ({})",
+                            personality.name().to_uppercase(),
+                            personality.trait_line()
+                        ),
+                        personality.color(),
+                    );
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Rival,
+                        format!(
+                            "{} entered the race: {}",
+                            personality.name(),
+                            personality.trait_line()
+                        ),
+                    );
+                },
+                RivalEvent::StoleFood {
+                    personality,
+                    at,
+                    rival_food,
+                } => {
+                    self.emit_audio(crate::audio::AudioEvent::RivalSteal);
+                    self.spawn_particles(
+                        f32::from(at.x),
+                        f32::from(at.y),
+                        10,
+                        personality.color(),
+                        'x',
+                    );
+                    self.spawn_floating_text(
+                        f32::from(at.x),
+                        f32::from(at.y),
+                        format!("{} STOLE FOOD ({rival_food})", personality.name().to_uppercase()),
+                        personality.color(),
+                    );
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Rival,
+                        format!(
+                            "{} stole the food ({} food, you {})",
+                            personality.name(),
+                            rival_food,
+                            self.food_eaten_session
+                        ),
+                    );
+                    self.respawn_food_after_rival();
+                },
+                RivalEvent::StoleBonus { personality, at } => {
+                    self.bonus_food = None;
+                    self.emit_audio(crate::audio::AudioEvent::RivalSteal);
+                    self.spawn_floating_text(
+                        f32::from(at.x),
+                        f32::from(at.y),
+                        format!("{} STOLE BONUS", personality.name().to_uppercase()),
+                        personality.color(),
+                    );
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Rival,
+                        format!("{} stole the bonus food", personality.name()),
+                    );
+                },
+                RivalEvent::Down {
+                    personality,
+                    at,
+                    bounty,
+                    knocked_out,
+                } => {
+                    self.stats.coins = self.stats.coins.saturating_add(bounty);
+                    self.emit_audio(crate::audio::AudioEvent::RivalDown);
+                    self.spawn_particles(
+                        f32::from(at.x),
+                        f32::from(at.y),
+                        24,
+                        personality.color(),
+                        '+',
+                    );
+                    self.spawn_floating_text(
+                        f32::from(at.x),
+                        f32::from(at.y),
+                        format!(
+                            "{} DOWN +{bounty} coins",
+                            personality.name().to_uppercase()
+                        ),
+                        crate::color::Color::Yellow,
+                    );
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Rival,
+                        if knocked_out {
+                            format!(
+                                "You knocked out {}. Bounty {bounty} coins.",
+                                personality.name()
+                            )
+                        } else {
+                            format!(
+                                "{} boxed itself in. Bounty {bounty} coins.",
+                                personality.name()
+                            )
+                        },
+                    );
+                },
+                RivalEvent::LeadChanged { rival_leading } => {
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Rival,
+                        if rival_leading {
+                            "A rival now leads the food race".to_string()
+                        } else {
+                            "You retake the food-race lead".to_string()
+                        },
+                    );
+                },
+            }
+        }
+    }
+
+    /// Place fresh food after a rival steal, avoiding walls, rival
+    /// bodies, and the other pickups already on the board.
+    fn respawn_food_after_rival(&mut self) {
+        let mut avoid: std::collections::HashSet<Point> = self.obstacles.clone();
+        for rival in &self.rivals.rivals {
+            avoid.extend(rival.body.iter().copied());
+        }
+        if let Some((point, _)) = self.bonus_food {
+            avoid.insert(point);
+        }
+        if let Some((point, _)) = self.poison_food {
+            avoid.insert(point);
+        }
+        if let Some(power_up) = &self.power_up {
+            avoid.insert(power_up.location);
+        }
+        if let Some(merchant) = self.merchant {
+            avoid.insert(merchant);
+        }
+        if let Some(point) = Self::get_random_empty_point(
+            self.width,
+            self.height,
+            &self.snake,
+            |p| avoid.contains(p),
+            &mut self.rng,
+            self.safe_zone_margin,
+        ) {
+            self.food = point;
         }
     }
 

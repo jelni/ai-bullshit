@@ -77,6 +77,21 @@ impl Scene {
             });
         }
 
+        // Live rivals carry their own colored light, so a racer
+        // entering your peripheral vision reads before its glyphs do.
+        for rival in game.rivals.rivals.iter().filter(|r| r.alive) {
+            if let Some(h) = rival.head() {
+                let (r, g, b) = rival.personality.rgb();
+                lighting.add(Light {
+                    x: f32::from(h.x),
+                    y: f32::from(h.y),
+                    radius: 5.5,
+                    intensity: 0.4,
+                    color: super::palette::Rgb::new(r, g, b),
+                });
+            }
+        }
+
         // Food pulses: its halo breathes so the eye finds the goal even
         // across a crowded board.
         let pulse = Self::pulse(phase);

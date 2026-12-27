@@ -235,6 +235,40 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         }
     }
 
+    // Live rivals: tapered truecolor circles with glowing heads,
+    // under the player (same model as web).
+    for rival in game.rivals.rivals.iter().filter(|r| r.alive) {
+        let (r, g, b) = rival.personality.rgb();
+        let base = scene.vision.adapt_rgb(Rgb::new(r, g, b));
+        let len = rival.body.len().max(1);
+        for (i, part) in rival.body.iter().enumerate().rev() {
+            let t = i as f32 / len as f32;
+            canvas.circle(
+                (f32::from(part.x) + 0.5) * cellf,
+                (f32::from(part.y) + 0.5) * cellf,
+                0.16f32.mul_add(-t, 0.44) * cellf,
+                base.scale(0.5f32.mul_add(-t, 1.0)),
+                1.0,
+            );
+        }
+        if let Some(head) = rival.head() {
+            canvas.glow(
+                (f32::from(head.x) + 0.5) * cellf,
+                (f32::from(head.y) + 0.5) * cellf,
+                cellf * 1.2,
+                base,
+                0.55,
+            );
+            canvas.circle(
+                (f32::from(head.x) + 0.5) * cellf,
+                (f32::from(head.y) + 0.5) * cellf,
+                cellf * 0.16,
+                Rgb::WHITE,
+                0.9,
+            );
+        }
+    }
+
     // Snake: interpolated, smoothed ribbon (same model as the web
     // canvas) so screenshots can capture mid-glide frames, shake, and
     // squash exactly as players see them.

@@ -192,6 +192,18 @@ impl Juice {
                     1.0,
                 );
             },
+            AudioEvent::RivalEnter => {
+                self.add_trauma(0.12);
+                self.popup("RIVAL ENTERS".to_string(), head, Rgb::new(255, 120, 230), 1.2);
+            },
+            AudioEvent::RivalSteal => {
+                self.popup("STOLEN!".to_string(), head, Rgb::new(255, 120, 160), 0.9);
+            },
+            AudioEvent::RivalDown => {
+                self.add_trauma(0.2);
+                self.set_flash(Rgb::new(255, 210, 90), 0.3, 0.45);
+                self.popup("RIVAL DOWN".to_string(), head, Rgb::new(255, 225, 130), 1.2);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

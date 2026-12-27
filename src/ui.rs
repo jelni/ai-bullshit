@@ -5157,6 +5157,37 @@ fn draw_entities<W: Write>(
         }
     }
 
+    // Draw live rivals under the player: directional head, name-
+    // initial body glyphs in the rival's truecolor, fading tail-ward
+    // so length and identity read at a glance.
+    for rival in game.rivals.rivals.iter().filter(|r| r.alive) {
+        let (r, g, b) = rival.personality.rgb();
+        let base = scene.vision.adapt_rgb(crate::render::Rgb::new(r, g, b));
+        let len = rival.body.len().max(1);
+        for (i, part) in rival.body.iter().enumerate().rev() {
+            if is_visible(part.x, part.y) {
+                stdout.queue(cursor::MoveTo(part.x, part.y))?;
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "Segment ratio does not need exact precision"
+                )]
+                let fade = 0.55f32.mul_add(-(i as f32 / len as f32), 1.0);
+                stdout.queue(SetForegroundColor(base.scale(fade).to_crossterm()))?;
+                if i == 0 {
+                    let head_char = match rival.direction {
+                        Direction::Up => '^',
+                        Direction::Down => 'v',
+                        Direction::Left => '<',
+                        Direction::Right => '>',
+                    };
+                    write!(stdout, "{head_char}")?;
+                } else {
+                    write!(stdout, "{}", rival.personality.glyph())?;
+                }
+            }
+        }
+    }
+
     // Draw snake as a head-to-tail gradient
     let snake_len = game.snake.body.len();
     for (i, part) in game.snake.body.iter().enumerate() {
@@ -5508,6 +5539,10 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     if let Some(contract) = game.contracts.hud_label(game.snake.head()) {
         combo_str.push_str(" | ");
         combo_str.push_str(&contract);
+    }
+    if let Some(rivals) = game.rivals.hud_label(game.food_eaten_session) {
+        combo_str.push_str(" | ");
+        combo_str.push_str(&rivals);
     }
     if let Some(vision) = game.stats.accessibility.vision.hud_label() {
         combo_str.push_str(" | ");
@@ -7792,6 +7827,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         let mut summary = game.director.summary_lines(game.score);
         summary.extend(game.ghost.summary_lines(game.score));
         summary.extend(game.contracts.summary_lines());
+        summary.extend(game.rivals.summary_lines(game.food_eaten_session));
         if game.stats.accessibility.narration {
             summary.extend(game.announcer.summary_lines());
         }

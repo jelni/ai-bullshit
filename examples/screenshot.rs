@@ -1,7 +1,9 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals] [theme]`
+//! `rivals` stages the live-rival race: Vex, Moss, and Rook on the
+//! board at once, racing the player for the same food.
 //! `vision` stages the accessibility engine: deuteranopia-adapted
 //! palette (blue snake, orange food), skull-glyph poison, narration on.
 //! `ghost` stages a ghost-rival race: the translucent spectral snake
@@ -329,6 +331,57 @@ fn main() {
             "vision frame: mode=Deuteranopia theme={theme:?} critical_min_distance authored={:.0} adapted={:.0}",
             VisionMode::Deuteranopia.critical_min_distance(&authored),
             VisionMode::Deuteranopia.critical_min_distance(&adapted),
+        );
+    }
+    if mode == "rivals" {
+        // Stage all three live rivals mid-race: enter them through
+        // the real director (food thresholds crossed at once), then
+        // let them route for a few dozen ticks toward the food.
+        game.food_eaten_session = 45;
+        game.update();
+        // Pose the three racers mid-board at racing lengths so the
+        // frame shows identity colors/glyphs, not spawn corners.
+        let poses: [(Vec<Point>, Direction, u32); 3] = [
+            (
+                (24..=32).rev().map(|x| Point { x, y: 14 }).collect(),
+                Direction::Right,
+                7,
+            ),
+            (
+                (6..=12).rev().map(|x| Point { x, y: 16 }).collect(),
+                Direction::Right,
+                5,
+            ),
+            (
+                (8..=13).map(|y| Point { x: 35, y }).collect(),
+                Direction::Up,
+                3,
+            ),
+        ];
+        for (rival, (body, direction, food)) in game.rivals.rivals.iter_mut().zip(poses) {
+            rival.body = body.into_iter().collect();
+            rival.direction = direction;
+            rival.food_eaten = food;
+            rival.alive = true;
+            rival.respawn_ticks = 0;
+        }
+        eprintln!(
+            "rivals frame: entered={} alive={} stolen={} hud={:?} standings={:?}",
+            game.rivals.entered_total,
+            game.rivals.alive_count(),
+            game.rivals.food_stolen,
+            game.rivals.hud_label(game.food_eaten_session),
+            game.rivals
+                .rivals
+                .iter()
+                .map(|r| format!(
+                    "{} head={:?} len={} food={}",
+                    r.personality.name(),
+                    r.head(),
+                    r.body.len(),
+                    r.food_eaten
+                ))
+                .collect::<Vec<_>>(),
         );
     }
     let (w, h, px) = if mode == "legacy" {

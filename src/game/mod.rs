@@ -101,12 +101,16 @@ pub mod flow_field;
 pub use flow_field::*;
 pub mod floating_text;
 pub mod quest;
+pub mod rivals;
 pub use floating_text::FloatingText;
 pub use planet::*;
 pub use power_up::*;
 pub use power_up_type::*;
 pub use run_director::{ComboMeter, RunDirector, ScoreLedger, ScoreSource};
 pub use quest::*;
+pub use rivals::{
+    Rival, RivalBoard, RivalDirector, RivalEvent, RivalPersonality,
+};
 pub use save_state::*;
 pub use saw::*;
 pub use shop_item::*;

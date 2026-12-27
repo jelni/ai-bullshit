@@ -213,6 +213,38 @@ adapted board and prints authored vs adapted critical distances,
 and the playtest example reports both per palette plus narration
 events per run. Covered by `tests/test_accessibility.rs`.
 
+## 🐍 Live Rivals (AI snakes race you for the same food)
+
+The board used to be solo: the ghost is a replay, contracts are a
+checklist, the arena is architecture — nothing on the board wanted
+what you wanted, so routing slowly cost nothing and long food gaps
+were dead time. Now named AI rivals enter as a run deepens and race
+you for the same food (`src/game/rivals.rs`). **Vex** (greedy
+sprinter, magenta) enters at 4 food and beelines shortest-path to
+the food; **Moss** (cautious survivor, blue) enters at 16 and only
+takes routes whose flood-filled escape space can hold its body
+twice over; **Rook** (bonus hunter, amber) enters at 40, prefers
+bonus food, and routes with a danger cost around your head. Rivals
+grow when they eat, keep their own score, and tighten their pace as
+your food count climbs (every rival stays slower than you). Their
+bodies are racers, not hazards — you may pass through them — but
+head-on contact knocks a rival out, and a rival that boxes itself
+in goes down too; either way you collect a coin bounty and it
+returns after 180 ticks at reduced length. The HUD always shows the
+food race (`Rivals Vex 7 · Moss 3 (you 9)`, or `RIVAL LEADS …` when
+you are behind), entries/steals/knockouts get banners, particles,
+narration, and their own synthesized SFX voices, and the game-over
+card reports the final standings. Modes with their own opponents or
+authored architecture (multiplayer, bot modes, BattleRoyale, Maze,
+Campaign, Zen, …) keep them; every other mode gets the race.
+Rivals run on a private RNG stream and never consume the game's, so
+seeded spawns are untouched; the race persists through save/load
+and time-rewind. Judge it headlessly:
+`cargo run --example screenshot -- out.ppm rivals` stages all three
+rivals mid-race, and the playtest example reports entries, steals,
+knockouts, bounties, and standings per run. Covered by
+`tests/test_rivals.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

@@ -30,6 +30,7 @@ pub struct HistoryState {
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,
     pub contracts: super::ContractDirector,
+    pub rivals: super::RivalDirector,
     pub last_food_time: Option<Instant>,
     pub lasers: Vec<Laser>,
     pub bosses: Vec<Boss>,

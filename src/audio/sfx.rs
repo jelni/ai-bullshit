@@ -57,6 +57,12 @@ pub enum AudioEvent {
     ContractComplete { streak: u32 },
     /// A run contract expired unfulfilled.
     ContractFailed,
+    /// A live AI rival entered (or returned to) the arena.
+    RivalEnter,
+    /// A live AI rival ate the food/bonus you were routing for.
+    RivalSteal,
+    /// A live AI rival went down; bounty paid.
+    RivalDown,
 }
 
 impl AudioEvent {
@@ -83,6 +89,9 @@ impl AudioEvent {
             Self::GhostSplit { .. } => "ghost-split",
             Self::ContractComplete { .. } => "contract-complete",
             Self::ContractFailed => "contract-failed",
+            Self::RivalEnter => "rival-enter",
+            Self::RivalSteal => "rival-steal",
+            Self::RivalDown => "rival-down",
         }
     }
 
@@ -198,6 +207,20 @@ impl AudioEvent {
                     .with_envelope(Envelope::PLUCK)
                     .with_gain(0.3),
             ],
+            Self::RivalEnter => arpeggio(&[57.0, 64.0, 69.0], 0.08, Waveform::Sawtooth, 0.32),
+            Self::RivalSteal => vec![
+                Note::new(0.0, 0.12, 88.0, Waveform::Square)
+                    .gliding_to(76.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.3)
+                    .with_pan(0.4),
+                Note::new(0.09, 0.16, 71.0, Waveform::Square)
+                    .gliding_to(64.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.26)
+                    .with_pan(0.4),
+            ],
+            Self::RivalDown => arpeggio(&[76.0, 81.0, 88.0, 93.0], 0.06, Waveform::Triangle, 0.42),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
