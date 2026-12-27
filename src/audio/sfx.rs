@@ -86,6 +86,13 @@ pub enum AudioEvent {
     /// Near-miss graze (or pocket escape at streak 0); the whoosh
     /// climbs with the graze streak.
     NearMiss { streak: u32 },
+    /// Momentum tier climbed (1 = Surge, 2 = Overdrive); the riser
+    /// climbs higher and faster with the tier.
+    MomentumTier { tier: u8 },
+    /// Stamina ran dry; sprint locked out.
+    MomentumExhausted,
+    /// Exhaustion cleared; sprint available again.
+    MomentumRecovered,
 }
 
 impl AudioEvent {
@@ -125,6 +132,9 @@ impl AudioEvent {
             Self::BiomeTile { .. } => "biome-tile",
             Self::DangerWarning { .. } => "danger-warning",
             Self::NearMiss { .. } => "near-miss",
+            Self::MomentumTier { .. } => "momentum-tier",
+            Self::MomentumExhausted => "momentum-exhausted",
+            Self::MomentumRecovered => "momentum-recovered",
         }
     }
 
@@ -292,6 +302,20 @@ impl AudioEvent {
             Self::BiomeTile { index } => biome_tile_notes(index),
             Self::DangerWarning { severity } => danger_warning_notes(severity),
             Self::NearMiss { streak } => near_miss_notes(streak),
+            Self::MomentumTier { tier } => momentum_tier_notes(tier),
+            Self::MomentumExhausted => vec![
+                Note::new(0.0, 0.4, 64.0, Waveform::Sawtooth)
+                    .gliding_to(45.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.4),
+                Note::new(0.05, 0.3, 88.0, Waveform::Noise)
+                    .gliding_to(58.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.22),
+            ],
+            Self::MomentumRecovered => {
+                arpeggio(&[72.0, 79.0], 0.07, Waveform::Sine, 0.32)
+            }
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -491,4 +515,26 @@ fn near_miss_notes(streak: u32) -> Vec<Note> {
             .with_envelope(Envelope::PLUCK)
             .with_gain(0.3),
     ]
+}
+
+/// Momentum riser: a climbing arpeggio whose root and pace lift
+/// with the tier, capped by a noise whoosh at Overdrive.
+fn momentum_tier_notes(tier: u8) -> Vec<Note> {
+    let lift = f32::from(tier.min(2)) * 7.0;
+    let step = if tier >= 2 { 0.045 } else { 0.065 };
+    let mut notes = arpeggio(
+        &[69.0 + lift, 76.0 + lift, 81.0 + lift, 88.0 + lift],
+        step,
+        Waveform::Square,
+        0.3,
+    );
+    if tier >= 2 {
+        notes.push(
+            Note::new(0.0, 0.3, 92.0, Waveform::Noise)
+                .gliding_to(112.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.28),
+        );
+    }
+    notes
 }

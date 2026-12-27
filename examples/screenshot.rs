@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -577,6 +577,32 @@ fn main() {
             game.danger.assessment.safe_moves,
             game.danger.warnings,
             game.danger.hud_label()
+        );
+    }
+    if mode == "momentum" {
+        // Stage Overdrive: a long straight sprint across open
+        // floor, driven through real updates so the tier, streaks,
+        // light pool, and HUD are the game's own.
+        game.snake.body = [(6, 10), (5, 10), (4, 10), (3, 10), (2, 10)]
+            .iter()
+            .map(|&(x, y)| Point { x, y })
+            .collect();
+        game.snake.rebuild_map();
+        game.snake.direction = Direction::Right;
+        game.snake.direction_queue.clear();
+        game.obstacles.clear();
+        game.food = Point { x: 36, y: 10 };
+        game.is_sprinting = true;
+        for _ in 0..11 {
+            game.update();
+            game.particles.step(game.width, game.height);
+        }
+        eprintln!(
+            "momentum frame: tier={} stamina={:.0} straight={} hud={:?}",
+            game.momentum.tier.name(),
+            game.momentum.stamina,
+            game.momentum.straight,
+            game.momentum.hud_label(game.is_sprinting)
         );
     }
     let (w, h, px) = if mode == "legacy" {

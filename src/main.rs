@@ -919,7 +919,7 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             game.open_next_interrupt();
         },
         KeyCode::Char('f' | 'F') => {
-            game.is_sprinting = !game.is_sprinting;
+            game.toggle_sprint();
         },
         KeyCode::Char('t' | 'T') => {
             game.auto_pilot = !game.auto_pilot;

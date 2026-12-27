@@ -111,6 +111,8 @@ pub struct Game {
     pub biome: crate::game::BiomeDirector,
     /// Danger Sense: escape analysis, grazes, autopsy (see `danger.rs`).
     pub danger: crate::game::DangerSense,
+    /// Momentum Engine: stamina-gated sprint, tiers (see `momentum.rs`).
+    pub momentum: crate::game::Momentum,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1601,6 +1603,7 @@ impl Game {
             arena: crate::game::ArenaDirector::default(),
             biome: crate::game::BiomeDirector::default(),
             danger: crate::game::DangerSense::default(),
+            momentum: crate::game::Momentum::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2866,6 +2869,7 @@ impl Game {
             arena: self.arena.clone(),
             biome: self.biome.clone(),
             danger: self.danger.clone(),
+            momentum: self.momentum.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -3985,6 +3989,7 @@ impl Game {
             self.arena = state.arena;
             self.biome = state.biome;
             self.danger = state.danger;
+            self.momentum = state.momentum;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38868,6 +38873,7 @@ impl Game {
         self.arena.reset();
         self.biome.reset(self.run_seed);
         self.danger.reset();
+        self.momentum.reset();
         self.contracts.reset();
         self.rivals.reset();
         self.academy.active = None;
@@ -40517,6 +40523,7 @@ impl Game {
             self.arena = state.arena;
             self.biome = state.biome;
             self.danger = state.danger;
+            self.momentum = state.momentum;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41607,6 +41614,7 @@ impl Game {
             arena: self.arena.clone(),
             biome: self.biome.clone(),
             danger: self.danger.clone(),
+            momentum: self.momentum.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43012,11 +43020,25 @@ impl Game {
         let replay_bonus_before = self.bonus_food.map(|(point, _)| point);
         self.just_died = self.director.on_tick();
         self.combo = self.director.combo.chain;
+        let direction_before = self.snake.direction;
         self.update_tick();
         self.update_bounty_progress(crate::game::BountyType::SurviveTime(0), 1);
-        if self.is_sprinting && self.state == GameState::Playing {
+        // Momentum Engine (see `momentum.rs`): sprint is a second
+        // tick bought with stamina, not a free toggle. Exhaustion
+        // clears the toggle so the snake never re-accelerates by
+        // surprise once stamina recovers.
+        let sprint_events = if self.is_sprinting
+            && self.momentum.can_sprint()
+            && self.state == GameState::Playing
+        {
             self.update_tick();
-        }
+            let turned = self.snake.direction != direction_before;
+            self.momentum.on_sprint_tick(turned)
+        } else {
+            self.momentum.on_cruise_tick()
+        };
+        self.handle_momentum_events(sprint_events);
+        self.update_momentum_food(fx_food_before);
         self.anim.on_tick(&self.snake.body);
         self.update_arena();
         self.update_biome(fx_food_before);
@@ -43245,6 +43267,14 @@ impl Game {
         let chain = self.director.combo.chain;
         if self.state == GameState::Playing && (chain >= 3 || self.is_sprinting) {
             self.particles.trail_ember(hx, hy, chain);
+        }
+        if self.state == GameState::Playing && self.momentum.sprinting {
+            self.particles.speed_streak(
+                hx,
+                hy,
+                self.snake.direction,
+                self.momentum.tier.level(),
+            );
         }
         if self.state == GameState::Playing
             && !crate::game::BiomeDirector::mode_supported(self.mode)
@@ -43612,6 +43642,106 @@ impl Game {
     }
 
 
+    /// Toggle sprint intent (the `F` verb). Refused while
+    /// exhausted, with narration, so recovery never turns into a
+    /// surprise acceleration. Returns the new intent.
+    pub fn toggle_sprint(&mut self) -> bool {
+        if !self.is_sprinting && self.momentum.exhausted {
+            self.announcer.push(
+                self.tick_counter,
+                crate::accessibility::AnnouncementKind::Momentum,
+                "Exhausted: sprint locked until stamina recovers".to_string(),
+            );
+            return false;
+        }
+        self.is_sprinting = !self.is_sprinting;
+        self.is_sprinting
+    }
+
+    /// Make momentum events visible/audible/narrated (see
+    /// `momentum.rs`): tier-ups fanfare, exhaustion thuds and
+    /// clears the toggle, recovery clicks back on.
+    fn handle_momentum_events(&mut self, events: Vec<crate::game::MomentumEvent>) {
+        use crate::game::MomentumEvent;
+        let head = self.snake.head();
+        for event in events {
+            match event {
+                MomentumEvent::TierUp { tier } => {
+                    self.emit_audio(crate::audio::AudioEvent::MomentumTier {
+                        tier: tier.level(),
+                    });
+                    self.spawn_floating_text(
+                        f32::from(head.x),
+                        f32::from(head.y.saturating_sub(1)),
+                        format!("{}!", tier.name()),
+                        if tier == crate::game::MomentumTier::Overdrive {
+                            crate::color::Color::Yellow
+                        } else {
+                            crate::color::Color::Cyan
+                        },
+                    );
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Momentum,
+                        format!(
+                            "{}: food pays +{} while you hold the line",
+                            tier.name(),
+                            tier.food_bonus()
+                        ),
+                    );
+                }
+                MomentumEvent::Exhausted => {
+                    self.is_sprinting = false;
+                    self.emit_audio(crate::audio::AudioEvent::MomentumExhausted);
+                    self.spawn_floating_text(
+                        f32::from(head.x),
+                        f32::from(head.y.saturating_sub(1)),
+                        "EXHAUSTED".to_string(),
+                        crate::color::Color::DarkGrey,
+                    );
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Momentum,
+                        "Exhausted: sprint locked until stamina recovers".to_string(),
+                    );
+                }
+                MomentumEvent::Recovered => {
+                    self.emit_audio(crate::audio::AudioEvent::MomentumRecovered);
+                    self.announcer.push(
+                        self.tick_counter,
+                        crate::accessibility::AnnouncementKind::Momentum,
+                        "Stamina recovered: sprint ready (F)".to_string(),
+                    );
+                }
+            }
+        }
+    }
+
+    /// Momentum food economy (see `momentum.rs`): eating at speed
+    /// pays the tier bonus; eating at all refuels stamina.
+    fn update_momentum_food(&mut self, food_before: u32) {
+        let eaten = self.food_eaten_session.saturating_sub(food_before);
+        if eaten == 0 {
+            return;
+        }
+        let (bonus, event) = self.momentum.on_food(eaten);
+        if bonus > 0 {
+            self.score = self.score.saturating_add(bonus);
+            self.director
+                .award(crate::game::ScoreSource::Bonus, bonus);
+            let head = self.snake.head();
+            self.spawn_floating_text(
+                f32::from(head.x),
+                f32::from(head.y.saturating_sub(1)),
+                format!("{} +{bonus}", self.momentum.tier.name()),
+                crate::color::Color::Cyan,
+            );
+        }
+        if let Some(event) = event {
+            self.handle_momentum_events(vec![event]);
+        }
+    }
+
     /// Danger Sense tick (see `danger.rs`): escape analysis on the
     /// live board, warning telegraphs while a saving turn exists,
     /// graze/escape payouts for surviving hazards.
@@ -43671,6 +43801,12 @@ impl Game {
                 }
                 DangerEvent::NearMiss { streak, points } => {
                     self.score = self.score.saturating_add(points);
+                    // Grazes feed the verb: risk refuels speed.
+                    if let Some(event) =
+                        self.momentum.refuel(crate::game::GRAZE_REFUEL)
+                    {
+                        self.handle_momentum_events(vec![event]);
+                    }
                     self.emit_audio(crate::audio::AudioEvent::NearMiss { streak });
                     self.spawn_floating_text(
                         f32::from(head.x),
@@ -58951,6 +59087,8 @@ if self.mode == GameMode::Sludge {
         }
         let respawning = self.lives > 0 && self.mode != GameMode::Sandbox;
         self.director.on_death(cause, respawning);
+        self.momentum.on_death();
+        self.is_sprinting = false;
         let body_len = u32::try_from(self.snake.body.len()).unwrap_or(u32::MAX);
         let autopsy = self.danger.on_death(
             cause,

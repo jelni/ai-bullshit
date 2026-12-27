@@ -280,6 +280,41 @@ impl Juice {
                 };
                 self.popup(label, head, Rgb::new(255, 230, 120), 1.0);
             },
+            AudioEvent::MomentumTier { tier } => {
+                // Speed made visible: cyan flash at Surge, gold at
+                // Overdrive, a squash like the snake lunged.
+                self.squash = self.squash.max(0.18);
+                if tier >= 2 {
+                    self.set_flash(Rgb::new(255, 210, 80), 0.3, 0.55);
+                    self.popup(
+                        "OVERDRIVE".to_string(),
+                        head,
+                        Rgb::new(255, 210, 80),
+                        1.2,
+                    );
+                } else {
+                    self.set_flash(Rgb::new(120, 230, 255), 0.22, 0.45);
+                    self.popup(
+                        "SURGE".to_string(),
+                        head,
+                        Rgb::new(120, 230, 255),
+                        1.0,
+                    );
+                }
+            },
+            AudioEvent::MomentumExhausted => {
+                self.add_trauma(0.16);
+                self.set_flash(Rgb::new(120, 120, 120), 0.25, 0.5);
+                self.popup(
+                    "EXHAUSTED".to_string(),
+                    head,
+                    Rgb::new(170, 170, 170),
+                    1.2,
+                );
+            },
+            AudioEvent::MomentumRecovered => {
+                self.squash = self.squash.max(0.1);
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

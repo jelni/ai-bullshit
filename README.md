@@ -418,6 +418,32 @@ danger` stages a pocket smaller than the snake, and the playtest
 example reports warnings, grazes, escapes, and autopsies per run.
 Covered by `tests/test_danger_sense.rs`.
 
+## ⚡ Momentum Engine (sprint is a verb now)
+
+Sprint used to be a bare boolean on **F**: double tick rate,
+forever, free, invisible — always-on was optimal and nothing on
+screen ever mentioned it. The **Momentum Engine** gives speed an
+economy. Sprinting drains a stamina pool shown as an always-on HUD
+bar (`⚡ ▰▰▰▰▰▰▱▱▱▱ [F] sprint`); cruising regenerates it after a
+short delay, eating refuels a chunk, and Danger Sense grazes top
+it up, so the risky lines feed the fast ones. Running the pool dry
+**exhausts** you: sprint locks out until stamina recovers past a
+threshold, the toggle clears so you never re-accelerate by
+surprise, and HUD, narration, audio, and juice all call it.
+Holding a straight line while sprinting builds **Cruise → Surge →
+Overdrive** — every turn bleeds stamina and resets the build, so
+weaving is expensive and committing to a line is a skill. Food
+eaten at Surge pays +3, at Overdrive +7; the head's light pool
+stretches and shifts cyan-to-gold with the tier and speed streaks
+stream off the head. The game-over summary reports how the run was
+run: sprint share, peak tier, best straight, momentum food,
+exhaustions. Pure arithmetic, no RNG, so seeded runs stay seeded.
+Judge it headlessly: `cargo run --example screenshot -- out.ppm
+momentum` stages an Overdrive sprint, and the playtest example
+drives a scripted player that sprints when Danger Sense reads safe
+and cruises to recover when it objects. Covered by
+`tests/test_momentum.rs`.
+
 ## 🎁 Banked Offers (non-blocking interrupts)
 
 Merchants and level-ups no longer hijack a run. Stepping on a merchant banks a shop visit and levelling up banks the upgrade choice; play continues uninterrupted, the status bar shows `Offers: N (V)`, and pressing **V** (while playing or paused) opens the oldest banked offer whenever you actually want a breather. The autopilot no longer detours to merchants either — visits are collected incidentally, never instead of food.

@@ -5813,6 +5813,8 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         combo_str.push_str(" | ");
         combo_str.push_str(&danger);
     }
+    combo_str.push_str(" | ");
+    combo_str.push_str(&game.momentum.hud_label(game.is_sprinting));
     if let Some(academy) = game.academy.hud_label() {
         combo_str.push_str(" | ");
         combo_str.push_str(&academy);
@@ -8108,6 +8110,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         summary.extend(game.contracts.summary_lines());
         summary.extend(game.rivals.summary_lines(game.food_eaten_session));
         summary.extend(game.danger.summary_lines());
+        summary.extend(game.momentum.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

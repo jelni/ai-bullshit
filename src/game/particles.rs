@@ -406,6 +406,49 @@ impl ParticleEngine {
         self.insert(p);
     }
 
+    /// Speed streaks streaming off the head opposite travel while
+    /// sprinting; density and length scale with the momentum tier.
+    /// Stands down entirely under reduced motion.
+    pub fn speed_streak(
+        &mut self,
+        x: f32,
+        y: f32,
+        direction: crate::snake::Direction,
+        tier: u8,
+    ) {
+        if self.density < 0.5 {
+            return;
+        }
+        let (dx, dy): (f32, f32) = match direction {
+            crate::snake::Direction::Up => (0.0, 1.0),
+            crate::snake::Direction::Down => (0.0, -1.0),
+            crate::snake::Direction::Left => (1.0, 0.0),
+            crate::snake::Direction::Right => (-1.0, 0.0),
+        };
+        let count = 1 + usize::from(tier.min(2));
+        let color = if tier >= 2 {
+            Color::Yellow
+        } else if tier == 1 {
+            Color::Cyan
+        } else {
+            Color::White
+        };
+        for _ in 0..count {
+            let speed = f32::from(tier.min(2)).mul_add(0.18, self.range(0.35, 0.6));
+            let mut p = Particle::new(
+                x + self.range(-0.35, 0.35),
+                y + self.range(-0.35, 0.35),
+                dx.mul_add(speed, self.range(-0.04, 0.04)),
+                dy.mul_add(speed, self.range(-0.04, 0.04)),
+                self.range(4.0, 8.0),
+                ParticleKind::Trail,
+                color,
+            );
+            p.size = f32::from(tier.min(2)).mul_add(0.25, 0.8);
+            self.insert(p);
+        }
+    }
+
     /// Ambient motes: a slow trickle of drifting dust across the
     /// board so empty space still breathes. Rate scales with board
     /// area; stands down under reduced motion.

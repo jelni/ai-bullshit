@@ -19,6 +19,7 @@ pub mod arena;
 pub mod biome;
 pub mod contracts;
 pub mod danger;
+pub mod momentum;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -82,6 +83,10 @@ pub use contracts::{
 };
 pub use danger::{
     DangerAssessment, DangerBoard, DangerEvent, DangerLevel, DangerSense, DeathAutopsy,
+};
+pub use momentum::{
+    FOOD_REFUEL, GRAZE_REFUEL, MAX_STAMINA, Momentum, MomentumEvent, MomentumTier,
+    OVERDRIVE_AT, RECOVER_AT, SURGE_AT,
 };
 pub use expedition::{
     EXPEDITION_DEPTHS, EXPEDITION_LANES, ExpeditionInput, ExpeditionMap, ExpeditionNode,

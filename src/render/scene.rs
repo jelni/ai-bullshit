@@ -27,6 +27,10 @@ pub struct Scene {
 
 impl Scene {
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one light per board actor, kept together"
+    )]
     pub fn from_game(game: &Game) -> Self {
         let vision = game.stats.accessibility.vision;
         // Biome identity (see `biome.rs`): floor/border/accent blend
@@ -64,14 +68,35 @@ impl Scene {
         } else {
             0.0
         };
+        // Momentum Engine: sprinting stretches the head's light
+        // pool and shifts it cyan (Surge) to gold (Overdrive);
+        // danger red still wins as the trap closes.
+        let momentum_tier = if game.momentum.sprinting {
+            game.momentum.tier.level()
+        } else {
+            0
+        };
+        let momentum_color = match momentum_tier {
+            2 => super::palette::Rgb::new(255, 210, 80),
+            1 => super::palette::Rgb::new(120, 230, 255),
+            _ => palette.snake_head,
+        };
+        let head_color = palette
+            .snake_head
+            .lerp(momentum_color, f32::from(momentum_tier) * 0.45)
+            .lerp(super::palette::Rgb::new(255, 40, 30), danger * 0.85);
         lighting.add(Light {
             x: f32::from(head.x),
             y: f32::from(head.y),
-            radius: heartbeat.mul_add(0.8, danger.mul_add(-2.5, 7.5)),
-            intensity: heartbeat.mul_add(0.2, danger.mul_add(0.45, 0.55)),
-            color: palette
-                .snake_head
-                .lerp(super::palette::Rgb::new(255, 40, 30), danger * 0.85),
+            radius: heartbeat.mul_add(
+                0.8,
+                danger.mul_add(-2.5, f32::from(momentum_tier).mul_add(1.4, 7.5)),
+            ),
+            intensity: heartbeat.mul_add(
+                0.2,
+                danger.mul_add(0.45, f32::from(momentum_tier).mul_add(0.12, 0.55)),
+            ),
+            color: head_color,
         });
         if let Some(p2) = &game.player2 {
             let h = p2.head();

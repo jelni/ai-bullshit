@@ -34,7 +34,15 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
     for tick in 1..=max_ticks {
         ticks_run = tick;
         match game.state {
-            GameState::Playing => game.update(),
+            GameState::Playing => {
+                // Scripted player using the Momentum verb: sprint
+                // when the board reads safe and stamina is healthy,
+                // cruise (and recover) when Danger Sense objects.
+                game.is_sprinting = game.danger.assessment.level.severity() <= 1
+                    && game.momentum.stamina > 30.0
+                    && !game.momentum.exhausted;
+                game.update();
+            }
             GameState::LevelUp => {
                 level_ups += 1;
                 if let Some(&chosen) = game.level_up_options.first() {
@@ -123,6 +131,22 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.danger.ticks_in_danger,
         game.danger.peak_level.name(),
         game.danger.autopsy.as_ref().map(|a| a.advice.clone()),
+    );
+    println!(
+        "  momentum: stamina={:.0} tier={} peak={} sprint_ticks={} share={:.2} best_straight={} tier_ups={} exhaustions={} turns_bled={} food_at_speed={} momentum_pts={} refuelled={:.0} hud={:?}",
+        game.momentum.stamina,
+        game.momentum.tier.name(),
+        game.momentum.peak_tier.name(),
+        game.momentum.sprint_ticks,
+        game.momentum.sprint_share(),
+        game.momentum.best_straight,
+        game.momentum.tier_ups,
+        game.momentum.exhaustions,
+        game.momentum.turns_bled,
+        game.momentum.food_sprinting,
+        game.momentum.momentum_points,
+        game.momentum.refuelled,
+        game.momentum.hud_label(game.is_sprinting),
     );
     println!(
         "  fx: live={} peak={} spawned={}",

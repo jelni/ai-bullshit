@@ -1,6 +1,7 @@
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use snake_game::game::{
     BountyType, Boulder, Comet, DangerBoard, DangerSense, Difficulty, Game, GameMode, GameState,
+    Momentum,
     Meteor, QuestType, Theme,
 };
 use snake_game::snake::{Direction, Point};
@@ -35,6 +36,19 @@ fn bench_meta_systems(c: &mut Criterion) {
                     wrap: false,
                 };
                 danger.observe(&board, 1)
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("momentum_sprint_tick", |b| {
+        b.iter_batched(
+            Momentum::default,
+            |mut m| {
+                for i in 0..100 {
+                    let _ = m.on_sprint_tick(i % 17 == 0);
+                    let _ = m.on_food(1);
+                }
+                m
             },
             BatchSize::SmallInput,
         );

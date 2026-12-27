@@ -256,6 +256,11 @@ pub fn run() -> Result<(), JsValue> {
                         game.open_next_interrupt();
                     }
                 }
+                "f" | "F" => {
+                    if game.state == GameState::Playing {
+                        game.toggle_sprint();
+                    }
+                }
                 "q" | "Q" => {
                     if game.state == GameState::Playing && game.academy.is_active() {
                         game.abandon_lesson();

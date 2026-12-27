@@ -463,6 +463,7 @@ pub enum AnnouncementKind {
     Academy,
     Biome,
     Danger,
+    Momentum,
     Death,
     System,
 }
