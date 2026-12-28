@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1068,6 +1068,32 @@ fn main() {
                 .map(|p| p.text.as_str())
                 .collect::<Vec<_>>(),
             game.calm.hud_label(),
+        );
+    }
+    if mode == "input" {
+        // Stage the Input Engine: a fast burst inside one tick
+        // fills the governed buffer (intent-preview arrows on
+        // the board), and the presses past capacity flash their
+        // rejection instead of vanishing.
+        game.state = GameState::Playing;
+        for dir in [
+            Direction::Left,
+            Direction::Down,
+            Direction::Right,
+            Direction::Up,
+            Direction::Left,
+            Direction::Down,
+        ] {
+            game.handle_input(dir, 1);
+        }
+        eprintln!(
+            "input frame: pressed={} accepted={} rejected_full={} queue={:?} hud={:?}",
+            game.input.pressed,
+            game.input.accepted,
+            game.input.rejected_full,
+            game.snake.direction_queue,
+            game.input
+                .hud_label(&game.snake.direction_queue, game.sim_tick),
         );
     }
     if mode == "frame" {

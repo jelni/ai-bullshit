@@ -702,6 +702,17 @@ impl Game {
             };
             push("calm", self.calm.hud_label(), priority);
         }
+        {
+            let label = self.input.hud_label(&self.snake.direction_queue, self.sim_tick);
+            if !label.is_empty() {
+                let priority = if self.input.active_reject(self.sim_tick).is_some() {
+                    HudPriority::High
+                } else {
+                    HudPriority::Normal
+                };
+                push("input", label, priority);
+            }
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

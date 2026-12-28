@@ -2513,6 +2513,97 @@ fn draw_entities<W: Write>(
         write!(stdout, "{}", if image.fatal { '\u{26a1}' } else { '\u{25cc}' })?;
     }
 
+    // Input Engine intent preview (see input.rs): queued turns
+    // projected as fading arrows on the exact cells the head
+    // will visit, ending in a dotted straight-ahead ghost; a
+    // projection ending against a wall turns its last arrow
+    // red. A rejected press flashes its reason glyph on the
+    // cell it wanted, so a dropped input is never silent.
+    if !game.snake.direction_queue.is_empty() {
+        let preview = crate::game::InputEngine::preview(
+            game.snake.head(),
+            game.snake.direction,
+            &game.snake.direction_queue,
+            game.width,
+            game.height,
+            game.wrap_mode,
+        );
+        for cell in preview {
+            if !is_visible(cell.point.x, cell.point.y)
+                || game.snake.body_map.contains_key(&cell.point)
+                || cell.point == game.food
+            {
+                continue;
+            }
+            #[expect(clippy::cast_precision_loss, reason = "preview depth is buffer-sized")]
+            let fade = 0.18f32.mul_add(-(cell.depth as f32), 1.0);
+            let (r, g, b) = if cell.blocked_next {
+                (255, 70, 60)
+            } else if cell.ghost {
+                (110, 130, 160)
+            } else {
+                (90, 220, 255)
+            };
+            let scale = |channel: u8| {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "faded channel stays inside u8"
+                )]
+                {
+                    (f32::from(channel) * fade) as u8
+                }
+            };
+            stdout.queue(cursor::MoveTo(cell.point.x, cell.point.y))?;
+            stdout.queue(SetForegroundColor(
+                scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(scale(r), scale(g), scale(b)))
+                    .to_crossterm(),
+            ))?;
+            write!(
+                stdout,
+                "{}",
+                if cell.ghost {
+                    '\u{b7}'
+                } else {
+                    crate::game::input_arrow(cell.dir)
+                }
+            )?;
+        }
+    }
+    if let Some((reason, dir)) = game.input.active_reject(game.sim_tick) {
+        let head = game.snake.head();
+        let (dx, dy): (i32, i32) = match dir {
+            crate::snake::Direction::Up => (0, -1),
+            crate::snake::Direction::Down => (0, 1),
+            crate::snake::Direction::Left => (-1, 0),
+            crate::snake::Direction::Right => (1, 0),
+        };
+        let (fx, fy) = (i32::from(head.x) + dx, i32::from(head.y) + dy);
+        if fx > 0 && fy > 0 && fx < i32::from(game.width) - 1 && fy < i32::from(game.height) - 1 {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "bounds-checked above"
+            )]
+            let cell = crate::snake::Point {
+                x: fx as u16,
+                y: fy as u16,
+            };
+            if is_visible(cell.x, cell.y) && !game.snake.body_map.contains_key(&cell) {
+                stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+                stdout.queue(SetForegroundColor(
+                    scene
+                        .vision
+                        .adapt_rgb(crate::render::Rgb::new(255, 90, 70))
+                        .to_crossterm(),
+                ))?;
+                write!(stdout, "{}", reason.glyph())?;
+            }
+        }
+    }
+
     // Forage patches (see forage.rs): stage glyph in species
     // color; golden pulses, rotten sits dull as a warning.
     for patch in &game.forage.patches {
@@ -8426,6 +8517,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     summary.extend(game.season.summary_lines());
     summary.extend(game.digestion.summary_lines());
     summary.extend(game.calm.summary_lines());
+    summary.extend(game.input.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

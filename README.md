@@ -643,6 +643,18 @@ Playtesting the presentation layer itself showed the flood underneath everything
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm frame` presents 120 autopilot frames and prints byte totals, the replay-equivalence check (the emitted diff stream, replayed into a fresh grid, reproduces the rendered frame within tolerance — exact at tolerance 0), and the parsed cell grid; the playtest example reports the same totals per run. Covered by `tests/test_framebuffer.rs` (20 tests, including every game state parsing without fallback).
 
+## ⌨️ Input Engine (the turn buffer stops eating your inputs)
+
+Scripted-input playtesting found the oldest feel bug in the game: the direction queue capped at **2**, and every further press inside the same tick was **dropped in silence** — a burst of 6 legal alternating turns accepted 2 and ate 4 with no feedback, no way to see which turns were queued, and nothing measuring how long a press waited before the snake obeyed. At Insane/GodMode tick rates (60 ms, floor 30 ms) a human triple-turn to thread a gap routinely outran the buffer, so the game felt like it ignored the keyboard exactly when precision mattered. The Input Engine (`src/game/input.rs`) governs the player's turn buffer:
+
+- **Deeper buffer**: up to 4 queued turns, so a fast thread-the-gap sequence (turn, turn, turn, straighten) lands whole inside one tick. Player 2 gets the same depth.
+- **No silent drops**: every press is accounted as accepted or rejected with a reason — buffer full, reversal refused, already heading there. A rejection flashes its reason glyph on the cell the press wanted for a few ticks and bumps the HUD segment (`⌨ ▰▰▰▰ ↓→↑← ▦ buffer full`) to High priority.
+- **Intent preview**: queued turns project onto the board as fading cyan arrows on the exact cells the head will visit, ending in a dotted straight-ahead ghost; a projection ending against a wall turns its last arrow red. What you queued is what you see.
+- **Stale expiry**: a turn queued more than 16 ticks ago expires instead of firing ancient intent into a changed board.
+- **Latency accounting**: press→applied wait is totalled and peaked, and the game-over summary reports presses, landed/buffered/dropped by reason, expiries, and latency with a hands rank (Untouched Keys → Frame-Perfect Hands). No RNG is touched; seeded runs stay seeded, only the hands get heard.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm input` stages a one-tick burst (preview arrows + rejection flash in the printed frame), and the playtest example opens with the scripted burst — before: 6 presses → 2 accepted, 4 silently eaten; after: 4 accepted, 2 accounted rejections, 5 preview cells, latency avg 2.5t. Covered by `tests/test_input.rs` (10 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

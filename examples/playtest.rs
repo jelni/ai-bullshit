@@ -841,7 +841,65 @@ fn framebuffer_report() {
     );
 }
 
+/// Scripted-input playtest (Input Engine): a human hand at high
+/// tick rates — fast triple-turns and bursts inside single
+/// ticks, reversals, then real ticks to apply the queue. Before
+/// the engine, a burst of 6 legal presses accepted 2 and ate 4
+/// silently; now every press is accounted and previewed.
+fn input_playtest() {
+    let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
+    game.set_run_seed(1);
+    game.reset();
+    game.state = GameState::Playing;
+    // Burst of 6 legal alternating presses inside one tick.
+    for dir in [
+        Direction::Left,
+        Direction::Down,
+        Direction::Right,
+        Direction::Up,
+        Direction::Left,
+        Direction::Down,
+    ] {
+        game.handle_input(dir, 1);
+    }
+    let preview = snake_game::game::InputEngine::preview(
+        game.snake.head(),
+        game.snake.direction,
+        &game.snake.direction_queue,
+        game.width,
+        game.height,
+        game.wrap_mode,
+    );
+    println!(
+        "input burst: pressed={} accepted={} rejected_full={} queue={:?} preview_cells={} hud={:?}",
+        game.input.pressed,
+        game.input.accepted,
+        game.input.rejected_full,
+        game.snake.direction_queue,
+        preview.len(),
+        game.input
+            .hud_label(&game.snake.direction_queue, game.sim_tick),
+    );
+    // Let real ticks apply the queue; measure press->applied wait.
+    for _ in 0..8 {
+        game.update();
+        if game.state != GameState::Playing {
+            break;
+        }
+    }
+    println!(
+        "input applied: applied={} expired={} latency_avg={:.1}t latency_max={}t rank={} summary={:?}",
+        game.input.applied,
+        game.input.expired,
+        game.input.mean_latency(),
+        game.input.latency_max,
+        game.input.rank(),
+        game.input.summary_lines(),
+    );
+}
+
 fn main() {
+    input_playtest();
     framebuffer_report();
     accessibility_report();
     academy_playtest();

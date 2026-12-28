@@ -28,6 +28,11 @@ dispatches on `game.state` to the current screen. Style comes from `src/color.rs
   `draw_vehicle_garage`, `draw_stock_market`, `draw_casino`.
 
 Input handling (raw-mode keyboard events) lives in `src/main.rs`'s `run_game` loop.
+Turn presses are governed by the **Input Engine** (`src/game/input.rs`):
+a 4-deep buffer with accounted rejections (flashed at the head, never
+silent), intent-preview arrows projected on the board, stale-intent
+expiry, and press→applied latency accounting in the HUD and game-over
+summary.
 
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter

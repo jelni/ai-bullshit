@@ -32,6 +32,7 @@ pub mod hunt;
 pub mod season;
 pub mod digestion;
 pub mod calm;
+pub mod input;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -201,6 +202,10 @@ pub use digestion::{
 pub use calm::{
     CalmChannelStats, CalmEngine, CalmMode, CalmPriority, audio_kind_key, audio_priority,
     narration_priority,
+};
+pub use input::{
+    InputEngine, MAX_BUFFERED_TURNS, OfferOutcome, PreviewCell, QueuedTurn,
+    REJECT_FLASH_TICKS, RejectReason, STALE_AFTER_TICKS, arrow as input_arrow,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

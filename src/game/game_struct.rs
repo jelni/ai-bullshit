@@ -136,6 +136,8 @@ pub struct Game {
     pub digestion: crate::game::DigestionEngine,
     /// Calm Engine: sensory-priority arbiter (see `calm.rs`).
     pub calm: crate::game::CalmEngine,
+    /// Input Engine: turn-buffer policy, preview, latency (see `input.rs`).
+    pub input: crate::game::InputEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1644,6 +1646,7 @@ impl Game {
             season: crate::game::SeasonEngine::default(),
             digestion: crate::game::DigestionEngine::default(),
             calm: crate::game::CalmEngine::default(),
+            input: crate::game::InputEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2922,6 +2925,7 @@ impl Game {
             season: self.season.clone(),
             digestion: self.digestion.clone(),
             calm: self.calm.clone(),
+            input: self.input.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4054,6 +4058,7 @@ impl Game {
             self.season = state.season;
             self.digestion = state.digestion;
             self.calm = state.calm;
+            self.input = state.input;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38949,6 +38954,7 @@ impl Game {
         self.season.reset(self.run_seed);
         self.digestion.reset();
         self.calm.reset();
+        self.input.reset();
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40104,20 +40110,17 @@ impl Game {
                 };
             }
 
-            if self.snake.direction_queue.len() >= 2 {
-                return;
-            }
-            let current_dir =
-                self.snake.direction_queue.back().copied().unwrap_or(self.snake.direction);
-            let is_opposite = matches!(
-                (current_dir, dir),
-                (Direction::Up, Direction::Down)
-                    | (Direction::Down, Direction::Up)
-                    | (Direction::Left, Direction::Right)
-                    | (Direction::Right, Direction::Left)
+            // Input Engine (see `input.rs`): the press is offered
+            // to the governed buffer — accepted turns queue (up to
+            // MAX_BUFFERED_TURNS deep), rejections are accounted
+            // and flashed at the head instead of silently eaten.
+            let outcome = self.input.offer(
+                dir,
+                self.snake.direction,
+                self.snake.direction_queue.len(),
+                self.sim_tick,
             );
-            if !is_opposite && dir != current_dir {
-                let buffered = !self.snake.direction_queue.is_empty();
+            if let crate::game::OfferOutcome::Accepted { buffered } = outcome {
                 self.snake.direction_queue.push_back(dir);
                 if buffered {
                     self.note_buffered_turn();
@@ -40126,7 +40129,7 @@ impl Game {
         } else if player == 2
             && let Some(p2) = &mut self.player2
         {
-            if p2.direction_queue.len() >= 2 {
+            if p2.direction_queue.len() >= crate::game::MAX_BUFFERED_TURNS {
                 return;
             }
             let current_dir = p2.direction_queue.back().copied().unwrap_or(p2.direction);
@@ -40613,6 +40616,7 @@ impl Game {
             self.season = state.season;
             self.digestion = state.digestion;
             self.calm = state.calm;
+            self.input = state.input;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41716,6 +41720,7 @@ impl Game {
             season: self.season.clone(),
             digestion: self.digestion.clone(),
             calm: self.calm.clone(),
+            input: self.input.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -48322,7 +48327,15 @@ impl Game {
         self.handle_survivor_auto_fire();
 
         self.handle_autopilot_moves();
+        // Input Engine: stale queued intent expires instead of
+        // firing into a changed board (see `input.rs`).
+        while self.input.front_is_stale(self.sim_tick)
+            && self.snake.direction_queue.pop_front().is_some()
+        {
+            self.input.note_expired();
+        }
         if let Some(dir) = self.snake.direction_queue.pop_front() {
+            self.input.note_applied(dir, self.sim_tick);
             if Self::ice_blocks_turn(
                 self.mode,
                 &self.ice_tiles,
