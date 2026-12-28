@@ -395,6 +395,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Decay: harvests and stench warnings matter; rich
+        // ground and toggles are soil-deep calm.
+        AudioEvent::Decay { moment, .. } => {
+            if moment == 0 || moment == 2 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -472,6 +481,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Wind { moment, .. } => (55, u16::from(moment.min(7))),
         AudioEvent::Thermal { moment, .. } => (56, u16::from(moment.min(7))),
         AudioEvent::Echo { moment, .. } => (57, u16::from(moment.min(7))),
+        AudioEvent::Decay { moment, .. } => (58, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -509,7 +519,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Flora
         | AnnouncementKind::Wind
         | AnnouncementKind::Thermal
-        | AnnouncementKind::Echo => Low,
+        | AnnouncementKind::Echo
+        | AnnouncementKind::Decay => Low,
         _ => Normal,
     }
 }
@@ -554,6 +565,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Wind => 35,
         AnnouncementKind::Thermal => 36,
         AnnouncementKind::Echo => 37,
+        AnnouncementKind::Decay => 38,
     }
 }
 

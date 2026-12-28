@@ -1053,6 +1053,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Echo Engine noise rings.
             game.toggle_echo_view();
         },
+        KeyCode::Char(',') => {
+            // Toggle the Decay Engine ground marks.
+            game.toggle_decay_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1488,6 +1492,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('\\') => {
             game.toggle_echo_view();
+        },
+        KeyCode::Char(',') => {
+            game.toggle_decay_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

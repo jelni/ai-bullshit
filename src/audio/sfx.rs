@@ -214,6 +214,11 @@ pub enum AudioEvent {
     /// 3 overlay toggled (`detail` 1 = shown). Hush, soft
     /// rustles, and one honest alarm.
     Echo { moment: u8, detail: u8 },
+    /// Decay moment (see `decay.rs`); `moment` 0 harvest
+    /// (`detail` = fertility), 1 rich ground, 2 stench
+    /// warning, 3 overlay toggled (`detail` 1 = shown).
+    /// Earthy plucks, a bloom chord, one sour buzz.
+    Decay { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -279,6 +284,7 @@ impl AudioEvent {
             Self::Wind { .. } => "wind",
             Self::Thermal { .. } => "thermal",
             Self::Echo { .. } => "echo",
+            Self::Decay { .. } => "decay",
         }
     }
 
@@ -483,6 +489,7 @@ impl AudioEvent {
             Self::Wind { moment, detail } => wind_notes(moment, detail),
             Self::Thermal { moment, detail } => thermal_notes(moment, detail),
             Self::Echo { moment, detail } => echo_notes(moment, detail),
+            Self::Decay { moment, detail } => decay_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1976,6 +1983,60 @@ fn echo_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.3, 69.0, Waveform::Sine)
                     .gliding_to(81.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.10)]
+            }
+        },
+    }
+}
+
+fn decay_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Harvest: earthy pluck ladder, richer soil higher.
+        0 => vec![
+            Note::new(0.0, 0.3, 57.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
+            Note::new(0.09, 0.35, 64.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.15),
+            Note::new(0.18, 0.45, 69.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.14),
+        ],
+        // Rich ground: a slow bloom chord from the soil.
+        1 => vec![
+            Note::new(0.0, 0.7, 53.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.14),
+            Note::new(0.12, 0.7, 60.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.12),
+            Note::new(0.24, 0.8, 67.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.10),
+        ],
+        // Stench warning: one sour buzz, unmistakable.
+        2 => vec![
+            Note::new(0.0, 0.4, 46.0 + tier, Waveform::Sawtooth)
+                .gliding_to(43.0 + tier)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.14),
+            Note::new(0.02, 0.35, 47.0 + tier, Waveform::Sawtooth)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.10),
+        ],
+        // Overlay toggled: dig down, cover up.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.3, 62.0, Waveform::Triangle)
+                    .gliding_to(50.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.12)]
+            } else {
+                vec![Note::new(0.0, 0.3, 50.0, Waveform::Triangle)
+                    .gliding_to(62.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.10)]
             }

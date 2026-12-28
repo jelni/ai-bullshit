@@ -850,6 +850,21 @@ impl Game {
             };
             push("echo", self.echo.hud_label(), priority);
         }
+        if crate::game::DecayEngine::mode_supported(self.mode) {
+            // Ground under the head: harvest-ready soil or
+            // strong stench raises the segment; ordinary
+            // dirt is ambient.
+            let priority = if self.decay.fertility_at(self.decay.head)
+                >= crate::game::HARVEST_MIN
+                || self.decay.head_stench
+                    >= crate::game::STENCH_MIN
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("decay", self.decay.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

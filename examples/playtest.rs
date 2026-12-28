@@ -596,6 +596,29 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.echo.hud_label(),
     );
     println!(
+        "  decay: stage={} fert_head={} deposits={} deposited={} rotted={} fertility_made={} rich_made={} rich={} ripe={} remains={} harvests={} harvest_pts={} stench_ticks={} stench_warn={} masks={} flora_fed={} rich_grazes={} mean_fert_x10={} rank={} hud={:?}",
+        game.decay.head_stage.name(),
+        game.decay.fertility_at(game.decay.head),
+        game.decay.deposits,
+        game.decay.deposited_mass,
+        game.decay.rotted_mass,
+        game.decay.fertility_made,
+        game.decay.rich_made,
+        game.decay.rich_cells(),
+        game.decay.ripe_cells(),
+        game.decay.total_remains(),
+        game.decay.harvests,
+        game.decay.harvest_points,
+        game.decay.stench_ticks,
+        game.decay.stench_warnings,
+        game.decay.scent_masks,
+        game.decay.flora_fed,
+        game.hunt.rich_grazes,
+        game.decay.mean_fertility_x10(),
+        game.decay.rank(),
+        game.decay.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1892,6 +1915,110 @@ fn flora_playtest() {
 }
 
 
+
+fn decay_playtest() {
+    use snake_game::game::{DecayEngine, Front, RotStage};
+    use snake_game::snake::Point;
+    // Staged rot: seed 42 litter under flora, a carcass in
+    // warm rain brush rotting to humus, the same carcass
+    // preserved by frost, stench at the ripe peak, and a
+    // harvest eaten off the enriched soil. Before the
+    // Decay Engine every meal and kill vanished clean.
+    let density = vec![8u8; 40 * 20];
+    let depth = vec![0u8; 40 * 20];
+    let moisture = vec![6u8; 40 * 20];
+    let mut decay = DecayEngine::default();
+    decay.reset(42, 40, 20);
+    decay.ensure(42, 40, 20, &density, &depth, &moisture);
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| {
+                decay
+                    .glyph_at(Point { x, y })
+                    .unwrap_or(' ')
+            })
+            .collect();
+        println!("decay map | {row}");
+    }
+    println!(
+        "decay staged litter: remains={} mean_fert_x10={} rich={} ripe={} hud={:?}",
+        decay.total_remains(),
+        decay.mean_fertility_x10(),
+        decay.rich_cells(),
+        decay.ripe_cells(),
+        decay.hud_label(),
+    );
+    // Warm rain brush: carcass -> ripe stench -> humus.
+    let ambient = vec![26_000i32; 40 * 20];
+    let damp = vec![1u8; 40 * 20];
+    decay.deposit(Point { x: 20, y: 10 }, 44);
+    let mut peak_stench = 0;
+    for _ in 0..120 {
+        decay.on_tick(
+            Point { x: 20, y: 10 },
+            Front::Rain,
+            2,
+            &ambient,
+            &density,
+            &damp,
+            false,
+        );
+        peak_stench = peak_stench.max(decay.head_stench);
+    }
+    let mid_stage = decay.stage_at(Point { x: 20, y: 10 });
+    for _ in 0..800 {
+        decay.on_tick(
+            Point { x: 20, y: 10 },
+            Front::Rain,
+            2,
+            &ambient,
+            &density,
+            &damp,
+            false,
+        );
+    }
+    let harvest = decay.note_eat(Point { x: 20, y: 10 });
+    println!(
+        "decay staged carcass warm-rain: mid_stage={} peak_stench={} end_stage={} remains={} fertility={} rotted={} harvest={:?} rank={}",
+        mid_stage.name(),
+        peak_stench,
+        decay.stage_at(Point { x: 20, y: 10 }).name(),
+        decay.remains_at(Point { x: 20, y: 10 }),
+        decay.fertility_at(Point { x: 20, y: 10 }),
+        decay.rotted_mass,
+        harvest,
+        decay.rank(),
+    );
+    assert_eq!(
+        decay.stage_at(Point { x: 20, y: 10 }),
+        RotStage::Humus
+    );
+    // Frost preserves: same carcass, cold bare ground.
+    let mut frozen = DecayEngine::default();
+    frozen.reset(42, 40, 20);
+    let zeros = vec![0u8; 40 * 20];
+    frozen.ensure(42, 40, 20, &zeros, &zeros, &zeros);
+    frozen.deposit(Point { x: 20, y: 10 }, 44);
+    let cold = vec![-6_000i32; 40 * 20];
+    for _ in 0..1040 {
+        frozen.on_tick(
+            Point { x: 20, y: 10 },
+            Front::Frost,
+            1,
+            &cold,
+            &zeros,
+            &zeros,
+            false,
+        );
+    }
+    println!(
+        "decay staged carcass frost: remains={} stage={} fertility_made={}",
+        frozen.remains_at(Point { x: 20, y: 10 }),
+        frozen.stage_at(Point { x: 20, y: 10 }).name(),
+        frozen.fertility_made,
+    );
+}
+
 fn echo_playtest() {
     use snake_game::game::{EchoEngine, Front};
     use snake_game::snake::Point;
@@ -2250,6 +2377,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    decay_playtest();
     echo_playtest();
     thermal_playtest();
     wind_playtest();

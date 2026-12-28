@@ -892,6 +892,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Decay { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("🌱 HARVEST {detail}"),
+                        Rgb::new(170, 240, 140),
+                    )),
+                    1 => Some((
+                        "🌱 RICH GROUND".to_string(),
+                        Rgb::new(150, 230, 130),
+                    )),
+                    2 => Some((
+                        "♨ RIPE STENCH".to_string(),
+                        Rgb::new(240, 190, 110),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🍂 DECAY VIEW ON".to_string()
+                        } else {
+                            "🍂 DECAY VIEW OFF".to_string()
+                        },
+                        Rgb::new(220, 200, 160),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

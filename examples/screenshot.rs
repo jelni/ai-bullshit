@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1578,6 +1578,69 @@ if mode == "scent" {
             game.echo.audible_radius(),
             head,
             game.echo.hud_label(),
+        );
+    }
+    if mode == "decay" {
+        // Stage the Decay Engine: seed 42's landscape and
+        // leaf litter, scent/flora washes off so the ground
+        // is the picture, then a season of warm rain rots
+        // staged carcasses into ripe carrion and humus.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.flora.view = false;
+        game.echo.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.decay.reset(42, game.width, game.height);
+        let density = game.flora.density.clone();
+        let depth = game.water.depth.clone();
+        let moisture = game.flora.moisture.clone();
+        game.decay.ensure(
+            42,
+            game.width,
+            game.height,
+            &density,
+            &depth,
+            &moisture,
+        );
+        for (x, y) in [(10, 6), (20, 10), (30, 14), (14, 15)] {
+            game.decay
+                .deposit(snake_game::snake::Point { x, y }, 44);
+        }
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let ambient = vec![26_000i32; cells];
+        let head = game.snake.head();
+        for _ in 0..160 {
+            game.decay.on_tick(
+                head,
+                snake_game::game::Front::Rain,
+                2,
+                &ambient,
+                &density,
+                &depth,
+                false,
+            );
+        }
+        eprintln!(
+            "decay frame: remains={} rich={} ripe={} mean_fert_x10={} hud={:?}",
+            game.decay.total_remains(),
+            game.decay.rich_cells(),
+            game.decay.ripe_cells(),
+            game.decay.mean_fertility_x10(),
+            game.decay.hud_label(),
         );
     }
     if mode == "frame" {

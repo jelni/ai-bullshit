@@ -1637,6 +1637,21 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Decay (see decay.rs): fresh and ripe
+                // remains show through the brush; humus and
+                // bones wait under the flora glyphs.
+                let decay_mark = if game.decay.view
+                    && game.decay.is_generated()
+                    && matches!(
+                        game.decay.stage_at(turf_point),
+                        crate::game::RotStage::Fresh
+                            | crate::game::RotStage::Ripe
+                    )
+                {
+                    game.decay.glyph_at(turf_point)
+                } else {
+                    None
+                };
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1659,6 +1674,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         },
                         1.0,
                     )
+                } else if let Some(mark) = decay_mark {
+                    (mark, 1.0)
                 } else if let Some(density) = flora {
                     (
                         game.flora.kind_at(turf_point).glyph(
@@ -1706,6 +1723,21 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
                             .scale(0.75)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && decay_mark.is_some()
+                    {
+                        let (r, g, b) = game
+                            .decay
+                            .color_at(turf_point)
+                            .unwrap_or((235, 160, 70));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.9)
                             .quantized(8)
                     } else if umbra.is_none()
                         && plume.is_none()

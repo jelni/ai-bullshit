@@ -766,6 +766,54 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("decay_decompose", |b| {
+        b.iter_batched(
+            || {
+                let density = vec![8u8; 40 * 20];
+                let depth = vec![0u8; 40 * 20];
+                let moisture = vec![6u8; 40 * 20];
+                let mut engine =
+                    snake_game::game::DecayEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(
+                    42, 40, 20, &density, &depth, &moisture,
+                );
+                for slot in 0..24u16 {
+                    engine.deposit(
+                        Point {
+                            x: 3 + slot % 34,
+                            y: 3 + slot / 34 * 5,
+                        },
+                        44,
+                    );
+                }
+                (engine, density, depth)
+            },
+            |(mut engine, density, depth)| {
+                // 480 warm-rain ticks: decomposition steps,
+                // fertility spill, rich-cell accounting.
+                let ambient = vec![26_000i32; 40 * 20];
+                let mut events = 0usize;
+                for _ in 0..480 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 20, y: 10 },
+                            snake_game::game::Front::Rain,
+                            2,
+                            &ambient,
+                            &density,
+                            &depth,
+                            false,
+                        )
+                        .len();
+                }
+                events
+                    + engine.rich_cells() as usize
+                    + engine.total_remains() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

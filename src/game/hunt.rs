@@ -372,6 +372,8 @@ pub struct HuntEngine {
     pub noise_bolts: u32,
     /// Prey alerted by sound alone (see `echo.rs`).
     pub noise_alerts: u32,
+    /// Grazing steps onto rich soil (see `decay.rs`).
+    pub rich_grazes: u32,
 }
 
 impl Default for HuntEngine {
@@ -401,6 +403,7 @@ impl Default for HuntEngine {
             rustle_alerts: 0,
             noise_bolts: 0,
             noise_alerts: 0,
+            rich_grazes: 0,
         }
     }
 }
@@ -552,6 +555,7 @@ impl HuntEngine {
         elevation: u8,
         water_depth: u8,
         cover_density: u8,
+        ground: i32,
     ) -> i32 {
         let nearest = predators
             .iter()
@@ -600,10 +604,15 @@ impl HuntEngine {
         // prey flee into the brush, where a predator's eyes
         // and nose both work worse.
         let cover = i32::from(cover_density.min(9));
+        // Ground (see `decay.rs`): rich soil is grazing
+        // worth running to, ripe carrion is a warning prey
+        // refuse even mid-flight — a kill site repels the
+        // next meal until it turns to garden.
         nearest * 4 + room - i32::from(predator_scent) / 6
             + i32::from(elevation)
             + water
             + cover
+            + ground
     }
 
     /// One hunt tick: age prey, sense predators, move (graze
@@ -704,6 +713,47 @@ impl HuntEngine {
         concealed: bool,
         noise_at: Option<&dyn Fn(Point) -> i32>,
         sense_adjustment: (u16, u16),
+    ) -> Vec<HuntEvent> {
+        self.tick_with_ground(
+            width,
+            height,
+            occupied,
+            predators,
+            head,
+            scent_at,
+            elevation_at,
+            water_at,
+            cover_at,
+            concealed,
+            noise_at,
+            sense_adjustment,
+            None,
+        )
+    }
+
+    /// Hunt tick with ground (see `decay.rs`): as
+    /// `tick_with_hearing`, plus `ground_at` returning how
+    /// prey read the soil at a cell — rich humus draws
+    /// grazing and escape, ripe carrion repels both.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "board, actors, and the sense fields"
+    )]
+    pub fn tick_with_ground(
+        &mut self,
+        width: u16,
+        height: u16,
+        occupied: &HashSet<Point>,
+        predators: &[Point],
+        head: Point,
+        scent_at: Option<&dyn Fn(Point) -> u8>,
+        elevation_at: Option<&dyn Fn(Point) -> u8>,
+        water_at: Option<&dyn Fn(Point) -> u8>,
+        cover_at: Option<&dyn Fn(Point) -> u8>,
+        concealed: bool,
+        noise_at: Option<&dyn Fn(Point) -> i32>,
+        sense_adjustment: (u16, u16),
+        ground_at: Option<&dyn Fn(Point) -> i32>,
     ) -> Vec<HuntEvent> {
         let mut events = Vec::new();
         if width < 5 || height < 5 {
@@ -892,8 +942,41 @@ impl HuntEngine {
             let chosen = match mood {
                 PreyMood::Grazing => {
                     // Amble: half the time stay and graze, else
-                    // wander to a random free neighbor.
-                    if candidates.len() > 1 && self.next_rand().is_multiple_of(2) {
+                    // wander — toward rich soil and away from
+                    // carrion when the ground is readable
+                    // (see `decay.rs`), else at random.
+                    if candidates.len() > 1
+                        && ground_at.is_some()
+                        && self.next_rand().is_multiple_of(2)
+                    {
+                        let jitter = self.next_rand();
+                        let chosen = candidates
+                            .iter()
+                            .enumerate()
+                            .max_by_key(|(slot, cell)| {
+                                let ground = ground_at.map_or(
+                                    0,
+                                    |ground_at| {
+                                        ground_at(**cell)
+                                    },
+                                );
+                                let tie = i32::try_from(
+                                    (jitter >> (slot * 8)) & 0x3,
+                                )
+                                .unwrap_or(0);
+                                ground * 4 + tie
+                            })
+                            .map_or(prey.point, |(_, cell)| *cell);
+                        if chosen != prey.point
+                            && ground_at.is_some_and(|ground_at| {
+                                ground_at(chosen) >= 12
+                            })
+                        {
+                            self.rich_grazes =
+                                self.rich_grazes.saturating_add(1);
+                        }
+                        chosen
+                    } else if candidates.len() > 1 && self.next_rand().is_multiple_of(2) {
                         let pick = usize::try_from(
                             self.next_rand()
                                 % u64::try_from(candidates.len()).unwrap_or(1),
@@ -922,6 +1005,10 @@ impl HuntEngine {
                                 .map_or(0, |water_at| water_at(**cell));
                             let cell_cover = cover_at
                                 .map_or(0, |cover_at| cover_at(**cell));
+                            let cell_ground = ground_at.map_or(
+                                0,
+                                |ground_at| ground_at(**cell),
+                            );
                             let score = Self::escape_score(
                                 **cell,
                                 predators,
@@ -932,6 +1019,7 @@ impl HuntEngine {
                                 cell_elevation,
                                 cell_water,
                                 cell_cover,
+                                cell_ground,
                             );
                             let tie = i32::try_from(
                                 (jitter >> (slot * 8)) & 0x3,
@@ -1268,7 +1356,10 @@ impl Game {
         // Prey read last tick's noise field (see `echo.rs`),
         // the same one-tick lag as the scent trail.
         let echo = &self.echo;
-        let events = self.hunt.tick_with_hearing(
+        // Prey read last tick's ground (see `decay.rs`):
+        // rich soil draws them, ripe carrion warns them.
+        let decay = &self.decay;
+        let events = self.hunt.tick_with_ground(
             self.width,
             self.height,
             &occupied,
@@ -1281,6 +1372,7 @@ impl Game {
             concealed,
             Some(&|point| echo.heard_at(point)),
             echo.sense_adjustment(),
+            Some(&|point| decay.ground_score_at(point)),
         );
         for event in events {
             match event {

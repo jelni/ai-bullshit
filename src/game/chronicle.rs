@@ -93,6 +93,7 @@ pub enum BeatKind {
     Wind,
     Thermal,
     Echo,
+    Decay,
 }
 
 impl BeatKind {
@@ -129,6 +130,7 @@ impl BeatKind {
             Self::Wind => "🌬",
             Self::Thermal => "🌡",
             Self::Echo => "🔊",
+            Self::Decay => "🍂",
         }
     }
 
@@ -165,6 +167,7 @@ impl BeatKind {
             Self::Wind => "wind",
             Self::Thermal => "thermal",
             Self::Echo => "echo",
+            Self::Decay => "decay",
         }
     }
 }
@@ -401,6 +404,9 @@ pub struct ChronicleSignals {
     pub echo_silent: u32,
     pub echo_best_quiet: u32,
     pub echo_noise_bolts: u32,
+    pub decay_harvests: u32,
+    pub decay_rich_made: u32,
+    pub decay_rotted: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1069,6 +1075,35 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.decay_harvests > prev.decay_harvests {
+            self.record(
+                signals,
+                BeatKind::Decay,
+                "Ate from ground its kills had fed".to_string(),
+                format!(
+                    "{} harvest(s) · {} rich cell(s) made · {} mass rotted into soil",
+                    signals.decay_harvests,
+                    signals.decay_rich_made,
+                    signals.decay_rotted
+                ),
+                56,
+                &mut events,
+            );
+        } else if signals.decay_rich_made >= 4
+            && prev.decay_rich_made < 4
+        {
+            self.record(
+                signals,
+                BeatKind::Decay,
+                "The hunting ground turned rich".to_string(),
+                format!(
+                    "{} rich cell(s) made · {} mass rotted into soil",
+                    signals.decay_rich_made, signals.decay_rotted
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -1700,6 +1735,9 @@ impl Game {
             echo_silent: self.echo.silent_catches,
             echo_best_quiet: self.echo.best_quiet_streak,
             echo_noise_bolts: self.hunt.noise_bolts,
+            decay_harvests: self.decay.harvests,
+            decay_rich_made: self.decay.rich_made,
+            decay_rotted: self.decay.rotted_mass,
         }
     }
 
@@ -1736,6 +1774,7 @@ impl Game {
         lines.extend(self.wind.summary_lines());
         lines.extend(self.thermal.summary_lines());
         lines.extend(self.echo.summary_lines());
+        lines.extend(self.decay.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

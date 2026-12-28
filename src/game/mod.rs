@@ -44,6 +44,7 @@ pub mod flora;
 pub mod wind;
 pub mod thermal;
 pub mod echo;
+pub mod decay;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -278,6 +279,15 @@ pub use echo::{
     SCRAMBLE_SLOPE, SILENT_BONUS_CAP, SILENT_MIN_STREAK,
     SPLASH_PER_DEPTH, SPRINT_EMISSION, STILL_EMISSION,
     front_masking,
+};
+pub use decay::{
+    DECAY_STEP_TICKS, DecayEngine, DecayEvent, FERTILITY_CAP,
+    FERTILITY_FADE_TICKS, FLORA_FEED_TICKS, FOOD_SCRAPS,
+    FRESH_MIN, HARVEST_BONUS_CAP, HARVEST_MIN, HARVEST_SPEND,
+    MASS_PER_FERTILITY, PREY_CARCASS, REMAINS_CAP,
+    RICH_MILESTONE_CELLS, RICH_MIN, RIPE_MIN, RotStage,
+    STENCH_DRAIN_PER_TICK, STENCH_MIN, STENCH_WARN_COOLDOWN,
+    front_rot, rot_rate, stench_of,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

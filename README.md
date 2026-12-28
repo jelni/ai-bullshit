@@ -770,6 +770,15 @@ Playtesting (6,000 ticks x 3 seeds; sprint share 47–54%, flora rustles 0, 46�
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm echo` stages seed 42 with the head sprinting through brush so the rings carry, and the playtest example opens with the staged echo (ASCII heard map, storm cover, quiet stalk paying the silent bonus, wind carry) plus a per-run echo line. Covered by `tests/test_echo.rs` (15 tests).
 
+## 🍂 Decay Engine (the board finally remembers its dead)
+
+Playtesting (3,000 ticks x 5 seeds headless autopilot; seed 1 alone ate 16 food and caught 4 prey in 1,115 ticks) found every meal and kill vanishing the tick it happened: the cell was exactly as clean after a catch as before it. Flora grew, rivers ran, scent pooled, sound carried — but nothing the snake killed or ate ever returned to the ground. The Decay Engine (`src/game/decay.rs`) closes the loop between eating and growing:
+
+- **Remains and rot**: eating leaves scraps, a prey catch leaves a carcass, and dense flora starts the run with deterministic leaf litter. Remains decompose at a rate set by the microclimate the other engines already simulate — warm, wet, vegetated ground under rain rots fast; frost, ice, and dry high ground preserve. **Humus**: lost mass becomes soil fertility (spilling to neighbours at the cap); rich ground thickens the Flora Engine's cover where the dead fell, and eating on rich soil pays a capped harvest bonus and spends some of the soil. Fertility fades if nothing dies there again.
+- **Stench**: mid-rot remains in warm air stink — the stench masks the snake's own scent from prey but drains stamina while you linger, and prey read the ground too, grazing toward rich soil and refusing to flee into ripe carrion. A kill site is first a warning, then a lure, then a garden. **, toggles the ground marks** (fresh/ripe marks in the terminal, ground wash on web/screenshot); the HUD segment reports the ground under the head, rich and ripe cells live, and the field is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm decay` stages seed 42's litter with carcasses rotted through warm rain, and the playtest example opens with the staged decay (ASCII litter map, carcass to humus with peak stench and harvest, frost preservation) plus a per-run decay line. Covered by `tests/test_decay.rs` (18 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 
