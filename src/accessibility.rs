@@ -483,6 +483,7 @@ pub enum AnnouncementKind {
     Scent,
     Terrain,
     Water,
+    Flora,
     Death,
     System,
 }

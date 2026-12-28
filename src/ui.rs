@@ -1592,6 +1592,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Flora (see flora.rs): vegetation grows over
+                // the land as kind glyphs in density greens.
+                // Water still outranks it on wet cells (reeds
+                // read in the wash frontends), strong scent
+                // plumes and turf ink outrank both, and sparse
+                // growth leaves the heightmap showing through.
+                let flora = if game.flora.view
+                    && game.flora.is_generated()
+                {
+                    let density = game.flora.density_at(turf_point);
+                    (density >= 3
+                        || game.flora.is_flattened(turf_point))
+                    .then_some(density)
+                } else {
+                    None
+                };
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1612,6 +1628,14 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                                 game.water.flow_at(turf_point),
                             )
                         },
+                        1.0,
+                    )
+                } else if let Some(density) = flora {
+                    (
+                        game.flora.kind_at(turf_point).glyph(
+                            density.max(3),
+                            game.flora.is_flattened(turf_point),
+                        ),
                         1.0,
                     )
                 } else if let Some(level) = land {
@@ -1647,6 +1671,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
                             .scale(0.75)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && flora.is_some()
+                    {
+                        let density =
+                            flora.expect("flora glyph chosen above");
+                        let (r, g, b) = game
+                            .flora
+                            .kind_at(turf_point)
+                            .color(density.max(3));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.7)
                             .quantized(8)
                     } else if umbra.is_none()
                         && plume.is_none()

@@ -780,6 +780,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Flora { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("🌿 AMBUSH {detail}"),
+                        Rgb::new(150, 255, 170),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🌿 FLORA VIEW ON".to_string()
+                        } else {
+                            "🌿 FLORA VIEW OFF".to_string()
+                        },
+                        Rgb::new(140, 240, 160),
+                    )),
+                    5 => Some((
+                        if detail > 0 {
+                            "🌿 THE MEADOW BLOOMS".to_string()
+                        } else {
+                            "🍂 THE FLORA WILTS".to_string()
+                        },
+                        Rgb::new(160, 230, 150),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

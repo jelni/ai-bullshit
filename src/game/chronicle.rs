@@ -89,6 +89,7 @@ pub enum BeatKind {
     Scent,
     Terrain,
     Water,
+    Flora,
 }
 
 impl BeatKind {
@@ -121,6 +122,7 @@ impl BeatKind {
             Self::Scent => "👃",
             Self::Terrain => "⛰",
             Self::Water => "🌊",
+            Self::Flora => "🌿",
         }
     }
 
@@ -153,6 +155,7 @@ impl BeatKind {
             Self::Scent => "scent",
             Self::Terrain => "terrain",
             Self::Water => "water",
+            Self::Flora => "flora",
         }
     }
 }
@@ -377,6 +380,9 @@ pub struct ChronicleSignals {
     pub water_springs: u32,
     pub water_surges: u32,
     pub water_best_surge: u32,
+    pub flora_ambushes: u32,
+    pub flora_best_conceal: u32,
+    pub flora_planted: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -922,6 +928,36 @@ impl ChronicleEngine {
                     signals.water_surges, signals.water_best_surge
                 ),
                 56,
+                &mut events,
+            );
+        }
+        if signals.flora_ambushes > prev.flora_ambushes {
+            self.record(
+                signals,
+                BeatKind::Flora,
+                "Struck from the undergrowth".to_string(),
+                format!(
+                    "{} ambush(es) · best concealment {} ticks · {} seed(s) planted",
+                    signals.flora_ambushes,
+                    signals.flora_best_conceal,
+                    signals.flora_planted
+                ),
+                62,
+                &mut events,
+            );
+        } else if signals.flora_planted >= 5
+            && prev.flora_planted < 5
+        {
+            self.record(
+                signals,
+                BeatKind::Flora,
+                "The snake gardened the meadow".to_string(),
+                format!(
+                    "{} seed(s) planted · best concealment {} ticks",
+                    signals.flora_planted,
+                    signals.flora_best_conceal
+                ),
+                48,
                 &mut events,
             );
         }
@@ -1544,6 +1580,9 @@ impl Game {
             water_springs: self.water.springs_claimed,
             water_surges: self.water.surge_bonuses,
             water_best_surge: self.water.best_surge,
+            flora_ambushes: self.flora.ambushes,
+            flora_best_conceal: self.flora.best_conceal,
+            flora_planted: self.flora.seeds_planted,
         }
     }
 
@@ -1576,6 +1615,7 @@ impl Game {
         lines.extend(self.scent.summary_lines());
         lines.extend(self.terrain.summary_lines());
         lines.extend(self.water.summary_lines());
+        lines.extend(self.flora.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

@@ -198,6 +198,47 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             }
         }
     }
+    // Flora (see flora.rs): density-green wash over the
+    // heightmap, canopy cells dotted bright, trampled
+    // trails pale. Water blends over it next. Same model
+    // as web.
+    if game.flora.view && game.flora.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                let density = game.flora.density_at(point);
+                if density == 0 {
+                    continue;
+                }
+                let kind = game.flora.kind_at(point);
+                let (r, g, b) = if game.flora.is_flattened(point) {
+                    (150, 160, 95)
+                } else {
+                    kind.color(density)
+                };
+                let color = scene
+                    .vision
+                    .adapt_rgb(Rgb::new(r, g, b));
+                let alpha = f32::from(density).mul_add(0.045, 0.10);
+                for py in usize::from(y) * cell..(usize::from(y) + 1) * cell {
+                    for px in usize::from(x) * cell..(usize::from(x) + 1) * cell {
+                        canvas.blend(px, py, color, alpha);
+                    }
+                }
+                if kind == crate::game::FloraKind::Canopy
+                    && density >= crate::game::COVER_DENSITY
+                {
+                    canvas.circle(
+                        (f32::from(x) + 0.5) * cellf,
+                        (f32::from(y) + 0.5) * cellf,
+                        cellf * 0.20,
+                        color,
+                        0.85,
+                    );
+                }
+            }
+        }
+    }
     // Water (see water.rs): depth wash over the heightmap,
     // spring cells dotted bright, frozen surface pale. Same
     // model as web.

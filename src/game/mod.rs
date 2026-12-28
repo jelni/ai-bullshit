@@ -40,6 +40,7 @@ pub mod chronicle;
 pub mod scent;
 pub mod terrain;
 pub mod water;
+pub mod flora;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -248,6 +249,13 @@ pub use water::{
     DEEP_SWIM_DRAIN, DROUGHT_TICKS, FLOOD_RAIN_TICKS, MAX_DEPTH,
     SPLASH_COOLDOWN, SPRING_STAMINA, SURGE_BONUS_CAP,
     SURGE_MIN_STREAK, WITH_CURRENT_REFUND, WaterEngine, WaterEvent,
+};
+pub use flora::{
+    AMBUSH_BONUS_CAP, AMBUSH_MIN_STREAK, BLOOM_RAIN_TICKS,
+    BRUSH_STAMINA_DRAIN, CONCEALED_SENSE_BONUS, COVER_DENSITY,
+    FloraEngine, FloraEvent, FloraKind, GROWTH_CELLS_PER_TICK,
+    MATURE_DENSITY, MAX_DENSITY, RUSTLE_COOLDOWN, RUSTLE_RADIUS,
+    SEED_CAP, TRAMPLE_FLATTENING, TRAMPLE_TICKS, WILT_HEAT_TICKS,
 };
 pub use scent::{
     DANGER_SCENT_REFLEX_FILL, DANGER_SCENT_WARN, DANGER_WARN_COOLDOWN,

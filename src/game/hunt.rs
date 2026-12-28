@@ -360,6 +360,13 @@ pub struct HuntEngine {
     pub streak: u32,
     pub best_streak: u32,
     pub toggles: u32,
+    /// Centre of a flora rustle prey are bolting from
+    /// (see `flora.rs`); `alert_ticks` counts it down.
+    pub alert_point: Option<Point>,
+    pub alert_ticks: u32,
+    pub alert_radius: u16,
+    /// Rustle alerts raised this run.
+    pub rustle_alerts: u32,
 }
 
 impl Default for HuntEngine {
@@ -383,6 +390,10 @@ impl Default for HuntEngine {
             streak: 0,
             best_streak: 0,
             toggles: 0,
+            alert_point: None,
+            alert_ticks: 0,
+            alert_radius: 0,
+            rustle_alerts: 0,
         }
     }
 }
@@ -410,6 +421,16 @@ impl HuntEngine {
         self.markers = !self.markers;
         self.toggles = self.toggles.saturating_add(1);
         self.markers
+    }
+
+    /// A rustle in the flora (see `flora.rs`): prey near
+    /// `point` bolt for a few ticks whether or not they can
+    /// see what made the noise.
+    pub fn alert_near(&mut self, point: Point, radius: u16) {
+        self.alert_point = Some(point);
+        self.alert_radius = radius;
+        self.alert_ticks = 12;
+        self.rustle_alerts = self.rustle_alerts.saturating_add(1);
     }
 
     /// Prey cap for a board: one animal per ~240 cells, 2..=5.
@@ -523,6 +544,7 @@ impl HuntEngine {
         predator_scent: u8,
         elevation: u8,
         water_depth: u8,
+        cover_density: u8,
     ) -> i32 {
         let nearest = predators
             .iter()
@@ -567,9 +589,14 @@ impl HuntEngine {
             2 => -3,
             _ => -9,
         };
+        // Cover (see `flora.rs`) is ground worth running to:
+        // prey flee into the brush, where a predator's eyes
+        // and nose both work worse.
+        let cover = i32::from(cover_density.min(9));
         nearest * 4 + room - i32::from(predator_scent) / 6
             + i32::from(elevation)
             + water
+            + cover
     }
 
     /// One hunt tick: age prey, sense predators, move (graze
@@ -608,16 +635,19 @@ impl HuntEngine {
     ) -> Vec<HuntEvent> {
         self.tick_with_senses(
             width, height, occupied, predators, head, scent_at, None,
-            None,
+            None, None, false,
         )
     }
 
-    /// Hunt tick with scent, terrain, and water: as
+    /// Hunt tick with scent, terrain, water, and flora: as
     /// `tick_with_scent`, plus `elevation_at` returning the
     /// terrain level at a cell, which escape scoring rewards
-    /// (prey run uphill), and `water_at` returning the water
+    /// (prey run uphill), `water_at` returning the water
     /// depth at a cell, which escape scoring avoids when deep
-    /// and prefers at a shallow edge.
+    /// and prefers at a shallow edge, and `cover_at` returning
+    /// the flora density at a cell, which escape scoring
+    /// rewards (prey flee into cover). A `concealed` head is
+    /// sensed as cells farther away than it is.
     #[expect(
         clippy::too_many_arguments,
         reason = "board, actors, and the two sense fields"
@@ -632,10 +662,18 @@ impl HuntEngine {
         scent_at: Option<&dyn Fn(Point) -> u8>,
         elevation_at: Option<&dyn Fn(Point) -> u8>,
         water_at: Option<&dyn Fn(Point) -> u8>,
+        cover_at: Option<&dyn Fn(Point) -> u8>,
+        concealed: bool,
     ) -> Vec<HuntEvent> {
         let mut events = Vec::new();
         if width < 5 || height < 5 {
             return events;
+        }
+        if self.alert_ticks > 0 {
+            self.alert_ticks -= 1;
+            if self.alert_ticks == 0 {
+                self.alert_point = None;
+            }
         }
 
         // Opening scatter: a stocked board from the first tick,
@@ -661,14 +699,36 @@ impl HuntEngine {
 
         for index in 0..self.prey.len() {
             let prey = self.prey[index];
-            let nearest = predators
+            // A head concealed in flora (see `flora.rs`) is
+            // sensed as farther away than it is; rivals out
+            // in the open are sensed true. A rustle nearby
+            // bolts prey regardless of what they can see.
+            let head_dist = prey.point.x.abs_diff(head.x)
+                + prey.point.y.abs_diff(head.y);
+            let sensed_head = if concealed {
+                head_dist
+                    .saturating_add(super::CONCEALED_SENSE_BONUS)
+            } else {
+                head_dist
+            };
+            let mut nearest = predators
                 .iter()
+                .filter(|predator| **predator != head)
                 .map(|predator| {
                     prey.point.x.abs_diff(predator.x)
                         + prey.point.y.abs_diff(predator.y)
                 })
                 .min()
-                .unwrap_or(u16::MAX);
+                .unwrap_or(u16::MAX)
+                .min(sensed_head);
+            if let Some(alert) = self.alert_point
+                && self.alert_ticks > 0
+                && prey.point.x.abs_diff(alert.x)
+                    + prey.point.y.abs_diff(alert.y)
+                    <= self.alert_radius
+            {
+                nearest = nearest.min(prey.species.flee_radius());
+            }
             let sight_mood =
                 Self::mood_for(prey.species, nearest, prey.stamina);
             // The nose outranges the eyes: strong predator scent
@@ -785,6 +845,8 @@ impl HuntEngine {
                             );
                             let cell_water = water_at
                                 .map_or(0, |water_at| water_at(**cell));
+                            let cell_cover = cover_at
+                                .map_or(0, |cover_at| cover_at(**cell));
                             let score = Self::escape_score(
                                 **cell,
                                 predators,
@@ -794,6 +856,7 @@ impl HuntEngine {
                                 cell_scent,
                                 cell_elevation,
                                 cell_water,
+                                cell_cover,
                             );
                             let tie = i32::try_from(
                                 (jitter >> (slot * 8)) & 0x3,
@@ -1118,9 +1181,12 @@ impl Game {
         predators.extend(rival_heads.iter().map(|(_, point, _)| *point));
         let mut occupied = self.biome_occupied();
         occupied.extend(self.biome.tiles.iter().map(|tile| tile.point));
+        self.ensure_flora();
         let scent = &self.scent;
         let terrain = &self.terrain;
         let water = &self.water;
+        let flora = &self.flora;
+        let concealed = flora.concealed;
         let events = self.hunt.tick_with_senses(
             self.width,
             self.height,
@@ -1130,6 +1196,8 @@ impl Game {
             Some(&|point| scent.level_at(point, ScentChannel::Own)),
             Some(&|point| terrain.level_at(point)),
             Some(&|point| water.depth_at(point)),
+            Some(&|point| flora.density_at(point)),
+            concealed,
         );
         for event in events {
             match event {

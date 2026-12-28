@@ -733,6 +733,16 @@ Playtesting (3,000 ticks x 5 seeds) found the Terrain Engine's landscape bone dr
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm water` stages seed 42's drainage with the head at its highest spring, and the playtest example opens with the staged water (ASCII river map, spring-to-lake ride paying the surge bonus) plus a per-run water line. Covered by `tests/test_water.rs` (18 tests).
 
+## 🌿 Flora Engine (the meadow finally grows something)
+
+Playtesting (3,000 ticks x 5 seeds; deaths at 237/678/542/80/221 ticks, all grade D) found the Terrain+Water+Scent landscape barren: a Meadow biome with zero vegetation, forage sprouting from nowhere, prey with no cover to flee into, no concealment or ambush play, and rain growing nothing. The Flora Engine (`src/game/flora.rs`) grows a living vegetation field over the heightmap and drainage:
+
+- **Seeded niches**: density 0–9 per cell from hashed value noise, elevation, and moisture (water depth here and nearby, damp low ground). Reeds at the water's edge and in the shallows, canopy in wet lowlands, brush where growth runs thick, grass on open ground, pine scrub up high; deep water stays open and the spawn clearing is flattened. Same seed, same meadow in terminal, web, screenshots, and replays; no RNG stream consumed.
+- **It lives**: Rain and Storm fronts grow and spread the field, clear weather grows damp ground slowly, Snow holds it dormant, and heat/wildfire/sandstorm wither it back. Snake, prey, and rivals trample dense growth into a visible trail that springs back, and a snake pushing through mature flora picks up seeds and plants new growth along its path where the ground is damp.
+- **Cover is a verb**: a head in dense flora is concealed — prey sense it as cells farther away, a concealed streak builds, and eating or catching prey after a hidden approach pays a capped ambush bonus. Sprinting through dense flora rustles: concealment breaks and nearby prey bolt. Dense growth masks the snake's own scent, taxes brush stamina slightly, prey flee into cover cells, and forage sprouts favour flora. **; toggles the flora** (kind glyphs in density greens in the terminal, green washes with canopy markers on web/screenshot); the HUD segment reports cover, concealment, and carried seeds live, and the field is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm flora` stages seed 42's meadow with the head hidden in its densest cover, and the playtest example opens with the staged flora (ASCII vegetation map, hidden approach paying the ambush, sprint rustle, seed planting) plus a per-run flora line. Covered by `tests/test_flora.rs` (22 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

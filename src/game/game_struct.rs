@@ -152,6 +152,8 @@ pub struct Game {
     pub terrain: crate::game::TerrainEngine,
     /// Water Engine: drainage, currents, springs (see `water.rs`).
     pub water: crate::game::WaterEngine,
+    /// Flora Engine: vegetation, cover, ambush (see `flora.rs`).
+    pub flora: crate::game::FloraEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1668,6 +1670,7 @@ impl Game {
             scent: crate::game::ScentEngine::default(),
             terrain: crate::game::TerrainEngine::default(),
             water: crate::game::WaterEngine::default(),
+            flora: crate::game::FloraEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2954,6 +2957,7 @@ impl Game {
             scent: self.scent.clone(),
             terrain: self.terrain.clone(),
             water: self.water.clone(),
+            flora: self.flora.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4094,6 +4098,7 @@ impl Game {
             self.scent = state.scent;
             self.terrain = state.terrain;
             self.water = state.water;
+            self.flora = state.flora;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39002,6 +39007,13 @@ impl Game {
             self.height,
             &self.terrain.levels,
         );
+        self.flora.reset(
+            self.run_seed,
+            self.width,
+            self.height,
+            &self.terrain.levels,
+            &self.water.depth,
+        );
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40671,6 +40683,7 @@ impl Game {
             self.scent = state.scent;
             self.terrain = state.terrain;
             self.water = state.water;
+            self.flora = state.flora;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41782,6 +41795,7 @@ impl Game {
             scent: self.scent.clone(),
             terrain: self.terrain.clone(),
             water: self.water.clone(),
+            flora: self.flora.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43248,6 +43262,9 @@ impl Game {
         // Water after terrain: grade the same step against the
         // current running over that landscape.
         self.update_water(fx_food_before);
+        // Flora after water: grade the same step against the
+        // vegetation growing over that landscape.
+        self.update_flora(fx_food_before, scent_hunt_before);
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();
@@ -44705,7 +44722,15 @@ impl Game {
         let head = self.snake.head();
         let mut occupied = self.biome_occupied();
         occupied.extend(self.biome.tiles.iter().map(|tile| tile.point));
-        let events = self.forage.tick(self.width, self.height, &occupied, head);
+        self.ensure_flora();
+        let flora = &self.flora;
+        let events = self.forage.tick_with_flora(
+            self.width,
+            self.height,
+            &occupied,
+            head,
+            Some(&|point| flora.density_at(point)),
+        );
         for event in events {
             match event {
                 ForageEvent::Sprouted { patch } => {

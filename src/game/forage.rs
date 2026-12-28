@@ -380,10 +380,15 @@ impl ForageEngine {
         height: u16,
         occupied: &HashSet<Point>,
         head: Point,
+        flora_at: Option<&dyn Fn(Point) -> u8>,
     ) -> Option<Point> {
         if width < 5 || height < 5 {
             return None;
         }
+        // Patches grow where plants already are (see
+        // `flora.rs`): the first valid cell in real growth
+        // wins outright; bare ground is only a fallback.
+        let mut fallback: Option<Point> = None;
         for _ in 0..48 {
             let x = 1 + u16::try_from(self.next_rand() % u64::from(width - 2))
                 .unwrap_or(1);
@@ -397,9 +402,19 @@ impl ForageEngine {
             {
                 continue;
             }
-            return Some(point);
+            match flora_at {
+                Some(flora_at) if flora_at(point) >= 4 => {
+                    return Some(point);
+                },
+                Some(_) => {
+                    if fallback.is_none() {
+                        fallback = Some(point);
+                    }
+                },
+                None => return Some(point),
+            }
         }
-        None
+        fallback
     }
 
     fn sprout(
@@ -409,8 +424,10 @@ impl ForageEngine {
         occupied: &HashSet<Point>,
         head: Point,
         age_ticks: u32,
+        flora_at: Option<&dyn Fn(Point) -> u8>,
     ) -> Option<ForagePatch> {
-        let point = self.sprout_cell(width, height, occupied, head)?;
+        let point =
+            self.sprout_cell(width, height, occupied, head, flora_at)?;
         let patch = ForagePatch {
             point,
             species: self.roll_species(),
@@ -432,6 +449,20 @@ impl ForageEngine {
         occupied: &HashSet<Point>,
         head: Point,
     ) -> Vec<ForageEvent> {
+        self.tick_with_flora(width, height, occupied, head, None)
+    }
+
+    /// As `tick`, plus `flora_at` returning the vegetation
+    /// density at a cell: sprouts favour real growth, so
+    /// patches finally grow where plants already are.
+    pub fn tick_with_flora(
+        &mut self,
+        width: u16,
+        height: u16,
+        occupied: &HashSet<Point>,
+        head: Point,
+        flora_at: Option<&dyn Fn(Point) -> u8>,
+    ) -> Vec<ForageEvent> {
         let mut events = Vec::new();
         if !self.seeded {
             self.seeded = true;
@@ -444,7 +475,9 @@ impl ForageEngine {
                     _ => u32::try_from(i).unwrap_or(0) * 23 % SPROUT_TICKS,
                 };
                 if let Some(patch) =
-                    self.sprout(width, height, occupied, head, age)
+                    self.sprout(
+                        width, height, occupied, head, age, flora_at,
+                    )
                 {
                     events.push(ForageEvent::Sprouted { patch });
                 }
@@ -479,7 +512,9 @@ impl ForageEngine {
         if self.spawn_cooldown == 0 {
             self.spawn_cooldown = SPROUT_COOLDOWN_TICKS;
             if self.patches.len() < Self::cap(width, height)
-                && let Some(patch) = self.sprout(width, height, occupied, head, 0)
+                && let Some(patch) = self.sprout(
+                    width, height, occupied, head, 0, flora_at,
+                )
             {
                 events.push(ForageEvent::Sprouted { patch });
             }

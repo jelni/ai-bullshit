@@ -497,6 +497,32 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.water.hud_label(),
     );
     println!(
+        "  flora: head_density={} concealed={} streak={} best_conceal={} cover_ticks={} concealed_ticks={} ambush={} ambush_pts={} rustles={} tramples={} prey_tramples={} seeds={} picked={} planted={} grown={} spread={} withered={} masks={} brush={} coverage={}% cover={}% rank={} hud={:?}",
+        game.flora.head_density,
+        game.flora.concealed,
+        game.flora.conceal_streak,
+        game.flora.best_conceal,
+        game.flora.cover_ticks,
+        game.flora.concealed_ticks,
+        game.flora.ambushes,
+        game.flora.ambush_points,
+        game.flora.rustles,
+        game.flora.tramples,
+        game.flora.prey_tramples,
+        game.flora.seeds_carried,
+        game.flora.seeds_picked,
+        game.flora.seeds_planted,
+        game.flora.grown,
+        game.flora.spread,
+        game.flora.withered,
+        game.flora.scent_masks,
+        game.flora.brush_steps,
+        game.flora.coverage_percent(),
+        game.flora.cover_percent(),
+        game.flora.rank(),
+        game.flora.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1664,7 +1690,136 @@ fn water_playtest() {
     );
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one staged scenario: map, ambush, rustle, planting"
+)]
+fn flora_playtest() {
+    use snake_game::game::{
+        FloraEngine, TerrainEngine, WaterEngine, Weather,
+    };
+    use snake_game::snake::Point;
+    // Staged meadow from seed 42's landscape and drainage:
+    // print the vegetation map, then stage the three verbs —
+    // a hidden approach paying the ambush, a sprint rustling
+    // the cover away, and a trampled trail with seeds planted
+    // along it. Before the Flora Engine this board was bare.
+    let mut terrain = TerrainEngine::default();
+    terrain.reset(42, 40, 20);
+    let mut water = WaterEngine::default();
+    water.reset(42, 40, 20, &terrain.levels);
+    let mut flora = FloraEngine::default();
+    flora.reset(42, 40, 20, &terrain.levels, &water.depth);
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| {
+                let point = Point { x, y };
+                let density = flora.density_at(point);
+                if density > 0 {
+                    flora.kind_at(point).glyph(density, false)
+                } else if water.depth_at(point) > 0 {
+                    '~'
+                } else {
+                    char::from_digit(
+                        u32::from(terrain.level_at(point)),
+                        10,
+                    )
+                    .unwrap_or('?')
+                }
+            })
+            .collect();
+        println!("flora map | {row}");
+    }
+    println!(
+        "flora staged: coverage={}% cover={}% vegetated={} cover_cells={} densest={:?} hud={:?}",
+        flora.coverage_percent(),
+        flora.cover_percent(),
+        flora.vegetated_cells(),
+        flora.cover_cells(),
+        flora.densest_cell(),
+        flora.hud_label(),
+    );
+    // Stage a thicket row and walk it slowly, then eat.
+    let mut staged = FloraEngine::default();
+    staged.reset(7, 40, 20, &terrain.levels, &water.depth);
+    staged.density.fill(0);
+    staged.flat.fill(0);
+    staged.moisture.fill(6);
+    for x in 5..25usize {
+        let idx = 10 * 40 + x;
+        staged.density[idx] = 8;
+        staged.capacity[idx] = 9;
+        staged.kind[idx] = 3; // brush
+    }
+    let mut events = Vec::new();
+    for x in 5..17u16 {
+        events = staged.on_head(
+            Point { x, y: 10 },
+            false,
+            false,
+            Weather::Clear,
+        );
+    }
+    let ambush_events = staged.on_head(
+        Point { x: 17, y: 10 },
+        true,
+        false,
+        Weather::Clear,
+    );
+    println!(
+        "flora staged ambush: concealed={} best_conceal={} ambushes={} ambush_pts={} seeds_carried={} tramples={} trail_flat={} walk_events={:?} eat_events={:?}",
+        staged.concealed,
+        staged.best_conceal,
+        staged.ambushes,
+        staged.ambush_points,
+        staged.seeds_carried,
+        staged.tramples,
+        staged.is_flattened(Point { x: 10, y: 10 }),
+        events,
+        ambush_events,
+    );
+    // Sprint back through the thicket: rustle, no hiding.
+    let mut rustle_events = Vec::new();
+    for x in (8..17u16).rev() {
+        rustle_events = staged.on_head(
+            Point { x, y: 10 },
+            false,
+            true,
+            Weather::Clear,
+        );
+    }
+    println!(
+        "flora staged rustle: rustles={} rustle_steps={} concealed={} streak={} events={:?}",
+        staged.rustles,
+        staged.rustle_steps,
+        staged.concealed,
+        staged.conceal_streak,
+        rustle_events,
+    );
+    // Leave the thicket carrying seeds; sparse damp ground
+    // along the path takes them.
+    staged.seeds_carried = 6;
+    let mut plant_events = Vec::new();
+    for x in 25..38u16 {
+        plant_events = staged.on_head(
+            Point { x, y: 10 },
+            false,
+            false,
+            Weather::Rain,
+        );
+    }
+    println!(
+        "flora staged planting: planted={} seeds_left={} grown={} summary={:?} last_events={:?}",
+        staged.seeds_planted,
+        staged.seeds_carried,
+        staged.grown,
+        staged.summary_lines(),
+        plant_events,
+    );
+}
+
 fn main() {
+    flora_playtest();
     water_playtest();
     terrain_playtest();
     scent_playtest();

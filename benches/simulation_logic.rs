@@ -528,6 +528,48 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("flora_grow_and_hide", |b| {
+        b.iter_batched(
+            || {
+                let mut terrain =
+                    snake_game::game::TerrainEngine::default();
+                terrain.reset(42, 40, 20);
+                let mut water =
+                    snake_game::game::WaterEngine::default();
+                water.reset(42, 40, 20, &terrain.levels);
+                (terrain, water)
+            },
+            |(terrain, water)| {
+                // Grow the meadow, then grade a 60-step walk
+                // through it (growth slice included).
+                let mut engine =
+                    snake_game::game::FloraEngine::default();
+                engine.reset(
+                    42,
+                    40,
+                    20,
+                    &terrain.levels,
+                    &water.depth,
+                );
+                let mut events = 0usize;
+                for tick in 0..60u16 {
+                    events += engine
+                        .on_head(
+                            Point {
+                                x: 5 + tick % 30,
+                                y: 5 + (tick / 30) * 5,
+                            },
+                            tick % 17 == 0,
+                            tick % 23 == 0,
+                            snake_game::game::Weather::Rain,
+                        )
+                        .len();
+                }
+                events + engine.cover_cells() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

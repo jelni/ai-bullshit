@@ -793,6 +793,21 @@ impl Game {
             };
             push("water", self.water.hud_label(), priority);
         }
+        if crate::game::FloraEngine::mode_supported(self.mode) {
+            // How hidden the head is: concealment ready to pay
+            // or a head full of seeds raises the segment; bare
+            // ground is ambient.
+            let priority = if self.flora.conceal_streak
+                >= crate::game::AMBUSH_MIN_STREAK
+                || self.flora.seeds_carried
+                    >= crate::game::SEED_CAP
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("flora", self.flora.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

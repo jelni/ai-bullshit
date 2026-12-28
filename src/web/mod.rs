@@ -270,6 +270,14 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_water_view();
                     }
                 },
+                ";" => {
+                    if matches!(
+                        game.state,
+                        GameState::Playing | GameState::Paused
+                    ) {
+                        game.toggle_flora_view();
+                    }
+                },
                 "p" | "P" => {
                     if game.state == GameState::Playing {
                         game.state = GameState::Paused;

@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1354,6 +1354,52 @@ if mode == "scent" {
             spring,
             game.water.depth_at(spring),
             game.water.hud_label(),
+        );
+    }
+    if mode == "flora" {
+        // Stage the Flora Engine: seed 42's meadow over its
+        // landscape and drainage, scent overlay off so the
+        // vegetation is the picture, head settled into the
+        // densest cover so concealment and HUD read true.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        let thicket = game
+            .flora
+            .densest_cell()
+            .unwrap_or(Point { x: 20, y: 10 });
+        for _ in 0..6 {
+            game.flora.on_head(
+                thicket,
+                false,
+                false,
+                snake_game::game::Weather::Clear,
+            );
+        }
+        eprintln!(
+            "flora frame: coverage={}% cover={}% vegetated={} cover_cells={} thicket={:?} density={} kind={} concealed={} hud={:?}",
+            game.flora.coverage_percent(),
+            game.flora.cover_percent(),
+            game.flora.vegetated_cells(),
+            game.flora.cover_cells(),
+            thicket,
+            game.flora.density_at(thicket),
+            game.flora.kind_at(thicket).name(),
+            game.flora.concealed,
+            game.flora.hud_label(),
         );
     }
     if mode == "frame" {

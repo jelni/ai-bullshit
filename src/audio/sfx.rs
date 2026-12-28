@@ -190,6 +190,13 @@ pub enum AudioEvent {
     /// level + 1), 6 freeze/thaw (`detail` 1 = frozen).
     /// Droplets, current rush, and deep still water.
     Water { moment: u8, detail: u8 },
+    /// Flora moment (see `flora.rs`); `moment` 0 ambush bonus
+    /// (`detail` = concealed streak), 1 rustle (`detail` =
+    /// cover density), 2 hidden/ambush-ready, 3 overlay
+    /// toggled (`detail` 1 = shown), 4 seeds planted
+    /// (`detail` = total), 5 bloom/wilt (`detail` 1 = bloom).
+    /// Leaf noise, soft strikes, and growing things.
+    Flora { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -251,6 +258,7 @@ impl AudioEvent {
             Self::Scent { .. } => "scent",
             Self::Terrain { .. } => "terrain",
             Self::Water { .. } => "water",
+            Self::Flora { .. } => "flora",
         }
     }
 
@@ -451,6 +459,7 @@ impl AudioEvent {
             Self::Scent { moment, detail } => scent_notes(moment, detail),
             Self::Terrain { moment, detail } => terrain_notes(moment, detail),
             Self::Water { moment, detail } => water_notes(moment, detail),
+            Self::Flora { moment, detail } => flora_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1638,6 +1647,101 @@ fn water_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(67.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.18)]
+            }
+        },
+    }
+}
+
+/// Flora phrases: an ambush is leaves parting on a soft
+/// strike, a rustle is dry brush noise, hiding settles low,
+/// the toggle grows up or folds down, planting is a small
+/// seed-drop plink, and bloom/wilt swell or sag.
+fn flora_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Ambush: brush burst, then the strike lands.
+        0 => vec![
+            Note::new(0.0, 0.16, 76.0, Waveform::Noise)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.2),
+            Note::new(0.06, 0.3, 69.0 + tier, Waveform::Triangle)
+                .gliding_to(81.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.24),
+            Note::new(0.14, 0.4, 88.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.18),
+        ],
+        // Rustle: dry leaves, denser is louder and lower.
+        1 => vec![
+            Note::new(0.0, 0.28, 82.0 - tier * 2.0, Waveform::Noise)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.22),
+            Note::new(0.08, 0.2, 90.0, Waveform::Noise)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.12),
+        ],
+        // Hidden: everything settles into the grass.
+        2 => vec![
+            Note::new(0.0, 0.4, 64.0, Waveform::Sine)
+                .gliding_to(57.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.16),
+            Note::new(0.12, 0.35, 76.0, Waveform::Noise)
+                .gliding_to(69.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.07),
+        ],
+        // Overlay toggled: growth rises to show, folds to hide.
+        3 => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.25, 57.0, Waveform::Triangle)
+                    .gliding_to(74.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.18)]
+            } else {
+                vec![Note::new(0.0, 0.25, 74.0, Waveform::Triangle)
+                    .gliding_to(57.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.16)]
+            }
+        },
+        // Seeds planted: a small plink, higher as they add up.
+        4 => vec![
+            Note::new(0.0, 0.18, 79.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
+            Note::new(0.05, 0.22, 86.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.13),
+        ],
+        // Bloom swells up; wilt sags down.
+        _ => {
+            if detail > 0 {
+                vec![
+                    Note::new(0.0, 0.6, 52.0, Waveform::Triangle)
+                        .gliding_to(64.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.22),
+                    Note::new(0.1, 0.5, 71.0, Waveform::Sine)
+                        .gliding_to(79.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.16),
+                ]
+            } else {
+                vec![
+                    Note::new(0.0, 0.6, 64.0, Waveform::Triangle)
+                        .gliding_to(50.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.2),
+                    Note::new(0.1, 0.5, 57.0, Waveform::Noise)
+                        .gliding_to(45.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.08),
+                ]
             }
         },
     }

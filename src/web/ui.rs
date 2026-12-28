@@ -439,6 +439,59 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Flora (see flora.rs): density-green wash over the
+    // heightmap, canopy cells dotted bright, trampled trails
+    // pale. Water washes over it next, so rivers still read
+    // wet. Same model as the screenshot rasterizer.
+    if game.flora.view && game.flora.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                if !is_visible(f64::from(x), f64::from(y)) {
+                    continue;
+                }
+                let point = crate::snake::Point { x, y };
+                let density = game.flora.density_at(point);
+                if density == 0 {
+                    continue;
+                }
+                let kind = game.flora.kind_at(point);
+                let (r, g, b) = if game.flora.is_flattened(point) {
+                    (150, 160, 95)
+                } else {
+                    kind.color(density)
+                };
+                let color = scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(r, g, b));
+                ctx.set_fill_style_str(&color.to_css());
+                ctx.set_global_alpha(
+                    f64::from(density).mul_add(0.045, 0.10),
+                );
+                ctx.fill_rect(
+                    f64::from(x) * cell_size,
+                    f64::from(y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+                if kind == crate::game::FloraKind::Canopy
+                    && density >= crate::game::COVER_DENSITY
+                {
+                    ctx.set_global_alpha(0.85);
+                    ctx.begin_path();
+                    let _ = ctx.arc(
+                        (f64::from(x) + 0.5) * cell_size,
+                        (f64::from(y) + 0.5) * cell_size,
+                        cell_size * 0.20,
+                        0.0,
+                        std::f64::consts::TAU,
+                    );
+                    ctx.fill();
+                }
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Water (see water.rs): depth wash over the heightmap,
     // spring cells dotted bright, frozen surface pale. Same
     // model as the screenshot rasterizer.

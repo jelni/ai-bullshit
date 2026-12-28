@@ -115,6 +115,22 @@ Snow freezes the surface walkable, swimming washes your own
 scent trail out of the cell, and hunt prey avoid deep water.
 The HUD segment reports depth, current, and surge streak live.
 
+The landscape's vegetation is governed by the **Flora
+Engine** (`src/game/flora.rs`): a seeded density field over
+terrain and water — reeds at the water's edge, canopy in
+wet lowlands, brush, grass, and pine scrub up high —
+rendered as kind glyphs in density greens in the terminal
+and green washes with canopy markers on web/screenshot;
+`;` toggles it. Rain grows and spreads it, heat withers
+it, snow holds it dormant, crossings trample visible
+trails that spring back, and the snake carries seeds from
+mature growth to sparse damp ground. Moving slowly through
+dense flora conceals the head (prey sense it farther away)
+and builds an ambush streak that pays on eating; sprinting
+through cover rustles, breaks concealment, and bolts nearby
+prey. Prey flee into cover and forage sprouts favour flora.
+The HUD segment reports cover, concealment, and seeds live.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

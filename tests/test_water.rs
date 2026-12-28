@@ -293,6 +293,8 @@ fn prey_avoid_deep_water() {
         None,
         None,
         None,
+        None,
+        false,
     );
     assert_ne!(hunt.prey.len(), 0);
     let prey = hunt.prey[0].point;
@@ -308,6 +310,8 @@ fn prey_avoid_deep_water() {
             None,
             None,
             Some(&|point| if point == deep { 4 } else { 0 }),
+            None,
+            false,
         );
         if hunt.prey[0].point == deep {
             break;

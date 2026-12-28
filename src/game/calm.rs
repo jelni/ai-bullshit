@@ -355,6 +355,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Flora: ambushes and bloom/wilt turns matter;
+        // rustles, hiding, seeds, and toggles are weather.
+        AudioEvent::Flora { moment, .. } => {
+            if moment == 0 || moment == 5 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -428,6 +437,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Scent { moment, .. } => (51, u16::from(moment.min(7))),
         AudioEvent::Terrain { moment, .. } => (52, u16::from(moment.min(7))),
         AudioEvent::Water { moment, .. } => (53, u16::from(moment.min(7))),
+        AudioEvent::Flora { moment, .. } => (54, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -461,7 +471,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Chronicle
         | AnnouncementKind::Scent
         | AnnouncementKind::Terrain
-        | AnnouncementKind::Water => Low,
+        | AnnouncementKind::Water
+        | AnnouncementKind::Flora => Low,
         _ => Normal,
     }
 }
@@ -502,6 +513,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Scent => 31,
         AnnouncementKind::Terrain => 32,
         AnnouncementKind::Water => 33,
+        AnnouncementKind::Flora => 34,
     }
 }
 

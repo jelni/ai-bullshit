@@ -1037,6 +1037,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Water Engine rivers.
             game.toggle_water_view();
         },
+        KeyCode::Char(';') => {
+            // Toggle the Flora Engine vegetation.
+            game.toggle_flora_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1460,6 +1464,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('l' | 'L') => {
             game.toggle_water_view();
+        },
+        KeyCode::Char(';') => {
+            game.toggle_flora_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.
