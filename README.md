@@ -752,6 +752,15 @@ Playtesting (3,000 ticks x 5 seeds; scent coverage 58–85% of the board, 7–66
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm wind` stages seed 42's Gale over its landscape and meadow with the head on the windiest cell, and the playtest example opens with the staged wind (ASCII airflow map, downwind approach paying the bonus, tailwind run, prey winding) plus a per-run wind line. Covered by `tests/test_wind.rs` (22 tests).
 
+## 🌡 Thermal Engine (the snake finally has a body temperature)
+
+Playtesting (3,000 ticks x 5 seeds; 119–502 shade ticks a run, Heatwave and Frost fronts, rivers, canopy, moving air) found an ectotherm that felt none of it: basking was a posture glyph with no warmth behind it, swimming cooled nothing, shade sheltered from eyes but not heat, and digestion ran at the same rate frozen as sun-warmed. The Thermal Engine (`src/game/thermal.rs`) gives every cell a temperature and the snake a body that lags behind it:
+
+- **A real field**: ambient temperature per cell from season and front (Heatwave scorches, Frost bites), solar gain from the Shadow Engine's sunlight map (open ground bakes, shade stays cool), elevation lapse over the heightmap (summits are cold), canopy shade under dense flora, water pulling cells toward river temperature (ice when frozen), and wind chill from the local airflow. Same seed, same microclimates everywhere; no RNG stream consumed.
+- **A body with inertia**: body temperature chases the mean ambient along the whole snake — head in sun, tail in the river is a real gradient — slower the longer the snake, faster while basking in strong sun or swimming, with metabolic heat from sprinting. **Zones have teeth**: Torpid / Sluggish / Warm / Hot / Overheating. Warm trickles stamina back, runs digestion half again as fast, and pays a capped bonus for eating after a sustained warm streak; Torpid and Overheating drain stamina and slow the gut, with warnings. Bask on open ground to warm up; shade, canopy, and rivers cool you down. **. toggles the heat map** (frost/shimmer marks in the terminal, blue-to-red wash on web/screenshot); the HUD segment reports body temperature, zone, and trend live, and the field is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm thermal` stages seed 42 under a summer Heatwave with the body overheating, and the playtest example opens with the staged thermal (ASCII ambient map, basking a cold body warm, swimming a hot body cool, frost torpifying) plus a per-run thermal line. Covered by `tests/test_thermal.rs` (16 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

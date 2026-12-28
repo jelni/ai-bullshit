@@ -1619,6 +1619,15 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Thermal (see thermal.rs): frost and heat
+                // shimmer mark the extreme cells only.
+                let thermal_mark = if game.thermal.view
+                    && game.thermal.is_generated()
+                {
+                    game.thermal.glyph_at(turf_point)
+                } else {
+                    None
+                };
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1651,6 +1660,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     )
                 } else if let Some(streak) = wind_streak {
                     (streak, 1.0)
+                } else if let Some(mark) = thermal_mark {
+                    (mark, 1.0)
                 } else if let Some(level) = land {
                     (
                         crate::game::TerrainEngine::glyph(level),
@@ -1716,6 +1727,24 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
                             .scale(0.8)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && flora.is_none()
+                        && wind_streak.is_none()
+                        && thermal_mark.is_some()
+                    {
+                        let (r, g, b) =
+                            crate::game::ThermalEngine::color(
+                                game.thermal
+                                    .ambient_at(turf_point),
+                            );
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.85)
                             .quantized(8)
                     } else if umbra.is_none()
                         && plume.is_none()

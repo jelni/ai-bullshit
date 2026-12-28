@@ -840,6 +840,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Thermal { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("☀ WARM BODY {detail}"),
+                        Rgb::new(255, 220, 130),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🌡 THERMAL VIEW ON".to_string()
+                        } else {
+                            "🌡 THERMAL VIEW OFF".to_string()
+                        },
+                        Rgb::new(255, 200, 150),
+                    )),
+                    4 => Some((
+                        "🥶 TORPID".to_string(),
+                        Rgb::new(150, 220, 255),
+                    )),
+                    5 => Some((
+                        "🔥 OVERHEATING".to_string(),
+                        Rgb::new(255, 150, 110),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

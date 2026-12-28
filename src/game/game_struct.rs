@@ -156,6 +156,8 @@ pub struct Game {
     pub flora: crate::game::FloraEngine,
     /// Wind Engine: airflow field, gusts, shelter (see `wind.rs`).
     pub wind: crate::game::WindEngine,
+    /// Thermal Engine: body temperature, zones (see `thermal.rs`).
+    pub thermal: crate::game::ThermalEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1674,6 +1676,7 @@ impl Game {
             water: crate::game::WaterEngine::default(),
             flora: crate::game::FloraEngine::default(),
             wind: crate::game::WindEngine::default(),
+            thermal: crate::game::ThermalEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2962,6 +2965,7 @@ impl Game {
             water: self.water.clone(),
             flora: self.flora.clone(),
             wind: self.wind.clone(),
+            thermal: self.thermal.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4104,6 +4108,7 @@ impl Game {
             self.water = state.water;
             self.flora = state.flora;
             self.wind = state.wind;
+            self.thermal = state.thermal;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39026,6 +39031,14 @@ impl Game {
             &self.terrain.levels,
             &self.flora.density,
         );
+        self.thermal.reset(
+            self.run_seed,
+            self.width,
+            self.height,
+            &self.terrain.levels,
+            &self.flora.density,
+            &self.water.depth,
+        );
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40697,6 +40710,7 @@ impl Game {
             self.water = state.water;
             self.flora = state.flora;
             self.wind = state.wind;
+            self.thermal = state.thermal;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41810,6 +41824,7 @@ impl Game {
             water: self.water.clone(),
             flora: self.flora.clone(),
             wind: self.wind.clone(),
+            thermal: self.thermal.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43283,6 +43298,9 @@ impl Game {
         // Flora after water: grade the same step against the
         // vegetation growing over that landscape.
         self.update_flora(fx_food_before, scent_hunt_before);
+        // Thermal after flora/wind: the body reads the final
+        // canopy, depth, sun, and wind chill of this tick.
+        self.update_thermal(fx_food_before, scent_hunt_before);
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

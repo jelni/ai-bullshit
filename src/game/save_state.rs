@@ -102,6 +102,8 @@ pub struct SaveState {
     #[serde(default)]
     pub wind: super::WindEngine,
     #[serde(default)]
+    pub thermal: super::ThermalEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

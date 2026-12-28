@@ -377,6 +377,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Thermal: sweet bonuses and extreme warnings matter;
+        // zone turns, basking, and toggles are weather.
+        AudioEvent::Thermal { moment, .. } => {
+            if moment == 0 || moment == 4 || moment == 5 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -452,6 +461,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Water { moment, .. } => (53, u16::from(moment.min(7))),
         AudioEvent::Flora { moment, .. } => (54, u16::from(moment.min(7))),
         AudioEvent::Wind { moment, .. } => (55, u16::from(moment.min(7))),
+        AudioEvent::Thermal { moment, .. } => (56, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -487,7 +497,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Terrain
         | AnnouncementKind::Water
         | AnnouncementKind::Flora
-        | AnnouncementKind::Wind => Low,
+        | AnnouncementKind::Wind
+        | AnnouncementKind::Thermal => Low,
         _ => Normal,
     }
 }
@@ -530,6 +541,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Water => 33,
         AnnouncementKind::Flora => 34,
         AnnouncementKind::Wind => 35,
+        AnnouncementKind::Thermal => 36,
     }
 }
 

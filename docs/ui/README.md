@@ -145,6 +145,19 @@ and bolt, and strong air blows flora seeds to new ground.
 The HUD segment reports compass, speed, and alignment
 live.
 
+The snake's body is governed by the **Thermal Engine**
+(`src/game/thermal.rs`): a per-cell ambient temperature
+field from season, front, sunlight, elevation, canopy,
+water, and wind chill — frost and heat-shimmer marks in
+the terminal, a blue-to-red wash on web/screenshot; `.`
+toggles it. Body temperature lags behind the mean
+microclimate along the snake (basking and swimming move it
+fast, length slows it), and the zone — Torpid, Sluggish,
+Warm, Hot, Overheating — drives stamina trickle/drain,
+digestion rate, and a capped warm-streak eating bonus. The
+HUD segment reports body temperature, zone, and trend
+live.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

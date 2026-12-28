@@ -584,6 +584,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Thermal (see thermal.rs): ambient wash, cold blue to
+    // hot red, alpha by distance from the warm zone so
+    // comfortable ground stays clear. Same model as the
+    // screenshot rasterizer.
+    if game.thermal.view && game.thermal.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                if !is_visible(f64::from(x), f64::from(y)) {
+                    continue;
+                }
+                let point = crate::snake::Point { x, y };
+                let milli = game.thermal.ambient_at(point);
+                let dist = (milli - 26_000).abs();
+                if dist < 7_000 {
+                    continue;
+                }
+                let (r, g, b) =
+                    crate::game::ThermalEngine::color(milli);
+                let color = scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(r, g, b));
+                ctx.set_fill_style_str(&color.to_css());
+                ctx.set_global_alpha(
+                    (f64::from(dist) / 60_000.0).min(0.38),
+                );
+                ctx.fill_rect(
+                    f64::from(x) * cell_size,
+                    f64::from(y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Scent field (see scent.rs): dominant-channel wash over the
     // floor, alpha by strength, with a brighter core on strong
     // cells so plumes read as gradients, not stains. Same model

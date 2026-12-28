@@ -51,6 +51,7 @@ pub struct HistoryState {
     pub water: super::WaterEngine,
     pub flora: super::FloraEngine,
     pub wind: super::WindEngine,
+    pub thermal: super::ThermalEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

@@ -203,6 +203,12 @@ pub enum AudioEvent {
     /// shown), 4 veer (`detail` = compass), 5 seeds blown,
     /// 6 prey winded. Air noise, soft whooshes, chimes.
     Wind { moment: u8, detail: u8 },
+    /// Thermal moment (see `thermal.rs`); `moment` 0 sweet
+    /// bonus (`detail` = streak/10), 1 warmed up, 2 cooled
+    /// off, 3 overlay toggled (`detail` 1 = shown), 4 torpid
+    /// warning, 5 overheating warning, 6 basking run.
+    /// Warm pads, cool plinks, shiver and sizzle.
+    Thermal { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -266,6 +272,7 @@ impl AudioEvent {
             Self::Water { .. } => "water",
             Self::Flora { .. } => "flora",
             Self::Wind { .. } => "wind",
+            Self::Thermal { .. } => "thermal",
         }
     }
 
@@ -468,6 +475,7 @@ impl AudioEvent {
             Self::Water { moment, detail } => water_notes(moment, detail),
             Self::Flora { moment, detail } => flora_notes(moment, detail),
             Self::Wind { moment, detail } => wind_notes(moment, detail),
+            Self::Thermal { moment, detail } => thermal_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1834,6 +1842,91 @@ fn wind_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .gliding_to(86.0)
                 .with_envelope(Envelope::BLIP)
                 .with_gain(0.18),
+        ],
+    }
+}
+
+/// Thermal phrases: a sweet bonus is a warm major pad, warming
+/// up rises, cooling off falls like water, the toggle breathes,
+/// torpid shivers on a tremolo pair, overheating sizzles, and a
+/// basking run glows.
+fn thermal_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Sweet bonus: sun-warmed strike.
+        0 => vec![
+            Note::new(0.0, 0.4, 72.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.22),
+            Note::new(0.08, 0.4, 79.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.18),
+            Note::new(0.16, 0.45, 84.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.16),
+        ],
+        // Warmed up: rising fifth into the sun.
+        1 => vec![
+            Note::new(0.0, 0.3, 64.0 + tier, Waveform::Triangle)
+                .gliding_to(76.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.18),
+        ],
+        // Cooled off: falling plink, river relief.
+        2 => vec![
+            Note::new(0.0, 0.3, 84.0, Waveform::Sine)
+                .gliding_to(69.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
+            Note::new(0.12, 0.25, 76.0, Waveform::Sine)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.12),
+        ],
+        // Overlay toggled: warm in, cool out.
+        3 => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.3, 69.0, Waveform::Triangle)
+                    .gliding_to(81.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.15)]
+            } else {
+                vec![Note::new(0.0, 0.3, 81.0, Waveform::Triangle)
+                    .gliding_to(69.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.13)]
+            }
+        },
+        // Torpid: shivering tremolo pair.
+        4 => vec![
+            Note::new(0.0, 0.14, 88.0, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.16),
+            Note::new(0.1, 0.14, 86.0, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.16),
+            Note::new(0.2, 0.2, 84.0, Waveform::Sine)
+                .gliding_to(79.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.14),
+        ],
+        // Overheating: sizzling noise over a warning tone.
+        5 => vec![
+            Note::new(0.0, 0.4, 96.0, Waveform::Noise)
+                .gliding_to(84.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.16),
+            Note::new(0.05, 0.3, 91.0, Waveform::Triangle)
+                .gliding_to(86.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
+        ],
+        // Basking run: slow glow.
+        _ => vec![
+            Note::new(0.0, 0.5, 67.0 + tier, Waveform::Sine)
+                .gliding_to(74.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.16),
         ],
     }
 }

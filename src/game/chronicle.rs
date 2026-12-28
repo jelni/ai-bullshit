@@ -91,6 +91,7 @@ pub enum BeatKind {
     Water,
     Flora,
     Wind,
+    Thermal,
 }
 
 impl BeatKind {
@@ -125,6 +126,7 @@ impl BeatKind {
             Self::Water => "🌊",
             Self::Flora => "🌿",
             Self::Wind => "🌬",
+            Self::Thermal => "🌡",
         }
     }
 
@@ -159,6 +161,7 @@ impl BeatKind {
             Self::Water => "water",
             Self::Flora => "flora",
             Self::Wind => "wind",
+            Self::Thermal => "thermal",
         }
     }
 }
@@ -389,6 +392,9 @@ pub struct ChronicleSignals {
     pub wind_downwind: u32,
     pub wind_best_downwind: u32,
     pub wind_best_tailwind: u32,
+    pub thermal_sweet: u32,
+    pub thermal_best_warm: u32,
+    pub thermal_best_bask: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -994,6 +1000,36 @@ impl ChronicleEngine {
                     signals.wind_best_downwind
                 ),
                 46,
+                &mut events,
+            );
+        }
+        if signals.thermal_sweet > prev.thermal_sweet {
+            self.record(
+                signals,
+                BeatKind::Thermal,
+                "Ate at the perfect temperature".to_string(),
+                format!(
+                    "{} sweet bonus(es) · best warm streak {} ticks · best bask {} ticks",
+                    signals.thermal_sweet,
+                    signals.thermal_best_warm,
+                    signals.thermal_best_bask
+                ),
+                58,
+                &mut events,
+            );
+        } else if signals.thermal_best_bask >= 120
+            && prev.thermal_best_bask < 120
+        {
+            self.record(
+                signals,
+                BeatKind::Thermal,
+                "Basked like it owned the sun".to_string(),
+                format!(
+                    "best bask {} ticks · best warm streak {} ticks",
+                    signals.thermal_best_bask,
+                    signals.thermal_best_warm
+                ),
+                44,
                 &mut events,
             );
         }
@@ -1622,6 +1658,9 @@ impl Game {
             wind_downwind: self.wind.downwind_bonuses,
             wind_best_downwind: self.wind.best_downwind,
             wind_best_tailwind: self.wind.best_tailwind,
+            thermal_sweet: self.thermal.sweet_bonuses,
+            thermal_best_warm: self.thermal.best_warm_streak,
+            thermal_best_bask: self.thermal.best_bask_streak,
         }
     }
 
@@ -1656,6 +1695,7 @@ impl Game {
         lines.extend(self.water.summary_lines());
         lines.extend(self.flora.summary_lines());
         lines.extend(self.wind.summary_lines());
+        lines.extend(self.thermal.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

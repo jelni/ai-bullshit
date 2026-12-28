@@ -326,6 +326,35 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             }
         }
     }
+    // Thermal (see thermal.rs): ambient wash, cold blue to
+    // hot red, alpha by distance from the warm zone. Same
+    // model as web.
+    if game.thermal.view && game.thermal.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                let milli = game.thermal.ambient_at(point);
+                let dist = (milli - 26_000).abs();
+                if dist < 7_000 {
+                    continue;
+                }
+                let (r, g, b) =
+                    crate::game::ThermalEngine::color(milli);
+                let color =
+                    scene.vision.adapt_rgb(Rgb::new(r, g, b));
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "milli-degree distance, small"
+                )]
+                let alpha = (dist as f32 / 60_000.0).min(0.38);
+                for py in usize::from(y) * cell..(usize::from(y) + 1) * cell {
+                    for px in usize::from(x) * cell..(usize::from(x) + 1) * cell {
+                        canvas.blend(px, py, color, alpha);
+                    }
+                }
+            }
+        }
+    }
     // Scent field (see scent.rs): dominant-channel wash blended
     // into the floor, alpha by strength, brighter core on strong
     // cells. Same model as web.

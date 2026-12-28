@@ -589,13 +589,28 @@ impl DigestionEngine {
         sprinting: bool,
         tier: MomentumTier,
     ) -> Vec<Digested> {
+        self.tick_with_thermal(body_len, sprinting, tier, 1000)
+    }
+
+    /// One digestion tick at a body-temperature rate
+    /// (permille, from the Thermal Engine's zone): a warm
+    /// gut runs half again as fast, a torpid gut crawls.
+    pub fn tick_with_thermal(
+        &mut self,
+        body_len: usize,
+        sprinting: bool,
+        tier: MomentumTier,
+        thermal_permille: u32,
+    ) -> Vec<Digested> {
         self.ticks = self.ticks.saturating_add(1);
         self.last_body_len = body_len;
         self.stuffed = Self::is_stuffed(self.boluses.len(), body_len);
         if self.stuffed {
             self.stuffed_ticks = self.stuffed_ticks.saturating_add(1);
         }
-        let rate = Self::peristalsis_milli(sprinting, tier, self.stuffed);
+        let rate = Self::peristalsis_milli(sprinting, tier, self.stuffed)
+            * thermal_permille.clamp(100, 2000)
+            / 1000;
         self.last_rate_milli = rate;
         // A chain gone quiet expires where the HUD can see it.
         if let Some(last) = self.last_digest_tick
@@ -967,7 +982,12 @@ impl Game {
         let body_len = self.snake.body.len();
         let sprinting = self.momentum.sprinting || self.is_sprinting;
         let tier = self.momentum.tier;
-        let finished = self.digestion.tick(body_len, sprinting, tier);
+        let finished = self.digestion.tick_with_thermal(
+            body_len,
+            sprinting,
+            tier,
+            self.thermal.zone.digestion_permille(),
+        );
         if finished.is_empty() {
             return;
         }

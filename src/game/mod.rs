@@ -42,6 +42,7 @@ pub mod terrain;
 pub mod water;
 pub mod flora;
 pub mod wind;
+pub mod thermal;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -266,6 +267,15 @@ pub use wind::{
     WIND_ALIGN_MIN, WIND_EXPOSED_SPEED, WIND_MAX_SPEED,
     WIND_SHELTER_SPEED, WindEngine, WindEvent, compass_of,
     compass_of_vector, front_base_speed,
+};
+pub use thermal::{
+    AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,
+    BODY_START_MILLI, EXTREME_DRAIN_PER_TICK, HOT_MAX_MILLI,
+    SLUGGISH_MAX_MILLI, SWEET_BONUS_CAP, SWEET_MIN_STREAK,
+    THERMAL_WARN_COOLDOWN, TORPID_MAX_MILLI, ThermalEngine,
+    ThermalEvent, ThermalZone, WARM_MAX_MILLI,
+    WARM_REFUEL_PER_TICK, front_delta_milli,
+    season_base_milli,
 };
 pub use scent::{
     DANGER_SCENT_REFLEX_FILL, DANGER_SCENT_WARN, DANGER_WARN_COOLDOWN,

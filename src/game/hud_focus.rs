@@ -822,6 +822,20 @@ impl Game {
             };
             push("wind", self.wind.hud_label(), priority);
         }
+        if crate::game::ThermalEngine::mode_supported(self.mode) {
+            // Body temperature: an extreme zone or a
+            // bonus-ready warm streak raises the segment;
+            // comfortable is ambient.
+            let priority = if self.thermal.zone.is_extreme()
+                || self.thermal.warm_streak
+                    >= crate::game::SWEET_MIN_STREAK
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("thermal", self.thermal.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

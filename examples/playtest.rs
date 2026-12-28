@@ -551,6 +551,31 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.wind.hud_label(),
     );
     println!(
+        "  thermal: body={} zone={} head_ambient={} body_ambient={} trend={} warm_streak={} best_warm={} bask={} best_bask={} zones={:?} sweet={} sweet_pts={} warm_ups={} cool_offs={} torpid_warn={} overheat_warn={} coldest={} hottest={} warm_board={}% mean_ambient={} rank={} hud={:?}",
+        game.thermal.body_degrees(),
+        game.thermal.zone.name(),
+        game.thermal.head_ambient_milli / 1000,
+        game.thermal.body_ambient_milli / 1000,
+        game.thermal.trend_milli,
+        game.thermal.warm_streak,
+        game.thermal.best_warm_streak,
+        game.thermal.bask_streak,
+        game.thermal.best_bask_streak,
+        game.thermal.zone_ticks,
+        game.thermal.sweet_bonuses,
+        game.thermal.sweet_points,
+        game.thermal.warm_ups,
+        game.thermal.cool_offs,
+        game.thermal.torpid_warnings,
+        game.thermal.overheat_warnings,
+        game.thermal.coldest_body_milli / 1000,
+        game.thermal.hottest_body_milli / 1000,
+        game.thermal.warm_percent(),
+        game.thermal.mean_ambient_milli() / 1000,
+        game.thermal.rank(),
+        game.thermal.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1846,6 +1871,135 @@ fn flora_playtest() {
     );
 }
 
+
+fn thermal_playtest() {
+    use snake_game::game::{
+        FloraEngine, Front, Season, TerrainEngine,
+        ThermalEngine, WaterEngine,
+    };
+    use snake_game::snake::Point;
+    // Staged heat from seed 42's landscape under a summer
+    // Heatwave: print the ambient map, then stage the verbs
+    // — basking a cold body warm, swimming a hot body cool,
+    // and a warm streak paying on eating. Before the Thermal
+    // Engine the snake had no temperature at all.
+    let mut terrain = TerrainEngine::default();
+    terrain.reset(42, 40, 20);
+    let mut water = WaterEngine::default();
+    water.reset(42, 40, 20, &terrain.levels);
+    let mut flora = FloraEngine::default();
+    flora.reset(42, 40, 20, &terrain.levels, &water.depth);
+    let mut thermal = ThermalEngine::default();
+    thermal.reset(
+        42,
+        40,
+        20,
+        &terrain.levels,
+        &flora.density,
+        &water.depth,
+    );
+    thermal.shape(
+        Season::Summer,
+        Front::Heatwave,
+        2,
+        &terrain.levels,
+        &flora.density,
+        &water.depth,
+        false,
+        &[],
+        &[],
+    );
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| {
+                let milli = thermal.ambient_at(Point { x, y });
+                match milli {
+                    i32::MIN..=0 => '❄',
+                    1..=10_000 => '·',
+                    10_001..=19_999 => 'c',
+                    20_000..=32_000 => 'w',
+                    32_001..=38_000 => 'H',
+                    _ => '♨',
+                }
+            })
+            .collect();
+        println!("thermal map | {row}");
+    }
+    println!(
+        "thermal staged: warm_board={}% mean_ambient={} warmest={:?} {} coldest={:?} {} hud={:?}",
+        thermal.warm_percent(),
+        thermal.mean_ambient_milli() / 1000,
+        thermal.warmest_cell(),
+        thermal
+            .warmest_cell()
+            .map_or(0, |p| thermal.ambient_at(p) / 1000),
+        thermal.coldest_cell(),
+        thermal
+            .coldest_cell()
+            .map_or(0, |p| thermal.ambient_at(p) / 1000),
+        thermal.hud_label(),
+    );
+    // Bask a cold body in strong sun.
+    let mut basking = ThermalEngine::default();
+    basking.body_milli = 15_000;
+    let mut bask_events = Vec::new();
+    for _ in 0..120 {
+        bask_events =
+            basking.on_body(31_000, 31_000, 255, 0, false, 8, false);
+    }
+    println!(
+        "thermal staged bask: body={} zone={} best_bask={} runs={} warm_ups={} events={:?}",
+        basking.body_degrees(),
+        basking.zone.name(),
+        basking.best_bask_streak,
+        basking.basking_runs,
+        basking.warm_ups,
+        bask_events,
+    );
+    // Swim an overheating body cool, then eat warm.
+    let mut swimmer = ThermalEngine::default();
+    swimmer.body_milli = 41_000;
+    swimmer.zone = snake_game::game::ThermalZone::Overheating;
+    let mut swim_events = Vec::new();
+    for _ in 0..90 {
+        swim_events =
+            swimmer.on_body(14_000, 14_000, 80, 3, false, 8, false);
+    }
+    for _ in 0..90 {
+        swimmer.on_body(27_000, 27_000, 200, 0, false, 8, false);
+    }
+    let eat_events =
+        swimmer.on_body(27_000, 27_000, 200, 0, false, 8, true);
+    println!(
+        "thermal staged swim: body={} zone={} cool_offs={} warm_streak={} sweet={} sweet_pts={} swim_events={:?} eat_events={:?} summary={:?}",
+        swimmer.body_degrees(),
+        swimmer.zone.name(),
+        swimmer.cool_offs,
+        swimmer.warm_streak,
+        swimmer.sweet_bonuses,
+        swimmer.sweet_points,
+        swim_events,
+        eat_events,
+        swimmer.summary_lines(),
+    );
+    // Frost night: a warm body left out goes torpid.
+    let mut frozen = ThermalEngine::default();
+    frozen.body_milli = 26_000;
+    let mut frost_events = Vec::new();
+    for _ in 0..300 {
+        frost_events =
+            frozen.on_body(-4_000, -4_000, 0, 0, false, 8, false);
+    }
+    println!(
+        "thermal staged frost: body={} zone={} torpid_warn={} zones={:?} events={:?}",
+        frozen.body_degrees(),
+        frozen.zone.name(),
+        frozen.torpid_warnings,
+        frozen.zone_ticks,
+        frost_events,
+    );
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "one staged scenario: map, approach, tailwind, prey"
@@ -1956,6 +2110,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    thermal_playtest();
     wind_playtest();
     flora_playtest();
     water_playtest();

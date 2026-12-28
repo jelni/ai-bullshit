@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1462,6 +1462,64 @@ if mode == "scent" {
             game.wind.speed_at(gusty),
             game.wind.head_alignment,
             game.wind.hud_label(),
+        );
+    }
+    if mode == "thermal" {
+        // Stage the Thermal Engine: seed 42's landscape under
+        // a summer Heatwave, scent and flora washes off so
+        // the heat map is the picture, body overheating.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.flora.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.thermal.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.flora.density,
+            &game.water.depth,
+        );
+        let levels = game.terrain.levels.clone();
+        let density = game.flora.density.clone();
+        let depth = game.water.depth.clone();
+        game.thermal.shape(
+            snake_game::game::Season::Summer,
+            snake_game::game::Front::Heatwave,
+            2,
+            &levels,
+            &density,
+            &depth,
+            false,
+            &[],
+            &[],
+        );
+        game.thermal.body_milli = 39_500;
+        game.thermal.zone =
+            snake_game::game::ThermalZone::Overheating;
+        game.thermal.warm_streak = 0;
+        eprintln!(
+            "thermal frame: warm_board={}% mean_ambient={} warmest={:?} coldest={:?} body={} zone={} hud={:?}",
+            game.thermal.warm_percent(),
+            game.thermal.mean_ambient_milli() / 1000,
+            game.thermal.warmest_cell(),
+            game.thermal.coldest_cell(),
+            game.thermal.body_degrees(),
+            game.thermal.zone.name(),
+            game.thermal.hud_label(),
         );
     }
     if mode == "frame" {

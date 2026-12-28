@@ -485,6 +485,7 @@ pub enum AnnouncementKind {
     Water,
     Flora,
     Wind,
+    Thermal,
     Death,
     System,
 }

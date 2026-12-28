@@ -628,6 +628,75 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("thermal_shape_and_body", |b| {
+        b.iter_batched(
+            || {
+                let mut terrain =
+                    snake_game::game::TerrainEngine::default();
+                terrain.reset(42, 40, 20);
+                let mut water =
+                    snake_game::game::WaterEngine::default();
+                water.reset(42, 40, 20, &terrain.levels);
+                let mut flora =
+                    snake_game::game::FloraEngine::default();
+                flora.reset(
+                    42,
+                    40,
+                    20,
+                    &terrain.levels,
+                    &water.depth,
+                );
+                (terrain, water, flora)
+            },
+            |(terrain, water, flora)| {
+                // Shape the ambient field under a Heatwave,
+                // then run 60 body ticks against it (sun and
+                // wind move, so the field re-shapes each tick).
+                let mut engine =
+                    snake_game::game::ThermalEngine::default();
+                engine.reset(
+                    42,
+                    40,
+                    20,
+                    &terrain.levels,
+                    &flora.density,
+                    &water.depth,
+                );
+                let mut events = 0usize;
+                for tick in 0..60u16 {
+                    engine.shape(
+                        snake_game::game::Season::Summer,
+                        snake_game::game::Front::Heatwave,
+                        2,
+                        &terrain.levels,
+                        &flora.density,
+                        &water.depth,
+                        false,
+                        &[],
+                        &[],
+                    );
+                    let head = Point {
+                        x: 5 + tick % 30,
+                        y: 5 + (tick / 30) * 5,
+                    };
+                    let ambient = engine.ambient_at(head);
+                    events += engine
+                        .on_body(
+                            ambient,
+                            ambient,
+                            220,
+                            water.depth_at(head),
+                            tick % 3 == 0,
+                            12,
+                            tick % 17 == 0,
+                        )
+                        .len();
+                }
+                events + engine.warm_cells() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost
