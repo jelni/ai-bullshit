@@ -1,7 +1,7 @@
 //! Headless soundtrack renderer: hear what a run sounds like, as a WAV.
 //!
-//! Renders the adaptive music sequencer through a rising intensity arc
-//! (menu idle -> mid-run -> frantic last life) with the main sound
+//! Renders the Conductor Engine's section form (Drift -> Groove ->
+//! Build -> Climax -> Dread -> Release -> Nocturne) with the main sound
 //! effects mixed in at the moments they would fire, writes a WAV file,
 //! and prints level measurements per section so audio changes can be
 //! judged on evidence instead of vibes — the audio counterpart of
@@ -12,7 +12,7 @@
 //! cyberpunk rainbow hacker blockchain esports solar metaverse
 
 use snake_game::audio::mixer::{describe, to_wav_bytes};
-use snake_game::audio::{AudioEvent, MusicSequencer, PcmBuffer};
+use snake_game::audio::{Arrangement, AudioEvent, MusicSection, MusicSequencer, PcmBuffer};
 use snake_game::game::Theme;
 
 fn theme_by_name(name: &str) -> Theme {
@@ -46,18 +46,28 @@ fn main() {
         sequencer.score.root, sequencer.score.bpm
     );
 
-    // Intensity arc: 2 bars menu idle, 4 bars building, 4 bars frantic.
-    let sections: [(&str, f32, u64); 3] = [
-        ("menu idle", 0.12, 2),
-        ("mid-run", 0.5, 4),
-        ("frantic", 0.95, 4),
+    // Section form: the arc a conducted run actually takes.
+    let sections: [(&str, Arrangement, u64); 7] = [
+        ("drift", Arrangement::new(MusicSection::Drift, 0.18, 0.05, 0.6, 0.14), 2),
+        ("groove", Arrangement::new(MusicSection::Groove, 0.42, 0.12, 0.65, 0.3), 2),
+        ("build", Arrangement::new(MusicSection::Build, 0.62, 0.25, 0.75, 0.22), 2),
+        ("climax", Arrangement::new(MusicSection::Climax, 0.92, 0.4, 0.85, 0.12), 2),
+        ("dread", Arrangement::new(MusicSection::Dread, 0.65, 0.95, 0.3, 0.04), 2),
+        ("release", Arrangement::new(MusicSection::Release, 0.85, 0.05, 0.6, 0.18), 2),
+        ("nocturne", Arrangement::new(MusicSection::Nocturne, 0.25, 0.1, 0.25, 0.2), 2),
     ];
     let mut mix = PcmBuffer::default();
     let mut bar = 0u64;
     let mut offset = 0.0f32;
-    for (label, intensity, bars) in sections {
-        let section = sequencer.render_bars(bar, bars, intensity);
-        println!("{label} intensity={intensity}: {}", describe(&section));
+    for (label, arrangement, bars) in sections {
+        let section = sequencer.render_bars_arranged(bar, bars, &arrangement);
+        println!(
+            "{label} int={:.2} tension={:.2} layers={}: {}",
+            arrangement.intensity,
+            arrangement.tension,
+            arrangement.layers().names(),
+            describe(&section)
+        );
         mix.mix_in(&section, offset, 0.85);
         bar += bars;
         #[expect(clippy::cast_precision_loss, reason = "few bars")]
@@ -76,6 +86,15 @@ fn main() {
     mix.mix_in(&AudioEvent::OfferBanked.render(), bar_seconds * 5.0, 0.9);
     mix.mix_in(&AudioEvent::LevelUp.render(), bar_seconds * 6.0, 0.9);
     mix.mix_in(&AudioEvent::PowerUp.render(), bar_seconds * 8.0, 0.9);
+    for moment in 0..=6u8 {
+        #[expect(clippy::cast_precision_loss, reason = "small moment")]
+        let at = (f32::from(moment) * bar_seconds).mul_add(2.0, bar_seconds * 0.5);
+        mix.mix_in(
+            &AudioEvent::Conductor { moment, detail: 2 }.render(),
+            at.min(offset - 1.0),
+            0.8,
+        );
+    }
     mix.mix_in(&AudioEvent::Died.render(), offset - 0.8, 0.95);
 
     println!("full mix: {}", describe(&mix));

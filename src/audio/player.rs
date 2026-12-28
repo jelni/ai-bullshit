@@ -18,7 +18,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 use super::mixer::to_wav_bytes;
-use super::music::MusicSequencer;
+use super::music::{Arrangement, MusicSequencer};
 use super::sfx::AudioEvent;
 use super::synth::PcmBuffer;
 use crate::game::Theme;
@@ -26,10 +26,12 @@ use crate::game::Theme;
 /// What the frontend asks the player thread to do.
 enum PlayerMessage {
     PlaySfx(AudioEvent),
-    /// Set the music state; `None` intensity stops music after this bar.
+    /// Set the music state; `None` stops music after this bar.
+    /// The arrangement is the Conductor's current section/energy,
+    /// so form changes land on barlines like intensity used to.
     Music {
         theme: Theme,
-        intensity: Option<f32>,
+        arrangement: Option<Arrangement>,
     },
     SetMuted(bool),
     Shutdown,
@@ -85,8 +87,8 @@ impl AudioPlayer {
 
     /// Tell the player what the music should be doing right now. Call
     /// every frame; the thread only re-renders when the bar changes.
-    pub fn set_music(&self, theme: Theme, intensity: Option<f32>) {
-        self.send(PlayerMessage::Music { theme, intensity });
+    pub fn set_music(&self, theme: Theme, arrangement: Option<Arrangement>) {
+        self.send(PlayerMessage::Music { theme, arrangement });
     }
 
     fn send(&self, message: PlayerMessage) {
@@ -149,7 +151,7 @@ fn spawn_playback(
 struct MusicState {
     sequencer: MusicSequencer,
     theme: Theme,
-    intensity: Option<f32>,
+    arrangement: Option<Arrangement>,
     bar: u64,
     bar_ends: Option<Instant>,
     child: Option<Child>,
@@ -193,11 +195,11 @@ fn player_loop(receiver: &Receiver<PlayerMessage>) {
                     }
                 }
             }
-            Ok(PlayerMessage::Music { theme, intensity }) => {
+            Ok(PlayerMessage::Music { theme, arrangement }) => {
                 let state = music.get_or_insert_with(|| MusicState {
                     sequencer: MusicSequencer::new(theme, 0x5EED),
                     theme,
-                    intensity: None,
+                    arrangement: None,
                     bar: 0,
                     bar_ends: None,
                     child: None,
@@ -211,7 +213,7 @@ fn player_loop(receiver: &Receiver<PlayerMessage>) {
                         let _ = child.kill();
                     }
                 }
-                state.intensity = intensity;
+                state.arrangement = arrangement;
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
         }
@@ -220,12 +222,12 @@ fn player_loop(receiver: &Receiver<PlayerMessage>) {
             continue;
         }
         if let Some(state) = &mut music
-            && let Some(intensity) = state.intensity
+            && let Some(arrangement) = state.arrangement
         {
             let now = Instant::now();
             let due = state.bar_ends.is_none_or(|ends| now >= ends);
             if due {
-                let bar = state.sequencer.render_bar(state.bar, intensity);
+                let bar = state.sequencer.render_bar_arranged(state.bar, &arrangement);
                 let bar_seconds = state.sequencer.score.bar_seconds();
                 state.child = spawn_playback(player, &bar);
                 state.bar += 1;

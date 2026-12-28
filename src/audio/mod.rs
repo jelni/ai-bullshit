@@ -12,7 +12,8 @@
 //! - [`sfx`] — a distinct synthesized voice per [`AudioEvent`]; eating
 //!   climbs a pentatonic ladder with the combo counter
 //! - [`music`] — a seeded adaptive sequencer: each theme has a root,
-//!   scale, and tempo; pad/bass/arp/hat layers follow run intensity
+//!   scale, and tempo; seven layers follow the Conductor Engine's
+//!   arrangement (section, intensity, tension, brightness, swing)
 //! - [`mixer`] — mixing and WAV export
 //! - `player` (terminal) — pipes WAV to the system player on a thread;
 //!   the web frontend plays the same PCM through `WebAudio`
@@ -28,7 +29,9 @@ pub mod player;
 pub mod sfx;
 pub mod synth;
 
-pub use music::{Layers, MusicSequencer, ThemeScore, run_intensity};
+pub use music::{
+    Arrangement, Layers, MusicSection, MusicSequencer, ThemeScore, run_intensity,
+};
 #[cfg(feature = "cli")]
 pub use player::AudioPlayer;
 pub use sfx::AudioEvent;

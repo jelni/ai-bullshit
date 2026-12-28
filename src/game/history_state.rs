@@ -43,6 +43,7 @@ pub struct HistoryState {
     pub calm: super::CalmEngine,
     pub input: super::InputEngine,
     pub shadow: super::ShadowEngine,
+    pub conductor: super::ConductorEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

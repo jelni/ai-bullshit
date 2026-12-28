@@ -671,6 +671,19 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Conductor { moment, .. } => {
+                // Only the dramatic section changes banner; the
+                // rest of the form is heard, not shouted.
+                let banner = match moment {
+                    3 => Some(("𝄞 CLIMAX".to_string(), Rgb::new(255, 210, 90))),
+                    4 => Some(("♭ DREAD".to_string(), Rgb::new(255, 110, 110))),
+                    5 => Some(("𝄾 RELEASE".to_string(), Rgb::new(150, 230, 255))),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

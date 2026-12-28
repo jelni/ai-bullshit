@@ -7,7 +7,7 @@
 //! context is created/resumed on the first key press, per browser
 //! autoplay policy.
 
-use crate::audio::{AudioEvent, MusicSequencer, PcmBuffer, SAMPLE_RATE, run_intensity};
+use crate::audio::{Arrangement, AudioEvent, MusicSequencer, PcmBuffer, SAMPLE_RATE};
 use crate::game::{Game, GameState, Theme};
 use wasm_bindgen::JsValue;
 use web_sys::{AudioBuffer, AudioContext, GainNode};
@@ -98,12 +98,11 @@ impl WebAudio {
             self.bar = 0;
             self.next_bar_at = 0.0;
         }
-        let intensity = match game.state {
-            GameState::Playing => {
-                run_intensity(game.snake.body.len(), game.combo, game.lives)
-            }
-            GameState::Menu => 0.12,
-            GameState::Paused => 0.05,
+        // Conductor Engine arrangement, same as the terminal.
+        let arrangement = match game.state {
+            GameState::Playing => game.conductor.arrangement(),
+            GameState::Menu => Arrangement::menu(),
+            GameState::Paused => Arrangement::paused(),
             _ => return,
         };
         let now = context.current_time();
@@ -112,7 +111,7 @@ impl WebAudio {
         }
         // Keep one bar scheduled ahead so barlines are gapless.
         while self.next_bar_at < now + f64::from(self.sequencer.score.bar_seconds()) {
-            let bar = self.sequencer.render_bar(self.bar, intensity);
+            let bar = self.sequencer.render_bar_arranged(self.bar, &arrangement);
             if let Ok(buffer) = self.to_audio_buffer(context, &bar) {
                 self.start_buffer(context, &buffer, self.next_bar_at);
             }

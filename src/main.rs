@@ -162,17 +162,16 @@ fn run_game(
         for event in game.drain_audio_events() {
             audio.play(event);
         }
-        let music_intensity = match game.state {
-            GameState::Playing => Some(audio::run_intensity(
-                game.snake.body.len(),
-                game.combo,
-                game.lives,
-            )),
-            GameState::Menu => Some(0.12),
-            GameState::Paused => Some(0.05),
+        // Conductor Engine: the arrangement (section, intensity,
+        // tension, brightness, swing) is conducted from the whole
+        // game state, not just length/combo/lives.
+        let arrangement = match game.state {
+            GameState::Playing => Some(game.conductor.arrangement()),
+            GameState::Menu => Some(audio::Arrangement::menu()),
+            GameState::Paused => Some(audio::Arrangement::paused()),
             _ => None,
         };
-        audio.set_music(game.theme, music_intensity);
+        audio.set_music(game.theme, arrangement);
 
         let mut base_tick_rate = match game.difficulty {
             game::Difficulty::Easy => Duration::from_millis(200),

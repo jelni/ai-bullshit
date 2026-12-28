@@ -477,6 +477,7 @@ pub enum AnnouncementKind {
     Digestion,
     Calm,
     Shadow,
+    Conductor,
     Death,
     System,
 }

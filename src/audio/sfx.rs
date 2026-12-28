@@ -154,6 +154,12 @@ pub enum AudioEvent {
     /// tier), 2 Umbral entered/left (`detail` 1 = entered), 3
     /// umbra view toggled (`detail` 1 = shown).
     Shadow { moment: u8, detail: u8 },
+    /// Conductor section change (see `conductor.rs`); `moment` =
+    /// new section level (0 Drift, 1 Groove, 2 Build, 3 Climax,
+    /// 4 Dread, 5 Release, 6 Nocturne), `detail` = cause code.
+    /// A short baton cue in the section's character: the band
+    /// itself does the talking from the next barline.
+    Conductor { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -209,6 +215,7 @@ impl AudioEvent {
             Self::Digestion { .. } => "digestion",
             Self::Calm { .. } => "calm",
             Self::Shadow { .. } => "shadow",
+            Self::Conductor { .. } => "conductor",
         }
     }
 
@@ -403,6 +410,7 @@ impl AudioEvent {
             Self::Digestion { moment, detail } => digestion_notes(moment, detail),
             Self::Calm { mode } => calm_notes(mode),
             Self::Shadow { moment, detail } => shadow_notes(moment, detail),
+            Self::Conductor { moment, detail } => conductor_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1217,5 +1225,61 @@ fn shadow_notes(moment: u8, detail: u8) -> Vec<Note> {
                 arpeggio(&[69.0, 62.0], 0.06, Waveform::Sine, 0.24)
             }
         }
+    }
+}
+
+/// Conductor baton cues: one gesture per section. Drift settles,
+/// Groove ticks the pulse in, Build climbs, Climax lands the
+/// downbeat, Dread tightens around a tritone, Release exhales,
+/// Nocturne is a single low bell. The cause code nudges the root
+/// so a danger-driven change literally sounds higher-strung.
+fn conductor_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let lift = f32::from(detail.min(9)) * 0.5;
+    match moment {
+        1 => vec![
+            Note::new(0.0, 0.12, 72.0 + lift, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.26),
+            Note::new(0.12, 0.12, 72.0 + lift, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.2),
+        ],
+        2 => arpeggio(
+            &[64.0 + lift, 69.0 + lift, 76.0 + lift],
+            0.07,
+            Waveform::Triangle,
+            0.34,
+        ),
+        3 => vec![
+            Note::new(0.0, 0.4, 84.0, Waveform::Sine)
+                .gliding_to(42.0)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.55),
+            Note::new(0.0, 0.5, 76.0 + lift, Waveform::Triangle)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.4),
+            Note::new(0.09, 0.5, 83.0 + lift, Waveform::Triangle)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.36),
+        ],
+        4 => vec![
+            Note::new(0.0, 0.55, 57.0 + lift, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.34),
+            Note::new(0.0, 0.55, 63.0 + lift, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.3)
+                .with_pan(0.25),
+        ],
+        5 => arpeggio(&[76.0, 69.0, 64.0], 0.11, Waveform::Sine, 0.3),
+        6 => vec![
+            Note::new(0.0, 0.8, 52.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.3),
+            Note::new(0.18, 0.8, 59.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.2),
+        ],
+        _ => arpeggio(&[69.0, 64.0], 0.1, Waveform::Sine, 0.26),
     }
 }

@@ -34,6 +34,7 @@ pub mod digestion;
 pub mod calm;
 pub mod input;
 pub mod shadow;
+pub mod conductor;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -212,6 +213,11 @@ pub use shadow::{
     CYCLE_START_TICK, DAY_CYCLE_TICKS, DEEP_SHADE_MAX_SUN, FEAST_BONUS_CAP,
     MAX_SHADOW_LENGTH, SHADE_FEAST_MAX_SUN, SHADE_METER_MAX, ShadowEngine,
     ShadowEvent, ShadowFeast, SunPhase, SunState, UMBRAL_TICKS, sun_arrow, sun_at,
+};
+pub use conductor::{
+    CLIMAX_MIN_INTENSITY, ConductorCause, ConductorEngine, ConductorEvent,
+    ConductorSignals, ConductorTarget, DREAD_MIN_SEVERITY, RELEASE_TICKS,
+    SECTION_MIN_DWELL_TICKS, score_signals,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

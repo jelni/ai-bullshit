@@ -713,6 +713,21 @@ impl Game {
                 push("input", label, priority);
             }
         }
+        {
+            // The conductor is always on the podium; Climax and
+            // Dread raise the segment, the form otherwise stays
+            // readable at normal priority.
+            let priority = if matches!(
+                self.conductor.section,
+                crate::audio::MusicSection::Climax
+                    | crate::audio::MusicSection::Dread
+            ) {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("conductor", self.conductor.hud_label(), priority);
+        }
         if crate::game::ShadowEngine::mode_supported(self.mode) {
             // Umbral is a timed double-pay window: surface it.
             let priority = if self.shadow.umbral() {

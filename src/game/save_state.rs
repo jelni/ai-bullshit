@@ -86,6 +86,8 @@ pub struct SaveState {
     #[serde(default)]
     pub shadow: super::ShadowEngine,
     #[serde(default)]
+    pub conductor: super::ConductorEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

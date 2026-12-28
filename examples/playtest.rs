@@ -396,6 +396,24 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.shadow.hud_label(),
     );
     println!(
+        "  conductor: section={} int={:.2} target={:.2} tension={:.2} bright={:.2} cause={} transitions={} climax={} dread={} releases={} visited={} peak={:.2} form={:?} spark={} hud={:?}",
+        game.conductor.section.name(),
+        game.conductor.intensity,
+        game.conductor.target_intensity,
+        game.conductor.tension,
+        game.conductor.brightness,
+        game.conductor.cause.name(),
+        game.conductor.transitions,
+        game.conductor.climax_entries,
+        game.conductor.dread_entries,
+        game.conductor.releases,
+        game.conductor.sections_visited(),
+        game.conductor.peak_intensity(),
+        game.conductor.section_ticks_total,
+        game.conductor.sparkline(),
+        game.conductor.hud_label(),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,
@@ -996,7 +1014,85 @@ fn shadow_playtest() {
     println!("shadow feast in umbral: {umbral_feast:?} rank={}", game.shadow.rank());
 }
 
+/// Scripted-conductor playtest (Conductor Engine): stage the
+/// drama the old length/combo/lives formula could not hear —
+/// a short snake about to die, a full-band climax, the release
+/// after it, and a night — and print what the band does.
+/// Before the engine, mean intensity while Doomed was *lower*
+/// than while Calm and the hats layer never played in 3 runs.
+fn conductor_playtest() {
+    use snake_game::audio::{Layers, MusicSequencer};
+    use snake_game::game::{
+        ConductorEngine, ConductorSignals, Front, MomentumTier, SunPhase,
+    };
+    let sequencer = MusicSequencer::new(Theme::Classic, 0x5EED);
+    let mut engine = ConductorEngine::default();
+    let calm = ConductorSignals::default();
+    let doomed = ConductorSignals {
+        danger_severity: 4,
+        danger_score: 1.0,
+        lives: 1,
+        ..calm
+    };
+    let dramatic = ConductorSignals {
+        snake_len: 60,
+        combo: 18,
+        lives: 1,
+        danger_severity: 2,
+        danger_score: 0.5,
+        momentum_tier: MomentumTier::Overdrive,
+        sprinting: true,
+        umbral: true,
+        front: Front::Storm,
+        hunt_chase: true,
+        boss_present: true,
+        arena_phase: 6,
+        ..calm
+    };
+    let night = ConductorSignals {
+        sun_phase: SunPhase::Night,
+        head_sun: 25,
+        ..calm
+    };
+    for (label, signals, ticks) in [
+        ("calm opening", calm, 120),
+        ("doomed, short snake", doomed, 60),
+        ("survived -> release", calm, 130),
+        ("full drama", dramatic, 300),
+        ("night falls", night, 400),
+    ] {
+        for _ in 0..ticks {
+            engine.tick(&signals);
+        }
+        let arrangement = engine.arrangement();
+        let notes = sequencer.bar_notes_arranged(0, &arrangement);
+        println!(
+            "conductor staged {label}: section={} int={:.2} tension={:.2} bright={:.2} cause={} layers={} notes/bar={} hud={:?}",
+            engine.section.name(),
+            engine.intensity,
+            engine.tension,
+            engine.brightness,
+            engine.cause.name(),
+            Layers::for_arrangement(&arrangement).names(),
+            notes.len(),
+            engine.hud_label(),
+        );
+    }
+    println!(
+        "conductor staged summary: transitions={} climax={} dread={} releases={} visited={} peak={:.2} form={:?} summary={:?}",
+        engine.transitions,
+        engine.climax_entries,
+        engine.dread_entries,
+        engine.releases,
+        engine.sections_visited(),
+        engine.peak_intensity(),
+        engine.section_ticks_total,
+        engine.summary_lines(),
+    );
+}
+
 fn main() {
+    conductor_playtest();
     shadow_playtest();
     input_playtest();
     framebuffer_report();

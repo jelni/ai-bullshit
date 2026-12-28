@@ -42,6 +42,15 @@ per-cell sunlight map that shades the floor in every renderer via
 glyphs); eating in shade pays shadow feasts, and lurking fills the
 shade meter toward Umbral.
 
+The music is conducted by the **Conductor Engine**
+(`src/game/conductor.rs`): every subsystem's state (danger, momentum,
+shadow sun, season front, hunt, boss, Calm dial) scores a target
+intensity/tension/brightness, smoothed with fast attack and slow
+release, and a section state machine (Drift/Groove/Build/Climax/
+Dread/Release/Nocturne) decides the arrangement the sequencer plays
+in both frontends. The HUD segment names the section, layers, and
+the driving cause; Climax and Dread raise it to High priority.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

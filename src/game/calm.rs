@@ -299,6 +299,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
+        // Section changes are form, not alarms: Climax/Dread cues
+        // are Normal, the rest is ambient bookkeeping.
+        AudioEvent::Conductor { moment, .. } => {
+            if moment == 3 || moment == 4 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -366,6 +375,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Digestion { moment, .. } => (45, u16::from(moment.min(7))),
         AudioEvent::Calm { mode } => (46, u16::from(mode.min(7))),
         AudioEvent::Shadow { moment, .. } => (47, u16::from(moment.min(7))),
+        AudioEvent::Conductor { moment, .. } => (48, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -393,7 +403,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Wayfinder
         | AnnouncementKind::Replay
         | AnnouncementKind::Digestion
-        | AnnouncementKind::Shadow => Low,
+        | AnnouncementKind::Shadow
+        | AnnouncementKind::Conductor => Low,
         _ => Normal,
     }
 }
@@ -428,6 +439,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::System => 25,
         AnnouncementKind::Calm => 26,
         AnnouncementKind::Shadow => 27,
+        AnnouncementKind::Conductor => 28,
     }
 }
 
@@ -455,7 +467,7 @@ pub struct CalmEngine {
     /// Last admitted tick per audio kind key (sparse).
     last_audio: Vec<(u16, u64)>,
     /// Last admitted tick per narration kind.
-    last_narration: [Option<u64>; 28],
+    last_narration: [Option<u64>; 29],
     /// Hash + tick of the last admitted narration text, for
     /// exact-repeat dedup across kinds.
     last_narration_text: Option<(u64, u64)>,
@@ -476,7 +488,7 @@ impl Default for CalmEngine {
             critical_suppressed: 0,
             toggles: 0,
             last_audio: Vec::new(),
-            last_narration: [None; 28],
+            last_narration: [None; 29],
             last_narration_text: None,
         }
     }
