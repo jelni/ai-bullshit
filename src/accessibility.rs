@@ -481,6 +481,7 @@ pub enum AnnouncementKind {
     Serpent,
     Chronicle,
     Scent,
+    Terrain,
     Death,
     System,
 }

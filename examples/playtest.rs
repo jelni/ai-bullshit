@@ -449,6 +449,28 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.scent.hud_label(),
     );
     println!(
+        "  terrain: lvl={} slope={} climbed={} descended={} climb_steps={} descent_steps={} best_drop={} summits={} summit_pts={} gravity={} gravity_pts={} valley_rests={} steep={} stood={}..{} relief={:?} summit_cells={} rank={} hud={:?}",
+        game.terrain.head_level,
+        game.terrain.last_slope,
+        game.terrain.climbed,
+        game.terrain.descended,
+        game.terrain.climb_steps,
+        game.terrain.descent_steps,
+        game.terrain.best_descent,
+        game.terrain.summits,
+        game.terrain.summit_points,
+        game.terrain.gravity_bonuses,
+        game.terrain.gravity_points,
+        game.terrain.valley_rests,
+        game.terrain.steep_climbs,
+        game.terrain.lowest_reached,
+        game.terrain.highest_reached,
+        game.terrain.relief(),
+        game.terrain.summit_count(),
+        game.terrain.rank(),
+        game.terrain.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1439,7 +1461,89 @@ fn scent_playtest() {
     );
 }
 
+fn terrain_playtest() {
+    use snake_game::game::TerrainEngine;
+    use snake_game::snake::Point;
+    // Staged landscape from seed 42: report the relief, then walk
+    // the head from the highest summit down the steepest descent
+    // and eat at the bottom. Before the Terrain Engine every cell
+    // cost the same and this walk was meaningless.
+    let mut engine = TerrainEngine::default();
+    engine.reset(42, 40, 20);
+    let (lo, hi) = engine.relief();
+    // ASCII heightmap so the landscape itself is evidence.
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| {
+                let level = engine.level_at(Point { x, y });
+                char::from_digit(u32::from(level), 10).unwrap_or('?')
+            })
+            .collect();
+        println!("terrain map | {row}");
+    }
+    println!(
+        "terrain staged: relief={lo}..{hi} mean={:.2} summits={} hud={:?}",
+        engine.mean_level(),
+        engine.summit_count(),
+        engine.hud_label(),
+    );
+    // Greedy descent from the highest cell.
+    let mut head = Point { x: 20, y: 10 };
+    let mut best = 0u8;
+    for y in 1..19u16 {
+        for x in 1..39u16 {
+            let level = engine.level_at(Point { x, y });
+            if level > best {
+                best = level;
+                head = Point { x, y };
+            }
+        }
+    }
+    let start = head;
+    let mut events = engine.on_head(head, false);
+    let mut visited = std::collections::HashSet::new();
+    visited.insert(head);
+    for _ in 0..40 {
+        let here = engine.level_at(head);
+        let next = [(0i32, -1i32), (1, 0), (0, 1), (-1, 0)]
+            .into_iter()
+            .map(|(dx, dy)| Point {
+                x: u16::try_from(i32::from(head.x) + dx).unwrap_or(head.x),
+                y: u16::try_from(i32::from(head.y) + dy).unwrap_or(head.y),
+            })
+            .filter(|p| !visited.contains(p))
+            .min_by_key(|p| engine.level_at(*p));
+        match next {
+            // Descend, or traverse a flat toward lower ground:
+            // flat steps keep the gravity streak alive.
+            Some(next) if engine.level_at(next) <= here => {
+                head = next;
+                visited.insert(head);
+                events = engine.on_head(head, false);
+                if engine.level_at(head) <= 1 {
+                    break;
+                }
+            },
+            _ => break,
+        }
+    }
+    let eat_events = engine.on_head(head, true);
+    println!(
+        "terrain staged descent: from {:?} lvl {} to {:?} lvl {} drop_streak={} best_drop={} summit_events={:?} eat_events={:?} summary={:?}",
+        start,
+        best,
+        head,
+        engine.level_at(head),
+        engine.descent_streak,
+        engine.best_descent,
+        events,
+        eat_events,
+        engine.summary_lines(),
+    );
+}
+
 fn main() {
+    terrain_playtest();
     scent_playtest();
     chronicle_playtest();
     serpent_playtest();

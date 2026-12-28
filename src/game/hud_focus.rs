@@ -50,7 +50,10 @@ pub const HUD_DEFAULT_BUDGET: usize = 80;
 /// truncated Urgent segment stops being readable.
 pub const HUD_MIN_BUDGET: usize = 24;
 /// Columns reserved for the `+N more (Tab)` tail when hiding.
-const HUD_TAIL_RESERVE: usize = 16;
+/// Sized for a two-digit hidden count: ` | +10 more (Tab)` is
+/// 18 columns (the Terrain segment pushed hiding into double
+/// digits and the strip overflowed its budget by the digit).
+const HUD_TAIL_RESERVE: usize = 19;
 /// Separator between segments in the strip.
 const HUD_SEPARATOR: &str = " | ";
 
@@ -755,6 +758,25 @@ impl Game {
                 HudPriority::Normal
             };
             push("scent", self.scent.hud_label(), priority);
+        }
+        if crate::game::TerrainEngine::mode_supported(self.mode) {
+            // Where the head stands: steep climbs and a live
+            // gravity streak raise the segment, flat ground is
+            // ambient.
+            let priority = if self.terrain.last_slope
+                >= crate::game::STEEP_CLIMB_SLOPE
+            {
+                HudPriority::High
+            } else if self.terrain.descent_streak
+                >= crate::game::GRAVITY_MIN_DROP
+                || self.terrain.head_level
+                    >= crate::game::SUMMIT_MIN_LEVEL
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("terrain", self.terrain.hud_label(), priority);
         }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);

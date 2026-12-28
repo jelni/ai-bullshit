@@ -148,6 +148,8 @@ pub struct Game {
     pub chronicle: crate::game::ChronicleEngine,
     /// Scent Engine: diffusion field, tongue sample, tracking (see `scent.rs`).
     pub scent: crate::game::ScentEngine,
+    /// Terrain Engine: seeded heightmap, slope physics (see `terrain.rs`).
+    pub terrain: crate::game::TerrainEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1662,6 +1664,7 @@ impl Game {
             serpent: crate::game::SerpentEngine::default(),
             chronicle: crate::game::ChronicleEngine::default(),
             scent: crate::game::ScentEngine::default(),
+            terrain: crate::game::TerrainEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2946,6 +2949,7 @@ impl Game {
             serpent: self.serpent.clone(),
             chronicle: self.chronicle.clone(),
             scent: self.scent.clone(),
+            terrain: self.terrain.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4084,6 +4088,7 @@ impl Game {
             self.serpent = state.serpent;
             self.chronicle = state.chronicle;
             self.scent = state.scent;
+            self.terrain = state.terrain;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38985,6 +38990,7 @@ impl Game {
         self.serpent.reset();
         self.chronicle.reset_for_run();
         self.scent.reset();
+        self.terrain.reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40652,6 +40658,7 @@ impl Game {
             self.serpent = state.serpent;
             self.chronicle = state.chronicle;
             self.scent = state.scent;
+            self.terrain = state.terrain;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41761,6 +41768,7 @@ impl Game {
             serpent: self.serpent.clone(),
             chronicle: self.chronicle.clone(),
             scent: self.scent.clone(),
+            terrain: self.terrain.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43221,6 +43229,9 @@ impl Game {
             scent_hunt_before,
             scent_forage_before,
         );
+        // Terrain after scent: grade the step the head just took
+        // against the heightmap and settle slope stamina.
+        self.update_terrain(fx_food_before);
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

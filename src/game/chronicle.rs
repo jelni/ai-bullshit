@@ -87,6 +87,7 @@ pub enum BeatKind {
     Objective,
     Finale,
     Scent,
+    Terrain,
 }
 
 impl BeatKind {
@@ -117,6 +118,7 @@ impl BeatKind {
             Self::Objective => "🎯",
             Self::Finale => "■",
             Self::Scent => "👃",
+            Self::Terrain => "⛰",
         }
     }
 
@@ -147,6 +149,7 @@ impl BeatKind {
             Self::Objective => "objective",
             Self::Finale => "finale",
             Self::Scent => "scent",
+            Self::Terrain => "terrain",
         }
     }
 }
@@ -365,6 +368,9 @@ pub struct ChronicleSignals {
     pub input_dropped: u32,
     pub scent_bonuses: u32,
     pub scent_best_track: u32,
+    pub terrain_summits: u32,
+    pub terrain_gravity: u32,
+    pub terrain_climbed: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -860,6 +866,31 @@ impl ChronicleEngine {
                     signals.scent_bonuses, signals.scent_best_track
                 ),
                 62,
+                &mut events,
+            );
+        }
+        if signals.terrain_summits > prev.terrain_summits {
+            self.record(
+                signals,
+                BeatKind::Terrain,
+                "Stood on the summit".to_string(),
+                format!(
+                    "{} summit(s) claimed · {} levels climbed",
+                    signals.terrain_summits, signals.terrain_climbed
+                ),
+                68,
+                &mut events,
+            );
+        } else if signals.terrain_gravity > prev.terrain_gravity {
+            self.record(
+                signals,
+                BeatKind::Terrain,
+                "Gravity fed the snake".to_string(),
+                format!(
+                    "{} gravity bonus(es) · {} levels climbed",
+                    signals.terrain_gravity, signals.terrain_climbed
+                ),
+                58,
                 &mut events,
             );
         }
@@ -1476,6 +1507,9 @@ impl Game {
             input_dropped: self.input.rejected(),
             scent_bonuses: self.scent.bonuses,
             scent_best_track: self.scent.best_track,
+            terrain_summits: self.terrain.summits,
+            terrain_gravity: self.terrain.gravity_bonuses,
+            terrain_climbed: self.terrain.climbed,
         }
     }
 
@@ -1506,6 +1540,7 @@ impl Game {
         lines.extend(self.conductor.summary_lines());
         lines.extend(self.serpent.summary_lines());
         lines.extend(self.scent.summary_lines());
+        lines.extend(self.terrain.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

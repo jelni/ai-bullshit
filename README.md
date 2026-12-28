@@ -711,6 +711,17 @@ Playtesting (6,000 ticks x 5 seeds) found the Serpent Engine's tongue flicking a
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm scent` stages diffusing plumes over a stocked board, and the playtest example opens with the staged scent scenario (wall-gap gradient, tracked arrival, prey bolting on smell alone) plus a per-run scent line. Covered by `tests/test_scent.rs` (22 tests).
 
+## ⛰ Terrain Engine (the board finally has height)
+
+Playtesting (3,000 ticks x 5 seeds; deaths at 62–1,765 ticks, grades D/D/C/D/C) found every subsystem reading the floor — scent diffusing over it, shadow falling on it, turf inking it — while the floor itself stayed perfectly flat: every cell cost exactly the same to cross, sprint stamina drained identically in every direction, and prey had no high ground to run to. The Terrain Engine (`src/game/terrain.rs`) gives every run a real landscape:
+
+- **Seeded heightmap**: three octaves of value noise hashed from the run seed (no RNG stream consumed, so seeded runs stay seeded) shape levels 0–9 — valleys, slopes, ridges, and guaranteed claimable summits, the same landscape in terminal, web, screenshots, and replays. The spawn clearing is flattened so no run starts on a cliff.
+- **Slope physics**: every head step is graded. Climbing drains Momentum stamina per level (steep climbs warn), descending refunds stamina and builds a gravity streak; eating after dropping 3+ levels pays a capped gravity bonus into the Pickup ledger. Route-planning over contour lines is a skill the score can see.
+- **Summits and valleys**: standing on a true local peak (level 7+) claims it once per run for points scaled by height; resting on a valley floor refuels stamina on a cooldown. High ground and low ground are places with opposite verbs.
+- **Prey run uphill**: hunt prey score escape cells by elevation alongside distance, room, and pooled scent, so cornered prey bolt for the ridge — exactly where a gravity-fed chase wants them. **Backtick toggles the heightmap** (block-ramp glyphs in hypsometric colours in the terminal, elevation washes with summit markers on web/screenshot); the HUD segment reports head level, slope, and drop streak live, and the landscape is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm terrain` stages seed 42's landscape with the head on its highest summit, and the playtest example opens with the staged terrain (ASCII heightmap, summit-to-valley descent paying the gravity bonus) plus a per-run terrain line. Covered by `tests/test_terrain.rs` (19 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

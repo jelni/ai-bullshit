@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1288,6 +1288,38 @@ if mode == "scent" {
             game.scent.peak_strength,
             game.scent.scented_cells,
             game.scent.hud_label(),
+        );
+    }
+    if mode == "terrain" {
+        // Stage the Terrain Engine: seed 42's landscape with the
+        // heightmap wash on, scent overlay off so the land itself
+        // is the picture, and the head walked onto the highest
+        // summit so its marker and HUD read true.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        let mut summit = Point { x: 20, y: 10 };
+        let mut best = 0u8;
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = Point { x, y };
+                if game.terrain.is_summit(point)
+                    && game.terrain.level_at(point) > best
+                {
+                    best = game.terrain.level_at(point);
+                    summit = point;
+                }
+            }
+        }
+        game.terrain.on_head(summit, false);
+        eprintln!(
+            "terrain frame: relief={:?} mean={:.2} summits={} summit={:?} lvl={} hud={:?}",
+            game.terrain.relief(),
+            game.terrain.mean_level(),
+            game.terrain.summit_count(),
+            summit,
+            best,
+            game.terrain.hud_label(),
         );
     }
     if mode == "frame" {

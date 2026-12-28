@@ -38,6 +38,7 @@ pub mod conductor;
 pub mod serpent;
 pub mod chronicle;
 pub mod scent;
+pub mod terrain;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -233,6 +234,13 @@ pub use chronicle::{
     ChronicleObjective, ChronicleObjectiveKind, ChronicleSample, ChronicleSignals,
     FOOD_MILESTONES, LEDGER_ROWS, LENGTH_MILESTONES, MAX_BEATS, MAX_SAMPLES,
     MERGE_WINDOW_TICKS, PAGE_WIDTH, SCORE_MILESTONES,
+};
+pub use terrain::{
+    CLIMB_STAMINA_PER_LEVEL, DESCENT_STAMINA_PER_LEVEL,
+    GRAVITY_BONUS_CAP, GRAVITY_MIN_DROP, MAX_LEVEL,
+    STEEP_CLIMB_SLOPE, STEEP_WARN_COOLDOWN, SUMMIT_MIN_LEVEL,
+    TerrainEngine, TerrainEvent, VALLEY_MAX_LEVEL,
+    VALLEY_REST_COOLDOWN, VALLEY_REST_STAMINA,
 };
 pub use scent::{
     DANGER_SCENT_REFLEX_FILL, DANGER_SCENT_WARN, DANGER_WARN_COOLDOWN,

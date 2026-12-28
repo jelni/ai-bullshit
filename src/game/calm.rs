@@ -337,6 +337,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Terrain: summits and gravity payoffs matter; rests,
+        // toggles, and climb strain are weather, not alarms.
+        AudioEvent::Terrain { moment, .. } => {
+            if moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -408,6 +417,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Serpent { moment, .. } => (49, u16::from(moment.min(7))),
         AudioEvent::Chronicle { moment, .. } => (50, u16::from(moment.min(7))),
         AudioEvent::Scent { moment, .. } => (51, u16::from(moment.min(7))),
+        AudioEvent::Terrain { moment, .. } => (52, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -439,7 +449,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Conductor
         | AnnouncementKind::Serpent
         | AnnouncementKind::Chronicle
-        | AnnouncementKind::Scent => Low,
+        | AnnouncementKind::Scent
+        | AnnouncementKind::Terrain => Low,
         _ => Normal,
     }
 }
@@ -478,6 +489,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Serpent => 29,
         AnnouncementKind::Chronicle => 30,
         AnnouncementKind::Scent => 31,
+        AnnouncementKind::Terrain => 32,
     }
 }
 
@@ -505,7 +517,8 @@ pub struct CalmEngine {
     /// Last admitted tick per audio kind key (sparse).
     last_audio: Vec<(u16, u64)>,
     /// Last admitted tick per narration kind.
-    last_narration: [Option<u64>; 32],
+    /// Vec, not an array: serde stops at 32 and kinds keep coming.
+    last_narration: Vec<Option<u64>>,
     /// Hash + tick of the last admitted narration text, for
     /// exact-repeat dedup across kinds.
     last_narration_text: Option<(u64, u64)>,
@@ -526,7 +539,7 @@ impl Default for CalmEngine {
             critical_suppressed: 0,
             toggles: 0,
             last_audio: Vec::new(),
-            last_narration: [None; 32],
+            last_narration: vec![None; 33],
             last_narration_text: None,
         }
     }
@@ -656,8 +669,10 @@ impl CalmEngine {
             CalmPriority::Low => effective.narration_low_window(),
             _ => effective.narration_normal_window(),
         };
-        if let Some(last) = self.last_narration[narration_kind_index(kind)] {
-            let delta = tick.saturating_sub(last);
+        if let Some(Some(last)) =
+            self.last_narration.get(narration_kind_index(kind))
+        {
+            let delta = tick.saturating_sub(*last);
             if delta > 0 && delta <= window {
                 self.narration.suppressed += 1;
                 return false;
@@ -668,7 +683,11 @@ impl CalmEngine {
     }
 
     fn remember_narration(&mut self, kind: AnnouncementKind, text: &str, tick: u64) {
-        self.last_narration[narration_kind_index(kind)] = Some(tick);
+        let index = narration_kind_index(kind);
+        if self.last_narration.len() <= index {
+            self.last_narration.resize(index + 1, None);
+        }
+        self.last_narration[index] = Some(tick);
         self.last_narration_text = Some((text_hash(text), tick));
     }
 

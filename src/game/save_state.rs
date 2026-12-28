@@ -94,6 +94,8 @@ pub struct SaveState {
     #[serde(default)]
     pub scent: super::ScentEngine,
     #[serde(default)]
+    pub terrain: super::TerrainEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

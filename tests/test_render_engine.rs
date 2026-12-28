@@ -251,7 +251,13 @@ fn terminal_frame_uses_truecolor_floor_and_gradient() {
         truecolor_count > 100,
         "floor/border/snake shading expected, got {truecolor_count} truecolor cells"
     );
-    assert!(frame.contains('\u{2591}') || frame.contains('\u{2592}'),
-        "light pools render as density glyphs");
-    assert!(frame.contains('\u{b7}'), "checkerboard floor glyphs render");
+    // The Terrain heightmap is the floor now: block-ramp glyphs
+    // rise with the land (density/checker glyphs only surface
+    // when the heightmap is toggled off).
+    assert!(
+        ['\u{2581}', '\u{2582}', '\u{2583}', '\u{2584}', '\u{2585}', '\u{2586}', '\u{2587}', '\u{2588}']
+            .iter()
+            .any(|glyph| frame.contains(*glyph)),
+        "terrain heightmap glyphs render"
+    );
 }

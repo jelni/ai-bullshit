@@ -87,6 +87,19 @@ Reflex charge, tracked arrivals pay a capped bonus, and hunt prey
 read the player's self-scent, so downwind approaches are smelled
 before they are seen.
 
+The board's height is governed by the **Terrain Engine**
+(`src/game/terrain.rs`): a seeded heightmap (levels 0–9, three
+octaves of value noise hashed from the run seed, guaranteed
+summits, flattened spawn clearing) rendered as a topographic
+floor in every frontend — block-ramp glyphs in hypsometric
+colours in the terminal, elevation washes with summit markers
+on web/screenshot; backtick toggles it. Every head step is
+graded: climbing drains Momentum stamina, descending refunds
+it and builds a gravity streak that pays on eating, summits
+claim once per run, valley floors refuel stamina, and hunt
+prey flee uphill. The HUD segment reports head level, slope,
+and drop streak live.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

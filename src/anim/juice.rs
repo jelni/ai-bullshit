@@ -731,6 +731,26 @@ impl Juice {
                     self.popup(label, head, color, 1.0);
                 }
             },
+            AudioEvent::Terrain { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("⛰ SUMMIT lvl {detail}"),
+                        Rgb::new(255, 230, 150),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "⛰ TERRAIN VIEW ON".to_string()
+                        } else {
+                            "⛰ TERRAIN VIEW OFF".to_string()
+                        },
+                        Rgb::new(170, 220, 160),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

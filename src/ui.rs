@@ -1568,6 +1568,17 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     None
                 };
                 let plume = smell.filter(|(_, _, level)| *level >= 56);
+                // Terrain heightmap (see terrain.rs): the floor
+                // itself rises as block-ramp glyphs in hypsometric
+                // colours. Strong scent plumes and turf ink still
+                // outrank the land; faint smell does not.
+                let land = if game.terrain.view
+                    && game.terrain.is_generated()
+                {
+                    Some(game.terrain.level_at(turf_point))
+                } else {
+                    None
+                };
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1578,6 +1589,11 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     } else {
                         ('\u{2591}', 1.0)
                     }
+                } else if let Some(level) = land {
+                    (
+                        crate::game::TerrainEngine::glyph(level),
+                        1.0,
+                    )
                 } else if let Some((glyph, _, _)) = smell {
                     (glyph, 1.0)
                 } else if density > 0.38 {
@@ -1591,6 +1607,20 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 if glyph != ' ' {
                     let color = if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && land.is_some()
+                    {
+                        let (r, g, b) =
+                            crate::game::TerrainEngine::color(
+                                land.expect("land glyph chosen above"),
+                            );
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.55)
+                            .quantized(8)
+                    } else if umbra.is_none()
                         && (plume.is_some()
                             || (turf_owner == crate::game::TURF_NONE
                                 && smell.is_some()))

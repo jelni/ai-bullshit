@@ -177,6 +177,12 @@ pub enum AudioEvent {
     /// 5 tracked arrival paid. Breath, nose-noise, and a low
     /// warning growl for danger.
     Scent { moment: u8, detail: u8 },
+    /// Terrain moment (see `terrain.rs`); `moment` 0 summit
+    /// claimed (`detail` = level), 1 gravity bonus (`detail` =
+    /// drop), 2 valley rest, 3 heightmap toggled (`detail` 1 =
+    /// shown), 4 steep-climb warning. Wind, stone, and a long
+    /// downhill slide.
+    Terrain { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -236,6 +242,7 @@ impl AudioEvent {
             Self::Serpent { .. } => "serpent",
             Self::Chronicle { .. } => "chronicle",
             Self::Scent { .. } => "scent",
+            Self::Terrain { .. } => "terrain",
         }
     }
 
@@ -434,6 +441,7 @@ impl AudioEvent {
             Self::Serpent { moment, detail } => serpent_notes(moment, detail),
             Self::Chronicle { moment, detail } => chronicle_notes(moment, detail),
             Self::Scent { moment, detail } => scent_notes(moment, detail),
+            Self::Terrain { moment, detail } => terrain_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1452,5 +1460,74 @@ fn scent_notes(moment: u8, detail: u8) -> Vec<Note> {
         ],
         // Tracked arrival: the nose was right.
         _ => arpeggio(&[69.0, 76.0, 81.0, 88.0], 0.07, Waveform::Sine, 0.28),
+    }
+}
+
+/// Terrain phrases: a summit is a bright bell over wind, a
+/// gravity bonus is the long slide down, a valley rest is a low
+/// warm settle, the toggle rises or falls, and a steep climb
+/// strains upward and does not arrive.
+fn terrain_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Summit: bell pitch climbs with the level claimed.
+        0 => vec![
+            Note::new(0.0, 0.5, 76.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.3),
+            Note::new(0.08, 0.4, 88.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.2),
+            Note::new(0.0, 0.35, 58.0, Waveform::Noise)
+                .gliding_to(70.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.1),
+        ],
+        // Gravity bonus: the slide, longer for a bigger drop.
+        1 => vec![
+            Note::new(0.0, 0.12 + tier * 0.02, 84.0, Waveform::Sine)
+                .gliding_to(60.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.26),
+            Note::new(0.16 + tier * 0.02, 0.18, 72.0, Waveform::Sine)
+                .gliding_to(84.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.22),
+        ],
+        // Valley rest: settle low and warm.
+        2 => vec![
+            Note::new(0.0, 0.4, 55.0, Waveform::Triangle)
+                .gliding_to(50.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.24),
+            Note::new(0.1, 0.35, 62.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.16),
+        ],
+        // Heightmap toggled: rise to show, fall to hide.
+        3 => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.25, 57.0, Waveform::Triangle)
+                    .gliding_to(76.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.18)]
+            } else {
+                vec![Note::new(0.0, 0.25, 76.0, Waveform::Triangle)
+                    .gliding_to(57.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.16)]
+            }
+        },
+        // Steep climb: strain up, slip back.
+        _ => vec![
+            Note::new(0.0, 0.16, 50.0 + tier, Waveform::Sawtooth)
+                .gliding_to(58.0 + tier)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
+            Note::new(0.17, 0.14, 56.0 + tier, Waveform::Sawtooth)
+                .gliding_to(48.0 + tier)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.14),
+        ],
     }
 }

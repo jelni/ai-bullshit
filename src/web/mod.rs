@@ -254,6 +254,14 @@ pub fn run() -> Result<(), JsValue> {
                         }
                     }
                 },
+                "`" => {
+                    if matches!(
+                        game.state,
+                        GameState::Playing | GameState::Paused
+                    ) {
+                        game.toggle_terrain_view();
+                    }
+                },
                 "p" | "P" => {
                     if game.state == GameState::Playing {
                         game.state = GameState::Paused;

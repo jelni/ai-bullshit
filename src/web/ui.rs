@@ -396,6 +396,49 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Terrain heightmap (see terrain.rs): hypsometric wash by
+    // level under everything else, summit cells marked with a
+    // bright peak dot. Same model as the screenshot rasterizer.
+    if game.terrain.view && game.terrain.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                if !is_visible(f64::from(x), f64::from(y)) {
+                    continue;
+                }
+                let point = crate::snake::Point { x, y };
+                let level = game.terrain.level_at(point);
+                let (r, g, b) =
+                    crate::game::TerrainEngine::color(level);
+                let color = scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(r, g, b));
+                ctx.set_fill_style_str(&color.to_css());
+                ctx.set_global_alpha(
+                    f64::from(level).mul_add(0.045, 0.14),
+                );
+                ctx.fill_rect(
+                    f64::from(x) * cell_size,
+                    f64::from(y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+                if game.terrain.is_summit(point) {
+                    ctx.set_global_alpha(0.85);
+                    ctx.begin_path();
+                    let _ = ctx.arc(
+                        (f64::from(x) + 0.5) * cell_size,
+                        (f64::from(y) + 0.5) * cell_size,
+                        cell_size * 0.16,
+                        0.0,
+                        std::f64::consts::TAU,
+                    );
+                    ctx.fill();
+                }
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Scent field (see scent.rs): dominant-channel wash over the
     // floor, alpha by strength, with a brighter core on strong
     // cells so plumes read as gradients, not stains. Same model

@@ -296,6 +296,10 @@ fn test_knightfall_bot_never_enters_a_knight() {
     }
 
     // The verified-safe check rejects knights and landing cells outright.
+    // (Clear any invincibility the autopilot picked up on the way:
+    // an invincible snake legitimately treats knights as safe.)
+    game.power_up = None;
+    game.coilcraft.reset();
     let knight = Point { x: 5, y: 5 };
     let target = Point { x: 6, y: 7 };
     place_knights(&mut game, &[knight]);

@@ -468,6 +468,35 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("terrain_generate_and_grade", |b| {
+        b.iter_batched(
+            || {
+                let mut engine =
+                    snake_game::game::TerrainEngine::default();
+                engine.reset(42, 40, 20);
+                engine
+            },
+            |mut engine| {
+                // Regenerate from a fresh seed, then grade a
+                // 60-step walk across the landscape.
+                engine.reset(43, 40, 20);
+                let mut events = 0usize;
+                for tick in 0..60u16 {
+                    events += engine
+                        .on_head(
+                            Point {
+                                x: 5 + tick % 30,
+                                y: 5 + (tick / 30) * 5,
+                            },
+                            tick % 17 == 0,
+                        )
+                        .len();
+                }
+                events + engine.climbed as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost
