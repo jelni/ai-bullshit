@@ -11,11 +11,15 @@
 //! renderers only decide *how* to paint (glyphs vs. canvas vs. pixels),
 //! never *what color* anything is.
 
+pub mod framebuffer;
 pub mod lighting;
 pub mod palette;
 pub mod scene;
 pub mod screenshot;
 
+pub use framebuffer::{
+    Cell, FrameBuffer, PresentOutcome, PresentStats, Presenter, Style, char_width,
+};
 pub use lighting::{vignette, Light, Lighting};
 pub use palette::{legacy_rgb, Rgb, ThemePalette};
 pub use scene::Scene;

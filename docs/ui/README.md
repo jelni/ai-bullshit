@@ -29,6 +29,15 @@ dispatches on `game.state` to the current screen. Style comes from `src/color.rs
 
 Input handling (raw-mode keyboard events) lives in `src/main.rs`'s `run_game` loop.
 
+Frames reach the terminal through the **Framebuffer Engine**
+(`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
+parses it into a styled cell grid sized to the terminal, and only changed
+cells are emitted (unchanged frames emit nothing; sub-tolerance truecolor
+drift does not repaint; over-long lines clip instead of wrapping; unmodelled
+sequences fall back to verbatim output). `L` toggles the legacy full-repaint
+renderer live, `--legacy-render` starts in it, and session byte totals print
+on exit.
+
 ## Searchable main menu
 
 `src/game/menu.rs` is the single source of truth for the main menu's 227 entries: 195

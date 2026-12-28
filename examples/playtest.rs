@@ -791,7 +791,58 @@ fn academy_playtest() {
     );
 }
 
+/// Framebuffer Engine evidence: present 300 real autopilot
+/// frames through the diff presenter at 80x24 and report what
+/// the terminal actually receives versus the legacy flood,
+/// plus the replay-equivalence check on the emitted stream.
+fn framebuffer_report() {
+    use snake_game::render::{FrameBuffer, Presenter};
+    let mut game = Game::new(40, 20, false, 'o', Theme::Classic, Difficulty::Normal);
+    game.set_run_seed(1);
+    game.reset();
+    game.auto_pilot = true;
+    game.state = GameState::Playing;
+    let mut presenter = Presenter::new();
+    let mut stream = Vec::new();
+    let mut last_raw = Vec::new();
+    let mut worst_emitted = 0usize;
+    for tick in 0..300 {
+        if tick > 0 {
+            game.update();
+        }
+        last_raw.clear();
+        snake_game::ui::draw(&game, &mut last_raw).expect("draw");
+        let outcome = presenter
+            .present(&last_raw, 80, 24, &mut stream)
+            .expect("present");
+        worst_emitted = worst_emitted.max(outcome.emitted);
+        if game.state != GameState::Playing {
+            break;
+        }
+    }
+    let replayed = FrameBuffer::parse(&stream, 80, 24).expect("replay parse");
+    let direct = FrameBuffer::parse(&last_raw, 80, 24).expect("direct parse");
+    let stats = presenter.stats;
+    println!(
+        "framebuffer: frames={} raw={} emitted={} saved={}% avg_raw={} avg_emitted={} worst_emitted={} changed_cells={} identical={} full={} fallbacks={} rank={} replay_within_tolerance={}",
+        stats.frames,
+        stats.raw_bytes,
+        stats.emitted_bytes,
+        stats.saved_percent(),
+        stats.raw_bytes / stats.frames.max(1),
+        stats.emitted_bytes / stats.frames.max(1),
+        worst_emitted,
+        stats.changed_cells,
+        stats.identical_frames,
+        stats.full_redraws,
+        stats.fallbacks,
+        stats.rank(),
+        (0..24).all(|y| (0..80).all(|x| match (replayed.cell(x, y), direct.cell(x, y)) { (Some(a), Some(b)) => a.visually_equal(b, presenter.tolerance()), _ => false })),
+    );
+}
+
 fn main() {
+    framebuffer_report();
     accessibility_report();
     academy_playtest();
     determinism_report();

@@ -1,4 +1,5 @@
 use snake_game::audio::{self, AudioEvent, AudioPlayer};
+use snake_game::render::Presenter;
 use snake_game::{color, game, snake, ui};
 
 use std::{
@@ -43,6 +44,11 @@ struct Args {
     /// Disable synthesized sound effects and adaptive music
     #[arg(long, default_value_t = false)]
     no_audio: bool,
+
+    /// Legacy full-repaint renderer instead of the Framebuffer
+    /// Engine's diff presentation (L toggles live in game)
+    #[arg(long, default_value_t = false)]
+    legacy_render: bool,
 
     /// Color-vision adaptation: standard, deuteranopia, protanopia,
     /// tritanopia, monochrome, or high-contrast
@@ -92,8 +98,12 @@ fn main() -> io::Result<()> {
     execute!(stdout, cursor::Show, terminal::LeaveAlternateScreen)?;
     terminal::disable_raw_mode()?;
 
-    if let Err(e) = res {
-        eprintln!("Error: {e:?}");
+    match res {
+        Ok(stats) if stats.frames > 0 => {
+            eprintln!("{}", stats.summary_lines()[0]);
+        },
+        Ok(_) => {},
+        Err(e) => eprintln!("Error: {e:?}"),
     }
 
     Ok(())
@@ -103,7 +113,10 @@ fn main() -> io::Result<()> {
     clippy::too_many_lines,
     reason = "Game loop inherently requires handling multiple states and events"
 )]
-fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
+fn run_game(
+    stdout: &mut Stdout,
+    args: &Args,
+) -> io::Result<snake_game::render::PresentStats> {
     let diff = args.difficulty;
     let mut game = Game::new_with_persistence(
         args.width,
@@ -135,8 +148,13 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
     let mut last_tick = Instant::now();
     let mut last_draw = Instant::now();
 
+    // Framebuffer Engine: diff presentation by default, legacy
+    // full repaint on request (--legacy-render, L in game).
+    let mut presenter = Presenter::new();
+    presenter.set_enabled(!args.legacy_render);
+
     // Initial draw
-    ui::draw(&game, stdout)?;
+    present_frame(&game, stdout, &mut presenter)?;
 
     let mut last_frame = Instant::now();
 
@@ -196,6 +214,9 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
                 ui::draw_countdown(&game, stdout, i)?;
                 std::thread::sleep(Duration::from_secs(1));
             }
+            // The countdown drew directly; the next presented
+            // frame repaints from blank.
+            presenter.invalidate();
             game.shift_timers(start.elapsed());
             last_frame = Instant::now();
             last_tick = Instant::now();
@@ -315,6 +336,24 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
                             },
                             color::Color::Cyan,
                         ));
+                    } else if matches!(key.code, KeyCode::Char('l' | 'L'))
+                        && matches!(game.state, GameState::Playing | GameState::Paused)
+                    {
+                        // Framebuffer Engine dial: diff presentation
+                        // vs the legacy full-repaint renderer.
+                        presenter.set_enabled(!presenter.enabled());
+                        game.chat_log.push_back((
+                            if presenter.enabled() {
+                                format!(
+                                    "Framebuffer diff rendering on (L for legacy). {}",
+                                    presenter.stats.summary_lines()[0]
+                                )
+                            } else {
+                                "Legacy full-repaint rendering (L for framebuffer diff)."
+                                    .to_string()
+                            },
+                            color::Color::Cyan,
+                        ));
                     } else if game.state == GameState::Menu && !game.menu_search_active {
                         match key.code {
                             KeyCode::Up | KeyCode::Down | KeyCode::Char('w' | 'W' | 's' | 'S') => {
@@ -336,12 +375,22 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
                         KeyAction::BossKey => {
                             let boss_key_start = Instant::now();
                             handle_boss_key(&game, stdout);
+                            presenter.invalidate();
                             game.shift_timers(boss_key_start.elapsed());
                             last_frame = Instant::now();
                             last_tick = Instant::now();
                         },
                         KeyAction::Continue => {},
                     }
+                },
+                Event::Resize(_, _) => {
+                    // The grid is sized to the terminal; a resize
+                    // repaints from blank at the new size, now,
+                    // instead of leaving a torn frame until the
+                    // next tick.
+                    presenter.invalidate();
+                    present_frame(&game, stdout, &mut presenter)?;
+                    last_draw = Instant::now();
                 },
                 _ => {},
             }
@@ -368,7 +417,7 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
                 }
             }
             game.anim.advance(last_draw.elapsed().as_secs_f32());
-            ui::draw(&game, stdout)?;
+            present_frame(&game, stdout, &mut presenter)?;
             last_tick = Instant::now();
             last_draw = Instant::now();
         } else if game.state == GameState::Playing
@@ -381,12 +430,31 @@ fn run_game(stdout: &mut Stdout, args: &Args) -> io::Result<()> {
                 (last_tick.elapsed().as_secs_f32() / current_tick_rate.as_secs_f32()).min(1.0);
             game.anim.advance(last_draw.elapsed().as_secs_f32());
             if game.anim.needs_frame() {
-                ui::draw(&game, stdout)?;
+                present_frame(&game, stdout, &mut presenter)?;
             }
             last_draw = Instant::now();
         }
     }
 
+    Ok(presenter.stats)
+}
+
+/// Draw one frame through the Framebuffer Engine: the renderer
+/// produces its usual full ANSI frame into a buffer, and the
+/// presenter emits only the cells that changed (or the raw
+/// frame verbatim in legacy mode / on parser fallback). The
+/// grid is the terminal's size, so over-long lines clip at the
+/// edge instead of wrapping and corrupting the rows below.
+fn present_frame(
+    game: &Game,
+    stdout: &mut Stdout,
+    presenter: &mut Presenter,
+) -> io::Result<()> {
+    let mut raw = Vec::new();
+    ui::draw(game, &mut raw)?;
+    let (width, height) =
+        terminal::size().unwrap_or((game.width, game.height.saturating_add(10)));
+    presenter.present(&raw, width, height, stdout)?;
     Ok(())
 }
 

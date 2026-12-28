@@ -389,6 +389,34 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("framebuffer_present", |b| {
+        // Present 60 real drawn frames through the diff
+        // presenter: parse + diff + emit, the per-frame cost
+        // that replaces a 13-17 KB full repaint.
+        b.iter_batched(
+            || {
+                let mut game = make_game(40, 20);
+                game.auto_pilot = true;
+                let mut frames = Vec::new();
+                for _ in 0..60 {
+                    game.update();
+                    let mut raw = Vec::new();
+                    snake_game::ui::draw(&game, &mut raw).expect("draw");
+                    frames.push(raw);
+                }
+                frames
+            },
+            |frames| {
+                let mut presenter = snake_game::render::Presenter::new();
+                let mut sink = Vec::new();
+                for raw in &frames {
+                    presenter.present(raw, 80, 24, &mut sink).expect("present");
+                }
+                sink.len()
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("check_achievements", |b| {
         b.iter_batched(
             || make_game(40, 40),

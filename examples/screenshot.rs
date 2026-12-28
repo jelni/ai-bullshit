@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -46,6 +46,9 @@
 //! `calm` stages the Calm Engine: a busy board flooded with
 //! routine popups, where a critical golden-card popup evicts
 //! noise and survives under the Balanced budget.
+//! `frame` stages the Framebuffer Engine: 120 autopilot frames
+//! through the diff presenter, byte totals versus the legacy
+//! full repaint, replay-equivalence, and the parsed cell grid.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -1066,6 +1069,39 @@ fn main() {
                 .collect::<Vec<_>>(),
             game.calm.hud_label(),
         );
+    }
+    if mode == "frame" {
+        // Stage the Framebuffer Engine: present 120 autopilot
+        // frames through the diff presenter and report what the
+        // terminal receives versus the legacy full repaint,
+        // with the replay-equivalence check on the diff stream.
+        use snake_game::render::{FrameBuffer, Presenter};
+        game.auto_pilot = true;
+        game.state = GameState::Playing;
+        let mut presenter = Presenter::new();
+        let mut stream = Vec::new();
+        let mut last_raw = Vec::new();
+        for _ in 0..120 {
+            game.update();
+            last_raw.clear();
+            snake_game::ui::draw(&game, &mut last_raw).expect("draw");
+            presenter
+                .present(&last_raw, 80, 24, &mut stream)
+                .expect("present");
+        }
+        let replayed = FrameBuffer::parse(&stream, 80, 24).expect("replay");
+        let direct = FrameBuffer::parse(&last_raw, 80, 24).expect("direct");
+        eprintln!(
+            "frame frame: {} replay_within_tolerance={} grid={}x{} non_blank={}",
+            presenter.stats.summary_lines()[0],
+            (0..24).all(|y| (0..80).all(|x| match (replayed.cell(x, y), direct.cell(x, y)) { (Some(a), Some(b)) => a.visually_equal(b, presenter.tolerance()), _ => false })),
+            direct.width(),
+            direct.height(),
+            direct.non_blank_cells(),
+        );
+        for line in direct.text_lines() {
+            eprintln!("|{line}");
+        }
     }
     let (w, h, px) = if mode == "legacy" {
         legacy_pixels(&game, 20)
