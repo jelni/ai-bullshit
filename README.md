@@ -655,6 +655,18 @@ Scripted-input playtesting found the oldest feel bug in the game: the direction 
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm input` stages a one-tick burst (preview arrows + rejection flash in the printed frame), and the playtest example opens with the scripted burst — before: 6 presses → 2 accepted, 4 silently eaten; after: 4 accepted, 2 accounted rejections, 5 preview cells, latency avg 2.5t. Covered by `tests/test_input.rs` (10 tests).
 
+## 🌑 Shadow Engine (the sun moves, walls cast, shade is a place)
+
+Playtesting found a board with light *pools* but no occlusion: walls, obstacles, and the snake's own body blocked nothing, the sun never moved, and seed 1 died at tick 679 under a flat shadowless noon that never changed. The Shadow Engine (`src/game/shadow.rs`) adds a real sun and real shadowcasting:
+
+- **Day cycle**: a 2400-tick Dawn → Day → Dusk → Night cycle. The sun sweeps east to west — low at the edges (shadows up to 14 cells, warm light), high at noon (short shadows) — and a faint moon crosses at night. Phase changes are narrated and chimed; scene ambient and floor tint follow the phase in terminal, web, and screenshot alike.
+- **Shadowcasting**: every tick a sunlight map is computed by marching from each cell toward the sun. Arena walls, obstacles, the coilcraft husk, and **your own body** occlude, so a long body at dusk throws a long shadow you can hide in. Shadow edges soften down their length instead of stamping hard.
+- **Shade is a resource**: sunlight at the head fills the shade meter (deep shade fills faster, bright sun drains it). A full meter tips into **Umbral** for 150 ticks — the head's light burns violet and shadow feasts pay double.
+- **Shadow feasts**: eating where the sun does not reach pays bonus points scaled by darkness and lurk time (capped, doubled in Umbral) into the Food ledger. The threshold scales with sun strength, so shade means *shadowed*, not merely dim — dusk does not turn the whole board into a feast.
+- **Umbra view** (`U`): overlays the sunlight map as density glyphs (`▓` deep shade, `▒` shade, `░` dim) so the dark side of every wall is readable. HUD segment (`🌇 Dusk sun↙ · shade ▰▰▱▱▱ 41% · 11% board dark · feast x3 +41 [U]`, High priority in Umbral) and a game-over summary line with a shade rank (Sunbather → Living Shadow). No RNG is touched: the sun is a pure function of the tick.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm shadow` stages a dusk wall-shadow with umbra view on, and the playtest example opens with the scripted shadow (staged dusk: 11% of the board dark, darkest cell at 19 sunlight, feast +12; 47 ticks lurking in deep shade → Umbral, feast +24) plus a per-run shadow line. Covered by `tests/test_shadow.rs` (13 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

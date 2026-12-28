@@ -375,6 +375,27 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.digestion.hud_label(),
     );
     println!(
+        "  shadow: phase={} sun={:?} len={} head_sun={} coverage={}% deep_cells={} shade_ticks={} deep_ticks={} best_lurk={} meter={} umbral={} entries={} feasts={} feast_pts={} best_feast={} phase_changes={} rank={} hud={:?}",
+        game.shadow.sun().phase.name(),
+        game.shadow.sun().toward,
+        game.shadow.sun().shadow_length,
+        game.shadow.head_sun,
+        game.shadow.coverage_percent(),
+        game.shadow.deep_cells,
+        game.shadow.ticks_in_shade,
+        game.shadow.ticks_in_deep_shade,
+        game.shadow.best_shade_streak,
+        game.shadow.shade_meter,
+        game.shadow.umbral_ticks,
+        game.shadow.umbral_entries,
+        game.shadow.feasts,
+        game.shadow.feast_points,
+        game.shadow.best_feast,
+        game.shadow.phase_changes,
+        game.shadow.rank(),
+        game.shadow.hud_label(),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,
@@ -898,7 +919,85 @@ fn input_playtest() {
     );
 }
 
+/// Scripted-shadow playtest (Shadow Engine): stage a wall at
+/// dusk, prove the dark side exists and pays, then lurk until
+/// Umbral. Before the engine every cell was equally lit forever.
+fn shadow_playtest() {
+    let mut game = Game::new(40, 20, false, 'x', Theme::Classic, Difficulty::Normal);
+    game.set_run_seed(1);
+    game.reset();
+    game.state = GameState::Playing;
+    // A wall column for the low sun to throw a long shadow from.
+    for y in 4..16 {
+        game.arena.walls.insert(snake_game::snake::Point { x: 24, y });
+    }
+    // Jump to late afternoon: sun in the west, shadows east.
+    game.shadow.cycle_tick = 1250;
+    game.update();
+    let sun = game.shadow.sun();
+    // Find the darkest cell and eat there.
+    let (mut darkest, mut darkest_sun) = (game.snake.head(), 255u8);
+    for y in 0..game.height {
+        for x in 0..game.width {
+            let level = game.shadow.sun_at_cell(x, y);
+            if level < darkest_sun {
+                darkest_sun = level;
+                darkest = snake_game::snake::Point { x, y };
+            }
+        }
+    }
+    println!(
+        "shadow staged: phase={} toward={:?} shadow_len={} strength={} coverage={}% deep_cells={} darkest={:?} sun={} hud={:?}",
+        sun.phase.name(),
+        sun.toward,
+        sun.shadow_length,
+        sun.strength,
+        game.shadow.coverage_percent(),
+        game.shadow.deep_cells,
+        darkest,
+        darkest_sun,
+        game.shadow.hud_label(),
+    );
+    let feast = game.shadow.note_eat(darkest);
+    println!("shadow feast at darkest cell: {feast:?}");
+    // Lurk: park the head in deep shade by ticking the engine
+    // directly until the meter fills.
+    let occluders: std::collections::HashSet<_> = game.arena.walls.clone();
+    let mut ticks = 0;
+    let mut lurk = darkest;
+    while !game.shadow.umbral() && ticks < 400 {
+        // Follow the shadow as the sun moves, as a player would.
+        if ticks % 20 == 0 {
+            let mut best_sun = 255u8;
+            for y in 0..game.height {
+                for x in 0..game.width {
+                    let level = game.shadow.sun_at_cell(x, y);
+                    if level < best_sun {
+                        best_sun = level;
+                        lurk = snake_game::snake::Point { x, y };
+                    }
+                }
+            }
+        }
+        game.shadow.tick(game.width, game.height, &occluders, lurk);
+        ticks += 1;
+    }
+    let darkest = lurk;
+    println!(
+        "shadow lurk: ticks_to_umbral={} meter={} umbral_left={} entries={} phase={} hud={:?}",
+        ticks,
+        game.shadow.shade_meter,
+        game.shadow.umbral_ticks,
+        game.shadow.umbral_entries,
+        game.shadow.sun().phase.name(),
+        game.shadow.hud_label(),
+    );
+    let umbral_feast = game.shadow.note_eat(darkest);
+    println!("shadow feast in umbral: {umbral_feast:?} rank={}", game.shadow.rank());
+}
+
 fn main() {
+    shadow_playtest();
     input_playtest();
     framebuffer_report();
     accessibility_report();

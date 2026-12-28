@@ -1018,6 +1018,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Digestion gut view.
             game.toggle_gut_view();
         },
+        KeyCode::Char('u' | 'U') => {
+            // Toggle the Shadow Engine umbra view.
+            game.toggle_shadow_view();
+        },
         KeyCode::Char('i' | 'I') => {
             // Cycle the Calm Engine intensity dial.
             game.cycle_calm_mode();
@@ -1430,6 +1434,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('o' | 'O') => {
             game.toggle_gut_view();
+        },
+        KeyCode::Char('u' | 'U') => {
+            game.toggle_shadow_view();
         },
         KeyCode::Char('i' | 'I') => {
             game.cycle_calm_mode();

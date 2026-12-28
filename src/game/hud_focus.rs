@@ -713,6 +713,15 @@ impl Game {
                 push("input", label, priority);
             }
         }
+        if crate::game::ShadowEngine::mode_supported(self.mode) {
+            // Umbral is a timed double-pay window: surface it.
+            let priority = if self.shadow.umbral() {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("shadow", self.shadow.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

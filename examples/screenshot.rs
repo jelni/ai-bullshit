@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1094,6 +1094,32 @@ fn main() {
             game.snake.direction_queue,
             game.input
                 .hud_label(&game.snake.direction_queue, game.sim_tick),
+        );
+    }
+    if mode == "shadow" {
+        // Stage the Shadow Engine at dusk: a wall column throws a
+        // long shadow east, umbra view on so the dark side reads
+        // as density glyphs, shade meter part-filled.
+        game.state = GameState::Playing;
+        for y in 4..16 {
+            game.arena.walls.insert(snake_game::snake::Point { x: 24, y });
+        }
+        for x in 8..18 {
+            game.arena.walls.insert(snake_game::snake::Point { x, y: 15 });
+        }
+        game.shadow.cycle_tick = 1250;
+        game.shadow.view = true;
+        game.shadow.shade_meter = 64;
+        game.update();
+        eprintln!(
+            "shadow frame: phase={} toward={:?} shadow_len={} coverage={}% deep_cells={} head_sun={} hud={:?}",
+            game.shadow.sun().phase.name(),
+            game.shadow.sun().toward,
+            game.shadow.sun().shadow_length,
+            game.shadow.coverage_percent(),
+            game.shadow.deep_cells,
+            game.shadow.head_sun,
+            game.shadow.hud_label(),
         );
     }
     if mode == "frame" {

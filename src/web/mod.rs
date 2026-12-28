@@ -294,6 +294,11 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_gut_view();
                     }
                 }
+                "u" | "U" => {
+                    if matches!(game.state, GameState::Playing | GameState::Paused) {
+                        game.toggle_shadow_view();
+                    }
+                }
                 "i" | "I" => {
                     if matches!(game.state, GameState::Playing | GameState::Paused) {
                         game.cycle_calm_mode();

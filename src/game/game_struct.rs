@@ -138,6 +138,8 @@ pub struct Game {
     pub calm: crate::game::CalmEngine,
     /// Input Engine: turn-buffer policy, preview, latency (see `input.rs`).
     pub input: crate::game::InputEngine,
+    /// Shadow Engine: sun cycle, shadowcasting, shade (see `shadow.rs`).
+    pub shadow: crate::game::ShadowEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1647,6 +1649,7 @@ impl Game {
             digestion: crate::game::DigestionEngine::default(),
             calm: crate::game::CalmEngine::default(),
             input: crate::game::InputEngine::default(),
+            shadow: crate::game::ShadowEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2926,6 +2929,7 @@ impl Game {
             digestion: self.digestion.clone(),
             calm: self.calm.clone(),
             input: self.input.clone(),
+            shadow: self.shadow.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4059,6 +4063,7 @@ impl Game {
             self.digestion = state.digestion;
             self.calm = state.calm;
             self.input = state.input;
+            self.shadow = state.shadow;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38955,6 +38960,7 @@ impl Game {
         self.digestion.reset();
         self.calm.reset();
         self.input.reset();
+        self.shadow.reset();
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40617,6 +40623,7 @@ impl Game {
             self.digestion = state.digestion;
             self.calm = state.calm;
             self.input = state.input;
+            self.shadow = state.shadow;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41721,6 +41728,7 @@ impl Game {
             digestion: self.digestion.clone(),
             calm: self.calm.clone(),
             input: self.input.clone(),
+            shadow: self.shadow.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43164,6 +43172,7 @@ impl Game {
         self.update_hunt();
         self.update_season();
         self.update_digestion();
+        self.update_shadow();
         self.update_calm();
         // Focus HUD accounting (see `hud_focus.rs`): one layout per
         // tick at the standard budget, so overflow/urgent statistics
@@ -44737,6 +44746,7 @@ impl Game {
                 self.score = self.score.saturating_add(harvest.points);
                 self.director
                     .award(crate::game::ScoreSource::Pickup, harvest.points);
+                self.note_shadow_feast(head);
                 self.note_swallow(
                     if harvest.stage == ForageStage::Golden {
                         crate::game::BolusKind::Golden
@@ -51198,6 +51208,7 @@ impl Game {
             }
             self.score += added_score;
             self.director.award(crate::game::ScoreSource::Bonus, added_score);
+            self.note_shadow_feast(final_head);
             self.note_swallow(crate::game::BolusKind::Bonus, added_score, final_head);
             self.food_eaten_session += 1;
             self.spawn_floating_text(
@@ -51272,6 +51283,7 @@ impl Game {
         }
         self.score += added_score;
         self.director.award(crate::game::ScoreSource::Food, added_score);
+        self.note_shadow_feast(final_head);
         self.note_swallow(crate::game::BolusKind::Food, added_score, final_head);
         self.food_eaten_session += 1;
         self.spawn_floating_text(

@@ -957,6 +957,7 @@ impl Game {
             self.score = self.score.saturating_add(catch.points);
             self.director
                 .award(super::ScoreSource::Food, catch.points);
+            self.note_shadow_feast(head);
             self.note_swallow(super::BolusKind::Prey, catch.points, head);
             if let Some(tail) = self.snake.body.back().copied() {
                 self.snake.body.push_back(tail);

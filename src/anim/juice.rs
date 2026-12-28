@@ -647,6 +647,30 @@ impl Juice {
                 };
                 self.popup(label.to_string(), head, color, 1.1);
             },
+            AudioEvent::Shadow { moment, detail } => {
+                // Shadow moments over the head: phase changes stay
+                // quiet (the light itself speaks), feasts already
+                // pop at the food, Umbral and the view toggle get
+                // violet banners.
+                let banner = match moment {
+                    2 if detail > 0 => {
+                        Some(("🌑 UMBRAL".to_string(), Rgb::new(190, 140, 255)))
+                    },
+                    2 => Some(("UMBRAL FADES".to_string(), Rgb::new(150, 140, 200))),
+                    3 => Some((
+                        if detail > 0 {
+                            "UMBRA VIEW ON".to_string()
+                        } else {
+                            "UMBRA VIEW OFF".to_string()
+                        },
+                        Rgb::new(170, 150, 255),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

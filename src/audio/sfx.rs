@@ -149,6 +149,11 @@ pub enum AudioEvent {
     /// 0 Full, 1 Balanced, 2 Calm, 3 Minimal. The phrase settles
     /// lower and softer as the dial quiets.
     Calm { mode: u8 },
+    /// Shadow moment (see `shadow.rs`); `moment` 0 phase changed
+    /// (`detail` = phase level), 1 shadow feast (`detail` = size
+    /// tier), 2 Umbral entered/left (`detail` 1 = entered), 3
+    /// umbra view toggled (`detail` 1 = shown).
+    Shadow { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -203,6 +208,7 @@ impl AudioEvent {
             Self::Season { .. } => "season",
             Self::Digestion { .. } => "digestion",
             Self::Calm { .. } => "calm",
+            Self::Shadow { .. } => "shadow",
         }
     }
 
@@ -396,6 +402,7 @@ impl AudioEvent {
             Self::Season { moment, detail } => season_notes(moment, detail),
             Self::Digestion { moment, detail } => digestion_notes(moment, detail),
             Self::Calm { mode } => calm_notes(mode),
+            Self::Shadow { moment, detail } => shadow_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1170,5 +1177,45 @@ fn digestion_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .with_envelope(Envelope::BASS)
                 .with_gain(0.38),
         ],
+    }
+}
+
+/// Shadow phrases: low, dark, and slow — the sun changing phase is
+/// a soft bell, a feast is a muffled pluck that climbs with size,
+/// Umbral is a descending violet arpeggio.
+fn shadow_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let level = f32::from(detail.min(9));
+    match moment {
+        0 => vec![
+            Note::new(0.0, 0.4, level.mul_add(4.0, 57.0), Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.24),
+            Note::new(0.12, 0.4, level.mul_add(4.0, 64.0), Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
+        ],
+        1 => {
+            let root = level.mul_add(2.0, 55.0);
+            arpeggio(
+                &[root, root + 3.0, root + 10.0],
+                0.055,
+                Waveform::Triangle,
+                0.34,
+            )
+        }
+        2 => {
+            if detail > 0 {
+                arpeggio(&[74.0, 69.0, 62.0, 50.0], 0.08, Waveform::Sine, 0.36)
+            } else {
+                arpeggio(&[50.0, 62.0], 0.09, Waveform::Sine, 0.26)
+            }
+        }
+        _ => {
+            if detail > 0 {
+                arpeggio(&[62.0, 69.0], 0.06, Waveform::Sine, 0.24)
+            } else {
+                arpeggio(&[69.0, 62.0], 0.06, Waveform::Sine, 0.24)
+            }
+        }
     }
 }

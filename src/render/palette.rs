@@ -58,6 +58,22 @@ impl Rgb {
         Self::new(ch(self.r), ch(self.g), ch(self.b))
     }
 
+    /// Per-channel multiply (sun-phase tint + shade scale in one
+    /// pass); channels clamp to 0..=255.
+    #[must_use]
+    pub fn tint_scale(self, r: f32, g: f32, b: f32) -> Self {
+        let ch = |c: u8, f: f32| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "Tinted channel is clamped to 0..=255"
+            )]
+            let v = (f32::from(c) * f.max(0.0)).clamp(0.0, 255.0).round() as u8;
+            v
+        };
+        Self::new(ch(self.r, r), ch(self.g, g), ch(self.b, b))
+    }
+
     /// Additively blend `light` into this color by `amount` (0.0..=1.0),
     /// the way a light pool tints the floor beneath it.
     #[must_use]

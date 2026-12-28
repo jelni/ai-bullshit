@@ -19,6 +19,14 @@ pub struct Scene {
     /// `crate::accessibility`); renderers adapt legacy colors with it.
     pub vision: VisionMode,
     pub lighting: Lighting,
+    /// Shadow Engine sunlight map (see `game/shadow.rs`): one
+    /// 0..=255 level per cell, row-major. Empty before the first
+    /// shadow tick (menu backdrop), meaning unoccluded.
+    pub sun_map: Vec<u8>,
+    /// Sun phase tint/ambient for this frame.
+    pub sun_phase: crate::game::SunPhase,
+    /// Umbral active: the head's light burns violet.
+    pub umbral: bool,
     /// Seconds since the run started; drives pulses and shimmer.
     pub phase: f32,
     pub width: u16,
@@ -44,7 +52,9 @@ impl Scene {
         )]
         let phase = game.start_time.elapsed().as_secs_f64() as f32;
 
+        let sun_phase = game.shadow.sun().phase;
         let ambient = biome_ambient(game)
+            * sun_phase.ambient()
             * match game.time_of_day {
                 TimeOfDay::Day => 1.0,
                 TimeOfDay::Night => 0.45,
@@ -84,6 +94,10 @@ impl Scene {
         let head_color = palette
             .snake_head
             .lerp(momentum_color, f32::from(momentum_tier) * 0.45)
+            .lerp(
+                super::palette::Rgb::new(160, 90, 255),
+                if game.shadow.umbral() { 0.75 } else { 0.0 },
+            )
             .lerp(super::palette::Rgb::new(255, 40, 30), danger * 0.85);
         lighting.add(Light {
             x: f32::from(head.x),
@@ -178,6 +192,9 @@ impl Scene {
             palette,
             vision,
             lighting,
+            sun_map: game.shadow.sun_map.clone(),
+            sun_phase,
+            umbral: game.shadow.umbral(),
             phase,
             width: game.width,
             height: game.height,
@@ -212,6 +229,13 @@ impl Scene {
             vignette(fx, fy, f32::from(self.width), f32::from(self.height))
                 * self.lighting.ambient,
         );
+        // Shadow Engine: sunlight reaching this cell scales and
+        // tints the floor — dawn/dusk warmth, night blue, and the
+        // dark side of every wall and body segment.
+        let sun = self.sun_level(x, y);
+        let (tr, tg, tb) = self.sun_phase.tint();
+        let shade = 0.70f32.mul_add(sun, 0.30);
+        color = color.tint_scale(shade * tr, shade * tg, shade * tb);
         let (tint, strength) = self.lighting.tint_at(fx, fy);
         color.lit_by(tint, strength * 0.35)
     }
@@ -221,7 +245,23 @@ impl Scene {
     /// background fill.
     #[must_use]
     pub fn light_density(&self, x: u16, y: u16) -> f32 {
+        // Light pools still glow in shade (the head carries its
+        // own), but a pool on shadowed floor reads dimmer.
         self.lighting.brightness_at(f32::from(x), f32::from(y))
+            * 0.55f32.mul_add(self.sun_level(x, y), 0.45)
+    }
+
+    /// Sunlight at a cell as 0.0..=1.0 from the Shadow Engine map;
+    /// 1.0 before the first shadow tick.
+    #[must_use]
+    pub fn sun_level(&self, x: u16, y: u16) -> f32 {
+        if x >= self.width || y >= self.height {
+            return 1.0;
+        }
+        let idx = usize::from(y) * usize::from(self.width) + usize::from(x);
+        self.sun_map
+            .get(idx)
+            .map_or(1.0, |level| f32::from(*level) / 255.0)
     }
 
     /// Border color at perimeter position `t` (`0.0..=1.0` around the

@@ -33,6 +33,7 @@ pub mod season;
 pub mod digestion;
 pub mod calm;
 pub mod input;
+pub mod shadow;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -206,6 +207,11 @@ pub use calm::{
 pub use input::{
     InputEngine, MAX_BUFFERED_TURNS, OfferOutcome, PreviewCell, QueuedTurn,
     REJECT_FLASH_TICKS, RejectReason, STALE_AFTER_TICKS, arrow as input_arrow,
+};
+pub use shadow::{
+    CYCLE_START_TICK, DAY_CYCLE_TICKS, DEEP_SHADE_MAX_SUN, FEAST_BONUS_CAP,
+    MAX_SHADOW_LENGTH, SHADE_FEAST_MAX_SUN, SHADE_METER_MAX, ShadowEngine,
+    ShadowEvent, ShadowFeast, SunPhase, SunState, UMBRAL_TICKS, sun_arrow, sun_at,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

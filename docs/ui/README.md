@@ -34,6 +34,14 @@ silent), intent-preview arrows projected on the board, stale-intent
 expiry, and press→applied latency accounting in the HUD and game-over
 summary.
 
+The board's light is governed by the **Shadow Engine**
+(`src/game/shadow.rs`): a moving sun (Dawn/Day/Dusk/Night) casts real
+occlusion shadows from walls, obstacles, and the snake's body into a
+per-cell sunlight map that shades the floor in every renderer via
+`render/scene.rs`. `U` toggles umbra view (sunlight map as density
+glyphs); eating in shade pays shadow feasts, and lurking fills the
+shade meter toward Umbral.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

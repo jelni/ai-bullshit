@@ -1533,7 +1533,25 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     crate::game::TURF_NONE
                 };
                 let density = scene.light_density(x, y);
-                let (glyph, brighten) = if turf_owner != crate::game::TURF_NONE {
+                // Umbra view (see shadow.rs): the sunlight map as
+                // density glyphs, darkest where feasts pay best.
+                let umbra = if game.shadow.view {
+                    let sun = game.shadow.sun_at_cell(x, y);
+                    if sun < crate::game::DEEP_SHADE_MAX_SUN {
+                        Some(('▓', 2.2))
+                    } else if sun < crate::game::SHADE_FEAST_MAX_SUN {
+                        Some(('▒', 1.8))
+                    } else if sun < 210 {
+                        Some(('░', 1.4))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let (glyph, brighten) = if let Some(umbra) = umbra {
+                    umbra
+                } else if turf_owner != crate::game::TURF_NONE {
                     if game.territory.is_fortified(turf_point) {
                         ('\u{2593}', 1.0)
                     } else {
@@ -8518,6 +8536,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     summary.extend(game.digestion.summary_lines());
     summary.extend(game.calm.summary_lines());
     summary.extend(game.input.summary_lines());
+    summary.extend(game.shadow.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(
