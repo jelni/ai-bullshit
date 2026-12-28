@@ -55,7 +55,9 @@ use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Game, GameMode, GameState};
+use super::{
+    Game, GameMode, GameState, PREY_SCENT_ALERT, PREY_SCENT_BOLT, ScentChannel,
+};
 use crate::audio::AudioEvent;
 use crate::snake::Point;
 
@@ -518,6 +520,7 @@ impl HuntEngine {
         blocked: &HashSet<Point>,
         width: u16,
         height: u16,
+        predator_scent: u8,
     ) -> i32 {
         let nearest = predators
             .iter()
@@ -547,7 +550,10 @@ impl HuntEngine {
                 room += 1;
             }
         }
-        nearest * 4 + room
+        // Pooled predator scent (see `scent.rs`) makes a cell
+        // feel hunted even when the head is far: prey run from
+        // the smell, not just the snake.
+        nearest * 4 + room - i32::from(predator_scent) / 6
     }
 
     /// One hunt tick: age prey, sense predators, move (graze
@@ -555,10 +561,6 @@ impl HuntEngine {
     /// or restore stamina, and keep the board stocked under the
     /// cap. Catches are resolved by the caller before this runs,
     /// so a prey under a head is already gone.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one tick: stock, sense, move, restock"
-    )]
     pub fn tick(
         &mut self,
         width: u16,
@@ -566,6 +568,27 @@ impl HuntEngine {
         occupied: &HashSet<Point>,
         predators: &[Point],
         head: Point,
+    ) -> Vec<HuntEvent> {
+        self.tick_with_scent(width, height, occupied, predators, head, None)
+    }
+
+    /// Hunt tick with the Scent Engine's predator trail: prey
+    /// read the player's own-scent pooled at their cell, so a
+    /// downwind approach is smelled before it is seen and an
+    /// upwind approach is stealth. `scent_at` returns the
+    /// own-channel level at a cell.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one tick: stock, sense, move, restock"
+    )]
+    pub fn tick_with_scent(
+        &mut self,
+        width: u16,
+        height: u16,
+        occupied: &HashSet<Point>,
+        predators: &[Point],
+        head: Point,
+        scent_at: Option<&dyn Fn(Point) -> u8>,
     ) -> Vec<HuntEvent> {
         let mut events = Vec::new();
         if width < 5 || height < 5 {
@@ -603,7 +626,26 @@ impl HuntEngine {
                 })
                 .min()
                 .unwrap_or(u16::MAX);
-            let mood = Self::mood_for(prey.species, nearest, prey.stamina);
+            let sight_mood =
+                Self::mood_for(prey.species, nearest, prey.stamina);
+            // The nose outranges the eyes: strong predator scent
+            // bolts prey beyond sight radius, faint scent alerts
+            // it. Wind decides which approaches get smelled.
+            let predator_scent =
+                scent_at.map_or(0, |scent_at| scent_at(prey.point));
+            let mood = if predator_scent >= PREY_SCENT_BOLT {
+                if prey.stamina <= 0.0 {
+                    PreyMood::Winded
+                } else {
+                    PreyMood::Fleeing
+                }
+            } else if predator_scent >= PREY_SCENT_ALERT
+                && sight_mood == PreyMood::Grazing
+            {
+                PreyMood::Alert
+            } else {
+                sight_mood
+            };
             let was = prey.mood();
             let mut next = prey;
             next.age_ticks = next.age_ticks.saturating_add(1);
@@ -692,8 +734,15 @@ impl HuntEngine {
                         .iter()
                         .enumerate()
                         .max_by_key(|(slot, cell)| {
+                            let cell_scent = scent_at
+                                .map_or(0, |scent_at| scent_at(**cell));
                             let score = Self::escape_score(
-                                **cell, predators, &blocked, width, height,
+                                **cell,
+                                predators,
+                                &blocked,
+                                width,
+                                height,
+                                cell_scent,
                             );
                             let tie = i32::try_from(
                                 (jitter >> (slot * 8)) & 0x3,
@@ -1018,12 +1067,14 @@ impl Game {
         predators.extend(rival_heads.iter().map(|(_, point, _)| *point));
         let mut occupied = self.biome_occupied();
         occupied.extend(self.biome.tiles.iter().map(|tile| tile.point));
-        let events = self.hunt.tick(
+        let scent = &self.scent;
+        let events = self.hunt.tick_with_scent(
             self.width,
             self.height,
             &occupied,
             &predators,
             head,
+            Some(&|point| scent.level_at(point, ScentChannel::Own)),
         );
         for event in events {
             match event {

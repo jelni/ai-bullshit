@@ -37,6 +37,7 @@ pub mod shadow;
 pub mod conductor;
 pub mod serpent;
 pub mod chronicle;
+pub mod scent;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -232,6 +233,14 @@ pub use chronicle::{
     ChronicleObjective, ChronicleObjectiveKind, ChronicleSample, ChronicleSignals,
     FOOD_MILESTONES, LEDGER_ROWS, LENGTH_MILESTONES, MAX_BEATS, MAX_SAMPLES,
     MERGE_WINDOW_TICKS, PAGE_WIDTH, SCORE_MILESTONES,
+};
+pub use scent::{
+    DANGER_SCENT_REFLEX_FILL, DANGER_SCENT_WARN, DANGER_WARN_COOLDOWN,
+    PREY_SCENT_ALERT, PREY_SCENT_BOLT, SCENT_CHANNELS, SNIFF_COOLDOWN,
+    SNIFF_MIN_STRENGTH, ScentChannel, ScentEngine, ScentEvent, ScentSample,
+    SCENT_SCALE, ScentSource, ScentTrackBonus, TRACK_BONUS_CAP,
+    TRACK_MIN_STEPS,
+    direction_arrow,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

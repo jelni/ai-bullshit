@@ -146,6 +146,8 @@ pub struct Game {
     pub serpent: crate::game::SerpentEngine,
     /// Chronicle Engine: run beats, debrief, next objective (see `chronicle.rs`).
     pub chronicle: crate::game::ChronicleEngine,
+    /// Scent Engine: diffusion field, tongue sample, tracking (see `scent.rs`).
+    pub scent: crate::game::ScentEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1659,6 +1661,7 @@ impl Game {
             conductor: crate::game::ConductorEngine::default(),
             serpent: crate::game::SerpentEngine::default(),
             chronicle: crate::game::ChronicleEngine::default(),
+            scent: crate::game::ScentEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2942,6 +2945,7 @@ impl Game {
             conductor: self.conductor.clone(),
             serpent: self.serpent.clone(),
             chronicle: self.chronicle.clone(),
+            scent: self.scent.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4079,6 +4083,7 @@ impl Game {
             self.conductor = state.conductor;
             self.serpent = state.serpent;
             self.chronicle = state.chronicle;
+            self.scent = state.scent;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38979,6 +38984,7 @@ impl Game {
         self.conductor.reset();
         self.serpent.reset();
         self.chronicle.reset_for_run();
+        self.scent.reset();
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40645,6 +40651,7 @@ impl Game {
             self.conductor = state.conductor;
             self.serpent = state.serpent;
             self.chronicle = state.chronicle;
+            self.scent = state.scent;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41753,6 +41760,7 @@ impl Game {
             conductor: self.conductor.clone(),
             serpent: self.serpent.clone(),
             chronicle: self.chronicle.clone(),
+            scent: self.scent.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43156,6 +43164,8 @@ impl Game {
         let replay_stolen_before = self.rivals.food_stolen + self.rivals.bonus_stolen;
         let replay_contracts_before = self.contracts.completed;
         let replay_bonus_before = self.bonus_food.map(|(point, _)| point);
+        let scent_hunt_before = self.hunt.caught;
+        let scent_forage_before = self.forage_eaten_total();
         self.just_died = self.director.on_tick();
         self.combo = self.director.combo.chain;
         if self.auto_pilot {
@@ -43203,6 +43213,14 @@ impl Game {
         // Serpent after conductor: the body reports the final
         // state of danger/momentum/digestion/shadow this tick.
         self.update_serpent(fx_food_before);
+        // Scent after serpent: the tongue that samples the field
+        // is this tick's flick; prey already read last tick's
+        // self-trail in the hunt tick above.
+        self.update_scent(
+            fx_food_before,
+            scent_hunt_before,
+            scent_forage_before,
+        );
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

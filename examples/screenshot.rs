@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -52,6 +52,9 @@
 //! `chronicle` stages the Chronicle Engine: a finished run's
 //! Daily Coil front page in a bounded panel, where the game-over
 //! summary wall used to run past the bottom of the board.
+//! `scent` stages the Scent Engine: food, prey, poison, and
+//! golden forage plumes diffusing across the floor in channel
+//! colors, the snake's own trail behind it, sample on the HUD.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -1245,6 +1248,47 @@ fn main() {
         for line in game.chronicle_page_lines() {
             eprintln!("chronicle front | {line}");
         }
+    }
+if mode == "scent" {
+        // Stage the Scent Engine: a stocked board run for a few
+        // dozen ticks so every plume diffuses — food east, a
+        // fawn north, poison south-west, golden forage, and the
+        // snake's own trail laid behind the S-curve body.
+        game.state = GameState::Playing;
+        game.poison_food = Some((Point { x: 12, y: 16 }, 600));
+        game.hunt.prey = vec![
+            snake_game::game::Prey::new(
+                Point { x: 30, y: 3 },
+                snake_game::game::PreySpecies::Fawn,
+            ),
+            snake_game::game::Prey::new(
+                Point { x: 8, y: 15 },
+                snake_game::game::PreySpecies::Hare,
+            ),
+        ];
+        game.hunt.seeded = true;
+        game.forage.patches = vec![snake_game::game::ForagePatch {
+            point: Point { x: 34, y: 14 },
+            species: snake_game::game::ForageSpecies::Pepper,
+            age_ticks: 300,
+        }];
+        game.forage.seeded = true;
+        for _ in 0..90 {
+            // Hold the staged body still: tick only the field,
+            // through the real game-layer emitter collection.
+            game.update_scent(0, 0, 0);
+        }
+        eprintln!(
+            "scent frame: sample={} dir={:?} str={} own={} coverage={}% peak={} scented={} hud={:?}",
+            game.scent.sample.channel.name(),
+            game.scent.sample.direction,
+            game.scent.sample.strength,
+            game.scent.sample.own_strength,
+            game.scent.coverage_percent(),
+            game.scent.peak_strength,
+            game.scent.scented_cells,
+            game.scent.hud_label(),
+        );
     }
     if mode == "frame" {
         // Stage the Framebuffer Engine: present 120 autopilot

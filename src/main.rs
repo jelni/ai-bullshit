@@ -1025,6 +1025,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Cycle the Calm Engine intensity dial.
             game.cycle_calm_mode();
         },
+        KeyCode::Char('n' | 'N') => {
+            // Toggle the Scent Engine overlay.
+            game.toggle_scent_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1439,6 +1443,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('i' | 'I') => {
             game.cycle_calm_mode();
+        },
+        KeyCode::Char('n' | 'N') => {
+            game.toggle_scent_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

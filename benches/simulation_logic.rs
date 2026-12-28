@@ -9,7 +9,7 @@ use snake_game::game::{
     Front, Season, SeasonEngine,
     BolusKind, DigestionEngine, MomentumTier,
     CalmEngine, CalmMode,
-    ChronicleEngine, ChronicleSignals,
+    ChronicleEngine, ChronicleSignals, ScentChannel, ScentEngine, ScentSource,
     Wayfinder, choose_dodge,
     RemnantEngine, Theme,
 };
@@ -411,6 +411,59 @@ fn bench_meta_systems(c: &mut Criterion) {
                     events += chronicle.observe(&signals).len();
                 }
                 events + chronicle.beats.len() + chronicle.samples.len()
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("scent_field_tick", |b| {
+        b.iter_batched(
+            || {
+                let mut engine = ScentEngine::default();
+                let blocked = std::collections::HashSet::new();
+                let sources: Vec<ScentSource> = (0..24u16)
+                    .map(|i| ScentSource {
+                        point: Point {
+                            x: 2 + (i * 7) % 36,
+                            y: 2 + (i * 5) % 16,
+                        },
+                        channel: ScentChannel::ALL[usize::from(i % 5)],
+                        amount: 160,
+                    })
+                    .collect();
+                for _ in 0..30 {
+                    engine.tick(
+                        40,
+                        20,
+                        &blocked,
+                        &sources,
+                        Point { x: 20, y: 10 },
+                        Some((Direction::Right, 2)),
+                        978,
+                        false,
+                    );
+                }
+                (engine, blocked, sources)
+            },
+            |(mut engine, blocked, sources)| {
+                let mut events = 0usize;
+                for tick in 0..60u16 {
+                    events += engine
+                        .tick(
+                            40,
+                            20,
+                            &blocked,
+                            &sources,
+                            Point {
+                                x: 10 + tick % 20,
+                                y: 10,
+                            },
+                            Some((Direction::Right, 2)),
+                            978,
+                            tick % 12 == 0,
+                        )
+                        .len();
+                }
+                events + engine.scented_cells as usize
             },
             BatchSize::SmallInput,
         );

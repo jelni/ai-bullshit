@@ -737,6 +737,25 @@ impl Game {
             };
             push("shadow", self.shadow.hud_label(), priority);
         }
+        if crate::game::ScentEngine::mode_supported(self.mode) {
+            // The live tongue sample: danger scent and a long
+            // track raise the segment, faint air stays ambient.
+            let priority = if self.scent.sample.channel
+                == crate::game::ScentChannel::Danger
+                && self.scent.sample.strength
+                    >= crate::game::DANGER_SCENT_WARN
+            {
+                HudPriority::Urgent
+            } else if self.scent.track_steps
+                >= crate::game::TRACK_MIN_STEPS
+                || self.scent.sample.strength >= 90
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("scent", self.scent.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

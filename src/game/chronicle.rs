@@ -86,6 +86,7 @@ pub enum BeatKind {
     Rival,
     Objective,
     Finale,
+    Scent,
 }
 
 impl BeatKind {
@@ -115,6 +116,7 @@ impl BeatKind {
             Self::Rival => "⚔",
             Self::Objective => "🎯",
             Self::Finale => "■",
+            Self::Scent => "👃",
         }
     }
 
@@ -144,6 +146,7 @@ impl BeatKind {
             Self::Rival => "rival",
             Self::Objective => "objective",
             Self::Finale => "finale",
+            Self::Scent => "scent",
         }
     }
 }
@@ -360,6 +363,8 @@ pub struct ChronicleSignals {
     pub rival_stolen: u32,
     pub exhaustions: u32,
     pub input_dropped: u32,
+    pub scent_bonuses: u32,
+    pub scent_best_track: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -842,6 +847,19 @@ impl ChronicleEngine {
                 "Tail rattling".to_string(),
                 format!("{} rattle warnings", signals.rattles),
                 66,
+                &mut events,
+            );
+        }
+        if signals.scent_bonuses > prev.scent_bonuses {
+            self.record(
+                signals,
+                BeatKind::Scent,
+                "Followed the nose home".to_string(),
+                format!(
+                    "{} tracked arrival(s) · best track {} steps",
+                    signals.scent_bonuses, signals.scent_best_track
+                ),
+                62,
                 &mut events,
             );
         }
@@ -1456,6 +1474,8 @@ impl Game {
             rival_stolen: self.rivals.food_stolen,
             exhaustions: self.momentum.exhaustions,
             input_dropped: self.input.rejected(),
+            scent_bonuses: self.scent.bonuses,
+            scent_best_track: self.scent.best_track,
         }
     }
 
@@ -1485,6 +1505,7 @@ impl Game {
         lines.extend(self.shadow.summary_lines());
         lines.extend(self.conductor.summary_lines());
         lines.extend(self.serpent.summary_lines());
+        lines.extend(self.scent.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

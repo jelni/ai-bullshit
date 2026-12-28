@@ -167,6 +167,37 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             }
         }
     }
+    // Scent field (see scent.rs): dominant-channel wash blended
+    // into the floor, alpha by strength, brighter core on strong
+    // cells. Same model as web.
+    if game.scent.view {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                let (channel, level) = game.scent.dominant_at(point);
+                if level < 18 {
+                    continue;
+                }
+                let (r, g, b) = channel.color();
+                let color = scene.vision.adapt_rgb(Rgb::new(r, g, b));
+                let alpha = (f32::from(level) / 255.0).mul_add(0.30, 0.05);
+                for py in usize::from(y) * cell..(usize::from(y) + 1) * cell {
+                    for px in usize::from(x) * cell..(usize::from(x) + 1) * cell {
+                        canvas.blend(px, py, color, alpha);
+                    }
+                }
+                if level >= 110 {
+                    canvas.circle(
+                        (f32::from(x) + 0.5) * cellf,
+                        (f32::from(y) + 0.5) * cellf,
+                        cellf * 0.30,
+                        color,
+                        (f32::from(level) / 255.0).mul_add(0.35, 0.10),
+                    );
+                }
+            }
+        }
+    }
     let perimeter = f32::from(game.width + game.height);
     for y in 0..game.height {
         for x in 0..game.width {

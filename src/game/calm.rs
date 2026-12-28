@@ -326,6 +326,17 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Scent: danger warnings and tracked arrivals matter;
+        // routine sniffs are breath, not alarms.
+        AudioEvent::Scent { moment, .. } => {
+            if moment == 4 {
+                High
+            } else if moment == 5 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -396,6 +407,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Conductor { moment, .. } => (48, u16::from(moment.min(7))),
         AudioEvent::Serpent { moment, .. } => (49, u16::from(moment.min(7))),
         AudioEvent::Chronicle { moment, .. } => (50, u16::from(moment.min(7))),
+        AudioEvent::Scent { moment, .. } => (51, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -426,7 +438,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Shadow
         | AnnouncementKind::Conductor
         | AnnouncementKind::Serpent
-        | AnnouncementKind::Chronicle => Low,
+        | AnnouncementKind::Chronicle
+        | AnnouncementKind::Scent => Low,
         _ => Normal,
     }
 }
@@ -464,6 +477,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Conductor => 28,
         AnnouncementKind::Serpent => 29,
         AnnouncementKind::Chronicle => 30,
+        AnnouncementKind::Scent => 31,
     }
 }
 
@@ -491,7 +505,7 @@ pub struct CalmEngine {
     /// Last admitted tick per audio kind key (sparse).
     last_audio: Vec<(u16, u64)>,
     /// Last admitted tick per narration kind.
-    last_narration: [Option<u64>; 31],
+    last_narration: [Option<u64>; 32],
     /// Hash + tick of the last admitted narration text, for
     /// exact-repeat dedup across kinds.
     last_narration_text: Option<(u64, u64)>,
@@ -512,7 +526,7 @@ impl Default for CalmEngine {
             critical_suppressed: 0,
             toggles: 0,
             last_audio: Vec::new(),
-            last_narration: [None; 31],
+            last_narration: [None; 32],
             last_narration_text: None,
         }
     }

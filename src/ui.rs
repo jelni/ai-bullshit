@@ -1484,6 +1484,10 @@ fn draw_juice<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     clippy::too_many_lines,
     reason = "Drawing background requires handling many themes and modes"
 )]
+#[expect(
+    clippy::option_if_let_else,
+    reason = "floor glyph precedence ladder reads top-down"
+)]
 fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     let elapsed = usize::try_from(game.start_time.elapsed().as_millis() / 100).unwrap_or(0);
     let margin = if game.mode == crate::game::GameMode::BattleRoyale {
@@ -1551,14 +1555,31 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Scent field (see scent.rs): the dominant smell
+                // as a density glyph in its channel color. Strong
+                // smell outranks turf ink; faint smell only fills
+                // unpainted floor. Umbra view still wins outright.
+                let smell = if game.scent.view {
+                    let (channel, level) =
+                        game.scent.dominant_at(turf_point);
+                    crate::game::ScentEngine::glyph(level)
+                        .map(|glyph| (glyph, channel, level))
+                } else {
+                    None
+                };
+                let plume = smell.filter(|(_, _, level)| *level >= 56);
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
+                } else if let Some((glyph, _, _)) = plume {
+                    (glyph, 1.0)
                 } else if turf_owner != crate::game::TURF_NONE {
                     if game.territory.is_fortified(turf_point) {
                         ('\u{2593}', 1.0)
                     } else {
                         ('\u{2591}', 1.0)
                     }
+                } else if let Some((glyph, _, _)) = smell {
+                    (glyph, 1.0)
                 } else if density > 0.38 {
                     ('▒', 3.0)
                 } else if density > 0.20 {
@@ -1569,7 +1590,20 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (' ', 1.0)
                 };
                 if glyph != ' ' {
-                    let color = if turf_owner == crate::game::TURF_NONE {
+                    let color = if umbra.is_none()
+                        && (plume.is_some()
+                            || (turf_owner == crate::game::TURF_NONE
+                                && smell.is_some()))
+                    {
+                        let (_, channel, level) =
+                            smell.expect("smell glyph chosen above");
+                        let (r, g, b) = channel.color();
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale((f32::from(level) / 255.0).mul_add(0.85, 0.35))
+                            .quantized(8)
+                    } else if turf_owner == crate::game::TURF_NONE {
                         scene.floor_rgb(x, y).scale(brighten).quantized(8)
                     } else {
                         let (r, g, b) =

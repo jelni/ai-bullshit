@@ -396,6 +396,54 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Scent field (see scent.rs): dominant-channel wash over the
+    // floor, alpha by strength, with a brighter core on strong
+    // cells so plumes read as gradients, not stains. Same model
+    // as the screenshot rasterizer.
+    if game.scent.view {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                if !is_visible(f64::from(x), f64::from(y)) {
+                    continue;
+                }
+                let point = crate::snake::Point { x, y };
+                let (channel, level) = game.scent.dominant_at(point);
+                if level < 18 {
+                    continue;
+                }
+                let (r, g, b) = channel.color();
+                let color = scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(r, g, b));
+                ctx.set_fill_style_str(&color.to_css());
+                ctx.set_global_alpha(
+                    0.05 + f64::from(level) / 255.0 * 0.30,
+                );
+                ctx.fill_rect(
+                    f64::from(x) * cell_size,
+                    f64::from(y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+                if level >= 110 {
+                    ctx.set_global_alpha(
+                        0.10 + f64::from(level) / 255.0 * 0.35,
+                    );
+                    ctx.begin_path();
+                    let _ = ctx.arc(
+                        (f64::from(x) + 0.5) * cell_size,
+                        (f64::from(y) + 0.5) * cell_size,
+                        cell_size * 0.30,
+                        0.0,
+                        std::f64::consts::TAU,
+                    );
+                    ctx.fill();
+                }
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     if game.mode == crate::game::GameMode::TurfWar {
         for (pt, &id) in &game.painted_tiles {
             if is_visible(f64::from(pt.x), f64::from(pt.y)) {
@@ -5559,7 +5607,11 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
                 .to_css(),
         );
         // Tail shake: strongest at the very tip, fading forward.
-        let shake = if t > 0.85 { rattle * (t - 0.85) / 0.15 } else { 0.0 };
+        let shake = if t > 0.85 {
+            rattle * f64::from(t - 0.85) / 0.15
+        } else {
+            0.0
+        };
         ctx.begin_path();
         let _ = ctx.arc(
             (f64::from(pos.x) + 0.5 + shake) * cell_size,

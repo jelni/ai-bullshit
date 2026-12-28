@@ -74,6 +74,19 @@ wrapped and paginated; the objective is carried into the next run
 and tracked live. The web canvas draws the same page in a panel;
 the screenshot rasterizer draws it as ink bars.
 
+The board's smell is governed by the **Scent Engine**
+(`src/game/scent.rs`): a five-channel diffusion field (food,
+prey, rival, danger, own trail) emitted by every actor, decayed
+by weather front, advected downwind in Gale/Storm, and blocked
+by walls. The dominant channel tints the floor in every renderer
+(terminal density glyphs, web/screenshot washes); `N` toggles the
+overlay. The head samples the field every tick — the HUD segment
+reports channel, gradient heading, strength, and track length —
+tongue flicks sniff strong samples, danger scent warns and banks
+Reflex charge, tracked arrivals pay a capped bonus, and hunt prey
+read the player's self-scent, so downwind approaches are smelled
+before they are seen.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

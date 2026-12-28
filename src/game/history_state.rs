@@ -46,6 +46,7 @@ pub struct HistoryState {
     pub conductor: super::ConductorEngine,
     pub serpent: super::SerpentEngine,
     pub chronicle: super::ChronicleEngine,
+    pub scent: super::ScentEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

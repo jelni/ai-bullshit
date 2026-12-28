@@ -171,6 +171,12 @@ pub enum AudioEvent {
     /// weight), 3 finale/front page, 4 page turned (`detail` =
     /// page). Paper, pencil, and a small printing press.
     Chronicle { moment: u8, detail: u8 },
+    /// Scent moment (see `scent.rs`); `moment` 0..=2 sniffed
+    /// food/prey/rival (`detail` = strength tier), 3 overlay
+    /// toggled (`detail` 1 = shown), 4 danger scent warning,
+    /// 5 tracked arrival paid. Breath, nose-noise, and a low
+    /// warning growl for danger.
+    Scent { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -229,6 +235,7 @@ impl AudioEvent {
             Self::Conductor { .. } => "conductor",
             Self::Serpent { .. } => "serpent",
             Self::Chronicle { .. } => "chronicle",
+            Self::Scent { .. } => "scent",
         }
     }
 
@@ -426,6 +433,7 @@ impl AudioEvent {
             Self::Conductor { moment, detail } => conductor_notes(moment, detail),
             Self::Serpent { moment, detail } => serpent_notes(moment, detail),
             Self::Chronicle { moment, detail } => chronicle_notes(moment, detail),
+            Self::Scent { moment, detail } => scent_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1384,5 +1392,65 @@ fn chronicle_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_gain(0.16),
             ]
         },
+    }
+}
+
+/// Scent phrases: a sniff is two short breaths of filtered noise,
+/// pitched by what was smelled and how strongly; danger scent is
+/// a low warning growl under the breath; a tracked arrival pays
+/// with a warm rising arpeggio; the overlay toggle breathes in
+/// or out.
+fn scent_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Sniffed food / prey / rival: breath pitch climbs with
+        // strength, prey brightest, rival darkest.
+        0..=2 => {
+            let base = tier.mul_add(
+                0.7,
+                match moment {
+                    1 => 84.0,
+                    2 => 66.0,
+                    _ => 74.0,
+                },
+            );
+            vec![
+                Note::new(0.0, 0.09, base, Waveform::Noise)
+                    .gliding_to(base + 10.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.16),
+                Note::new(0.11, 0.07, base + 6.0, Waveform::Noise)
+                    .gliding_to(base + 14.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.12),
+            ]
+        },
+        // Overlay toggled: inhale up, exhale down.
+        3 => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.22, 62.0, Waveform::Noise)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.18)]
+            } else {
+                vec![Note::new(0.0, 0.22, 84.0, Waveform::Noise)
+                    .gliding_to(60.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.16)]
+            }
+        },
+        // Danger scent: breath over a low growl.
+        4 => vec![
+            Note::new(0.0, 0.1, 92.0, Waveform::Noise)
+                .gliding_to(80.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.2),
+            Note::new(0.04, 0.36, 49.0, Waveform::Sawtooth)
+                .gliding_to(43.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.26),
+        ],
+        // Tracked arrival: the nose was right.
+        _ => arpeggio(&[69.0, 76.0, 81.0, 88.0], 0.07, Waveform::Sine, 0.28),
     }
 }

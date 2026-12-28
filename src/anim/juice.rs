@@ -708,6 +708,29 @@ impl Juice {
                     self.popup(label, head, color, 1.2);
                 }
             },
+            AudioEvent::Scent { moment, detail } => {
+                // Sniffs are breath; danger scent and the overlay
+                // toggle earn a banner, tracked arrivals pop at
+                // the food already.
+                let banner = match moment {
+                    4 => Some((
+                        "👃 DANGER SCENT".to_string(),
+                        Rgb::new(255, 120, 100),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "👃 SCENT VIEW ON".to_string()
+                        } else {
+                            "👃 SCENT VIEW OFF".to_string()
+                        },
+                        Rgb::new(140, 255, 190),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.0);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

@@ -426,6 +426,29 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.serpent.hud_label(),
     );
     println!(
+        "  scent: sample={} {} str={} own={} track={} best={} followed={} against={} confused={} sniffs={} bonuses={} bonus_pts={} danger_warn={} coverage={}% peak={} rank={} hud={:?}",
+        game.scent.sample.channel.name(),
+        game.scent
+            .sample
+            .direction
+            .map_or("◎", snake_game::game::direction_arrow),
+        game.scent.sample.strength,
+        game.scent.sample.own_strength,
+        game.scent.track_steps,
+        game.scent.best_track,
+        game.scent.followed_steps,
+        game.scent.against_steps,
+        game.scent.confused_steps,
+        game.scent.sniffs,
+        game.scent.bonuses,
+        game.scent.bonus_points,
+        game.scent.danger_warnings,
+        game.scent.coverage_percent(),
+        game.scent.peak_strength,
+        game.scent.rank(),
+        game.scent.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1314,7 +1337,110 @@ fn chronicle_playtest() {
     );
 }
 
+
+fn scent_playtest() {
+    use std::collections::HashSet;
+    use snake_game::game::{
+        HuntEngine, Prey, PreySpecies, ScentChannel, ScentEngine, ScentSource,
+    };
+    use snake_game::snake::{Direction, Point};
+    // Staged board: food east, prey north-east, poison south, a
+    // wall with a gap between the snake and dinner, Gale blowing
+    // east. Before the Scent Engine the tongue flicked at nothing
+    // and prey sensed by radius alone.
+    let mut engine = ScentEngine::default();
+    let blocked: HashSet<Point> = (2..18)
+        .filter(|y| *y != 10)
+        .map(|y| Point { x: 24, y })
+        .collect();
+    let sources = [
+        ScentSource {
+            point: Point { x: 34, y: 10 },
+            channel: ScentChannel::Food,
+            amount: 230,
+        },
+        ScentSource {
+            point: Point { x: 36, y: 3 },
+            channel: ScentChannel::Prey,
+            amount: 205,
+        },
+        ScentSource {
+            point: Point { x: 10, y: 17 },
+            channel: ScentChannel::Danger,
+            amount: 230,
+        },
+        ScentSource {
+            point: Point { x: 8, y: 4 },
+            channel: ScentChannel::Rival,
+            amount: 150,
+        },
+    ];
+    for _ in 0..200 {
+        engine.tick(
+            40,
+            20,
+            &blocked,
+            &sources,
+            Point { x: 14, y: 10 },
+            Some((Direction::Right, 2)),
+            978,
+            false,
+        );
+    }
+    let west = engine.sample_at(Point { x: 22, y: 10 });
+    println!(
+        "scent staged west of wall: sample={} dir={:?} str={} grad={} coverage={}% peak={} hud={:?}",
+        west.channel.name(),
+        west.direction,
+        west.strength,
+        west.gradient,
+        engine.coverage_percent(),
+        engine.peak_strength,
+        engine.hud_label(),
+    );
+    // Walk the gradient through the gap to the food.
+    for x in 25..=34 {
+        engine.tick(
+            40,
+            20,
+            &blocked,
+            &sources,
+            Point { x, y: 10 },
+            Some((Direction::Right, 2)),
+            978,
+            x % 6 == 0,
+        );
+    }
+    let bonus = engine.note_arrival(ScentChannel::Food);
+    println!(
+        "scent staged tracked: followed={} against={} best={} sniffs={} bonus={:?} summary={:?}",
+        engine.followed_steps,
+        engine.against_steps,
+        engine.best_track,
+        engine.sniffs,
+        bonus,
+        engine.summary_lines(),
+    );
+    // Prey smell the predator beyond sight radius.
+    let mut hunt = HuntEngine::default();
+    hunt.prey = vec![Prey::new(Point { x: 22, y: 10 }, PreySpecies::Mouse)];
+    hunt.seeded = true;
+    hunt.tick_with_scent(
+        40,
+        20,
+        &HashSet::new(),
+        &[Point { x: 10, y: 10 }],
+        Point { x: 10, y: 10 },
+        Some(&|_| 200),
+    );
+    println!(
+        "scent staged prey: mood={} at distance 12 (beyond sense radius) on smell alone",
+        hunt.prey[0].mood().name(),
+    );
+}
+
 fn main() {
+    scent_playtest();
     chronicle_playtest();
     serpent_playtest();
     conductor_playtest();

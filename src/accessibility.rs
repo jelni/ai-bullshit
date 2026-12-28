@@ -480,6 +480,7 @@ pub enum AnnouncementKind {
     Conductor,
     Serpent,
     Chronicle,
+    Scent,
     Death,
     System,
 }

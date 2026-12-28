@@ -700,6 +700,17 @@ Playtesting seed 1 (679 ticks, 1,720 points, three deaths) ended on a game-over 
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm chronicle` stages a finished run's front page in the printed frame and PPM panel, and the playtest example opens with the staged chronicle (front page printed line by line, objective carried into a second run and completed) plus a per-run chronicle line. Covered by `tests/test_chronicle.rs` (22 tests).
 
+## 👃 Scent Engine (the board finally smells like something)
+
+Playtesting (6,000 ticks x 5 seeds) found the Serpent Engine's tongue flicking at nothing: prey sensed predators by Manhattan radius alone — wind, walls, and approach direction were irrelevant, and no prey ever ran itself winded — food gaps stretched to 230 ticks while the only route sense was the Wayfinder's exact breadcrumb trail, and poison, bosses, rivals, rotten forage, and the snake's own body left no trace on the floor. The Scent Engine (`src/game/scent.rs`) is a five-channel diffusion field over the whole board — food, prey, rival, danger, and the snake's own trail:
+
+- **Emission & weather**: food, forage by stage (golden loud, rotten as danger), prey by species and panic, rival/bot body trails, poison/bosses/lasers/mines, remnant hearts, and the player's own fading trail all emit every tick. Scent diffuses around corners, decays by front (rain and storm wash it out, heat burns it off, fog and frost preserve it, shade slows the loss), and Gale/Storm winds advect every plume downwind. Walls stop diffusion cold, so sealed pockets keep their smell and corridors funnel it.
+- **The tongue works**: every tick the head samples the field — strongest channel (danger outranks dinner), strength, gradient heading, confidence — and Serpent tongue flicks turn strong samples into sniff cues. Strong danger scent warns before the cell itself is lethal and banks Reflex charge.
+- **Tracking**: moving up-gradient builds a track; reaching the tracked food, forage, or prey after a real track pays a capped bonus into the score ledger and the Chronicle. Crossing your own fresh trail confuses the nose and bleeds the track. The gradient can mislead around walls and wind can lie — that is the difference between a nose and the Wayfinder's map.
+- **Prey smell you back**: hunt prey read your self-scent pooled at their cell, so a downwind approach is detected beyond sight radius and escape cells are scored against pooled scent. Approaching upwind is stealth. **`N` toggles the overlay** (dominant-channel floor wash/glyphs in terminal, web, and screenshot); the HUD segment reports the live sample, and the field is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm scent` stages diffusing plumes over a stocked board, and the playtest example opens with the staged scent scenario (wall-gap gradient, tracked arrival, prey bolting on smell alone) plus a per-run scent line. Covered by `tests/test_scent.rs` (22 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 
