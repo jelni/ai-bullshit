@@ -1628,6 +1628,15 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Echo (see echo.rs): noise rings around the
+                // head — how far your sound carries right now.
+                let echo_mark = if game.echo.view
+                    && game.echo.is_generated()
+                {
+                    game.echo.glyph_at(turf_point)
+                } else {
+                    None
+                };
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1658,6 +1667,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         ),
                         1.0,
                     )
+                } else if let Some(ring) = echo_mark {
+                    (ring, 1.0)
                 } else if let Some(streak) = wind_streak {
                     (streak, 1.0)
                 } else if let Some(mark) = thermal_mark {
@@ -1718,6 +1729,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         && turf_owner == crate::game::TURF_NONE
                         && water.is_none()
                         && flora.is_none()
+                        && echo_mark.is_some()
+                    {
+                        let (r, g, b) =
+                            crate::game::EchoEngine::color(
+                                game.echo.heard_at(turf_point),
+                            );
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.85)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && flora.is_none()
+                        && echo_mark.is_none()
                         && wind_streak.is_some()
                     {
                         let (r, g, b) = crate::game::WindEngine::color(
@@ -1733,6 +1761,7 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         && turf_owner == crate::game::TURF_NONE
                         && water.is_none()
                         && flora.is_none()
+                        && echo_mark.is_none()
                         && wind_streak.is_none()
                         && thermal_mark.is_some()
                     {

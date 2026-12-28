@@ -576,6 +576,26 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.thermal.hud_label(),
     );
     println!(
+        "  echo: effective={} zone={} emission={} masking={} heard={} quiet_streak={} best_quiet={} zones={:?} silent={} silent_pts={} quiet_runs={} loud_warn={} peak={} noise_bolts={} noise_alerts={} rank={} hud={:?}",
+        game.echo.effective,
+        game.echo.zone.name(),
+        game.echo.emission,
+        game.echo.masking,
+        game.echo.audible_radius(),
+        game.echo.quiet_streak,
+        game.echo.best_quiet_streak,
+        game.echo.zone_ticks,
+        game.echo.silent_catches,
+        game.echo.silent_points,
+        game.echo.quiet_runs,
+        game.echo.loud_warnings,
+        game.echo.peak_effective,
+        game.hunt.noise_bolts,
+        game.hunt.noise_alerts,
+        game.echo.rank(),
+        game.echo.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1872,6 +1892,126 @@ fn flora_playtest() {
 }
 
 
+fn echo_playtest() {
+    use snake_game::game::{EchoEngine, Front};
+    use snake_game::snake::Point;
+    // Staged acoustics: print the heard map for a sprint
+    // through brush on a clear day, then stage the verbs —
+    // the same sprint under a storm, a quiet cruise stalk
+    // paying the silent bonus, and wind carrying the sound.
+    // Before the Echo Engine prey fled by distance alone.
+    let mut echo = EchoEngine::default();
+    echo.reset(42, 40, 20);
+    let zeros = vec![0u8; 40 * 20];
+    let calm = vec![0i8; 40 * 20];
+    echo.shape(Front::Clear, 1, &zeros, &zeros, &calm, &calm);
+    echo.on_tick(
+        Point { x: 20, y: 10 },
+        true,
+        true,
+        6,
+        0,
+        false,
+        0,
+        24,
+        false,
+        0,
+    );
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| {
+                let heard = echo.heard_at(Point { x, y });
+                match heard {
+                    30..=i32::MAX => '◉',
+                    16..=29 => '○',
+                    6..=15 => '·',
+                    _ => ' ',
+                }
+            })
+            .collect();
+        println!("echo map | {row}");
+    }
+    println!(
+        "echo staged sprint-brush clear: effective={} zone={} heard={} hud={:?}",
+        echo.effective,
+        echo.zone.name(),
+        echo.audible_radius(),
+        echo.hud_label(),
+    );
+    // Same sprint, storm cover.
+    let mut storm = EchoEngine::default();
+    storm.reset(42, 40, 20);
+    storm.shape(Front::Storm, 3, &zeros, &zeros, &calm, &calm);
+    storm.on_tick(
+        Point { x: 20, y: 10 },
+        true,
+        true,
+        6,
+        0,
+        false,
+        0,
+        24,
+        false,
+        6,
+    );
+    println!(
+        "echo staged sprint-brush storm: effective={} zone={} heard={}",
+        storm.effective,
+        storm.zone.name(),
+        storm.audible_radius(),
+    );
+    // Quiet cruise stalk in rain, then the catch.
+    let mut stalk = EchoEngine::default();
+    stalk.reset(42, 40, 20);
+    stalk.shape(Front::Rain, 2, &zeros, &zeros, &calm, &calm);
+    for _ in 0..150 {
+        stalk.on_tick(
+            Point { x: 20, y: 10 },
+            false,
+            true,
+            0,
+            0,
+            false,
+            0,
+            24,
+            false,
+            2,
+        );
+    }
+    let catch = stalk.note_catch();
+    println!(
+        "echo staged stalk: effective={} zone={} best_quiet={} quiet_runs={} silent_catch={:?} summary={:?}",
+        stalk.effective,
+        stalk.zone.name(),
+        stalk.best_quiet_streak,
+        stalk.quiet_runs,
+        catch,
+        stalk.summary_lines(),
+    );
+    // Wind carry: east wind, listeners east and west.
+    let mut windy = EchoEngine::default();
+    windy.reset(42, 40, 20);
+    let east = vec![6i8; 40 * 20];
+    windy.shape(Front::Clear, 1, &zeros, &zeros, &east, &calm);
+    windy.on_tick(
+        Point { x: 20, y: 10 },
+        true,
+        true,
+        0,
+        0,
+        false,
+        0,
+        24,
+        false,
+        0,
+    );
+    println!(
+        "echo staged wind: downwind_heard={} upwind_heard={} (8 cells each way)",
+        windy.heard_at(Point { x: 28, y: 10 }),
+        windy.heard_at(Point { x: 12, y: 10 }),
+    );
+}
+
 fn thermal_playtest() {
     use snake_game::game::{
         FloraEngine, Front, Season, TerrainEngine,
@@ -2110,6 +2250,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    echo_playtest();
     thermal_playtest();
     wind_playtest();
     flora_playtest();

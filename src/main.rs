@@ -1049,6 +1049,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Thermal Engine heat map.
             game.toggle_thermal_view();
         },
+        KeyCode::Char('\\') => {
+            // Toggle the Echo Engine noise rings.
+            game.toggle_echo_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1481,6 +1485,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('.') => {
             game.toggle_thermal_view();
+        },
+        KeyCode::Char('\\') => {
+            game.toggle_echo_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

@@ -56,7 +56,8 @@ use std::fmt::Write as _;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Game, GameMode, GameState, PREY_SCENT_ALERT, PREY_SCENT_BOLT, ScentChannel,
+    Game, GameMode, GameState, PREY_NOISE_ALERT, PREY_NOISE_BOLT,
+    PREY_SCENT_ALERT, PREY_SCENT_BOLT, ScentChannel,
 };
 use crate::audio::AudioEvent;
 use crate::snake::Point;
@@ -367,6 +368,10 @@ pub struct HuntEngine {
     pub alert_radius: u16,
     /// Rustle alerts raised this run.
     pub rustle_alerts: u32,
+    /// Prey bolted by sound alone (see `echo.rs`).
+    pub noise_bolts: u32,
+    /// Prey alerted by sound alone (see `echo.rs`).
+    pub noise_alerts: u32,
 }
 
 impl Default for HuntEngine {
@@ -394,6 +399,8 @@ impl Default for HuntEngine {
             alert_ticks: 0,
             alert_radius: 0,
             rustle_alerts: 0,
+            noise_bolts: 0,
+            noise_alerts: 0,
         }
     }
 }
@@ -665,6 +672,39 @@ impl HuntEngine {
         cover_at: Option<&dyn Fn(Point) -> u8>,
         concealed: bool,
     ) -> Vec<HuntEvent> {
+        self.tick_with_hearing(
+            width, height, occupied, predators, head, scent_at,
+            elevation_at, water_at, cover_at, concealed, None,
+            (0, 0),
+        )
+    }
+
+    /// Hunt tick with hearing (see `echo.rs`): as
+    /// `tick_with_senses`, plus `noise_at` returning the
+    /// heard level at a cell — a loud approach bolts prey
+    /// beyond sight radius, a soft one only alerts — and
+    /// `sense_adjustment` `(bonus, penalty)` bending how far
+    /// the head is sensed from: quiet heads are sensed late,
+    /// loud heads early.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "board, actors, and the sense fields"
+    )]
+    pub fn tick_with_hearing(
+        &mut self,
+        width: u16,
+        height: u16,
+        occupied: &HashSet<Point>,
+        predators: &[Point],
+        head: Point,
+        scent_at: Option<&dyn Fn(Point) -> u8>,
+        elevation_at: Option<&dyn Fn(Point) -> u8>,
+        water_at: Option<&dyn Fn(Point) -> u8>,
+        cover_at: Option<&dyn Fn(Point) -> u8>,
+        concealed: bool,
+        noise_at: Option<&dyn Fn(Point) -> i32>,
+        sense_adjustment: (u16, u16),
+    ) -> Vec<HuntEvent> {
         let mut events = Vec::new();
         if width < 5 || height < 5 {
             return events;
@@ -705,12 +745,19 @@ impl HuntEngine {
             // bolts prey regardless of what they can see.
             let head_dist = prey.point.x.abs_diff(head.x)
                 + prey.point.y.abs_diff(head.y);
-            let sensed_head = if concealed {
+            let mut sensed_head = if concealed {
                 head_dist
                     .saturating_add(super::CONCEALED_SENSE_BONUS)
             } else {
                 head_dist
             };
+            // Sound bends sight-sensing (see `echo.rs`): a
+            // quiet head is sensed as farther than it is, a
+            // loud head as closer — prey hear you coming
+            // before they see you.
+            sensed_head = sensed_head
+                .saturating_add(sense_adjustment.0)
+                .saturating_sub(sense_adjustment.1);
             let mut nearest = predators
                 .iter()
                 .filter(|predator| **predator != head)
@@ -736,7 +783,7 @@ impl HuntEngine {
             // it. Wind decides which approaches get smelled.
             let predator_scent =
                 scent_at.map_or(0, |scent_at| scent_at(prey.point));
-            let mood = if predator_scent >= PREY_SCENT_BOLT {
+            let scent_mood = if predator_scent >= PREY_SCENT_BOLT {
                 if prey.stamina <= 0.0 {
                     PreyMood::Winded
                 } else {
@@ -748,6 +795,34 @@ impl HuntEngine {
                 PreyMood::Alert
             } else {
                 sight_mood
+            };
+            // The ears outrange the eyes too (see `echo.rs`):
+            // a loud approach bolts prey beyond sight radius,
+            // a soft one only alerts it. Sound-caused bolts
+            // and alerts are ledgered so the echo summary can
+            // prove the noise mattered.
+            let heard = noise_at.map_or(0, |noise_at| {
+                noise_at(prey.point)
+            });
+            let mood = if heard >= PREY_NOISE_BOLT
+                && scent_mood != PreyMood::Fleeing
+                && scent_mood != PreyMood::Winded
+            {
+                self.noise_bolts =
+                    self.noise_bolts.saturating_add(1);
+                if prey.stamina <= 0.0 {
+                    PreyMood::Winded
+                } else {
+                    PreyMood::Fleeing
+                }
+            } else if heard >= PREY_NOISE_ALERT
+                && scent_mood == PreyMood::Grazing
+            {
+                self.noise_alerts =
+                    self.noise_alerts.saturating_add(1);
+                PreyMood::Alert
+            } else {
+                scent_mood
             };
             let was = prey.mood();
             let mut next = prey;
@@ -1174,6 +1249,9 @@ impl Game {
                     prey.flee_ticks
                 ),
             );
+            // A quiet stalk pays (see `echo.rs`): the catch
+            // settles against the noise ledger.
+            self.note_echo_catch(head);
         }
 
         // Prey sense every live head, then move.
@@ -1187,7 +1265,10 @@ impl Game {
         let water = &self.water;
         let flora = &self.flora;
         let concealed = flora.concealed;
-        let events = self.hunt.tick_with_senses(
+        // Prey read last tick's noise field (see `echo.rs`),
+        // the same one-tick lag as the scent trail.
+        let echo = &self.echo;
+        let events = self.hunt.tick_with_hearing(
             self.width,
             self.height,
             &occupied,
@@ -1198,6 +1279,8 @@ impl Game {
             Some(&|point| water.depth_at(point)),
             Some(&|point| flora.density_at(point)),
             concealed,
+            Some(&|point| echo.heard_at(point)),
+            echo.sense_adjustment(),
         );
         for event in events {
             match event {

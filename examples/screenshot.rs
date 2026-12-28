@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1520,6 +1520,64 @@ if mode == "scent" {
             game.thermal.body_degrees(),
             game.thermal.zone.name(),
             game.thermal.hud_label(),
+        );
+    }
+    if mode == "echo" {
+        // Stage the Echo Engine: seed 42's landscape, scent
+        // and flora washes off so the noise rings are the
+        // picture, head sprinting through brush on a clear
+        // day so the rings carry.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.flora.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.echo.reset(42, game.width, game.height);
+        let density = game.flora.density.clone();
+        let depth = game.water.depth.clone();
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let calm = vec![0i8; cells];
+        game.echo.shape(
+            snake_game::game::Front::Clear,
+            1,
+            &density,
+            &depth,
+            &calm,
+            &calm,
+        );
+        let head = game.snake.head();
+        game.echo.on_tick(
+            head,
+            true,
+            true,
+            6,
+            0,
+            false,
+            0,
+            game.snake.body.len(),
+            false,
+            0,
+        );
+        eprintln!(
+            "echo frame: effective={} zone={} heard={} head={:?} hud={:?}",
+            game.echo.effective,
+            game.echo.zone.name(),
+            game.echo.audible_radius(),
+            head,
+            game.echo.hud_label(),
         );
     }
     if mode == "frame" {

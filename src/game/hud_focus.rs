@@ -836,6 +836,20 @@ impl Game {
             };
             push("thermal", self.thermal.hud_label(), priority);
         }
+        if crate::game::EchoEngine::mode_supported(self.mode) {
+            // How loud the head is: a silent-bonus-ready
+            // quiet streak or a deafening approach raises
+            // the segment; ordinary travel is ambient.
+            let priority = if self.echo.quiet_streak
+                >= crate::game::SILENT_MIN_STREAK
+                || self.echo.effective >= 70
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("echo", self.echo.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

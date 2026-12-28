@@ -868,6 +868,30 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Echo { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("🔇 SILENT {detail}"),
+                        Rgb::new(160, 230, 255),
+                    )),
+                    2 => Some((
+                        "🔊 DEAFENING".to_string(),
+                        Rgb::new(255, 140, 110),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🔊 ECHO VIEW ON".to_string()
+                        } else {
+                            "🔊 ECHO VIEW OFF".to_string()
+                        },
+                        Rgb::new(200, 215, 255),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

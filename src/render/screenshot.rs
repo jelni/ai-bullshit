@@ -355,6 +355,33 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             }
         }
     }
+    // Echo (see echo.rs): noise-ring wash around the head,
+    // alpha by heard level. Same model as web.
+    if game.echo.view && game.echo.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                let heard = game.echo.heard_at(point);
+                if heard < 6 {
+                    continue;
+                }
+                let (r, g, b) =
+                    crate::game::EchoEngine::color(heard);
+                let color =
+                    scene.vision.adapt_rgb(Rgb::new(r, g, b));
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "heard level is a small integer"
+                )]
+                let alpha = (heard as f32 / 160.0).min(0.42);
+                for py in usize::from(y) * cell..(usize::from(y) + 1) * cell {
+                    for px in usize::from(x) * cell..(usize::from(x) + 1) * cell {
+                        canvas.blend(px, py, color, alpha);
+                    }
+                }
+            }
+        }
+    }
     // Scent field (see scent.rs): dominant-channel wash blended
     // into the floor, alpha by strength, brighter core on strong
     // cells. Same model as web.

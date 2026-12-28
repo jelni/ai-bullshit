@@ -43,6 +43,7 @@ pub mod water;
 pub mod flora;
 pub mod wind;
 pub mod thermal;
+pub mod echo;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -267,6 +268,16 @@ pub use wind::{
     WIND_ALIGN_MIN, WIND_EXPOSED_SPEED, WIND_MAX_SPEED,
     WIND_SHELTER_SPEED, WindEngine, WindEvent, compass_of,
     compass_of_vector, front_base_speed,
+};
+pub use echo::{
+    ATTENUATION_PER_CELL, CRUISE_EMISSION, CRUNCH_NOISE,
+    ECHO_WARN_COOLDOWN, EchoEngine, EchoEvent, ICE_CRACK,
+    LOUD_MIN, LOUD_SENSE_PENALTY, NoiseZone, PREY_NOISE_ALERT,
+    PREY_NOISE_BOLT, QUIET_MAX, QUIET_RUN_STREAK,
+    QUIET_SENSE_BONUS, RUSTLE_PER_DENSITY, SCRAMBLE_NOISE,
+    SCRAMBLE_SLOPE, SILENT_BONUS_CAP, SILENT_MIN_STREAK,
+    SPLASH_PER_DEPTH, SPRINT_EMISSION, STILL_EMISSION,
+    front_masking,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

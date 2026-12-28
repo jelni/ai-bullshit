@@ -761,6 +761,15 @@ Playtesting (3,000 ticks x 5 seeds; 119–502 shade ticks a run, Heatwave and Fr
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm thermal` stages seed 42 under a summer Heatwave with the body overheating, and the playtest example opens with the staged thermal (ASCII ambient map, basking a cold body warm, swimming a hot body cool, frost torpifying) plus a per-run thermal line. Covered by `tests/test_thermal.rs` (16 tests).
 
+## 🔊 Echo Engine (the board finally hears you coming)
+
+Playtesting (6,000 ticks x 3 seeds; sprint share 47–54%, flora rustles 0, 46–47 of ~50 prey caught, 0 winded) found prey fleeing by pure Manhattan distance: sprinting through brush, rivers, and gales alerted nothing beyond the sight radius, and stealth was a single flora concealment bonus. The snake had a smell, a shadow, and a temperature — but no sound. The Echo Engine (`src/game/echo.rs`) gives it a noise profile and the board ears:
+
+- **Emission**: cruising is soft, sprinting is loud, stillness is nearly silent; brush rustles, rivers splash (ice cracks), steep scrambles scrape, eating crunches, and a long body drags more of itself through the world. **Masking**: rain, storm, and gale fronts raise the ambient floor and local wind adds its voice, while a listener in brush or beside deep water hears less — approach under a storm is a real tactic. **Propagation**: heard level falls with distance and is carried by the Wind Engine's local vector, so downwind prey hear you early and upwind prey hear you late; same seed, same acoustics everywhere, no RNG consumed.
+- **Ears have teeth**: prey read the noise field like scent — a loud approach bolts them beyond sight radius, a soft one only alerts, a sustained quiet stalk shrinks how far they sense you at all, and catching prey after it pays a capped silent bonus. Sprinting at a fawn is now a decision, not a default. **\ toggles the noise rings** (ring marks in the terminal, heard-level wash on web/screenshot); the HUD segment reports noise, zone, and audible radius live, and the field is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm echo` stages seed 42 with the head sprinting through brush so the rings carry, and the playtest example opens with the staged echo (ASCII heard map, storm cover, quiet stalk paying the silent bonus, wind carry) plus a per-run echo line. Covered by `tests/test_echo.rs` (15 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

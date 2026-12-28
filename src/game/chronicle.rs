@@ -92,6 +92,7 @@ pub enum BeatKind {
     Flora,
     Wind,
     Thermal,
+    Echo,
 }
 
 impl BeatKind {
@@ -127,6 +128,7 @@ impl BeatKind {
             Self::Flora => "🌿",
             Self::Wind => "🌬",
             Self::Thermal => "🌡",
+            Self::Echo => "🔊",
         }
     }
 
@@ -162,6 +164,7 @@ impl BeatKind {
             Self::Flora => "flora",
             Self::Wind => "wind",
             Self::Thermal => "thermal",
+            Self::Echo => "echo",
         }
     }
 }
@@ -395,6 +398,9 @@ pub struct ChronicleSignals {
     pub thermal_sweet: u32,
     pub thermal_best_warm: u32,
     pub thermal_best_bask: u32,
+    pub echo_silent: u32,
+    pub echo_best_quiet: u32,
+    pub echo_noise_bolts: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1033,6 +1039,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.echo_silent > prev.echo_silent {
+            self.record(
+                signals,
+                BeatKind::Echo,
+                "Took it without a sound".to_string(),
+                format!(
+                    "{} silent catch(es) · best quiet streak {} ticks · {} prey bolted by noise",
+                    signals.echo_silent,
+                    signals.echo_best_quiet,
+                    signals.echo_noise_bolts
+                ),
+                58,
+                &mut events,
+            );
+        } else if signals.echo_best_quiet >= 120
+            && prev.echo_best_quiet < 120
+        {
+            self.record(
+                signals,
+                BeatKind::Echo,
+                "Moved like weather, not a snake".to_string(),
+                format!(
+                    "best quiet streak {} ticks · {} prey bolted by noise",
+                    signals.echo_best_quiet,
+                    signals.echo_noise_bolts
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -1661,6 +1697,9 @@ impl Game {
             thermal_sweet: self.thermal.sweet_bonuses,
             thermal_best_warm: self.thermal.best_warm_streak,
             thermal_best_bask: self.thermal.best_bask_streak,
+            echo_silent: self.echo.silent_catches,
+            echo_best_quiet: self.echo.best_quiet_streak,
+            echo_noise_bolts: self.hunt.noise_bolts,
         }
     }
 
@@ -1696,6 +1735,7 @@ impl Game {
         lines.extend(self.flora.summary_lines());
         lines.extend(self.wind.summary_lines());
         lines.extend(self.thermal.summary_lines());
+        lines.extend(self.echo.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

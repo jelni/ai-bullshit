@@ -209,6 +209,11 @@ pub enum AudioEvent {
     /// warning, 5 overheating warning, 6 basking run.
     /// Warm pads, cool plinks, shiver and sizzle.
     Thermal { moment: u8, detail: u8 },
+    /// Echo moment (see `echo.rs`); `moment` 0 silent catch
+    /// (`detail` = streak/10), 1 quiet run, 2 loud warning,
+    /// 3 overlay toggled (`detail` 1 = shown). Hush, soft
+    /// rustles, and one honest alarm.
+    Echo { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -273,6 +278,7 @@ impl AudioEvent {
             Self::Flora { .. } => "flora",
             Self::Wind { .. } => "wind",
             Self::Thermal { .. } => "thermal",
+            Self::Echo { .. } => "echo",
         }
     }
 
@@ -476,6 +482,7 @@ impl AudioEvent {
             Self::Flora { moment, detail } => flora_notes(moment, detail),
             Self::Wind { moment, detail } => wind_notes(moment, detail),
             Self::Thermal { moment, detail } => thermal_notes(moment, detail),
+            Self::Echo { moment, detail } => echo_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1928,5 +1935,50 @@ fn thermal_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.16),
         ],
+    }
+}
+
+fn echo_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Silent catch: one soft strike, then nothing. The
+        // hush is the point.
+        0 => vec![
+            Note::new(0.0, 0.35, 76.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.16),
+            Note::new(0.18, 0.4, 88.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.08),
+        ],
+        // Quiet run: barely-there rising breath.
+        1 => vec![Note::new(0.0, 0.5, 64.0 + tier, Waveform::Sine)
+            .gliding_to(71.0 + tier)
+            .with_envelope(Envelope::PAD)
+            .with_gain(0.08)],
+        // Loud warning: brush crash over a low alarm.
+        2 => vec![
+            Note::new(0.0, 0.35, 72.0, Waveform::Noise)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.20),
+            Note::new(0.02, 0.3, 52.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
+        ],
+        // Overlay toggled: ring out, ring in.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.3, 81.0, Waveform::Sine)
+                    .gliding_to(69.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.12)]
+            } else {
+                vec![Note::new(0.0, 0.3, 69.0, Waveform::Sine)
+                    .gliding_to(81.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.10)]
+            }
+        },
     }
 }

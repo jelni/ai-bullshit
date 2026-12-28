@@ -620,6 +620,40 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Echo (see echo.rs): noise-ring wash around the head,
+    // alpha by heard level so the audible radius reads as a
+    // gradient. Same model as the screenshot rasterizer.
+    if game.echo.view && game.echo.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                if !is_visible(f64::from(x), f64::from(y)) {
+                    continue;
+                }
+                let point = crate::snake::Point { x, y };
+                let heard = game.echo.heard_at(point);
+                if heard < 6 {
+                    continue;
+                }
+                let (r, g, b) =
+                    crate::game::EchoEngine::color(heard);
+                let color = scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(r, g, b));
+                ctx.set_fill_style_str(&color.to_css());
+                ctx.set_global_alpha(
+                    (f64::from(heard) / 160.0).min(0.42),
+                );
+                ctx.fill_rect(
+                    f64::from(x) * cell_size,
+                    f64::from(y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Scent field (see scent.rs): dominant-channel wash over the
     // floor, alpha by strength, with a brighter core on strong
     // cells so plumes read as gradients, not stains. Same model
