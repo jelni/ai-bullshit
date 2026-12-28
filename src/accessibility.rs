@@ -482,6 +482,7 @@ pub enum AnnouncementKind {
     Chronicle,
     Scent,
     Terrain,
+    Water,
     Death,
     System,
 }

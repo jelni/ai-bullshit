@@ -1579,6 +1579,19 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Water (see water.rs): rivers run over the land
+                // as flow arrows in depth blues. Strong scent
+                // plumes and turf ink still outrank the water;
+                // the heightmap and faint smell do not. Frozen
+                // water reads as pale ice.
+                let water = if game.water.view
+                    && game.water.is_generated()
+                {
+                    let depth = game.water.depth_at(turf_point);
+                    (depth > 0).then_some(depth)
+                } else {
+                    None
+                };
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1589,6 +1602,18 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     } else {
                         ('\u{2591}', 1.0)
                     }
+                } else if let Some(depth) = water {
+                    (
+                        if game.water.frozen {
+                            '❄'
+                        } else {
+                            crate::game::WaterEngine::glyph(
+                                depth,
+                                game.water.flow_at(turf_point),
+                            )
+                        },
+                        1.0,
+                    )
                 } else if let Some(level) = land {
                     (
                         crate::game::TerrainEngine::glyph(level),
@@ -1607,6 +1632,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 if glyph != ' ' {
                     let color = if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_some()
+                    {
+                        let depth =
+                            water.expect("water glyph chosen above");
+                        let (r, g, b) = if game.water.frozen {
+                            (190, 225, 240)
+                        } else {
+                            crate::game::WaterEngine::color(depth)
+                        };
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.75)
+                            .quantized(8)
+                    } else if umbra.is_none()
                         && plume.is_none()
                         && turf_owner == crate::game::TURF_NONE
                         && land.is_some()

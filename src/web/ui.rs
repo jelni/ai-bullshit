@@ -439,6 +439,55 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Water (see water.rs): depth wash over the heightmap,
+    // spring cells dotted bright, frozen surface pale. Same
+    // model as the screenshot rasterizer.
+    if game.water.view && game.water.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                if !is_visible(f64::from(x), f64::from(y)) {
+                    continue;
+                }
+                let point = crate::snake::Point { x, y };
+                let depth = game.water.depth_at(point);
+                if depth == 0 {
+                    continue;
+                }
+                let (r, g, b) = if game.water.frozen {
+                    (190, 225, 240)
+                } else {
+                    crate::game::WaterEngine::color(depth)
+                };
+                let color = scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(r, g, b));
+                ctx.set_fill_style_str(&color.to_css());
+                ctx.set_global_alpha(
+                    f64::from(depth).mul_add(0.13, 0.22),
+                );
+                ctx.fill_rect(
+                    f64::from(x) * cell_size,
+                    f64::from(y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+                if game.water.is_spring(point) {
+                    ctx.set_global_alpha(0.9);
+                    ctx.begin_path();
+                    let _ = ctx.arc(
+                        (f64::from(x) + 0.5) * cell_size,
+                        (f64::from(y) + 0.5) * cell_size,
+                        cell_size * 0.18,
+                        0.0,
+                        std::f64::consts::TAU,
+                    );
+                    ctx.fill();
+                }
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Scent field (see scent.rs): dominant-channel wash over the
     // floor, alpha by strength, with a brighter core on strong
     // cells so plumes read as gradients, not stains. Same model

@@ -522,6 +522,7 @@ impl HuntEngine {
         height: u16,
         predator_scent: u8,
         elevation: u8,
+        water_depth: u8,
     ) -> i32 {
         let nearest = predators
             .iter()
@@ -557,8 +558,18 @@ impl HuntEngine {
         // `terrain.rs`) is worth running to: a ridge cell beats
         // an equally distant valley cell, so cornered prey bolt
         // uphill where a gravity-fed chase wants them.
+        // Deep water (see `water.rs`) is ground prey will not
+        // flee into — a river is a wall with a current — while
+        // a shallow edge is grazing ground worth running to.
+        let water = match water_depth {
+            0 => 0,
+            1 => 2,
+            2 => -3,
+            _ => -9,
+        };
         nearest * 4 + room - i32::from(predator_scent) / 6
             + i32::from(elevation)
+            + water
     }
 
     /// One hunt tick: age prey, sense predators, move (graze
@@ -597,12 +608,16 @@ impl HuntEngine {
     ) -> Vec<HuntEvent> {
         self.tick_with_senses(
             width, height, occupied, predators, head, scent_at, None,
+            None,
         )
     }
 
-    /// Hunt tick with scent and terrain: as `tick_with_scent`,
-    /// plus `elevation_at` returning the terrain level at a
-    /// cell, which escape scoring rewards (prey run uphill).
+    /// Hunt tick with scent, terrain, and water: as
+    /// `tick_with_scent`, plus `elevation_at` returning the
+    /// terrain level at a cell, which escape scoring rewards
+    /// (prey run uphill), and `water_at` returning the water
+    /// depth at a cell, which escape scoring avoids when deep
+    /// and prefers at a shallow edge.
     #[expect(
         clippy::too_many_arguments,
         reason = "board, actors, and the two sense fields"
@@ -616,6 +631,7 @@ impl HuntEngine {
         head: Point,
         scent_at: Option<&dyn Fn(Point) -> u8>,
         elevation_at: Option<&dyn Fn(Point) -> u8>,
+        water_at: Option<&dyn Fn(Point) -> u8>,
     ) -> Vec<HuntEvent> {
         let mut events = Vec::new();
         if width < 5 || height < 5 {
@@ -767,6 +783,8 @@ impl HuntEngine {
                                 0,
                                 |elevation_at| elevation_at(**cell),
                             );
+                            let cell_water = water_at
+                                .map_or(0, |water_at| water_at(**cell));
                             let score = Self::escape_score(
                                 **cell,
                                 predators,
@@ -775,6 +793,7 @@ impl HuntEngine {
                                 height,
                                 cell_scent,
                                 cell_elevation,
+                                cell_water,
                             );
                             let tie = i32::try_from(
                                 (jitter >> (slot * 8)) & 0x3,
@@ -1101,6 +1120,7 @@ impl Game {
         occupied.extend(self.biome.tiles.iter().map(|tile| tile.point));
         let scent = &self.scent;
         let terrain = &self.terrain;
+        let water = &self.water;
         let events = self.hunt.tick_with_senses(
             self.width,
             self.height,
@@ -1109,6 +1129,7 @@ impl Game {
             head,
             Some(&|point| scent.level_at(point, ScentChannel::Own)),
             Some(&|point| terrain.level_at(point)),
+            Some(&|point| water.depth_at(point)),
         );
         for event in events {
             match event {

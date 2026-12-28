@@ -88,6 +88,7 @@ pub enum BeatKind {
     Finale,
     Scent,
     Terrain,
+    Water,
 }
 
 impl BeatKind {
@@ -119,6 +120,7 @@ impl BeatKind {
             Self::Finale => "■",
             Self::Scent => "👃",
             Self::Terrain => "⛰",
+            Self::Water => "🌊",
         }
     }
 
@@ -150,6 +152,7 @@ impl BeatKind {
             Self::Finale => "finale",
             Self::Scent => "scent",
             Self::Terrain => "terrain",
+            Self::Water => "water",
         }
     }
 }
@@ -371,6 +374,9 @@ pub struct ChronicleSignals {
     pub terrain_summits: u32,
     pub terrain_gravity: u32,
     pub terrain_climbed: u32,
+    pub water_springs: u32,
+    pub water_surges: u32,
+    pub water_best_surge: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -891,6 +897,31 @@ impl ChronicleEngine {
                     signals.terrain_gravity, signals.terrain_climbed
                 ),
                 58,
+                &mut events,
+            );
+        }
+        if signals.water_springs > prev.water_springs {
+            self.record(
+                signals,
+                BeatKind::Water,
+                "Drank at the spring".to_string(),
+                format!(
+                    "{} spring(s) claimed · best surge {} steps",
+                    signals.water_springs, signals.water_best_surge
+                ),
+                66,
+                &mut events,
+            );
+        } else if signals.water_surges > prev.water_surges {
+            self.record(
+                signals,
+                BeatKind::Water,
+                "The river carried the snake".to_string(),
+                format!(
+                    "{} surge bonus(es) · best surge {} steps",
+                    signals.water_surges, signals.water_best_surge
+                ),
+                56,
                 &mut events,
             );
         }
@@ -1510,6 +1541,9 @@ impl Game {
             terrain_summits: self.terrain.summits,
             terrain_gravity: self.terrain.gravity_bonuses,
             terrain_climbed: self.terrain.climbed,
+            water_springs: self.water.springs_claimed,
+            water_surges: self.water.surge_bonuses,
+            water_best_surge: self.water.best_surge,
         }
     }
 
@@ -1541,6 +1575,7 @@ impl Game {
         lines.extend(self.serpent.summary_lines());
         lines.extend(self.scent.summary_lines());
         lines.extend(self.terrain.summary_lines());
+        lines.extend(self.water.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

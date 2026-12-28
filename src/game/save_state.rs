@@ -96,6 +96,8 @@ pub struct SaveState {
     #[serde(default)]
     pub terrain: super::TerrainEngine,
     #[serde(default)]
+    pub water: super::WaterEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

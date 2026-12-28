@@ -751,6 +751,35 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Water { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("💧 SPRING lvl {detail}"),
+                        Rgb::new(150, 225, 255),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🌊 WATER VIEW ON".to_string()
+                        } else {
+                            "🌊 WATER VIEW OFF".to_string()
+                        },
+                        Rgb::new(140, 200, 255),
+                    )),
+                    5 => Some((
+                        match detail {
+                            3 => "🌊 FLOOD".to_string(),
+                            2 => "🌊 WATERS RISING".to_string(),
+                            0 => "🌊 DROUGHT".to_string(),
+                            _ => "🌊 WATERS SETTLE".to_string(),
+                        },
+                        Rgb::new(120, 190, 255),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

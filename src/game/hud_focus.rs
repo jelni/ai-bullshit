@@ -778,6 +778,21 @@ impl Game {
             };
             push("terrain", self.terrain.hud_label(), priority);
         }
+        if crate::game::WaterEngine::mode_supported(self.mode) {
+            // How wet the head is: deep water, a live surge, or
+            // a flood raise the segment; dry boots are ambient.
+            let priority = if self.water.head_depth
+                >= crate::game::DEEP_DEPTH
+                || self.water.surge_streak
+                    >= crate::game::SURGE_MIN_STREAK
+                || self.water.flood >= 1
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("water", self.water.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

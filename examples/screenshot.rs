@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1320,6 +1320,40 @@ if mode == "scent" {
             summit,
             best,
             game.terrain.hud_label(),
+        );
+    }
+    if mode == "water" {
+        // Stage the Water Engine: seed 42's drainage over its
+        // landscape, scent overlay off so the rivers are the
+        // picture, head walked to the highest spring so its
+        // marker and HUD read true.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        let spring = game
+            .water
+            .springs
+            .iter()
+            .max_by_key(|spring| game.terrain.level_at(**spring))
+            .copied()
+            .unwrap_or(Point { x: 20, y: 10 });
+        game.water
+            .on_head(spring, false, snake_game::game::Weather::Clear);
+        eprintln!(
+            "water frame: coverage={}% wet={} deepest={} springs={} spring={:?} depth={} hud={:?}",
+            game.water.coverage_percent(),
+            game.water.wet_cells(),
+            game.water.deepest(),
+            game.water.springs.len(),
+            spring,
+            game.water.depth_at(spring),
+            game.water.hud_label(),
         );
     }
     if mode == "frame" {

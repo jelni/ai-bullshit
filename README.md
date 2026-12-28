@@ -722,6 +722,17 @@ Playtesting (3,000 ticks x 5 seeds; deaths at 62–1,765 ticks, grades D/D/C/D/C
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm terrain` stages seed 42's landscape with the head on its highest summit, and the playtest example opens with the staged terrain (ASCII heightmap, summit-to-valley descent paying the gravity bonus) plus a per-run terrain line. Covered by `tests/test_terrain.rs` (19 tests).
 
+## 🌊 Water Engine (the valleys finally run wet)
+
+Playtesting (3,000 ticks x 5 seeds) found the Terrain Engine's landscape bone dry: valley floors refuelling stamina like rest stops, Rain and Storm fronts passing over the board and vanishing, and not one wet cell on any seed — nowhere to swim, drink, ride a current, or break a scent trail. The Water Engine (`src/game/water.rs`) runs real drainage over the heightmap:
+
+- **Flow accumulation**: every cell routes to its lowest neighbour (plateaus route by BFS distance to the nearest drop, so flats drain instead of ponding), and upstream area accumulates downhill — damp seeps, streams, and rivers emerge where the land gathers water, true sinks in low ground fill as lakes, and stream heads on high ground are springs. Same seed, same rivers in terminal, web, screenshots, and replays; no RNG stream consumed.
+- **Currents**: every wet cell knows which way it flows. Swimming with the current refunds Momentum stamina and builds a surge streak that pays a capped bonus when you eat at the end of the ride; fighting it drains stamina, and deep water taxes every stroke that is not downstream. Rivers are roads that only run one way.
+- **Springs, flood, ice**: reaching a spring claims it once per run for points scaled by altitude plus a drink of stamina. Rain and Storm fronts raise the flood level until low ground drowns shallow; long dry spells drop it to drought and seeps dry up; Snow freezes the surface — no current, no swim tax, walk the ice.
+- **Crossing breaks the trail**: swimming washes your own scent out of the cell, so a river crossing is how you lose a nose, and hunt prey score deep water as ground to avoid and shallow edges as grazing ground. **L toggles the water** (flow arrows in depth blues in the terminal, depth washes with spring markers on web/screenshot); the HUD segment reports depth, current, and surge streak live, and the drainage is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm water` stages seed 42's drainage with the head at its highest spring, and the playtest example opens with the staged water (ASCII river map, spring-to-lake ride paying the surge bonus) plus a per-run water line. Covered by `tests/test_water.rs` (18 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

@@ -471,6 +471,32 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.terrain.hud_label(),
     );
     println!(
+        "  water: depth={} current={} wet_steps={} swim={} with={} against={} best_surge={} springs={}/{} spring_pts={} surge={} surge_pts={} splashes={} strong={} floods={} droughts={} frozen_ticks={} washes={} deepest={} coverage={}% flood_lvl={} rank={} hud={:?}",
+        game.water.head_depth,
+        game.water.last_current,
+        game.water.wet_steps,
+        game.water.swim_steps,
+        game.water.with_steps,
+        game.water.against_steps,
+        game.water.best_surge,
+        game.water.springs_claimed,
+        game.water.springs.len(),
+        game.water.spring_points,
+        game.water.surge_bonuses,
+        game.water.surge_points,
+        game.water.splashes,
+        game.water.strong_currents,
+        game.water.floods,
+        game.water.droughts,
+        game.water.frozen_ticks,
+        game.water.scent_washes,
+        game.water.deepest_reached,
+        game.water.coverage_percent(),
+        game.water.flood,
+        game.water.rank(),
+        game.water.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1542,7 +1568,104 @@ fn terrain_playtest() {
     );
 }
 
+fn water_playtest() {
+    use snake_game::game::{TerrainEngine, WaterEngine, Weather};
+    use snake_game::snake::Point;
+    // Staged drainage from seed 42's landscape: print the river
+    // map, then ride the longest downstream run and eat at the
+    // end. Before the Water Engine this landscape was dry and
+    // the ride did not exist.
+    let mut terrain = TerrainEngine::default();
+    terrain.reset(42, 40, 20);
+    let mut water = WaterEngine::default();
+    water.reset(42, 40, 20, &terrain.levels);
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| {
+                let point = Point { x, y };
+                if water.is_spring(point) {
+                    'S'
+                } else {
+                    let depth = water.depth_at(point);
+                    if depth > 0 {
+                        WaterEngine::glyph(
+                            depth,
+                            water.flow_at(point),
+                        )
+                    } else {
+                        char::from_digit(
+                            u32::from(terrain.level_at(point)),
+                            10,
+                        )
+                        .unwrap_or('?')
+                    }
+                }
+            })
+            .collect();
+        println!("water map | {row}");
+    }
+    println!(
+        "water staged: coverage={}% wet={} deepest={} springs={} hud={:?}",
+        water.coverage_percent(),
+        water.wet_cells(),
+        water.deepest(),
+        water.springs.len(),
+        water.hud_label(),
+    );
+    // Ride downstream from the highest spring, following flow.
+    let start = water
+        .springs
+        .iter()
+        .max_by_key(|spring| terrain.level_at(**spring))
+        .copied()
+        .unwrap_or(Point { x: 20, y: 10 });
+    let mut head = start;
+    let mut events = water.on_head(head, false, Weather::Clear);
+    for _ in 0..60 {
+        let Some(flow) = water.flow_at(head) else {
+            break;
+        };
+        let next = match flow {
+            snake_game::snake::Direction::Up => Point {
+                x: head.x,
+                y: head.y.saturating_sub(1),
+            },
+            snake_game::snake::Direction::Right => Point {
+                x: head.x + 1,
+                y: head.y,
+            },
+            snake_game::snake::Direction::Down => Point {
+                x: head.x,
+                y: head.y + 1,
+            },
+            snake_game::snake::Direction::Left => Point {
+                x: head.x.saturating_sub(1),
+                y: head.y,
+            },
+        };
+        if next.x == 0 || next.y == 0 || next.x >= 39 || next.y >= 19 {
+            break;
+        }
+        head = next;
+        events = water.on_head(head, false, Weather::Clear);
+    }
+    let eat_events = water.on_head(head, true, Weather::Clear);
+    println!(
+        "water staged ride: from {:?} to {:?} depth={} with={} best_surge={} springs_claimed={} ride_events={:?} eat_events={:?} summary={:?}",
+        start,
+        head,
+        water.head_depth,
+        water.with_steps,
+        water.best_surge,
+        water.springs_claimed,
+        events,
+        eat_events,
+        water.summary_lines(),
+    );
+}
+
 fn main() {
+    water_playtest();
     terrain_playtest();
     scent_playtest();
     chronicle_playtest();

@@ -425,6 +425,17 @@ impl ScentEngine {
         }
     }
 
+    /// Wash one channel out of a cell: swimming through water
+    /// (see `water.rs`) halves the trail laid there, so a
+    /// river crossing is how a snake loses a nose.
+    pub fn wash(&mut self, point: Point, channel: ScentChannel) {
+        if let Some(idx) = self.index(point.x, point.y, channel)
+            && let Some(cell) = self.cells.get_mut(idx)
+        {
+            *cell /= 2;
+        }
+    }
+
     /// One field tick: diffuse, decay, advect downwind, emit,
     /// sample the head, and score the movement against last
     /// tick's gradient. `decay_permille` is the weather/shade

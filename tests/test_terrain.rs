@@ -279,6 +279,7 @@ fn prey_flee_uphill() {
         pt(2, 2),
         None,
         None,
+        None,
     );
     assert_ne!(hunt.prey.len(), 0);
     let prey = hunt.prey[0].point;
@@ -293,6 +294,7 @@ fn prey_flee_uphill() {
             predator,
             None,
             Some(&|point| if point == uphill { 9 } else { 0 }),
+            None,
         );
         if hunt.prey[0].point == uphill {
             break;

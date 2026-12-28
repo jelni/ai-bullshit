@@ -497,6 +497,37 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("water_route_and_ride", |b| {
+        b.iter_batched(
+            || {
+                let mut terrain =
+                    snake_game::game::TerrainEngine::default();
+                terrain.reset(42, 40, 20);
+                terrain
+            },
+            |terrain| {
+                // Route the drainage, then grade a 60-step ride.
+                let mut engine =
+                    snake_game::game::WaterEngine::default();
+                engine.reset(42, 40, 20, &terrain.levels);
+                let mut events = 0usize;
+                for tick in 0..60u16 {
+                    events += engine
+                        .on_head(
+                            Point {
+                                x: 5 + tick % 30,
+                                y: 5 + (tick / 30) * 5,
+                            },
+                            tick % 17 == 0,
+                            snake_game::game::Weather::Clear,
+                        )
+                        .len();
+                }
+                events + engine.wet_cells() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

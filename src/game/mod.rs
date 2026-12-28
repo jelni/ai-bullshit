@@ -39,6 +39,7 @@ pub mod serpent;
 pub mod chronicle;
 pub mod scent;
 pub mod terrain;
+pub mod water;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -241,6 +242,12 @@ pub use terrain::{
     STEEP_CLIMB_SLOPE, STEEP_WARN_COOLDOWN, SUMMIT_MIN_LEVEL,
     TerrainEngine, TerrainEvent, VALLEY_MAX_LEVEL,
     VALLEY_REST_COOLDOWN, VALLEY_REST_STAMINA,
+};
+pub use water::{
+    AGAINST_CURRENT_DRAIN, CURRENT_WARN_COOLDOWN, DEEP_DEPTH,
+    DEEP_SWIM_DRAIN, DROUGHT_TICKS, FLOOD_RAIN_TICKS, MAX_DEPTH,
+    SPLASH_COOLDOWN, SPRING_STAMINA, SURGE_BONUS_CAP,
+    SURGE_MIN_STREAK, WITH_CURRENT_REFUND, WaterEngine, WaterEvent,
 };
 pub use scent::{
     DANGER_SCENT_REFLEX_FILL, DANGER_SCENT_WARN, DANGER_WARN_COOLDOWN,

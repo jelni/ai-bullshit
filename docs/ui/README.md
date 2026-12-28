@@ -100,6 +100,21 @@ claim once per run, valley floors refuel stamina, and hunt
 prey flee uphill. The HUD segment reports head level, slope,
 and drop streak live.
 
+The landscape's drainage is governed by the **Water Engine**
+(`src/game/water.rs`): flow-accumulation routing over the
+heightmap (plateau-aware, so flats drain) gathers seeps,
+streams, rivers, and sink lakes, with springs at high stream
+heads — rendered as flow arrows in depth blues in the
+terminal and depth washes with spring markers on
+web/screenshot; `L` toggles it. Swimming with the current
+refunds stamina and builds a surge streak that pays on
+eating, fighting it drains, deep water taxes off-current
+strokes, springs claim once for points and a drink, Rain and
+Storm fronts raise the flood level, drought dries the seeps,
+Snow freezes the surface walkable, swimming washes your own
+scent trail out of the cell, and hunt prey avoid deep water.
+The HUD segment reports depth, current, and surge streak live.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

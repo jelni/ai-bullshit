@@ -183,6 +183,13 @@ pub enum AudioEvent {
     /// shown), 4 steep-climb warning. Wind, stone, and a long
     /// downhill slide.
     Terrain { moment: u8, detail: u8 },
+    /// Water moment (see `water.rs`); `moment` 0 spring claimed
+    /// (`detail` = level), 1 surge bonus (`detail` = streak),
+    /// 2 splash, 3 overlay toggled (`detail` 1 = shown),
+    /// 4 strong current, 5 flood level changed (`detail` =
+    /// level + 1), 6 freeze/thaw (`detail` 1 = frozen).
+    /// Droplets, current rush, and deep still water.
+    Water { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -243,6 +250,7 @@ impl AudioEvent {
             Self::Chronicle { .. } => "chronicle",
             Self::Scent { .. } => "scent",
             Self::Terrain { .. } => "terrain",
+            Self::Water { .. } => "water",
         }
     }
 
@@ -442,6 +450,7 @@ impl AudioEvent {
             Self::Chronicle { moment, detail } => chronicle_notes(moment, detail),
             Self::Scent { moment, detail } => scent_notes(moment, detail),
             Self::Terrain { moment, detail } => terrain_notes(moment, detail),
+            Self::Water { moment, detail } => water_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1529,5 +1538,107 @@ fn terrain_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .with_envelope(Envelope::BLIP)
                 .with_gain(0.14),
         ],
+    }
+}
+
+/// Water phrases: a spring is bright droplets over a low
+/// pool, a surge is the current carrying you up and over, a
+/// splash is noise breaking, the toggle rises or falls like a
+/// waterline, a strong current strains against the flow, a
+/// flood swells, and ice is a thin high crack over stillness.
+fn water_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Spring: droplet arpeggio, higher for higher springs.
+        0 => vec![
+            Note::new(0.0, 0.3, 79.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.26),
+            Note::new(0.07, 0.3, 86.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.22),
+            Note::new(0.14, 0.45, 91.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.2),
+            Note::new(0.0, 0.5, 52.0, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.14),
+        ],
+        // Surge: carried downstream, longer for a longer ride.
+        1 => vec![
+            Note::new(0.0, 0.14 + tier * 0.02, 64.0, Waveform::Sine)
+                .gliding_to(84.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.26),
+            Note::new(0.1 + tier * 0.02, 0.3, 76.0, Waveform::Noise)
+                .gliding_to(88.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.12),
+        ],
+        // Splash: a burst of water noise, deeper is lower.
+        2 => vec![
+            Note::new(0.0, 0.22, 72.0 - tier * 4.0, Waveform::Noise)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.24),
+            Note::new(0.05, 0.18, 84.0, Waveform::Sine)
+                .gliding_to(69.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.16),
+        ],
+        // Overlay toggled: waterline rises to show, falls to hide.
+        3 => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.25, 60.0, Waveform::Sine)
+                    .gliding_to(79.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.18)]
+            } else {
+                vec![Note::new(0.0, 0.25, 79.0, Waveform::Sine)
+                    .gliding_to(60.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.16)]
+            }
+        },
+        // Strong current: strain against the flow, slip back.
+        4 => vec![
+            Note::new(0.0, 0.2, 46.0 + tier, Waveform::Sawtooth)
+                .gliding_to(54.0 + tier)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.16),
+            Note::new(0.0, 0.3, 58.0, Waveform::Noise)
+                .gliding_to(70.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.12),
+        ],
+        // Flood level changed: a slow swell, pitch by level.
+        5 => vec![
+            Note::new(0.0, 0.6, 43.0 + tier * 5.0, Waveform::Triangle)
+                .gliding_to(50.0 + tier * 5.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.24),
+            Note::new(0.0, 0.6, 64.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.1),
+        ],
+        // Freeze cracks high and thin; thaw drips back down.
+        _ => {
+            if detail > 0 {
+                vec![
+                    Note::new(0.0, 0.12, 96.0, Waveform::Sine)
+                        .gliding_to(88.0)
+                        .with_envelope(Envelope::BLIP)
+                        .with_gain(0.18),
+                    Note::new(0.09, 0.3, 84.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.14),
+                ]
+            } else {
+                vec![Note::new(0.0, 0.35, 84.0, Waveform::Sine)
+                    .gliding_to(67.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.18)]
+            }
+        },
     }
 }

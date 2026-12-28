@@ -198,6 +198,43 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             }
         }
     }
+    // Water (see water.rs): depth wash over the heightmap,
+    // spring cells dotted bright, frozen surface pale. Same
+    // model as web.
+    if game.water.view && game.water.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                let depth = game.water.depth_at(point);
+                if depth == 0 {
+                    continue;
+                }
+                let (r, g, b) = if game.water.frozen {
+                    (190, 225, 240)
+                } else {
+                    crate::game::WaterEngine::color(depth)
+                };
+                let color = scene
+                    .vision
+                    .adapt_rgb(Rgb::new(r, g, b));
+                let alpha = f32::from(depth).mul_add(0.13, 0.22);
+                for py in usize::from(y) * cell..(usize::from(y) + 1) * cell {
+                    for px in usize::from(x) * cell..(usize::from(x) + 1) * cell {
+                        canvas.blend(px, py, color, alpha);
+                    }
+                }
+                if game.water.is_spring(point) {
+                    canvas.circle(
+                        (f32::from(x) + 0.5) * cellf,
+                        (f32::from(y) + 0.5) * cellf,
+                        cellf * 0.18,
+                        color,
+                        0.9,
+                    );
+                }
+            }
+        }
+    }
     // Scent field (see scent.rs): dominant-channel wash blended
     // into the floor, alpha by strength, brighter core on strong
     // cells. Same model as web.

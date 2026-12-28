@@ -346,6 +346,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Water: springs, surges, and flood turns matter;
+        // splashes, toggles, and ice are weather, not alarms.
+        AudioEvent::Water { moment, .. } => {
+            if moment <= 1 || moment == 5 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -418,6 +427,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Chronicle { moment, .. } => (50, u16::from(moment.min(7))),
         AudioEvent::Scent { moment, .. } => (51, u16::from(moment.min(7))),
         AudioEvent::Terrain { moment, .. } => (52, u16::from(moment.min(7))),
+        AudioEvent::Water { moment, .. } => (53, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -450,7 +460,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Serpent
         | AnnouncementKind::Chronicle
         | AnnouncementKind::Scent
-        | AnnouncementKind::Terrain => Low,
+        | AnnouncementKind::Terrain
+        | AnnouncementKind::Water => Low,
         _ => Normal,
     }
 }
@@ -490,6 +501,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Chronicle => 30,
         AnnouncementKind::Scent => 31,
         AnnouncementKind::Terrain => 32,
+        AnnouncementKind::Water => 33,
     }
 }
 
