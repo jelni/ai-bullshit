@@ -7,7 +7,7 @@
 
 use super::palette::Rgb;
 use super::scene::Scene;
-use crate::game::Game;
+use crate::game::{Game, GameState};
 use crate::snake::Direction;
 
 struct Canvas {
@@ -664,6 +664,43 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         if strength > 0.0 {
             for pixel in &mut canvas.pixels {
                 *pixel = pixel.lerp(flash.color, strength);
+            }
+        }
+    }
+
+    // Chronicle debrief (see chronicle.rs): the Daily Coil panel
+    // over the finished board — masthead, headline, arc, and page
+    // lines as ink bars sized by their real display width, since
+    // this rasterizer has no text. The terminal frame printed by
+    // the screenshot example carries the actual words.
+    if game.state == GameState::GameOver && game.chronicle.finalized {
+        let x0 = cell;
+        let y0 = cell;
+        let x1 = width.saturating_sub(cell);
+        let y1 = height.saturating_sub(cell);
+        canvas.fill_rect(x0, y0, x1, y1, Rgb::new(10, 12, 20));
+        let gold = Rgb::new(232, 199, 102);
+        canvas.fill_rect(x0, y0, x1, y0 + 3, gold);
+        canvas.fill_rect(x0, y1.saturating_sub(3), x1, y1, gold);
+        canvas.fill_rect(x0, y0, x0 + 3, y1, gold);
+        canvas.fill_rect(x1.saturating_sub(3), y0, x1, y1, gold);
+        let lines = game.chronicle_page_lines();
+        for (row, line) in lines.iter().take(12).enumerate() {
+            let ink = match row {
+                0 => Rgb::new(125, 232, 255),
+                1..=2 => Rgb::WHITE,
+                _ => Rgb::new(180, 188, 200),
+            };
+            let bar_w = crate::game::display_width(line) * cell / 2;
+            let bar_y = y0 + cell + row * cell;
+            if bar_y + cell / 3 < y1 {
+                canvas.fill_rect(
+                    x0 + cell / 2,
+                    bar_y,
+                    (x0 + cell / 2 + bar_w).min(x1.saturating_sub(cell / 2)),
+                    bar_y + cell / 3,
+                    ink,
+                );
             }
         }
     }

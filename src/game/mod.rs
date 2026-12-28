@@ -36,6 +36,7 @@ pub mod input;
 pub mod shadow;
 pub mod conductor;
 pub mod serpent;
+pub mod chronicle;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -225,6 +226,12 @@ pub use serpent::{
     Posture, RATTLE_MIN_SEVERITY, RATTLE_PULSE_TICKS, SerpentEngine, SerpentSignals,
     SerpentTick, TONGUE_OUT_TICKS, connected_glyph, desired_posture, serpent_skin,
     tongue_glyph,
+};
+pub use chronicle::{
+    BeatKind, CHAIN_MILESTONES, ChronicleBeat, ChronicleEngine, ChronicleEvent,
+    ChronicleObjective, ChronicleObjectiveKind, ChronicleSample, ChronicleSignals,
+    FOOD_MILESTONES, LEDGER_ROWS, LENGTH_MILESTONES, MAX_BEATS, MAX_SAMPLES,
+    MERGE_WINDOW_TICKS, PAGE_WIDTH, SCORE_MILESTONES,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

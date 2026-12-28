@@ -479,6 +479,7 @@ pub enum AnnouncementKind {
     Shadow,
     Conductor,
     Serpent,
+    Chronicle,
     Death,
     System,
 }

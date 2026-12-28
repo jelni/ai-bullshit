@@ -9,6 +9,7 @@ use snake_game::game::{
     Front, Season, SeasonEngine,
     BolusKind, DigestionEngine, MomentumTier,
     CalmEngine, CalmMode,
+    ChronicleEngine, ChronicleSignals,
     Wayfinder, choose_dodge,
     RemnantEngine, Theme,
 };
@@ -385,6 +386,31 @@ fn bench_meta_systems(c: &mut Criterion) {
                     admitted += calm.hud_label().len();
                 }
                 admitted + calm.hushed_total() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("chronicle_observe", |b| {
+        b.iter_batched(
+            ChronicleEngine::default,
+            |mut chronicle| {
+                let mut events = 0usize;
+                for tick in 0..600u64 {
+                    let signals = ChronicleSignals {
+                        tick,
+                        score: u32::try_from(tick * 3).unwrap_or(u32::MAX),
+                        food: u32::try_from(tick / 40).unwrap_or(u32::MAX),
+                        length: 12,
+                        lives: 3,
+                        best_chain: u32::try_from(tick / 50).unwrap_or(u32::MAX),
+                        danger_severity: if tick % 180 < 20 { 3 } else { 1 },
+                        golden: u32::try_from(tick / 150).unwrap_or(u32::MAX),
+                        enclosures: u32::try_from(tick / 90).unwrap_or(u32::MAX),
+                        ..ChronicleSignals::default()
+                    };
+                    events += chronicle.observe(&signals).len();
+                }
+                events + chronicle.beats.len() + chronicle.samples.len()
             },
             BatchSize::SmallInput,
         );

@@ -999,8 +999,8 @@ fn draw_help<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "V: Open Banked Offer (merchant / level-up)",
         "New here? Snake Academy in the menu teaches every system:",
         "contracts, arena shifts, rivals, ghost pace, seeds, replay.",
-        "Read the snake: heavy coil = Alert, dashed = Exhausted,",
-        "thin = Sprint, rattling tail = the trap is closing.",
+        "Read the snake: heavy=Alert dashed=Exhausted thin=Sprint",
+        "C: Chronicle debrief pages (game over)",
     ];
     let skin_line = format!("{} : Snake Body", game.skin);
     let legend = [
@@ -8576,69 +8576,67 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
 
 fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     if game.state == GameState::GameOver {
-        let msg = "GAME OVER";
-        let msg_len = u16::try_from(msg.len()).unwrap_or(0);
-        let x_pos = (game.width / 2).saturating_sub(msg_len / 2);
-        let y_pos = game.height / 2;
+        // Chronicle debrief (see chronicle.rs): one bounded page
+        // inside the board instead of every subsystem summary
+        // appended past the bottom. `C` turns the page.
+        let details = game.chronicle_detail_lines();
+        let pages = game
+            .chronicle
+            .page_count(&details, crate::game::PAGE_WIDTH);
+        let lines = game
+            .chronicle
+            .page_lines(&details, crate::game::PAGE_WIDTH);
+        let x = 1u16;
+        let top = 1u16;
+        let border = format!("┌{}┐", "─".repeat(38));
+        let bottom = format!("└{}┘", "─".repeat(38));
+        stdout.queue(SetForegroundColor(Color::Yellow))?;
+        stdout.queue(cursor::MoveTo(x, top))?;
+        write!(stdout, "{border}")?;
+        stdout.queue(cursor::MoveTo(x, top + 15))?;
+        write!(stdout, "{bottom}")?;
 
         stdout.queue(SetForegroundColor(Color::Red))?;
-        stdout.queue(cursor::MoveTo(x_pos, y_pos))?;
-        write!(stdout, "{msg}")?;
-
-        let cause_msg = &game.death_message;
-        let cause_len = u16::try_from(cause_msg.len()).unwrap_or(0);
-        let x_cause = (game.width / 2).saturating_sub(cause_len / 2);
+        stdout.queue(cursor::MoveTo(x + 1, top + 1))?;
+        write!(stdout, "GAME OVER")?;
         stdout.queue(SetForegroundColor(Color::White))?;
-        stdout.queue(cursor::MoveTo(x_cause, y_pos + 1))?;
-        write!(stdout, "{cause_msg}")?;
+        let cause = crate::game::truncate_to_width(&game.death_message, 24);
+        stdout.queue(cursor::MoveTo(x + 12, top + 1))?;
+        write!(stdout, "{cause}")?;
 
-        // Run-director report card: grade, chain, deaths, ledger,
-        // then the ghost-rival result.
-        let mut row = y_pos + 2;
-        let mut summary = game.director.summary_lines(game.score);
-        summary.extend(game.ghost.summary_lines(game.score));
-        summary.extend(game.contracts.summary_lines());
-        summary.extend(game.rivals.summary_lines(game.food_eaten_session));
-        summary.extend(game.danger.summary_lines());
-        summary.extend(game.momentum.summary_lines());
-        summary.extend(game.forage.summary_lines());
-        summary.extend(game.remnant.summary_lines());
-    summary.extend(game.coilcraft.summary_lines());
-    summary.extend(game.hud_focus.summary_lines());
-    summary.extend(game.wayfinder.summary_lines());
-    summary.extend(game.reflex.summary_lines());
-    summary.extend(game.territory.summary_lines());
-    summary.extend(game.hunt.summary_lines());
-    summary.extend(game.season.summary_lines());
-    summary.extend(game.digestion.summary_lines());
-    summary.extend(game.calm.summary_lines());
-    summary.extend(game.input.summary_lines());
-    summary.extend(game.shadow.summary_lines());
-    summary.extend(game.conductor.summary_lines());
-    summary.extend(game.serpent.summary_lines());
-        summary.extend(game.stats.expedition.summary_lines());
-        summary.extend(game.replay.summary_lines());
-        summary.extend(crate::game::seed_summary_lines(
-            &game.seed_code(),
-            &game.fingerprint,
-            &game.seed_store,
-        ));
-        if game.stats.accessibility.narration {
-            summary.extend(game.announcer.summary_lines());
-        }
-        for line in summary {
-            let len = u16::try_from(line.len()).unwrap_or(0);
-            let x = (game.width / 2).saturating_sub(len / 2);
-            stdout.queue(cursor::MoveTo(x, row))?;
-            write!(stdout, "{line}")?;
-            row += 1;
+        for row in 0..12u16 {
+            stdout.queue(cursor::MoveTo(x, top + 2 + row))?;
+            stdout.queue(SetForegroundColor(Color::Yellow))?;
+            write!(stdout, "│")?;
+            let line = lines
+                .get(usize::from(row))
+                .map_or("", String::as_str);
+            stdout.queue(SetForegroundColor(if row == 0 {
+                Color::Cyan
+            } else if row <= 2 {
+                Color::White
+            } else {
+                Color::Grey
+            }))?;
+            let padding = 38usize.saturating_sub(crate::game::display_width(line));
+            write!(stdout, "{line}{}", " ".repeat(padding))?;
+            stdout.queue(SetForegroundColor(Color::Yellow))?;
+            write!(stdout, "│")?;
         }
 
-        let sub_msg = "r: retry seed  n: new seed  t: Replay Theater  q: quit";
-        let sub_msg_len = u16::try_from(sub_msg.len()).unwrap_or(0);
-        let x_sub = (game.width / 2).saturating_sub(sub_msg_len / 2);
-        stdout.queue(cursor::MoveTo(x_sub, row))?;
-        write!(stdout, "{sub_msg}")?;
+        stdout.queue(cursor::MoveTo(x, top + 14))?;
+        stdout.queue(SetForegroundColor(Color::Yellow))?;
+        write!(stdout, "│")?;
+        stdout.queue(SetForegroundColor(Color::Cyan))?;
+        let footer = format!(
+            "c page {}/{} · r retry · n new · t replay · q",
+            game.chronicle.page + 1,
+            pages
+        );
+        let padding = 38usize.saturating_sub(crate::game::display_width(&footer));
+        write!(stdout, "{footer}{}", " ".repeat(padding))?;
+        stdout.queue(SetForegroundColor(Color::Yellow))?;
+        write!(stdout, "│")?;
         stdout.queue(SetForegroundColor(Color::Reset))?;
     }
 

@@ -697,6 +697,17 @@ impl Juice {
                     self.popup(label, head, color, 1.0);
                 }
             },
+            AudioEvent::Chronicle { moment, .. } => {
+                let banner = match moment {
+                    0 => Some(("🎯 OBJECTIVE".to_string(), Rgb::new(140, 220, 255))),
+                    1 => Some(("🎯 OBJECTIVE DONE".to_string(), Rgb::new(150, 255, 170))),
+                    3 => Some(("📰 THE DAILY COIL".to_string(), Rgb::new(255, 230, 160))),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.2);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

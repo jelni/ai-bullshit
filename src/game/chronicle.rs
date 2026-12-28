@@ -1,0 +1,1619 @@
+//! Chronicle Engine: the run remembers itself as a story.
+//!
+//! Playtesting seed 1 (679 ticks, 1,720 points, three deaths) ended on
+//! a game-over wall: every subsystem appended its own summary line,
+//! starting at the middle of a 40x20 board and running far past the
+//! bottom, with several lines wider than the board itself. The web
+//! canvas was worse — the retry hint sat at a fixed offset that the
+//! summary overran after eight lines. Twenty subsystems had learned
+//! to speak, and at the exact moment the player asks "what just
+//! happened, and what should I do next?" they all shouted at once.
+//!
+//! The chronicle replaces that wall with an event-sourced memory of
+//! the run. Every tick it observes the counters the other subsystems
+//! already keep (score, chain, danger, contracts, forage, remnant,
+//! coilcraft, wayfinder, reflex, territory, hunt, season, shadow,
+//! conductor, serpent, rivals) and distils them into weighted
+//! **beats**: first meal, chain thresholds, danger entries, escapes,
+//! deaths, comebacks, golden harvests, enclosures, catches, Umbral
+//! entries, rattles, score milestones. Routine beats merge inside a
+//! cooldown window; the archive is capped and prunes its weakest
+//! entries while protecting the opening, deaths, and finale. Score
+//! samples are downsampled, never dropped wholesale, so the whole
+//! arc survives a long run as a sparkline with danger and death
+//! markers.
+//!
+//! At game over the chronicle prints **The Daily Coil**: a front page
+//! that fits the board — headline, grade line, arc, three acts with
+//! their strongest beat, the turning point, one lesson, and a
+//! **next-run objective** chosen from the run's actual weakness
+//! (died fast → survive longer; starved between meals → eat more;
+//! missed reflexes → dodge). `C` pages through turning points, the
+//! objective brief, and the full subsystem ledger, wrapped and
+//! paginated instead of dumped. The objective is carried into the
+//! next run, announced at the start, tracked live, and celebrated
+//! when completed — the debrief changes what you play for next, not
+//! just what you read. No RNG, no score: seeded trajectories and
+//! fingerprints are untouched.
+
+use serde::{Deserialize, Serialize};
+
+use super::{Game, GameState};
+use crate::accessibility::AnnouncementKind;
+use crate::audio::AudioEvent;
+
+/// Beats retained before the weakest are pruned.
+pub const MAX_BEATS: usize = 96;
+/// Score samples retained before downsampling by halves.
+pub const MAX_SAMPLES: usize = 360;
+/// Same-kind beats inside this window merge into one entry.
+pub const MERGE_WINDOW_TICKS: u64 = 60;
+/// Rows of wrapped ledger text per ledger page.
+pub const LEDGER_ROWS: usize = 9;
+/// Default debrief width: fits the 40-cell board with a margin.
+pub const PAGE_WIDTH: usize = 38;
+
+pub const SCORE_MILESTONES: [u32; 12] = [
+    100, 250, 500, 1_000, 2_000, 3_500, 5_000, 7_500, 10_000, 15_000, 25_000, 50_000,
+];
+pub const FOOD_MILESTONES: [u32; 10] = [1, 5, 10, 15, 20, 30, 40, 50, 75, 100];
+pub const CHAIN_MILESTONES: [u32; 8] = [5, 8, 12, 16, 20, 25, 30, 40];
+pub const LENGTH_MILESTONES: [u32; 7] = [10, 15, 20, 25, 30, 40, 50];
+
+/// What kind of moment a beat records.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BeatKind {
+    Opening,
+    Feast,
+    Chain,
+    Milestone,
+    Danger,
+    Escape,
+    Death,
+    Comeback,
+    Contract,
+    Golden,
+    Remnant,
+    Coilcraft,
+    Trail,
+    Reflex,
+    Territory,
+    Hunt,
+    Season,
+    Shadow,
+    Music,
+    Rattle,
+    Rival,
+    Objective,
+    Finale,
+}
+
+impl BeatKind {
+    #[must_use]
+    pub const fn glyph(self) -> &'static str {
+        match self {
+            Self::Opening => "✦",
+            Self::Feast => "●",
+            Self::Chain => "⛓",
+            Self::Milestone => "★",
+            Self::Danger => "▲",
+            Self::Escape => "↗",
+            Self::Death => "†",
+            Self::Comeback => "↺",
+            Self::Contract => "§",
+            Self::Golden => "✧",
+            Self::Remnant => "♥",
+            Self::Coilcraft => "◎",
+            Self::Trail => "🧭",
+            Self::Reflex => "⚡",
+            Self::Territory => "🖌",
+            Self::Hunt => "🏹",
+            Self::Season => "🍂",
+            Self::Shadow => "🌑",
+            Self::Music => "𝄞",
+            Self::Rattle => "∿",
+            Self::Rival => "⚔",
+            Self::Objective => "🎯",
+            Self::Finale => "■",
+        }
+    }
+
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Opening => "opening",
+            Self::Feast => "feast",
+            Self::Chain => "chain",
+            Self::Milestone => "milestone",
+            Self::Danger => "danger",
+            Self::Escape => "escape",
+            Self::Death => "death",
+            Self::Comeback => "comeback",
+            Self::Contract => "contract",
+            Self::Golden => "golden forage",
+            Self::Remnant => "remnant",
+            Self::Coilcraft => "coilcraft",
+            Self::Trail => "trail",
+            Self::Reflex => "reflex",
+            Self::Territory => "territory",
+            Self::Hunt => "hunt",
+            Self::Season => "season",
+            Self::Shadow => "shadow",
+            Self::Music => "music",
+            Self::Rattle => "rattle",
+            Self::Rival => "rival",
+            Self::Objective => "objective",
+            Self::Finale => "finale",
+        }
+    }
+}
+
+/// One remembered moment of the run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChronicleBeat {
+    pub tick: u64,
+    pub kind: BeatKind,
+    pub headline: String,
+    pub detail: String,
+    /// Editorial weight 0..=100: how much this moment mattered.
+    pub weight: u8,
+    pub score: u32,
+    pub length: u32,
+    /// How many same-kind moments merged into this entry.
+    pub merged: u32,
+}
+
+impl Default for ChronicleBeat {
+    fn default() -> Self {
+        Self {
+            tick: 0,
+            kind: BeatKind::Opening,
+            headline: String::new(),
+            detail: String::new(),
+            weight: 0,
+            score: 0,
+            length: 0,
+            merged: 1,
+        }
+    }
+}
+
+/// One downsampled point of the run arc.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChronicleSample {
+    pub tick: u64,
+    pub score: u32,
+    pub length: u32,
+    pub danger: u8,
+    pub chain: u32,
+}
+
+/// The kind of next-run objective the chronicle can set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ChronicleObjectiveKind {
+    SurviveTicks,
+    EatFood,
+    BestChain,
+    CompleteContracts,
+    GoldenForage,
+    CatchPrey,
+    Enclosures,
+    ShadowFeasts,
+    ReflexDodges,
+    ReclaimHearts,
+    TerritoryPeak,
+    Trailblazers,
+    Score,
+}
+
+impl ChronicleObjectiveKind {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::SurviveTicks => "survival",
+            Self::EatFood => "appetite",
+            Self::BestChain => "chain",
+            Self::CompleteContracts => "contracts",
+            Self::GoldenForage => "golden forage",
+            Self::CatchPrey => "the hunt",
+            Self::Enclosures => "territory",
+            Self::ShadowFeasts => "shadow feasts",
+            Self::ReflexDodges => "reflex",
+            Self::ReclaimHearts => "remnant hearts",
+            Self::TerritoryPeak => "turf",
+            Self::Trailblazers => "trailblazing",
+            Self::Score => "score",
+        }
+    }
+}
+
+/// A concrete target carried from one run into the next.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChronicleObjective {
+    pub kind: ChronicleObjectiveKind,
+    pub target: u32,
+    /// Why the chronicle set it, in one short clause.
+    pub rationale: String,
+}
+
+impl Default for ChronicleObjective {
+    fn default() -> Self {
+        Self {
+            kind: ChronicleObjectiveKind::SurviveTicks,
+            target: 200,
+            rationale: String::new(),
+        }
+    }
+}
+
+impl ChronicleObjective {
+    #[must_use]
+    pub fn label(&self) -> String {
+        match self.kind {
+            ChronicleObjectiveKind::SurviveTicks => format!("Survive {} ticks", self.target),
+            ChronicleObjectiveKind::EatFood => format!("Eat {} food", self.target),
+            ChronicleObjectiveKind::BestChain => format!("Reach a chain of {}", self.target),
+            ChronicleObjectiveKind::CompleteContracts => {
+                format!("Complete {} contracts", self.target)
+            },
+            ChronicleObjectiveKind::GoldenForage => {
+                format!("Harvest {} golden forage", self.target)
+            },
+            ChronicleObjectiveKind::CatchPrey => format!("Catch {} prey", self.target),
+            ChronicleObjectiveKind::Enclosures => {
+                format!("Close {} territory enclosures", self.target)
+            },
+            ChronicleObjectiveKind::ShadowFeasts => {
+                format!("Eat {} shadow feasts", self.target)
+            },
+            ChronicleObjectiveKind::ReflexDodges => {
+                format!("Land {} reflex dodges", self.target)
+            },
+            ChronicleObjectiveKind::ReclaimHearts => {
+                format!("Reclaim {} remnant hearts", self.target)
+            },
+            ChronicleObjectiveKind::TerritoryPeak => {
+                format!("Hold {}% of the board", self.target / 10)
+            },
+            ChronicleObjectiveKind::Trailblazers => {
+                format!("Earn {} Trailblazer bonuses", self.target)
+            },
+            ChronicleObjectiveKind::Score => format!("Score {} points", self.target),
+        }
+    }
+
+    /// Current progress toward the target under these signals.
+    #[must_use]
+    pub fn progress(&self, signals: &ChronicleSignals) -> u32 {
+        let value = match self.kind {
+            ChronicleObjectiveKind::SurviveTicks => {
+                u32::try_from(signals.tick).unwrap_or(u32::MAX)
+            },
+            ChronicleObjectiveKind::EatFood => signals.food,
+            ChronicleObjectiveKind::BestChain => signals.best_chain,
+            ChronicleObjectiveKind::CompleteContracts => signals.contracts_done,
+            ChronicleObjectiveKind::GoldenForage => signals.golden,
+            ChronicleObjectiveKind::CatchPrey => signals.hunt_caught,
+            ChronicleObjectiveKind::Enclosures => signals.enclosures,
+            ChronicleObjectiveKind::ShadowFeasts => signals.shadow_feasts,
+            ChronicleObjectiveKind::ReflexDodges => signals.reflex_dodges,
+            ChronicleObjectiveKind::ReclaimHearts => signals.hearts,
+            ChronicleObjectiveKind::TerritoryPeak => signals.territory_peak_permille,
+            ChronicleObjectiveKind::Trailblazers => signals.trailblazers,
+            ChronicleObjectiveKind::Score => signals.score,
+        };
+        value.min(self.target)
+    }
+
+    #[must_use]
+    pub fn is_complete(&self, signals: &ChronicleSignals) -> bool {
+        self.progress(signals) >= self.target
+    }
+}
+
+/// Everything the chronicle listens to, gathered once per tick from
+/// the subsystems that already keep these counters.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChronicleSignals {
+    pub tick: u64,
+    pub score: u32,
+    pub high_score: u32,
+    pub food: u32,
+    pub length: u32,
+    pub lives: u32,
+    pub deaths: u32,
+    pub chain: u32,
+    pub best_chain: u32,
+    pub longest_gap: u64,
+    pub danger_severity: u8,
+    pub danger_peak: u8,
+    pub grazes: u32,
+    pub graze_streak: u32,
+    pub escapes: u32,
+    pub reflex_dodges: u32,
+    pub reflex_missed: u32,
+    pub contracts_done: u32,
+    pub contracts_failed: u32,
+    pub golden: u32,
+    pub hearts: u32,
+    pub legacies: u32,
+    pub guard_saves: u32,
+    pub lashes: u32,
+    pub sheds: u32,
+    pub trailblazers: u32,
+    pub best_flow: u32,
+    pub enclosures: u32,
+    pub territory_peak_permille: u32,
+    pub hunt_caught: u32,
+    pub season_turns: u32,
+    pub attunements: u32,
+    pub shadow_feasts: u32,
+    pub umbral_entries: u32,
+    pub climaxes: u32,
+    pub dread_passages: u32,
+    pub rattles: u32,
+    pub rival_knockouts: u32,
+    pub rival_stolen: u32,
+    pub exhaustions: u32,
+    pub input_dropped: u32,
+}
+
+/// Something the chronicle wants the frontend to announce.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChronicleEvent {
+    Beat(ChronicleBeat),
+    ObjectiveStarted(ChronicleObjective),
+    ObjectiveCompleted(ChronicleObjective),
+    Finale,
+}
+
+/// The chronicle itself: beats, arc samples, debrief state, and the
+/// objective carried between runs.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "finalized/announced/completed/awaiting are independent run flags"
+)]
+pub struct ChronicleEngine {
+    pub beats: Vec<ChronicleBeat>,
+    pub samples: Vec<ChronicleSample>,
+    /// Current debrief page (0 front, 1 turning, 2 objective, 3+ ledger).
+    pub page: usize,
+    pub headline: String,
+    pub verdict: String,
+    pub cause: String,
+    pub grade: char,
+    pub finalized: bool,
+    pub final_tick: u64,
+    pub peak_score: u32,
+    pub high_score_at_start: u32,
+    pub peak_length: u32,
+    pub peak_danger: u8,
+    /// Objective set by the last finished run, for the next one.
+    pub next_objective: Option<ChronicleObjective>,
+    /// Objective this run is playing for.
+    pub active_objective: Option<ChronicleObjective>,
+    pub objective_announced: bool,
+    pub objective_completed: bool,
+    // Lifetime bookkeeping (survives resets).
+    pub chronicles_finished: u32,
+    pub objectives_completed: u32,
+    pub beats_recorded: u32,
+    pub beats_merged: u32,
+    pub beats_pruned: u32,
+    pub pages_turned: u32,
+    prev: Option<ChronicleSignals>,
+    awaiting_comeback: bool,
+    score_after_last_death: u32,
+}
+
+impl ChronicleEngine {
+    /// Start a fresh run. The objective the last chronicle set becomes
+    /// this run's assignment; lifetime bookkeeping survives.
+    pub fn reset_for_run(&mut self) {
+        let active = if self.next_objective.is_some() {
+            self.next_objective.take()
+        } else if self.objective_completed {
+            None
+        } else {
+            self.active_objective.take()
+        };
+        let finished = self.chronicles_finished;
+        let completed = self.objectives_completed;
+        let recorded = self.beats_recorded;
+        let merged = self.beats_merged;
+        let pruned = self.beats_pruned;
+        let turned = self.pages_turned;
+        *self = Self::default();
+        self.active_objective = active;
+        self.chronicles_finished = finished;
+        self.objectives_completed = completed;
+        self.beats_recorded = recorded;
+        self.beats_merged = merged;
+        self.beats_pruned = pruned;
+        self.pages_turned = turned;
+    }
+
+    fn record(
+        &mut self,
+        signals: &ChronicleSignals,
+        kind: BeatKind,
+        headline: String,
+        detail: String,
+        weight: u8,
+        events: &mut Vec<ChronicleEvent>,
+    ) {
+        // Routine same-kind moments merge inside the window so a
+        // busy subsystem cannot flood the archive; deaths, finales,
+        // and objectives always get their own entry.
+        let mergeable = weight < 80
+            && !matches!(
+                kind,
+                BeatKind::Death | BeatKind::Finale | BeatKind::Objective
+            );
+        let merge_index = if mergeable {
+            self.beats
+                .iter()
+                .rposition(|beat| {
+                    beat.kind == kind
+                        && signals.tick.saturating_sub(beat.tick)
+                            <= MERGE_WINDOW_TICKS
+                })
+        } else {
+            None
+        };
+        if let Some(last) = merge_index.and_then(|index| self.beats.get_mut(index)) {
+            last.tick = signals.tick;
+            last.headline = headline;
+            last.detail = detail;
+            last.weight = last.weight.max(weight);
+            last.score = signals.score;
+            last.length = signals.length;
+            last.merged = last.merged.saturating_add(1);
+            self.beats_merged = self.beats_merged.saturating_add(1);
+            return;
+        }
+        let beat = ChronicleBeat {
+            tick: signals.tick,
+            kind,
+            headline,
+            detail,
+            weight,
+            score: signals.score,
+            length: signals.length,
+            merged: 1,
+        };
+        self.beats_recorded = self.beats_recorded.saturating_add(1);
+        if weight >= 70 {
+            events.push(ChronicleEvent::Beat(beat.clone()));
+        }
+        self.beats.push(beat);
+        self.prune();
+    }
+
+    fn prune(&mut self) {
+        while self.beats.len() > MAX_BEATS {
+            // Drop the weakest unprotected beat; the opening, deaths,
+            // objectives, and the finale are the spine of the story.
+            let victim = self
+                .beats
+                .iter()
+                .enumerate()
+                .filter(|(_, beat)| {
+                    !matches!(
+                        beat.kind,
+                        BeatKind::Opening
+                            | BeatKind::Death
+                            | BeatKind::Objective
+                            | BeatKind::Finale
+                    )
+                })
+                .min_by_key(|(_, beat)| (beat.weight, beat.tick))
+                .map(|(index, _)| index);
+            match victim {
+                Some(index) => {
+                    self.beats.remove(index);
+                    self.beats_pruned = self.beats_pruned.saturating_add(1);
+                },
+                None => break,
+            }
+        }
+    }
+
+    fn sample(&mut self, signals: &ChronicleSignals) {
+        let due = self.samples.last().is_none_or(|last| {
+            signals.tick.saturating_sub(last.tick) >= 10
+                || signals.score != last.score && signals.tick != last.tick
+        });
+        if !due {
+            return;
+        }
+        self.samples.push(ChronicleSample {
+            tick: signals.tick,
+            score: signals.score,
+            length: signals.length,
+            danger: signals.danger_severity,
+            chain: signals.chain,
+        });
+        if self.samples.len() > MAX_SAMPLES {
+            // Halve the resolution, keep the whole arc.
+            let mut kept: Vec<ChronicleSample> =
+                self.samples.iter().step_by(2).copied().collect();
+            if let Some(&last) = self.samples.last()
+                && kept.last() != Some(&last)
+            {
+                kept.push(last);
+            }
+            self.samples = kept;
+        }
+    }
+
+    /// Observe one tick of subsystem counters and distil beats.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one match arm per subsystem counter, kept in one place"
+    )]
+    pub fn observe(&mut self, signals: &ChronicleSignals) -> Vec<ChronicleEvent> {
+        let mut events = Vec::new();
+        self.peak_score = self.peak_score.max(signals.score);
+        self.peak_length = self.peak_length.max(signals.length);
+        self.peak_danger = self
+            .peak_danger
+            .max(signals.danger_severity)
+            .max(signals.danger_peak);
+        self.sample(signals);
+
+        let Some(prev) = self.prev else {
+            self.high_score_at_start = signals.high_score;
+            self.record(
+                signals,
+                BeatKind::Opening,
+                "The coil sets out".to_string(),
+                format!("length {} · {} lives", signals.length, signals.lives),
+                40,
+                &mut events,
+            );
+            if let Some(objective) = &self.active_objective
+                && !self.objective_announced
+            {
+                self.objective_announced = true;
+                events.push(ChronicleEvent::ObjectiveStarted(objective.clone()));
+            }
+            self.prev = Some(*signals);
+            return events;
+        };
+
+        // Death and comeback: the spine of most runs.
+        if signals.deaths > prev.deaths {
+            self.awaiting_comeback = true;
+            self.score_after_last_death = signals.score;
+            self.record(
+                signals,
+                BeatKind::Death,
+                format!("Death {} — {} lives left", signals.deaths, signals.lives),
+                format!("score {} at length {}", signals.score, signals.length),
+                92,
+                &mut events,
+            );
+        } else if self.awaiting_comeback && signals.food > prev.food {
+            self.awaiting_comeback = false;
+            self.record(
+                signals,
+                BeatKind::Comeback,
+                "Back on the board, eating again".to_string(),
+                format!("first meal after death {}", signals.deaths),
+                74,
+                &mut events,
+            );
+        }
+
+        // Milestones.
+        for &mark in &SCORE_MILESTONES {
+            if prev.score < mark && signals.score >= mark {
+                self.record(
+                    signals,
+                    BeatKind::Milestone,
+                    format!("{mark} points"),
+                    format!("food {} · chain {}", signals.food, signals.best_chain),
+                    62,
+                    &mut events,
+                );
+            }
+        }
+        for &mark in &FOOD_MILESTONES {
+            if prev.food < mark && signals.food >= mark {
+                let (headline, weight) = if mark == 1 {
+                    ("First meal".to_string(), 52)
+                } else {
+                    (format!("{mark} food eaten"), 56)
+                };
+                self.record(
+                    signals,
+                    BeatKind::Feast,
+                    headline,
+                    format!("length {} · score {}", signals.length, signals.score),
+                    weight,
+                    &mut events,
+                );
+            }
+        }
+        for &mark in &CHAIN_MILESTONES {
+            if prev.best_chain < mark && signals.best_chain >= mark {
+                self.record(
+                    signals,
+                    BeatKind::Chain,
+                    format!("Chain of {mark}"),
+                    "the combo window is shrinking".to_string(),
+                    68,
+                    &mut events,
+                );
+            }
+        }
+        for &mark in &LENGTH_MILESTONES {
+            if prev.length < mark && signals.length >= mark {
+                self.record(
+                    signals,
+                    BeatKind::Milestone,
+                    format!("Length {mark}"),
+                    format!("score {}", signals.score),
+                    60,
+                    &mut events,
+                );
+            }
+        }
+
+        // Danger, escapes, reflexes.
+        if prev.danger_severity < 3 && signals.danger_severity >= 3 {
+            self.record(
+                signals,
+                BeatKind::Danger,
+                "The trap closes".to_string(),
+                format!("danger severity {}", signals.danger_severity),
+                72,
+                &mut events,
+            );
+        }
+        if signals.escapes > prev.escapes {
+            self.record(
+                signals,
+                BeatKind::Escape,
+                "Escaped the pocket".to_string(),
+                format!("{} escapes this run", signals.escapes),
+                70,
+                &mut events,
+            );
+        } else if signals.graze_streak >= 5 && prev.graze_streak < 5 {
+            self.record(
+                signals,
+                BeatKind::Escape,
+                format!("Graze streak x{}", signals.graze_streak),
+                "living alongside the hazard".to_string(),
+                64,
+                &mut events,
+            );
+        }
+        if signals.reflex_dodges > prev.reflex_dodges {
+            self.record(
+                signals,
+                BeatKind::Reflex,
+                "Reflex dodge".to_string(),
+                format!("{} fatal cells refused", signals.reflex_dodges),
+                76,
+                &mut events,
+            );
+        }
+
+        // Subsystem counters: one beat kind each, merged when busy.
+        if signals.contracts_done > prev.contracts_done {
+            self.record(
+                signals,
+                BeatKind::Contract,
+                format!("Contract {} complete", signals.contracts_done),
+                format!("{} failed", signals.contracts_failed),
+                66,
+                &mut events,
+            );
+        }
+        if signals.golden > prev.golden {
+            self.record(
+                signals,
+                BeatKind::Golden,
+                "Golden forage".to_string(),
+                format!("{} golden this run", signals.golden),
+                64,
+                &mut events,
+            );
+        }
+        if signals.hearts > prev.hearts || signals.legacies > prev.legacies {
+            self.record(
+                signals,
+                BeatKind::Remnant,
+                "The dead give something back".to_string(),
+                format!(
+                    "{} hearts · {} legacies",
+                    signals.hearts, signals.legacies
+                ),
+                78,
+                &mut events,
+            );
+        }
+        if signals.guard_saves > prev.guard_saves {
+            self.record(
+                signals,
+                BeatKind::Coilcraft,
+                "Coil Guard absorbs the blow".to_string(),
+                format!("{} fatal blows absorbed", signals.guard_saves),
+                80,
+                &mut events,
+            );
+        } else if signals.lashes > prev.lashes || signals.sheds > prev.sheds {
+            self.record(
+                signals,
+                BeatKind::Coilcraft,
+                "The body is spent as a weapon".to_string(),
+                format!("{} lashes · {} sheds", signals.lashes, signals.sheds),
+                58,
+                &mut events,
+            );
+        }
+        if signals.trailblazers > prev.trailblazers {
+            self.record(
+                signals,
+                BeatKind::Trail,
+                "Trailblazer route completed".to_string(),
+                format!("best flow {}", signals.best_flow),
+                60,
+                &mut events,
+            );
+        }
+        if signals.enclosures > prev.enclosures {
+            self.record(
+                signals,
+                BeatKind::Territory,
+                format!("Enclosure {}", signals.enclosures),
+                format!("peak turf {}%", signals.territory_peak_permille / 10),
+                62,
+                &mut events,
+            );
+        }
+        if signals.hunt_caught > prev.hunt_caught {
+            self.record(
+                signals,
+                BeatKind::Hunt,
+                format!("Prey caught ({})", signals.hunt_caught),
+                "the hunt pays".to_string(),
+                64,
+                &mut events,
+            );
+        }
+        if signals.season_turns > prev.season_turns
+            || signals.attunements > prev.attunements
+        {
+            self.record(
+                signals,
+                BeatKind::Season,
+                "The year turns".to_string(),
+                format!(
+                    "{} season turns · {} attunements",
+                    signals.season_turns, signals.attunements
+                ),
+                58,
+                &mut events,
+            );
+        }
+        if signals.umbral_entries > prev.umbral_entries {
+            self.record(
+                signals,
+                BeatKind::Shadow,
+                "Umbral".to_string(),
+                format!("{} shadow feasts", signals.shadow_feasts),
+                72,
+                &mut events,
+            );
+        } else if signals.shadow_feasts > prev.shadow_feasts {
+            self.record(
+                signals,
+                BeatKind::Shadow,
+                "Feast in the shade".to_string(),
+                format!("{} shadow feasts", signals.shadow_feasts),
+                56,
+                &mut events,
+            );
+        }
+        if signals.climaxes > prev.climaxes {
+            self.record(
+                signals,
+                BeatKind::Music,
+                "The band hits Climax".to_string(),
+                format!("{} dread passages", signals.dread_passages),
+                54,
+                &mut events,
+            );
+        }
+        if signals.rattles > prev.rattles {
+            self.record(
+                signals,
+                BeatKind::Rattle,
+                "Tail rattling".to_string(),
+                format!("{} rattle warnings", signals.rattles),
+                66,
+                &mut events,
+            );
+        }
+        if signals.rival_knockouts > prev.rival_knockouts {
+            self.record(
+                signals,
+                BeatKind::Rival,
+                "Rival knocked out".to_string(),
+                format!("{} knockouts", signals.rival_knockouts),
+                70,
+                &mut events,
+            );
+        } else if signals.rival_stolen > prev.rival_stolen {
+            self.record(
+                signals,
+                BeatKind::Rival,
+                "A rival steals the meal".to_string(),
+                format!("{} stolen", signals.rival_stolen),
+                52,
+                &mut events,
+            );
+        }
+
+        // The carried objective completes live, mid-run.
+        if !self.objective_completed
+            && let Some(objective) = self.active_objective.clone()
+            && objective.is_complete(signals)
+        {
+            self.objective_completed = true;
+            self.objectives_completed = self.objectives_completed.saturating_add(1);
+            self.record(
+                signals,
+                BeatKind::Objective,
+                format!("Objective complete: {}", objective.label()),
+                objective.rationale.clone(),
+                88,
+                &mut events,
+            );
+            events.push(ChronicleEvent::ObjectiveCompleted(objective));
+        }
+
+        self.prev = Some(*signals);
+        events
+    }
+}
+
+impl ChronicleEngine {
+    /// Close the run: finale beat, headline, verdict, next objective.
+    /// Idempotent for the same final tick.
+    pub fn finalize(
+        &mut self,
+        signals: &ChronicleSignals,
+        cause: &str,
+        grade: char,
+    ) -> Vec<ChronicleEvent> {
+        if self.finalized && self.final_tick == signals.tick {
+            return Vec::new();
+        }
+        let mut events = self.observe(signals);
+        self.finalized = true;
+        self.final_tick = signals.tick;
+        self.cause = cause.to_string();
+        self.grade = grade;
+        self.page = 0;
+        self.chronicles_finished = self.chronicles_finished.saturating_add(1);
+        self.record(
+            signals,
+            BeatKind::Finale,
+            format!("Finale — {cause}"),
+            format!(
+                "score {} · food {} · {} ticks",
+                signals.score, signals.food, signals.tick
+            ),
+            100,
+            &mut events,
+        );
+        self.headline = self.make_headline(signals);
+        self.verdict = Self::make_verdict(signals);
+        self.next_objective = Some(Self::choose_objective(signals));
+        events.push(ChronicleEvent::Finale);
+        events
+    }
+
+    fn make_headline(&self, signals: &ChronicleSignals) -> String {
+        let comeback_points = signals.score.saturating_sub(self.score_after_last_death);
+        if self.high_score_at_start > 0 && signals.score > self.high_score_at_start {
+            "A new high score, written in scales".to_string()
+        } else if signals.deaths >= 2 && comeback_points >= 400 {
+            "Dead twice, still feasting at the end".to_string()
+        } else if signals.tick < 150 {
+            "A short life, sharply ended".to_string()
+        } else if signals.territory_peak_permille >= 600 {
+            "The whole map wore its colours".to_string()
+        } else if signals.best_chain >= 15 {
+            format!("A chain of {} carried the run", signals.best_chain)
+        } else if signals.hunt_caught >= 4 {
+            "The hunter outran the board".to_string()
+        } else if signals.umbral_entries >= 2 {
+            "It lived where the sun could not".to_string()
+        } else if signals.contracts_done >= 4 {
+            "Every contract honoured, then the end".to_string()
+        } else if signals.deaths >= 3 {
+            "Three deaths, and still a story".to_string()
+        } else if signals.food >= 15 {
+            "A long feast, finally interrupted".to_string()
+        } else {
+            "The coil writes another page".to_string()
+        }
+    }
+
+    fn make_verdict(signals: &ChronicleSignals) -> String {
+        if signals.tick < 150 && signals.deaths >= 2 {
+            "Lesson: the opening is killing you — cruise until the board is read."
+                .to_string()
+        } else if signals.reflex_missed > signals.reflex_dodges && signals.reflex_missed > 0 {
+            "Lesson: fatal cells went unanswered — keep Reflex charged for the trap."
+                .to_string()
+        } else if signals.longest_gap >= 120 {
+            format!(
+                "Lesson: {} ticks without food starved the chain — follow the trail sooner.",
+                signals.longest_gap
+            )
+        } else if signals.contracts_failed > signals.contracts_done
+            && signals.contracts_failed > 0
+        {
+            "Lesson: contracts expired unfinished — pick routes you can close."
+                .to_string()
+        } else if signals.exhaustions >= 3 {
+            "Lesson: exhaustion kept locking the sprint — straighter lines, earlier rest."
+                .to_string()
+        } else if signals.input_dropped >= 8 {
+            "Lesson: dropped turns shaped the ending — buffer one turn, not three."
+                .to_string()
+        } else if signals.deaths == 0 {
+            "Lesson: a clean run — raise the stakes next time.".to_string()
+        } else {
+            "Lesson: the turning point below is where the run was decided."
+                .to_string()
+        }
+    }
+
+    /// The next assignment, chosen from this run's actual weakness.
+    #[must_use]
+    pub fn choose_objective(signals: &ChronicleSignals) -> ChronicleObjective {
+        let objective = |kind, target, rationale: &str| ChronicleObjective {
+            kind,
+            target,
+            rationale: rationale.to_string(),
+        };
+        if signals.deaths >= 3 && signals.tick < 300 {
+            objective(
+                ChronicleObjectiveKind::SurviveTicks,
+                u32::try_from(signals.tick + 150)
+                    .unwrap_or(600)
+                    .clamp(200, 600),
+                "the run ended before it began",
+            )
+        } else if signals.reflex_missed > 0 && signals.reflex_missed >= signals.reflex_dodges {
+            objective(
+                ChronicleObjectiveKind::ReflexDodges,
+                (signals.reflex_dodges + 2).min(10),
+                "fatal cells went unanswered",
+            )
+        } else if signals.longest_gap >= 120 {
+            objective(
+                ChronicleObjectiveKind::EatFood,
+                (signals.food + 5).min(30),
+                "long hungry stretches broke the chain",
+            )
+        } else if signals.contracts_failed > signals.contracts_done {
+            objective(
+                ChronicleObjectiveKind::CompleteContracts,
+                (signals.contracts_done + 2).min(8),
+                "contracts expired unfinished",
+            )
+        } else if signals.best_chain < 8 {
+            objective(
+                ChronicleObjectiveKind::BestChain,
+                (signals.best_chain + 4).min(30),
+                "the chain never caught fire",
+            )
+        } else if signals.golden == 0 {
+            objective(
+                ChronicleObjectiveKind::GoldenForage,
+                2,
+                "no golden forage was harvested",
+            )
+        } else if signals.hunt_caught == 0 {
+            objective(ChronicleObjectiveKind::CatchPrey, 2, "the prey all escaped")
+        } else if signals.enclosures < 3 {
+            objective(
+                ChronicleObjectiveKind::Enclosures,
+                (signals.enclosures + 3).min(20),
+                "the board was never claimed",
+            )
+        } else if signals.shadow_feasts == 0 {
+            objective(
+                ChronicleObjectiveKind::ShadowFeasts,
+                2,
+                "the shade went unused",
+            )
+        } else if signals.territory_peak_permille < 300 {
+            objective(
+                ChronicleObjectiveKind::TerritoryPeak,
+                (signals.territory_peak_permille + 150).min(800),
+                "turf peaked too low",
+            )
+        } else if signals.hearts == 0 && signals.deaths > 0 {
+            objective(
+                ChronicleObjectiveKind::ReclaimHearts,
+                1,
+                "no remnant heart was reclaimed",
+            )
+        } else {
+            objective(
+                ChronicleObjectiveKind::Trailblazers,
+                (signals.trailblazers + 3).min(15),
+                "push the route discipline further",
+            )
+        }
+    }
+
+    /// The beat the run turned on: heaviest, latest on ties, never
+    /// the opening or finale.
+    #[must_use]
+    pub fn turning_point(&self) -> Option<&ChronicleBeat> {
+        self.beats
+            .iter()
+            .filter(|beat| {
+                !(matches!(beat.kind, BeatKind::Opening | BeatKind::Finale)
+                    || (self.finalized
+                        && beat.kind == BeatKind::Death
+                        && beat.tick == self.final_tick))
+            })
+            .max_by_key(|beat| (beat.weight, beat.tick))
+    }
+
+    /// Score arc as a sparkline; `▲` marks danger, `†` a death.
+    #[must_use]
+    pub fn arc_line(&self, width: usize) -> String {
+        if self.samples.is_empty() || width == 0 {
+            return String::new();
+        }
+        let peak = self.peak_score.max(1);
+        let mut cells = vec!['▁'; width];
+        for (index, cell) in cells.iter_mut().enumerate() {
+            let start = index * self.samples.len() / width;
+            let end = ((index + 1) * self.samples.len() / width)
+                .max(start + 1)
+                .min(self.samples.len());
+            let bucket = &self.samples[start..end];
+            let best = bucket.iter().map(|sample| sample.score).max().unwrap_or(0);
+            let danger = bucket.iter().map(|sample| sample.danger).max().unwrap_or(0);
+            *cell = if danger >= 3 {
+                '▲'
+            } else {
+                const LEVELS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+                let level = usize::try_from(best.saturating_mul(7) / peak)
+                    .unwrap_or(7)
+                    .min(7);
+                LEVELS[level]
+            };
+        }
+        let span = self.final_tick.max(
+            self.samples.last().map_or(1, |sample| sample.tick),
+        );
+        for beat in self.beats.iter().filter(|beat| beat.kind == BeatKind::Death) {
+            let index = usize::try_from(
+                beat.tick.saturating_mul(width as u64) / span.max(1),
+            )
+            .unwrap_or(width - 1)
+            .min(width - 1);
+            cells[index] = '†';
+        }
+        cells.into_iter().collect()
+    }
+
+    fn act_lines(&self, width: usize) -> Vec<String> {
+        let end_tick = self
+            .samples
+            .last()
+            .map_or(self.final_tick, |sample| sample.tick)
+            .max(1);
+        let names = ["I  Opening", "II Rising", "III Finale"];
+        let mut lines = Vec::new();
+        for act in 0..3u64 {
+            let from = end_tick * act / 3;
+            let to = if act == 2 {
+                u64::MAX
+            } else {
+                end_tick * (act + 1) / 3
+            };
+            let in_act: Vec<&ChronicleSample> = self
+                .samples
+                .iter()
+                .filter(|sample| sample.tick >= from && sample.tick < to)
+                .collect();
+            let gained = match (in_act.first(), in_act.last()) {
+                (Some(first), Some(last)) => {
+                    last.score.saturating_sub(first.score)
+                },
+                _ => 0,
+            };
+            let strongest = self
+                .beats
+                .iter()
+                .filter(|beat| beat.tick >= from && beat.tick < to)
+                .max_by_key(|beat| beat.weight);
+            let note = strongest.map_or_else(
+                || "quiet".to_string(),
+                |beat| format!("{} {}", beat.kind.glyph(), beat.headline),
+            );
+            lines.push(truncate(
+                &format!("{} +{} · {}", names[usize::try_from(act).unwrap_or(0)], gained, note),
+                width,
+            ));
+        }
+        lines
+    }
+
+    /// How many debrief pages the wrapped ledger needs.
+    #[must_use]
+    pub fn page_count(&self, detail_lines: &[String], width: usize) -> usize {
+        let wrapped: usize = detail_lines
+            .iter()
+            .map(|line| wrap(line, width).len())
+            .sum();
+        3 + wrapped.div_ceil(LEDGER_ROWS).max(1)
+    }
+
+    /// Turn to the next debrief page; returns the new page index.
+    pub fn cycle_page(&mut self, detail_lines: &[String], width: usize) -> usize {
+        let count = self.page_count(detail_lines, width).max(1);
+        self.page = (self.page + 1) % count;
+        self.pages_turned = self.pages_turned.saturating_add(1);
+        self.page
+    }
+
+    /// One debrief page, every line inside `width` columns.
+    #[must_use]
+    pub fn page_lines(&self, detail_lines: &[String], width: usize) -> Vec<String> {
+        let width = width.max(20);
+        match self.page {
+            0 => self.front_page(width),
+            1 => self.turning_page(width),
+            2 => self.objective_page(width),
+            page => Self::ledger_page(detail_lines, width, page - 3),
+        }
+    }
+
+    fn front_page(&self, width: usize) -> Vec<String> {
+        let mut lines = vec!["📰 THE DAILY COIL".to_string()];
+        let headline = if self.headline.is_empty() {
+            "The coil writes another page"
+        } else {
+            &self.headline
+        };
+        lines.extend(wrap(headline, width).into_iter().take(2));
+        lines.push(truncate(
+            &format!(
+                "Grade {} · {} pts · peak len {}",
+                if self.grade == '\0' { '-' } else { self.grade },
+                self.peak_score,
+                self.peak_length
+            ),
+            width,
+        ));
+        lines.push(format!("arc {}", self.arc_line(width.saturating_sub(4))));
+        lines.extend(self.act_lines(width));
+        if let Some(beat) = self.turning_point() {
+            lines.push(truncate(
+                &format!(
+                    "turn {}t {} {}",
+                    beat.tick,
+                    beat.kind.glyph(),
+                    beat.headline
+                ),
+                width,
+            ));
+        }
+        if !self.verdict.is_empty() {
+            lines.extend(wrap(&self.verdict, width).into_iter().take(2));
+        }
+        if let Some(objective) = &self.next_objective {
+            lines.push(truncate(
+                &format!("next 🎯 {}", objective.label()),
+                width,
+            ));
+        }
+        lines
+    }
+
+    fn turning_page(&self, width: usize) -> Vec<String> {
+        let mut lines = vec!["📰 TURNING POINTS".to_string()];
+        let mut ranked: Vec<&ChronicleBeat> = self.beats.iter().collect();
+        ranked.sort_by_key(|beat| std::cmp::Reverse((beat.weight, beat.tick)));
+        ranked.truncate(7);
+        ranked.sort_by_key(|beat| beat.tick);
+        for beat in ranked {
+            lines.push(truncate(
+                &format!(
+                    "{}t {} {}",
+                    beat.tick,
+                    beat.kind.glyph(),
+                    beat.headline
+                ),
+                width,
+            ));
+            if !beat.detail.is_empty() {
+                lines.push(truncate(&format!("    {}", beat.detail), width));
+            }
+        }
+        lines.push(format!(
+            "{} beats kept · {} merged · {} pruned",
+            self.beats.len(),
+            self.beats_merged,
+            self.beats_pruned
+        ));
+        lines.truncate(12);
+        lines
+    }
+
+    fn objective_page(&self, width: usize) -> Vec<String> {
+        let mut lines = vec!["📰 NEXT ASSIGNMENT".to_string()];
+        if let Some(active) = &self.active_objective {
+            let state = if self.objective_completed {
+                "complete ✓"
+            } else {
+                "unfinished"
+            };
+            lines.extend(wrap(
+                &format!("This run: {} — {state}", active.label()),
+                width,
+            ));
+        }
+        if let Some(next) = &self.next_objective {
+            lines.extend(wrap(&format!("🎯 {}", next.label()), width));
+            lines.extend(wrap(&format!("Why: {}", next.rationale), width));
+            lines.push("It starts with the next run.".to_string());
+            lines.push("Progress is announced live.".to_string());
+        }
+        lines.push(format!(
+            "Chronicles {} · objectives done {}",
+            self.chronicles_finished, self.objectives_completed
+        ));
+        lines.push(format!("Rank: {}", self.rank()));
+        lines.push("r retry seed · n new seed".to_string());
+        lines.push("t Replay Theater".to_string());
+        lines.truncate(12);
+        lines
+    }
+
+    fn ledger_page(
+        detail_lines: &[String],
+        width: usize,
+        index: usize,
+    ) -> Vec<String> {
+        let wrapped: Vec<String> =
+            detail_lines.iter().flat_map(|line| wrap(line, width)).collect();
+        let pages = wrapped.len().div_ceil(LEDGER_ROWS).max(1);
+        let mut lines = vec![format!(
+            "📰 LEDGER {}/{}",
+            index + 1,
+            pages
+        )];
+        lines.extend(
+            wrapped
+                .into_iter()
+                .skip(index * LEDGER_ROWS)
+                .take(LEDGER_ROWS),
+        );
+        lines
+    }
+
+    #[must_use]
+    pub const fn rank(&self) -> &'static str {
+        match (self.chronicles_finished, self.objectives_completed) {
+            (0, _) => "Unwritten",
+            (1..=2, 0) => "First Edition",
+            (_, 1..=2) => "Beat Reporter",
+            (3..=9, _) => "Chronicler of Coils",
+            _ => "Editor of the Daily Coil",
+        }
+    }
+
+    /// Live objective label for playtest/HUD-style consumers.
+    #[must_use]
+    pub fn hud_label(&self, signals: &ChronicleSignals) -> Option<String> {
+        if let Some(objective) = &self.active_objective
+            && !self.objective_completed
+        {
+            return Some(format!(
+                "🎯 {} {}/{}",
+                objective.kind.name(),
+                objective.progress(signals),
+                objective.target
+            ));
+        }
+        self.next_objective
+            .as_ref()
+            .map(|objective| format!("🎯 next: {}", objective.label()))
+    }
+
+    #[must_use]
+    pub fn summary_lines(&self) -> Vec<String> {
+        if self.beats.is_empty() {
+            return Vec::new();
+        }
+        let turning = self.turning_point().map_or_else(
+            || "none".to_string(),
+            |beat| format!("{}@{}t", beat.headline, beat.tick),
+        );
+        let next = self.next_objective.as_ref().map_or_else(
+            || "none".to_string(),
+            ChronicleObjective::label,
+        );
+        vec![format!(
+            "📰 Chronicle: {} beats ({} merged, {} pruned), turning point {}, next objective {} — {}",
+            self.beats.len(),
+            self.beats_merged,
+            self.beats_pruned,
+            turning,
+            next,
+            self.rank()
+        )]
+    }
+}
+
+/// Wrap text to `width` display columns, hard-splitting long words.
+#[must_use]
+pub fn wrap(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(8);
+    let mut lines = Vec::new();
+    let mut current = String::new();
+    for word in text.split_whitespace() {
+        let mut word = word.to_string();
+        while super::display_width(&word) > width {
+            if !current.is_empty() {
+                lines.push(std::mem::take(&mut current));
+            }
+            let head = super::truncate_to_width(&word, width + 1);
+            let head = head.trim_end_matches('…').to_string();
+            let rest: String = word.chars().skip(head.chars().count()).collect();
+            lines.push(head);
+            word = rest;
+        }
+        if current.is_empty() {
+            current = word;
+        } else if super::display_width(&current) + 1 + super::display_width(&word)
+            <= width
+        {
+            current.push(' ');
+            current.push_str(&word);
+        } else {
+            lines.push(std::mem::take(&mut current));
+            current = word;
+        }
+    }
+    if !current.is_empty() || lines.is_empty() {
+        lines.push(current);
+    }
+    lines
+}
+
+fn truncate(text: &str, width: usize) -> String {
+    super::truncate_to_width(text, width)
+}
+
+impl Game {
+    /// Gather everything the chronicle listens to.
+    #[must_use]
+    pub fn chronicle_signals(&self) -> ChronicleSignals {
+        ChronicleSignals {
+            tick: self.sim_tick,
+            score: self.score,
+            high_score: self.high_score,
+            food: self.food_eaten_session,
+            length: u32::try_from(self.snake.body.len()).unwrap_or(u32::MAX),
+            lives: self.lives,
+            deaths: self.director.deaths,
+            chain: self.director.combo.chain,
+            best_chain: self.director.combo.best_chain,
+            longest_gap: self.director.longest_food_gap,
+            danger_severity: self.danger.assessment.level.severity(),
+            danger_peak: self.danger.peak_level.severity(),
+            grazes: self.danger.near_misses,
+            graze_streak: self.danger.graze_streak,
+            escapes: self.danger.escapes,
+            reflex_dodges: self.reflex.dodges,
+            reflex_missed: self.reflex.missed,
+            contracts_done: self.contracts.completed,
+            contracts_failed: self.contracts.failed,
+            golden: self.forage.eaten_golden,
+            hearts: self.remnant.hearts_reclaimed,
+            legacies: self.remnant.legacies,
+            guard_saves: self.coilcraft.guard_saves,
+            lashes: self.coilcraft.lashes_cast,
+            sheds: self.coilcraft.sheds_cast,
+            trailblazers: self.wayfinder.trailblazer_bonuses,
+            best_flow: self.wayfinder.best_flow,
+            enclosures: self.territory.enclosures,
+            territory_peak_permille: self.territory.peak_permille,
+            hunt_caught: self.hunt.caught,
+            season_turns: self.season.seasons_turned,
+            attunements: self.season.attunements,
+            shadow_feasts: self.shadow.feasts,
+            umbral_entries: self.shadow.umbral_entries,
+            climaxes: self.conductor.climax_entries,
+            dread_passages: self.conductor.dread_entries,
+            rattles: self.serpent.rattle_entries,
+            rival_knockouts: self.rivals.knockouts,
+            rival_stolen: self.rivals.food_stolen,
+            exhaustions: self.momentum.exhaustions,
+            input_dropped: self.input.rejected(),
+        }
+    }
+
+    /// Every subsystem's own summary, in one place: the chronicle
+    /// ledger pages wrap and paginate these instead of the frontends
+    /// dumping them down the board.
+    #[must_use]
+    pub fn chronicle_detail_lines(&self) -> Vec<String> {
+        let mut lines = self.director.summary_lines(self.score);
+        lines.extend(self.ghost.summary_lines(self.score));
+        lines.extend(self.contracts.summary_lines());
+        lines.extend(self.rivals.summary_lines(self.food_eaten_session));
+        lines.extend(self.danger.summary_lines());
+        lines.extend(self.momentum.summary_lines());
+        lines.extend(self.forage.summary_lines());
+        lines.extend(self.remnant.summary_lines());
+        lines.extend(self.coilcraft.summary_lines());
+        lines.extend(self.hud_focus.summary_lines());
+        lines.extend(self.wayfinder.summary_lines());
+        lines.extend(self.reflex.summary_lines());
+        lines.extend(self.territory.summary_lines());
+        lines.extend(self.hunt.summary_lines());
+        lines.extend(self.season.summary_lines());
+        lines.extend(self.digestion.summary_lines());
+        lines.extend(self.calm.summary_lines());
+        lines.extend(self.input.summary_lines());
+        lines.extend(self.shadow.summary_lines());
+        lines.extend(self.conductor.summary_lines());
+        lines.extend(self.serpent.summary_lines());
+        lines.extend(self.chronicle.summary_lines());
+        lines.extend(self.stats.expedition.summary_lines());
+        lines.extend(self.replay.summary_lines());
+        lines.extend(super::seed_summary_lines(
+            &self.seed_code(),
+            &self.fingerprint,
+            &self.seed_store,
+        ));
+        if self.stats.accessibility.narration {
+            lines.extend(self.announcer.summary_lines());
+        }
+        lines
+    }
+
+    /// The current debrief page at board width.
+    #[must_use]
+    pub fn chronicle_page_lines(&self) -> Vec<String> {
+        let details = self.chronicle_detail_lines();
+        self.chronicle.page_lines(&details, PAGE_WIDTH)
+    }
+
+    /// Chronicle tick: observe while playing, finalize on game over.
+    /// Runs after every subsystem it listens to.
+    pub fn update_chronicle(&mut self) {
+        if !matches!(
+            self.state,
+            GameState::Playing | GameState::GameOver | GameState::GameWon
+        ) {
+            return;
+        }
+        let signals = self.chronicle_signals();
+        let events = if matches!(self.state, GameState::GameOver | GameState::GameWon) {
+            let cause = if self.state == GameState::GameWon {
+                "Victory".to_string()
+            } else if self.death_message.is_empty() {
+                "Game over".to_string()
+            } else {
+                self.death_message.clone()
+            };
+            self.chronicle
+                .finalize(&signals, &cause, self.director.grade())
+        } else {
+            self.chronicle.observe(&signals)
+        };
+        for event in events {
+            match event {
+                ChronicleEvent::Beat(beat) => {
+                    self.emit_audio(AudioEvent::Chronicle {
+                        moment: 2,
+                        detail: beat.weight,
+                    });
+                    self.narrate(
+                        self.tick_counter,
+                        AnnouncementKind::Chronicle,
+                        format!("Chronicle: {}", beat.headline),
+                    );
+                },
+                ChronicleEvent::ObjectiveStarted(objective) => {
+                    self.emit_audio(AudioEvent::Chronicle {
+                        moment: 0,
+                        detail: 0,
+                    });
+                    self.narrate(
+                        self.tick_counter,
+                        AnnouncementKind::Chronicle,
+                        format!(
+                            "Objective: {} ({})",
+                            objective.label(),
+                            objective.rationale
+                        ),
+                    );
+                    self.chat_log.push_back((
+                        format!("🎯 Objective: {}", objective.label()),
+                        crate::color::Color::Cyan,
+                    ));
+                },
+                ChronicleEvent::ObjectiveCompleted(objective) => {
+                    self.emit_audio(AudioEvent::Chronicle {
+                        moment: 1,
+                        detail: 0,
+                    });
+                    self.narrate(
+                        self.tick_counter,
+                        AnnouncementKind::Chronicle,
+                        format!("Objective complete: {}", objective.label()),
+                    );
+                    self.chat_log.push_back((
+                        format!("🎯 Objective complete: {}", objective.label()),
+                        crate::color::Color::Green,
+                    ));
+                },
+                ChronicleEvent::Finale => {
+                    self.emit_audio(AudioEvent::Chronicle {
+                        moment: 3,
+                        detail: 0,
+                    });
+                    let headline = self.chronicle.headline.clone();
+                    let next = self
+                        .chronicle
+                        .next_objective
+                        .as_ref()
+                        .map_or_default(ChronicleObjective::label);
+                    self.narrate(
+                        self.tick_counter,
+                        AnnouncementKind::Chronicle,
+                        format!("{headline} Next objective: {next}"),
+                    );
+                },
+            }
+        }
+    }
+
+    /// `C` on the game-over screen: turn the chronicle page.
+    pub fn cycle_chronicle_page(&mut self) -> usize {
+        let details = self.chronicle_detail_lines();
+        let page = self.chronicle.cycle_page(&details, PAGE_WIDTH);
+        self.emit_audio(AudioEvent::Chronicle {
+            moment: 4,
+            detail: u8::try_from(page).unwrap_or(u8::MAX),
+        });
+        self.narrate(
+            self.tick_counter,
+            AnnouncementKind::Chronicle,
+            format!(
+                "Chronicle page {} of {}",
+                page + 1,
+                self.chronicle.page_count(&details, PAGE_WIDTH)
+            ),
+        );
+        page
+    }
+}

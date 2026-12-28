@@ -216,6 +216,9 @@ pub fn run() -> Result<(), JsValue> {
                     let from = game.state;
                     game.open_replay_theater(from);
                 },
+                "c" | "C" if game.state == GameState::GameOver => {
+                    game.cycle_chronicle_page();
+                },
                 "t" | "T" => {
                     game.auto_pilot = !game.auto_pilot;
                     if game.auto_pilot {

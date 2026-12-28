@@ -690,6 +690,16 @@ Playtesting found every subsystem around the snake speaking — danger reddens t
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm serpent` stages the S-curve body coiled Alert (heavy joins, tongue out, tail rattling) in the printed frame, and the playtest example opens with the scripted serpent (basking → feeding → sprint → cornered → exhausted → Umbral → cruise, body glyph string per stage) plus a per-run serpent line. Covered by `tests/test_serpent.rs` (16 tests).
 
+## 📰 Chronicle Engine (the run remembers itself)
+
+Playtesting seed 1 (679 ticks, 1,720 points, three deaths) ended on a game-over wall: every subsystem appended its own summary line starting at the middle of the 40x20 board and running far past the bottom, several lines wider than the board; on the web canvas the summary overran the fixed retry hint after eight lines. Twenty subsystems had learned to speak, and at the moment the player asks "what just happened, and what should I do next?" they all shouted at once. The Chronicle Engine (`src/game/chronicle.rs`) replaces the wall with an event-sourced memory of the run:
+
+- **Beats**: every tick the chronicle distils the counters other subsystems already keep into weighted moments — first meal, chain/score/length milestones, danger entries, escapes, deaths, comebacks, contracts, golden forage, remnant hearts, guard saves, Trailblazer routes, enclosures, catches, Umbral entries, rattles, knockouts. Routine beats merge inside a 60-tick window; the archive caps at 96 and prunes its weakest while protecting the opening, deaths, and finale. Score samples downsample by halves so the whole arc survives as a sparkline with `▲` danger and `†` death markers.
+- **The Daily Coil**: game over prints a front page that fits the board — headline ("Dead twice, still feasting at the end"), grade line, arc, three acts with their strongest beat, the turning point, one lesson, and the next assignment. **`C` turns the page**: turning points, the objective brief, then the full subsystem ledger wrapped and paginated instead of dumped. Terminal, web, and screenshot alike; major beats and the finale get paper-and-pencil audio phrases, narration, and banners under the Calm arbiter.
+- **Next-run objective**: chosen from the run's actual weakness — died fast → survive longer; 230 ticks without food → eat 17 next run; missed reflexes → land dodges; expired contracts → complete them. It is carried into the next run, announced at the start, tracked live, and celebrated when completed, so the debrief changes what you play for next. No RNG, no score: seeded runs and fingerprints are untouched.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm chronicle` stages a finished run's front page in the printed frame and PPM panel, and the playtest example opens with the staged chronicle (front page printed line by line, objective carried into a second run and completed) plus a per-run chronicle line. Covered by `tests/test_chronicle.rs` (22 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

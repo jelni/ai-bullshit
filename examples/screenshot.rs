@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -49,6 +49,9 @@
 //! `frame` stages the Framebuffer Engine: 120 autopilot frames
 //! through the diff presenter, byte totals versus the legacy
 //! full repaint, replay-equivalence, and the parsed cell grid.
+//! `chronicle` stages the Chronicle Engine: a finished run's
+//! Daily Coil front page in a bounded panel, where the game-over
+//! summary wall used to run past the bottom of the board.
 //! `legacy` reproduces the old flat web rendering (black board, white square
 //! snake, green square food); `new` renders through the render engine.
 //! Also prints the terminal frame (ANSI stripped) to stdout.
@@ -1149,6 +1152,99 @@ fn main() {
             game.serpent.flicks,
             game.serpent.hud_label(),
         );
+    }
+    if mode == "chronicle" {
+        // Stage a finished seed-1-shaped run and finalize its
+        // chronicle: front page in the printed terminal frame,
+        // ink-bar panel in the PPM.
+        use snake_game::game::ChronicleSignals;
+        game.state = GameState::Playing;
+        let base = ChronicleSignals {
+            length: 5,
+            lives: 3,
+            ..ChronicleSignals::default()
+        };
+        for stage in [
+            ChronicleSignals { tick: 0, ..base },
+            ChronicleSignals {
+                tick: 90,
+                score: 320,
+                food: 4,
+                best_chain: 7,
+                length: 9,
+                ..base
+            },
+            ChronicleSignals {
+                tick: 240,
+                score: 980,
+                food: 8,
+                best_chain: 13,
+                length: 13,
+                danger_severity: 4,
+                grazes: 6,
+                graze_streak: 6,
+                golden: 3,
+                enclosures: 12,
+                territory_peak_permille: 640,
+                ..base
+            },
+            ChronicleSignals {
+                tick: 330,
+                score: 1_150,
+                food: 9,
+                best_chain: 13,
+                length: 8,
+                deaths: 1,
+                lives: 2,
+                hearts: 1,
+                ..base
+            },
+            ChronicleSignals {
+                tick: 520,
+                score: 1_540,
+                food: 11,
+                best_chain: 15,
+                length: 11,
+                deaths: 2,
+                lives: 1,
+                contracts_done: 3,
+                trailblazers: 9,
+                hunt_caught: 2,
+                shadow_feasts: 4,
+                umbral_entries: 1,
+                climaxes: 2,
+                rattles: 3,
+                ..base
+            },
+        ] {
+            game.chronicle.observe(&stage);
+        }
+        game.score = 1_720;
+        game.food_eaten_session = 12;
+        game.director.deaths = 3;
+        game.director.longest_food_gap = 230;
+        game.director.combo.best_chain = 15;
+        game.sim_tick = 679;
+        game.lives = 0;
+        game.death_message = "You Died!".to_string();
+        game.state = GameState::GameOver;
+        game.update_chronicle();
+        eprintln!(
+            "chronicle frame: headline={:?} beats={} pages={} next={:?}",
+            game.chronicle.headline,
+            game.chronicle.beats.len(),
+            game.chronicle.page_count(
+                &game.chronicle_detail_lines(),
+                snake_game::game::PAGE_WIDTH
+            ),
+            game.chronicle
+                .next_objective
+                .as_ref()
+                .map(snake_game::game::ChronicleObjective::label),
+        );
+        for line in game.chronicle_page_lines() {
+            eprintln!("chronicle front | {line}");
+        }
     }
     if mode == "frame" {
         // Stage the Framebuffer Engine: present 120 autopilot

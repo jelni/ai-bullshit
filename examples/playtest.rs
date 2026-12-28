@@ -426,6 +426,30 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.serpent.hud_label(),
     );
     println!(
+        "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
+        game.chronicle.beats.len(),
+        game.chronicle.beats_merged,
+        game.chronicle.beats_pruned,
+        game.chronicle.samples.len(),
+        game.chronicle.headline,
+        game.chronicle
+            .turning_point()
+            .map(|beat| format!("{}@{}t", beat.headline, beat.tick)),
+        game.chronicle
+            .next_objective
+            .as_ref()
+            .map(snake_game::game::ChronicleObjective::label),
+        game.chronicle
+            .page_count(&game.chronicle_detail_lines(), snake_game::game::PAGE_WIDTH),
+        game.chronicle_page_lines().len(),
+        game.chronicle_page_lines()
+            .iter()
+            .map(|line| snake_game::game::display_width(line))
+            .max()
+            .unwrap_or(0),
+        game.chronicle.rank(),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,
@@ -1156,7 +1180,142 @@ fn serpent_playtest() {
     );
 }
 
+#[expect(clippy::too_many_lines, reason = "staged chronicle scenario, printed in full")]
+fn chronicle_playtest() {
+    use snake_game::game::{ChronicleEngine, ChronicleSignals, PAGE_WIDTH};
+    // Staged seed-1-shaped run: before the Chronicle Engine this
+    // ended as ~35 summary lines starting mid-board and running
+    // past the bottom of the 40x20 board, several wider than it.
+    let mut engine = ChronicleEngine::default();
+    let base = ChronicleSignals {
+        length: 5,
+        lives: 3,
+        ..ChronicleSignals::default()
+    };
+    let stages = [
+        ChronicleSignals { tick: 0, ..base },
+        ChronicleSignals {
+            tick: 90,
+            score: 320,
+            food: 4,
+            best_chain: 7,
+            length: 9,
+            ..base
+        },
+        ChronicleSignals {
+            tick: 240,
+            score: 980,
+            food: 8,
+            best_chain: 13,
+            length: 13,
+            danger_severity: 4,
+            grazes: 6,
+            graze_streak: 6,
+            golden: 3,
+            enclosures: 12,
+            territory_peak_permille: 640,
+            ..base
+        },
+        ChronicleSignals {
+            tick: 330,
+            score: 1_150,
+            food: 9,
+            best_chain: 13,
+            length: 8,
+            deaths: 1,
+            lives: 2,
+            hearts: 1,
+            ..base
+        },
+        ChronicleSignals {
+            tick: 520,
+            score: 1_540,
+            food: 11,
+            best_chain: 15,
+            length: 11,
+            deaths: 2,
+            lives: 1,
+            contracts_done: 3,
+            trailblazers: 9,
+            hunt_caught: 2,
+            shadow_feasts: 4,
+            umbral_entries: 1,
+            climaxes: 2,
+            rattles: 3,
+            ..base
+        },
+    ];
+    for stage in stages {
+        engine.observe(&stage);
+    }
+    let finale = ChronicleSignals {
+        tick: 679,
+        score: 1_720,
+        food: 12,
+        best_chain: 15,
+        longest_gap: 230,
+        length: 11,
+        deaths: 3,
+        lives: 0,
+        contracts_done: 3,
+        golden: 4,
+        hearts: 1,
+        trailblazers: 11,
+        enclosures: 29,
+        territory_peak_permille: 740,
+        hunt_caught: 2,
+        shadow_feasts: 5,
+        umbral_entries: 1,
+        climaxes: 2,
+        rattles: 3,
+        ..base
+    };
+    engine.finalize(&finale, "You Died!", 'D');
+    let details = vec!["subsystem summary line that used to run past the board".to_string(); 35];
+    println!(
+        "chronicle staged: beats={} merged={} samples={} headline={:?} turning={:?} next={:?} pages={} (old wall: {} lines from mid-board)",
+        engine.beats.len(),
+        engine.beats_merged,
+        engine.samples.len(),
+        engine.headline,
+        engine
+            .turning_point()
+            .map(|beat| format!("{}@{}t", beat.headline, beat.tick)),
+        engine
+            .next_objective
+            .as_ref()
+            .map(snake_game::game::ChronicleObjective::label),
+        engine.page_count(&details, PAGE_WIDTH),
+        details.len(),
+    );
+    for line in engine.page_lines(&details, PAGE_WIDTH) {
+        println!("chronicle front | {line}");
+    }
+    // The objective is carried into the next run and completes live.
+    engine.reset_for_run();
+    let started = engine.observe(&ChronicleSignals {
+        tick: 0,
+        length: 5,
+        lives: 3,
+        ..ChronicleSignals::default()
+    });
+    let fed = engine.observe(&ChronicleSignals {
+        tick: 300,
+        food: 17,
+        length: 12,
+        lives: 3,
+        ..ChronicleSignals::default()
+    });
+    println!(
+        "chronicle objective: started_events={} completed={} done_events={}",
+        started.len(),
+        engine.objective_completed,
+        fed.len(),
+    );
+}
+
 fn main() {
+    chronicle_playtest();
     serpent_playtest();
     conductor_playtest();
     shadow_playtest();

@@ -90,6 +90,8 @@ pub struct SaveState {
     #[serde(default)]
     pub serpent: super::SerpentEngine,
     #[serde(default)]
+    pub chronicle: super::ChronicleEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

@@ -1478,6 +1478,9 @@ fn handle_game_over_input(code: KeyCode, game: &mut Game) -> bool {
             let from = game.state;
             game.open_replay_theater(from);
         },
+        KeyCode::Char('c' | 'C') => {
+            game.cycle_chronicle_page();
+        },
         _ => {},
     }
     true

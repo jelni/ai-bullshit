@@ -5826,42 +5826,52 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             let _ = ctx.fill_text("Press 'p' to Resume", center_x, center_y + 10.0);
         },
         GameState::GameOver => {
-            let _ = ctx.fill_text("--- GAME OVER ---", center_x, center_y - 70.0);
-            let mut summary = game.director.summary_lines(game.score);
-            summary.extend(game.ghost.summary_lines(game.score));
-            summary.extend(game.contracts.summary_lines());
-            summary.extend(game.rivals.summary_lines(game.food_eaten_session));
-            summary.extend(game.danger.summary_lines());
-            summary.extend(game.momentum.summary_lines());
-            summary.extend(game.forage.summary_lines());
-            summary.extend(game.remnant.summary_lines());
-            summary.extend(game.coilcraft.summary_lines());
-            summary.extend(game.hud_focus.summary_lines());
-            summary.extend(game.wayfinder.summary_lines());
-            summary.extend(game.reflex.summary_lines());
-            summary.extend(game.territory.summary_lines());
-            summary.extend(game.hunt.summary_lines());
-            summary.extend(game.season.summary_lines());
-            summary.extend(game.digestion.summary_lines());
-            summary.extend(game.shadow.summary_lines());
-            summary.extend(game.conductor.summary_lines());
-            summary.extend(game.serpent.summary_lines());
-            summary.extend(game.calm.summary_lines());
-            summary.extend(game.stats.expedition.summary_lines());
-            summary.extend(game.replay.summary_lines());
-            summary.extend(crate::game::seed_summary_lines(
-                &game.seed_code(),
-                &game.fingerprint,
-                &game.seed_store,
-            ));
-            if game.stats.accessibility.narration {
-                summary.extend(game.announcer.summary_lines());
+            // Chronicle debrief (see chronicle.rs): one bounded
+            // page in a panel; `C` turns it. The old summary wall
+            // overran the fixed retry hint after eight lines.
+            let details = game.chronicle_detail_lines();
+            let pages = game
+                .chronicle
+                .page_count(&details, crate::game::PAGE_WIDTH);
+            let lines = game
+                .chronicle
+                .page_lines(&details, crate::game::PAGE_WIDTH);
+            let panel_x = center_x - 230.0;
+            let panel_y = center_y - 144.0;
+            ctx.set_fill_style_str("rgba(8,10,18,0.92)");
+            ctx.fill_rect(panel_x, panel_y, 460.0, 288.0);
+            ctx.set_stroke_style_str("#E8C766");
+            ctx.stroke_rect(panel_x, panel_y, 460.0, 288.0);
+            ctx.set_text_align("left");
+            ctx.set_fill_style_str("#FF5555");
+            ctx.set_font("bold 18px 'Courier New', Courier, monospace");
+            let _ = ctx.fill_text("GAME OVER", panel_x + 16.0, panel_y + 26.0);
+            ctx.set_fill_style_str("#FFFFFF");
+            ctx.set_font("14px 'Courier New', Courier, monospace");
+            let cause = crate::game::truncate_to_width(&game.death_message, 34);
+            let _ = ctx.fill_text(&cause, panel_x + 140.0, panel_y + 26.0);
+            for (i, line) in lines.iter().take(12).enumerate() {
+                ctx.set_fill_style_str(if i == 0 {
+                    "#7DE8FF"
+                } else if i <= 2 {
+                    "#FFFFFF"
+                } else {
+                    "#C9CED6"
+                });
+                let offset = 52.0 + f64::from(u16::try_from(i).unwrap_or(0)) * 17.0;
+                let _ = ctx.fill_text(line, panel_x + 16.0, panel_y + offset);
             }
-            for (i, line) in summary.iter().enumerate() {
-                let offset = -46.0 + f64::from(u16::try_from(i).unwrap_or(0)) * 20.0;
-                let _ = ctx.fill_text(line, center_x, center_y + offset);
-            }
-            let _ = ctx.fill_text("r: retry seed  n: new seed  t: Replay Theater", center_x, center_y + 110.0);
+            ctx.set_fill_style_str("#7DE8FF");
+            let _ = ctx.fill_text(
+                &format!(
+                    "c page {}/{} · r retry · n new · t replay",
+                    game.chronicle.page + 1,
+                    pages
+                ),
+                panel_x + 16.0,
+                panel_y + 272.0,
+            );
+            ctx.set_text_align("center");
         },
         _ => {},
     }

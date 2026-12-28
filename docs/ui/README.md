@@ -63,6 +63,17 @@ pupil dilation, forked tongue, and tail shake. It deliberately
 adds no HUD segment — the strip is saturated; the body is the
 display.
 
+Game over is governed by the **Chronicle Engine**
+(`src/game/chronicle.rs`): subsystem counters are distilled into
+weighted run beats (merged, capped, pruned), score samples into an
+arc sparkline, and the debrief prints as The Daily Coil — a bounded
+front page (headline, grade, arc, three acts, turning point, lesson,
+next-run objective) inside the 40x20 board. `C` pages through
+turning points, the objective brief, and the full subsystem ledger
+wrapped and paginated; the objective is carried into the next run
+and tracked live. The web canvas draws the same page in a panel;
+the screenshot rasterizer draws it as ink bars.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

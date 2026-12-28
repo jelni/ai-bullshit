@@ -166,6 +166,11 @@ pub enum AudioEvent {
     /// severity). Posture cues are breath and scale-noise; the
     /// rattle is dry, fast, and unmistakable.
     Serpent { moment: u8, detail: u8 },
+    /// Chronicle moment (see `chronicle.rs`); `moment` 0 objective
+    /// started, 1 objective complete, 2 major beat (`detail` =
+    /// weight), 3 finale/front page, 4 page turned (`detail` =
+    /// page). Paper, pencil, and a small printing press.
+    Chronicle { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -223,6 +228,7 @@ impl AudioEvent {
             Self::Shadow { .. } => "shadow",
             Self::Conductor { .. } => "conductor",
             Self::Serpent { .. } => "serpent",
+            Self::Chronicle { .. } => "chronicle",
         }
     }
 
@@ -419,6 +425,7 @@ impl AudioEvent {
             Self::Shadow { moment, detail } => shadow_notes(moment, detail),
             Self::Conductor { moment, detail } => conductor_notes(moment, detail),
             Self::Serpent { moment, detail } => serpent_notes(moment, detail),
+            Self::Chronicle { moment, detail } => chronicle_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1338,5 +1345,44 @@ fn serpent_notes(moment: u8, detail: u8) -> Vec<Note> {
         _ => vec![Note::new(0.0, 0.16, 66.0, Waveform::Noise)
             .with_envelope(Envelope::BLIP)
             .with_gain(0.1)],
+    }
+}
+
+/// Chronicle phrases: a pencil scratch for a major beat, a page
+/// swish for turning the debrief, a rising assignment stamp when
+/// an objective starts, a small press-bell arpeggio when it
+/// completes, and a low front-page thump at the finale.
+fn chronicle_notes(moment: u8, detail: u8) -> Vec<Note> {
+    match moment {
+        0 => arpeggio(&[64.0, 71.0, 76.0], 0.09, Waveform::Triangle, 0.24),
+        1 => arpeggio(&[72.0, 76.0, 79.0, 84.0], 0.08, Waveform::Sine, 0.3),
+        3 => vec![
+            Note::new(0.0, 0.5, 48.0, Waveform::Triangle)
+                .gliding_to(43.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.34),
+            Note::new(0.04, 0.24, 84.0, Waveform::Noise)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.12),
+        ],
+        4 => vec![
+            Note::new(0.0, 0.16, 78.0 + f32::from(detail.min(8)), Waveform::Noise)
+                .gliding_to(66.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.14),
+        ],
+        _ => {
+            let lift = f32::from(detail.saturating_sub(70).min(30)) * 0.2;
+            vec![
+                Note::new(0.0, 0.1, 82.0 + lift, Waveform::Noise)
+                    .gliding_to(74.0 + lift)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.12),
+                Note::new(0.07, 0.14, 69.0 + lift, Waveform::Triangle)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.16),
+            ]
+        },
     }
 }
