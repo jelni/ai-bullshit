@@ -154,6 +154,8 @@ pub struct Game {
     pub water: crate::game::WaterEngine,
     /// Flora Engine: vegetation, cover, ambush (see `flora.rs`).
     pub flora: crate::game::FloraEngine,
+    /// Wind Engine: airflow field, gusts, shelter (see `wind.rs`).
+    pub wind: crate::game::WindEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1671,6 +1673,7 @@ impl Game {
             terrain: crate::game::TerrainEngine::default(),
             water: crate::game::WaterEngine::default(),
             flora: crate::game::FloraEngine::default(),
+            wind: crate::game::WindEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2958,6 +2961,7 @@ impl Game {
             terrain: self.terrain.clone(),
             water: self.water.clone(),
             flora: self.flora.clone(),
+            wind: self.wind.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4099,6 +4103,7 @@ impl Game {
             self.terrain = state.terrain;
             self.water = state.water;
             self.flora = state.flora;
+            self.wind = state.wind;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39014,6 +39019,13 @@ impl Game {
             &self.terrain.levels,
             &self.water.depth,
         );
+        self.wind.reset(
+            self.run_seed,
+            self.width,
+            self.height,
+            &self.terrain.levels,
+            &self.flora.density,
+        );
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40684,6 +40696,7 @@ impl Game {
             self.terrain = state.terrain;
             self.water = state.water;
             self.flora = state.flora;
+            self.wind = state.wind;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41796,6 +41809,7 @@ impl Game {
             terrain: self.terrain.clone(),
             water: self.water.clone(),
             flora: self.flora.clone(),
+            wind: self.wind.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43248,6 +43262,10 @@ impl Game {
         // Serpent after conductor: the body reports the final
         // state of danger/momentum/digestion/shadow this tick.
         self.update_serpent(fx_food_before);
+        // Wind before scent: shape this tick's air and grade
+        // the head against it, so plumes advect along the
+        // local vector below.
+        self.update_wind(fx_food_before, scent_hunt_before);
         // Scent after serpent: the tongue that samples the field
         // is this tick's flick; prey already read last tick's
         // self-trail in the hunt tick above.

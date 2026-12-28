@@ -90,6 +90,7 @@ pub enum BeatKind {
     Terrain,
     Water,
     Flora,
+    Wind,
 }
 
 impl BeatKind {
@@ -123,6 +124,7 @@ impl BeatKind {
             Self::Terrain => "⛰",
             Self::Water => "🌊",
             Self::Flora => "🌿",
+            Self::Wind => "🌬",
         }
     }
 
@@ -156,6 +158,7 @@ impl BeatKind {
             Self::Terrain => "terrain",
             Self::Water => "water",
             Self::Flora => "flora",
+            Self::Wind => "wind",
         }
     }
 }
@@ -383,6 +386,9 @@ pub struct ChronicleSignals {
     pub flora_ambushes: u32,
     pub flora_best_conceal: u32,
     pub flora_planted: u32,
+    pub wind_downwind: u32,
+    pub wind_best_downwind: u32,
+    pub wind_best_tailwind: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -958,6 +964,36 @@ impl ChronicleEngine {
                     signals.flora_best_conceal
                 ),
                 48,
+                &mut events,
+            );
+        }
+        if signals.wind_downwind > prev.wind_downwind {
+            self.record(
+                signals,
+                BeatKind::Wind,
+                "Struck from downwind".to_string(),
+                format!(
+                    "{} downwind bonus(es) · best approach {} steps · best tailwind {} steps",
+                    signals.wind_downwind,
+                    signals.wind_best_downwind,
+                    signals.wind_best_tailwind
+                ),
+                60,
+                &mut events,
+            );
+        } else if signals.wind_best_tailwind >= 24
+            && prev.wind_best_tailwind < 24
+        {
+            self.record(
+                signals,
+                BeatKind::Wind,
+                "Rode the long tailwind".to_string(),
+                format!(
+                    "best tailwind {} steps · best downwind approach {} steps",
+                    signals.wind_best_tailwind,
+                    signals.wind_best_downwind
+                ),
+                46,
                 &mut events,
             );
         }
@@ -1583,6 +1619,9 @@ impl Game {
             flora_ambushes: self.flora.ambushes,
             flora_best_conceal: self.flora.best_conceal,
             flora_planted: self.flora.seeds_planted,
+            wind_downwind: self.wind.downwind_bonuses,
+            wind_best_downwind: self.wind.best_downwind,
+            wind_best_tailwind: self.wind.best_tailwind,
         }
     }
 
@@ -1616,6 +1655,7 @@ impl Game {
         lines.extend(self.terrain.summary_lines());
         lines.extend(self.water.summary_lines());
         lines.extend(self.flora.summary_lines());
+        lines.extend(self.wind.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

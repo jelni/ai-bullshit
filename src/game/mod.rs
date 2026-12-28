@@ -41,6 +41,7 @@ pub mod scent;
 pub mod terrain;
 pub mod water;
 pub mod flora;
+pub mod wind;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -256,6 +257,15 @@ pub use flora::{
     FloraEngine, FloraEvent, FloraKind, GROWTH_CELLS_PER_TICK,
     MATURE_DENSITY, MAX_DENSITY, RUSTLE_COOLDOWN, RUSTLE_RADIUS,
     SEED_CAP, TRAMPLE_FLATTENING, TRAMPLE_TICKS, WILT_HEAT_TICKS,
+};
+pub use wind::{
+    COMPASS_ARROWS, COMPASS_NAMES, DOWNWIND_BONUS_CAP,
+    DOWNWIND_MIN_STREAK, GUST_COOLDOWN, HEADWIND_DRAIN_PER,
+    PREY_WIND_COOLDOWN, PREY_WIND_RADIUS, SEED_WIND_SPEED,
+    TAILWIND_REFUEL_PER, TAILWIND_RUN_STREAK, VEER_TICKS,
+    WIND_ALIGN_MIN, WIND_EXPOSED_SPEED, WIND_MAX_SPEED,
+    WIND_SHELTER_SPEED, WindEngine, WindEvent, compass_of,
+    compass_of_vector, front_base_speed,
 };
 pub use scent::{
     DANGER_SCENT_REFLEX_FILL, DANGER_SCENT_WARN, DANGER_WARN_COOLDOWN,

@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1400,6 +1400,68 @@ if mode == "scent" {
             game.flora.kind_at(thicket).name(),
             game.flora.concealed,
             game.flora.hud_label(),
+        );
+    }
+    if mode == "wind" {
+        // Stage the Wind Engine: seed 42's landscape and
+        // meadow under a Gale, scent overlay off so the
+        // streaks are the picture, head on the windiest cell
+        // riding east so HUD and alignment read true.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.wind.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.flora.density,
+        );
+        let levels = game.terrain.levels.clone();
+        let density = game.flora.density.clone();
+        game.wind.shape(
+            snake_game::game::Front::Gale,
+            2,
+            snake_game::snake::Direction::Right,
+            &levels,
+            &density,
+        );
+        let gusty = game
+            .wind
+            .windiest_cell()
+            .unwrap_or(Point { x: 20, y: 10 });
+        for _ in 0..6 {
+            game.wind.on_head(
+                gusty,
+                snake_game::snake::Direction::Right,
+                false,
+            );
+        }
+        eprintln!(
+            "wind frame: compass={} base={} shelter={}% exposed={} mean_air={}.{} windiest={:?} speed={} align={} hud={:?}",
+            game.wind.compass,
+            game.wind.base_speed,
+            game.wind.shelter_percent(),
+            game.wind.exposed_cells(),
+            game.wind.mean_speed_x10() / 10,
+            game.wind.mean_speed_x10() % 10,
+            gusty,
+            game.wind.speed_at(gusty),
+            game.wind.head_alignment,
+            game.wind.hud_label(),
         );
     }
     if mode == "frame" {

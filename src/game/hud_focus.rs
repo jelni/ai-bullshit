@@ -808,6 +808,20 @@ impl Game {
             };
             push("flora", self.flora.hud_label(), priority);
         }
+        if crate::game::WindEngine::mode_supported(self.mode) {
+            // Air at the head: a bonus-ready downwind
+            // approach or a gust raises the segment; plain
+            // breeze is ambient.
+            let priority = if self.wind.downwind_streak
+                >= crate::game::DOWNWIND_MIN_STREAK
+                || self.wind.head_gusting
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("wind", self.wind.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

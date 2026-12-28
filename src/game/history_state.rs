@@ -50,6 +50,7 @@ pub struct HistoryState {
     pub terrain: super::TerrainEngine,
     pub water: super::WaterEngine,
     pub flora: super::FloraEngine,
+    pub wind: super::WindEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

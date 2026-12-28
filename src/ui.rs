@@ -1608,6 +1608,17 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Wind (see wind.rs): sparse streak arrows
+                // ride the airflow field over the land.
+                // Water, flora, turf, and strong scent still
+                // outrank the air; the heightmap does not.
+                let wind_streak = if game.wind.view
+                    && game.wind.is_generated()
+                {
+                    game.wind.glyph_at(turf_point)
+                } else {
+                    None
+                };
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1638,6 +1649,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         ),
                         1.0,
                     )
+                } else if let Some(streak) = wind_streak {
+                    (streak, 1.0)
                 } else if let Some(level) = land {
                     (
                         crate::game::TerrainEngine::glyph(level),
@@ -1688,6 +1701,21 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
                             .scale(0.7)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && flora.is_none()
+                        && wind_streak.is_some()
+                    {
+                        let (r, g, b) = crate::game::WindEngine::color(
+                            game.wind.speed_at(turf_point),
+                        );
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.8)
                             .quantized(8)
                     } else if umbra.is_none()
                         && plume.is_none()

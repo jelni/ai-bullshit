@@ -905,23 +905,11 @@ impl Game {
                 }
             }
             Front::Gale => {
-                // Ride the wind or fight it.
-                let wind = self.season.wind_direction();
-                if self.snake.direction == wind {
-                    if let Some(event) = self.momentum.refuel(0.22) {
-                        self.handle_momentum_events(vec![event]);
-                    }
-                } else if self.snake.direction
-                    == match wind {
-                        Direction::Up => Direction::Down,
-                        Direction::Down => Direction::Up,
-                        Direction::Left => Direction::Right,
-                        Direction::Right => Direction::Left,
-                    }
-                {
-                    self.momentum.stamina =
-                        (self.momentum.stamina - 0.14).max(0.0);
-                }
+                // Ride the wind or fight it — settled by the
+                // Wind Engine's local vector at the head
+                // (see wind.rs), which replaced this flat
+                // uniform tailwind. Nothing else to settle
+                // here: the air itself is the mechanic.
             }
             Front::Fog | Front::Storm => {
                 // Murk and thunder sharpen the reflex drip.

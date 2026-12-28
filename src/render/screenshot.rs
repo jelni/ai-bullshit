@@ -276,6 +276,56 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             }
         }
     }
+    // Wind (see wind.rs): pale streak dashes ride the
+    // airflow field, sparse like the terminal arrows,
+    // offset along the local vector. Same model as web.
+    if game.wind.view && game.wind.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                if game.wind.glyph_at(point).is_none() {
+                    continue;
+                }
+                let (vx, vy) = game.wind.vector_at(point);
+                let speed = game.wind.speed_at(point);
+                let (r, g, b) =
+                    crate::game::WindEngine::color(speed);
+                let color =
+                    scene.vision.adapt_rgb(Rgb::new(r, g, b));
+                let alpha = f32::from(speed).mul_add(0.06, 0.25);
+                for step in -2..=2i32 {
+                    #[expect(
+                        clippy::cast_possible_truncation,
+                        clippy::cast_sign_loss,
+                        reason = "cell-scale offsets, clamped below"
+                    )]
+                    let px = (f32::from(vx) * cellf * 0.055)
+                        .mul_add(
+                            f32::from(
+                                i16::try_from(step).unwrap_or(0),
+                            ),
+                            (f32::from(x) + 0.5) * cellf,
+                        )
+                        as usize;
+                    #[expect(
+                        clippy::cast_possible_truncation,
+                        clippy::cast_sign_loss,
+                        reason = "cell-scale offsets, clamped below"
+                    )]
+                    let py = (f32::from(vy) * cellf * 0.055)
+                        .mul_add(
+                            f32::from(
+                                i16::try_from(step).unwrap_or(0),
+                            ),
+                            (f32::from(y) + 0.5) * cellf,
+                        )
+                        as usize;
+                    canvas.blend(px, py, color, alpha);
+                    canvas.blend(px + 1, py, color, alpha * 0.6);
+                }
+            }
+        }
+    }
     // Scent field (see scent.rs): dominant-channel wash blended
     // into the floor, alpha by strength, brighter core on strong
     // cells. Same model as web.

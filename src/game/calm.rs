@@ -108,10 +108,14 @@ impl CalmMode {
     }
 
     /// Concurrent popup budget handed to the juice layer.
+    /// Full hushes nothing (like its infinite audio budget
+    /// and unbounded particle cap), so its popup budget is
+    /// a sanity bound no real board reaches; the dialled
+    /// modes are where arbitration actually bites.
     #[must_use]
     pub const fn popup_cap(self) -> usize {
         match self {
-            Self::Full => 12,
+            Self::Full => 32,
             Self::Balanced => 6,
             Self::Calm => 4,
             Self::Minimal => 3,
@@ -364,6 +368,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Wind: downwind bonuses and prey winding you
+        // matter; runs, gusts, veers, seeds, toggles are air.
+        AudioEvent::Wind { moment, .. } => {
+            if moment == 0 || moment == 6 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -438,6 +451,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Terrain { moment, .. } => (52, u16::from(moment.min(7))),
         AudioEvent::Water { moment, .. } => (53, u16::from(moment.min(7))),
         AudioEvent::Flora { moment, .. } => (54, u16::from(moment.min(7))),
+        AudioEvent::Wind { moment, .. } => (55, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -472,7 +486,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Scent
         | AnnouncementKind::Terrain
         | AnnouncementKind::Water
-        | AnnouncementKind::Flora => Low,
+        | AnnouncementKind::Flora
+        | AnnouncementKind::Wind => Low,
         _ => Normal,
     }
 }
@@ -514,6 +529,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Terrain => 32,
         AnnouncementKind::Water => 33,
         AnnouncementKind::Flora => 34,
+        AnnouncementKind::Wind => 35,
     }
 }
 

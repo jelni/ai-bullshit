@@ -108,7 +108,7 @@ pub enum FloraKind {
 }
 
 impl FloraKind {
-    const fn code(self) -> u8 {
+    pub(crate) const fn code(self) -> u8 {
         match self {
             Self::None => 0,
             Self::Grass => 1,

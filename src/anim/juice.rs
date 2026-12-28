@@ -147,7 +147,11 @@ impl Default for Juice {
     }
 }
 
-const MAX_POPUPS: usize = 12;
+/// Hard sanity bound on concurrent popups. The Calm
+/// Engine's per-mode budget (see `calm.rs`) is the real
+/// arbitration; Full's budget sits at this bound so Full
+/// hushes nothing on any board the systems can produce.
+const MAX_POPUPS: usize = 32;
 
 impl Juice {
     #[expect(clippy::too_many_lines, reason = "one juice response per audio event")]
@@ -801,6 +805,34 @@ impl Juice {
                             "🍂 THE FLORA WILTS".to_string()
                         },
                         Rgb::new(160, 230, 150),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
+            AudioEvent::Wind { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("🌬 DOWNWIND {detail}"),
+                        Rgb::new(160, 240, 255),
+                    )),
+                    2 => Some((
+                        format!("🌬 GUST {detail}"),
+                        Rgb::new(220, 250, 255),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🌬 WIND VIEW ON".to_string()
+                        } else {
+                            "🌬 WIND VIEW OFF".to_string()
+                        },
+                        Rgb::new(170, 230, 245),
+                    )),
+                    6 => Some((
+                        "🌬 PREY WINDED YOU".to_string(),
+                        Rgb::new(255, 220, 140),
                     )),
                     _ => None,
                 };

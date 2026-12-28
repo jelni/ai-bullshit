@@ -570,6 +570,64 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("wind_shape_and_grade", |b| {
+        b.iter_batched(
+            || {
+                let mut terrain =
+                    snake_game::game::TerrainEngine::default();
+                terrain.reset(42, 40, 20);
+                let mut water =
+                    snake_game::game::WaterEngine::default();
+                water.reset(42, 40, 20, &terrain.levels);
+                let mut flora =
+                    snake_game::game::FloraEngine::default();
+                flora.reset(
+                    42,
+                    40,
+                    20,
+                    &terrain.levels,
+                    &water.depth,
+                );
+                (terrain, flora)
+            },
+            |(terrain, flora)| {
+                // Shape the air under a Gale, then grade a
+                // 60-step walk against it (gust bands move,
+                // so the field re-shapes every tick).
+                let mut engine =
+                    snake_game::game::WindEngine::default();
+                engine.reset(
+                    42,
+                    40,
+                    20,
+                    &terrain.levels,
+                    &flora.density,
+                );
+                let mut events = 0usize;
+                for tick in 0..60u16 {
+                    engine.shape(
+                        snake_game::game::Front::Gale,
+                        2,
+                        snake_game::snake::Direction::Right,
+                        &terrain.levels,
+                        &flora.density,
+                    );
+                    events += engine
+                        .on_head(
+                            Point {
+                                x: 5 + tick % 30,
+                                y: 5 + (tick / 30) * 5,
+                            },
+                            snake_game::snake::Direction::Right,
+                            tick % 17 == 0,
+                        )
+                        .len();
+                }
+                events + engine.exposed_cells() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

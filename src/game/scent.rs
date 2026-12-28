@@ -456,6 +456,68 @@ impl ScentEngine {
         decay_permille: u16,
         tongue_out: bool,
     ) -> Vec<ScentEvent> {
+        self.tick_inner(
+            width,
+            height,
+            blocked,
+            sources,
+            head,
+            wind,
+            None,
+            decay_permille,
+            tongue_out,
+        )
+    }
+
+    /// Field tick with the Wind Engine's local vectors
+    /// (see `wind.rs`): every cell advects along its own
+    /// air instead of one uniform gust, in every front.
+    /// `vx`/`vy` are row-major components -9..=9 matching
+    /// the board; a length mismatch falls back to `wind`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one tick: board, walls, emitters, head, air, tongue"
+    )]
+    pub fn tick_with_wind_field(
+        &mut self,
+        width: u16,
+        height: u16,
+        blocked: &HashSet<Point>,
+        sources: &[ScentSource],
+        head: Point,
+        wind_field: (&[i8], &[i8]),
+        decay_permille: u16,
+        tongue_out: bool,
+    ) -> Vec<ScentEvent> {
+        self.tick_inner(
+            width,
+            height,
+            blocked,
+            sources,
+            head,
+            None,
+            Some(wind_field),
+            decay_permille,
+            tongue_out,
+        )
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "shared body of tick / tick_with_wind_field"
+    )]
+    fn tick_inner(
+        &mut self,
+        width: u16,
+        height: u16,
+        blocked: &HashSet<Point>,
+        sources: &[ScentSource],
+        head: Point,
+        wind: Option<(Direction, u8)>,
+        wind_field: Option<(&[i8], &[i8])>,
+        decay_permille: u16,
+        tongue_out: bool,
+    ) -> Vec<ScentEvent> {
         let mut events = Vec::new();
         if width < 3 || height < 3 {
             return events;
@@ -471,7 +533,12 @@ impl ScentEngine {
         }
 
         self.diffuse(blocked, decay_permille);
-        if let Some((direction, strength)) = wind
+        if let Some((vx, vy)) = wind_field
+            && vx.len() == usize::from(width) * usize::from(height)
+            && vy.len() == vx.len()
+        {
+            self.advect_field(blocked, vx, vy);
+        } else if let Some((direction, strength)) = wind
             && strength > 0
         {
             self.advect(blocked, direction, strength);
@@ -636,6 +703,89 @@ impl ScentEngine {
                         f32::from(old[idx])
                     };
                     let level = share.mul_add(inflow - here, here);
+                    self.cells[base + channel] = level
+                        .round()
+                        .clamp(0.0, f32::from(255 * SCENT_SCALE))
+                        as u16;
+                }
+            }
+        }
+    }
+
+    /// Wind-field advection (see `wind.rs`): each cell
+    /// takes inflow from its upwind neighbours weighted by
+    /// the local vector components, so plumes stretch
+    /// downwind, pool in shelter, and thin over ridges.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "neighbour coordinates are bounds-checked; levels clamp"
+    )]
+    fn advect_field(
+        &mut self,
+        blocked: &HashSet<Point>,
+        vx: &[i8],
+        vy: &[i8],
+    ) {
+        let old = self.cells.clone();
+        let w = usize::from(self.width);
+        let inflow_at = |x: i32, y: i32, channel: usize| -> f32 {
+            if x < 0 || y < 0 || x >= i32::from(self.width)
+                || y >= i32::from(self.height)
+            {
+                return 0.0;
+            }
+            let point = Point { x: x as u16, y: y as u16 };
+            if blocked.contains(&point) {
+                return 0.0;
+            }
+            let idx = (y as usize * w + x as usize)
+                * SCENT_CHANNELS
+                + channel;
+            old.get(idx).map_or(0.0, |level| f32::from(*level))
+        };
+        for y in 0..i32::from(self.height) {
+            for x in 0..i32::from(self.width) {
+                let point = Point { x: x as u16, y: y as u16 };
+                if blocked.contains(&point) {
+                    continue;
+                }
+                let cell = y as usize * w + x as usize;
+                let wind_x = f32::from(vx.get(cell).copied().unwrap_or(0));
+                let wind_y = f32::from(vy.get(cell).copied().unwrap_or(0));
+                let speed = wind_x.hypot(wind_y);
+                if speed < 0.5 {
+                    continue;
+                }
+                // Share replaced by upwind air this tick,
+                // capped like the uniform gust at full tear.
+                let share = (0.028 * speed).min(0.25);
+                let base = cell * SCENT_CHANNELS;
+                for channel in 0..SCENT_CHANNELS {
+                    let here = f32::from(old[base + channel]);
+                    let mut inflow = 0.0f32;
+                    let mut weight = 0.0f32;
+                    if wind_x.abs() >= 1.0 {
+                        let up_x = x - wind_x.signum() as i32;
+                        inflow = wind_x.abs().mul_add(
+                            inflow_at(up_x, y, channel),
+                            inflow,
+                        );
+                        weight += wind_x.abs();
+                    }
+                    if wind_y.abs() >= 1.0 {
+                        let up_y = y - wind_y.signum() as i32;
+                        inflow = wind_y.abs().mul_add(
+                            inflow_at(x, up_y, channel),
+                            inflow,
+                        );
+                        weight += wind_y.abs();
+                    }
+                    if weight <= 0.0 {
+                        continue;
+                    }
+                    let level =
+                        share.mul_add(inflow / weight - here, here);
                     self.cells[base + channel] = level
                         .round()
                         .clamp(0.0, f32::from(255 * SCENT_SCALE))
@@ -1087,25 +1237,47 @@ impl Game {
         let mut blocked: HashSet<Point> = self.arena.walls.clone();
         blocked.extend(self.obstacles.iter().copied());
         let sources = self.scent_sources();
-        let wind = match self.season.front {
-            Front::Gale | Front::Storm => Some((
-                self.season.wind_direction(),
-                self.season.intensity,
-            )),
-            _ => None,
-        };
         let decay = self.scent_decay_permille();
         let head = self.snake.head();
-        let events = self.scent.tick(
-            self.width,
-            self.height,
-            &blocked,
-            &sources,
-            head,
-            wind,
-            decay,
-            self.serpent.tongue_out(),
-        );
+        // The Wind Engine's local field advects plumes in
+        // every front (see wind.rs); the uniform Gale/Storm
+        // gust remains only as a fallback before the field
+        // is shaped.
+        let events = if self.wind.is_generated()
+            && self.wind.width == self.width
+            && self.wind.height == self.height
+        {
+            let vx = self.wind.vx.clone();
+            let vy = self.wind.vy.clone();
+            self.scent.tick_with_wind_field(
+                self.width,
+                self.height,
+                &blocked,
+                &sources,
+                head,
+                (&vx, &vy),
+                decay,
+                self.serpent.tongue_out(),
+            )
+        } else {
+            let wind = match self.season.front {
+                Front::Gale | Front::Storm => Some((
+                    self.season.wind_direction(),
+                    self.season.intensity,
+                )),
+                _ => None,
+            };
+            self.scent.tick(
+                self.width,
+                self.height,
+                &blocked,
+                &sources,
+                head,
+                wind,
+                decay,
+                self.serpent.tongue_out(),
+            )
+        };
         for event in events {
             match event {
                 ScentEvent::Sniffed { sample } => {

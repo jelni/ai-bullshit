@@ -523,6 +523,34 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.flora.hud_label(),
     );
     println!(
+        "  wind: compass={} base={} head_speed={} align={} sheltered={} gusting={} downwind_streak={} best_downwind={} best_tailwind={} tail_ticks={} head_ticks={} shelter_ticks={} exposed_ticks={} gust_ticks={} gusts={} veers={} bonuses={} bonus_pts={} seeds_blown={} prey_winded={} shelter={}% mean_air={}.{} rank={} hud={:?}",
+        game.wind.compass,
+        game.wind.base_speed,
+        game.wind.head_speed,
+        game.wind.head_alignment,
+        game.wind.head_sheltered,
+        game.wind.head_gusting,
+        game.wind.downwind_streak,
+        game.wind.best_downwind,
+        game.wind.best_tailwind,
+        game.wind.tailwind_ticks,
+        game.wind.headwind_ticks,
+        game.wind.shelter_ticks,
+        game.wind.exposed_ticks,
+        game.wind.gust_ticks,
+        game.wind.gusts_felt,
+        game.wind.veers,
+        game.wind.downwind_bonuses,
+        game.wind.downwind_points,
+        game.wind.seeds_blown,
+        game.wind.prey_winded,
+        game.wind.shelter_percent(),
+        game.wind.mean_speed_x10() / 10,
+        game.wind.mean_speed_x10() % 10,
+        game.wind.rank(),
+        game.wind.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1818,7 +1846,117 @@ fn flora_playtest() {
     );
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one staged scenario: map, approach, tailwind, prey"
+)]
+fn wind_playtest() {
+    use snake_game::game::{
+        COMPASS_ARROWS, FloraEngine, Front, TerrainEngine,
+        WaterEngine, WindEngine,
+    };
+    use snake_game::snake::{Direction, Point};
+    // Staged air from seed 42's landscape and meadow under a
+    // Gale: print the airflow map, then stage the verbs — a
+    // wind-in-face approach paying the downwind bonus, a
+    // tailwind run, and prey winding the snake. Before the
+    // Wind Engine this board's air was still outside Gale.
+    let mut terrain = TerrainEngine::default();
+    terrain.reset(42, 40, 20);
+    let mut water = WaterEngine::default();
+    water.reset(42, 40, 20, &terrain.levels);
+    let mut flora = FloraEngine::default();
+    flora.reset(42, 40, 20, &terrain.levels, &water.depth);
+    let mut wind = WindEngine::default();
+    wind.reset(42, 40, 20, &terrain.levels, &flora.density);
+    wind.shape(
+        Front::Gale,
+        2,
+        Direction::Right,
+        &terrain.levels,
+        &flora.density,
+    );
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| {
+                let point = Point { x, y };
+                let speed = wind.speed_at(point);
+                if speed >= 4 {
+                    let (vx, vy) = wind.vector_at(point);
+                    COMPASS_ARROWS[usize::from(
+                        snake_game::game::compass_of_vector(vx, vy)
+                            % 8,
+                    )]
+                } else if speed > 0 {
+                    char::from_digit(u32::from(speed), 10)
+                        .unwrap_or('?')
+                } else {
+                    '.'
+                }
+            })
+            .collect();
+        println!("wind map | {row}");
+    }
+    println!(
+        "wind staged: compass={} base={} shelter={}% exposed={} mean_air={}.{} windiest={:?} hud={:?}",
+        wind.compass,
+        wind.base_speed,
+        wind.shelter_percent(),
+        wind.exposed_cells(),
+        wind.mean_speed_x10() / 10,
+        wind.mean_speed_x10() % 10,
+        wind.windiest_cell(),
+        wind.hud_label(),
+    );
+    // Stage a uniform east gale and walk west into its face.
+    let mut staged = WindEngine::default();
+    staged.reset(7, 40, 20, &terrain.levels, &flora.density);
+    staged.vx.fill(7);
+    staged.vy.fill(0);
+    staged.compass = 0;
+    staged.base_speed = 9;
+    for x in (10..20u16).rev() {
+        staged.on_head(Point { x, y: 10 }, Direction::Left, false);
+    }
+    let eat_events =
+        staged.on_head(Point { x: 9, y: 10 }, Direction::Left, true);
+    println!(
+        "wind staged downwind: best_downwind={} bonuses={} bonus_pts={} headwind_ticks={} eat_events={:?}",
+        staged.best_downwind,
+        staged.downwind_bonuses,
+        staged.downwind_points,
+        staged.headwind_ticks,
+        eat_events,
+    );
+    // Turn and ride it back east.
+    let mut run_events = Vec::new();
+    for x in 10..26u16 {
+        run_events = staged.on_head(
+            Point { x, y: 10 },
+            Direction::Right,
+            false,
+        );
+    }
+    println!(
+        "wind staged tailwind: best_tailwind={} runs={} tailwind_ticks={} prey_winds_east={} prey_winds_west={} summary={:?} last_events={:?}",
+        staged.best_tailwind,
+        staged.tailwind_runs,
+        staged.tailwind_ticks,
+        staged.prey_winds_snake(
+            Point { x: 10, y: 10 },
+            Point { x: 15, y: 10 }
+        ),
+        staged.prey_winds_snake(
+            Point { x: 10, y: 10 },
+            Point { x: 5, y: 10 }
+        ),
+        staged.summary_lines(),
+        run_events,
+    );
+}
+
 fn main() {
+    wind_playtest();
     flora_playtest();
     water_playtest();
     terrain_playtest();

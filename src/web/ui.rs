@@ -541,6 +541,49 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Wind (see wind.rs): pale streak lines ride the
+    // airflow field over land and water, length and alpha
+    // by local speed, sparse like the terminal arrows.
+    // Same model as the screenshot rasterizer.
+    if game.wind.view && game.wind.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                if !is_visible(f64::from(x), f64::from(y)) {
+                    continue;
+                }
+                let point = crate::snake::Point { x, y };
+                if game.wind.glyph_at(point).is_none() {
+                    continue;
+                }
+                let (vx, vy) = game.wind.vector_at(point);
+                let speed = game.wind.speed_at(point);
+                let (r, g, b) =
+                    crate::game::WindEngine::color(speed);
+                let color = scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(r, g, b));
+                ctx.set_stroke_style_str(&color.to_css());
+                ctx.set_global_alpha(
+                    0.25 + f64::from(speed) * 0.06,
+                );
+                let cx = (f64::from(x) + 0.5) * cell_size;
+                let cy = (f64::from(y) + 0.5) * cell_size;
+                let scale = cell_size * 0.055;
+                ctx.begin_path();
+                ctx.move_to(
+                    cx - f64::from(vx) * scale,
+                    cy - f64::from(vy) * scale,
+                );
+                ctx.line_to(
+                    cx + f64::from(vx) * scale,
+                    cy + f64::from(vy) * scale,
+                );
+                ctx.stroke();
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Scent field (see scent.rs): dominant-channel wash over the
     // floor, alpha by strength, with a brighter core on strong
     // cells so plumes read as gradients, not stains. Same model

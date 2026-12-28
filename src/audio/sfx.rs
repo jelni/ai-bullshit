@@ -197,6 +197,12 @@ pub enum AudioEvent {
     /// (`detail` = total), 5 bloom/wilt (`detail` 1 = bloom).
     /// Leaf noise, soft strikes, and growing things.
     Flora { moment: u8, detail: u8 },
+    /// Wind moment (see `wind.rs`); `moment` 0 downwind
+    /// bonus (`detail` = streak), 1 tailwind run, 2 gust
+    /// (`detail` = speed), 3 overlay toggled (`detail` 1 =
+    /// shown), 4 veer (`detail` = compass), 5 seeds blown,
+    /// 6 prey winded. Air noise, soft whooshes, chimes.
+    Wind { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -259,6 +265,7 @@ impl AudioEvent {
             Self::Terrain { .. } => "terrain",
             Self::Water { .. } => "water",
             Self::Flora { .. } => "flora",
+            Self::Wind { .. } => "wind",
         }
     }
 
@@ -460,6 +467,7 @@ impl AudioEvent {
             Self::Terrain { moment, detail } => terrain_notes(moment, detail),
             Self::Water { moment, detail } => water_notes(moment, detail),
             Self::Flora { moment, detail } => flora_notes(moment, detail),
+            Self::Wind { moment, detail } => wind_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1744,5 +1752,88 @@ fn flora_notes(moment: u8, detail: u8) -> Vec<Note> {
                 ]
             }
         },
+    }
+}
+
+/// Wind phrases: a downwind strike is air parting on a soft
+/// hit, a tailwind run rises, a gust is broadband whoosh, the
+/// toggle breathes in or out, a veer turns a fifth, seeds
+/// plink away downwind, and prey winding you is a startle.
+fn wind_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Downwind bonus: whoosh in, strike lands.
+        0 => vec![
+            Note::new(0.0, 0.22, 88.0, Waveform::Noise)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
+            Note::new(0.08, 0.32, 72.0 + tier, Waveform::Triangle)
+                .gliding_to(84.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.22),
+        ],
+        // Tailwind run: rising air, longer with the streak.
+        1 => vec![
+            Note::new(0.0, 0.4, 60.0 + tier, Waveform::Noise)
+                .gliding_to(84.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.16),
+            Note::new(0.1, 0.35, 79.0, Waveform::Sine)
+                .gliding_to(91.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.14),
+        ],
+        // Gust: broadband surge, faster is louder/higher.
+        2 => vec![
+            Note::new(0.0, 0.45, tier.mul_add(2.0, 70.0), Waveform::Noise)
+                .gliding_to(tier.mul_add(2.0, 96.0))
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.24),
+            Note::new(0.18, 0.35, 96.0, Waveform::Noise)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.14),
+        ],
+        // Overlay toggled: breath in to show, out to hide.
+        3 => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.3, 65.0, Waveform::Noise)
+                    .gliding_to(89.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.15)]
+            } else {
+                vec![Note::new(0.0, 0.3, 89.0, Waveform::Noise)
+                    .gliding_to(65.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.13)]
+            }
+        },
+        // Veer: the air turns a fifth, direction by compass.
+        4 => vec![
+            Note::new(0.0, 0.35, 67.0 + tier, Waveform::Triangle)
+                .gliding_to(74.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.16),
+        ],
+        // Seeds blown: small plinks scattering downwind.
+        5 => vec![
+            Note::new(0.0, 0.16, 84.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.14),
+            Note::new(0.07, 0.2, 91.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.1),
+        ],
+        // Prey winded you: a startled double-blip.
+        _ => vec![
+            Note::new(0.0, 0.14, 93.0, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.2),
+            Note::new(0.12, 0.2, 98.0, Waveform::Triangle)
+                .gliding_to(86.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.18),
+        ],
     }
 }

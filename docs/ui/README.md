@@ -131,6 +131,20 @@ through cover rustles, breaks concealment, and bolts nearby
 prey. Prey flee into cover and forage sprouts favour flora.
 The HUD segment reports cover, concealment, and seeds live.
 
+The landscape's air is governed by the **Wind Engine**
+(`src/game/wind.rs`): a per-cell airflow field shaped by
+the prevailing front wind, terrain exposure and lee
+shelter, flora drag, and contour deflection, with gust
+bands travelling downwind through strong fronts — sparse
+streak arrows in the terminal, pale streaks on
+web/screenshot; `'` toggles it. Scent plumes advect along
+the local vector in every front, tailwinds refuel stamina
+and headwinds drain it, a wind-in-face approach pays a
+downwind bonus on eating, prey downwind wind the snake
+and bolt, and strong air blows flora seeds to new ground.
+The HUD segment reports compass, speed, and alignment
+live.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

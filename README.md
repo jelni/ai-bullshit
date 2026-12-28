@@ -743,6 +743,15 @@ Playtesting (3,000 ticks x 5 seeds; deaths at 237/678/542/80/221 ticks, all grad
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm flora` stages seed 42's meadow with the head hidden in its densest cover, and the playtest example opens with the staged flora (ASCII vegetation map, hidden approach paying the ambush, sprint rustle, seed planting) plus a per-run flora line. Covered by `tests/test_flora.rs` (22 tests).
 
+## 🌬 Wind Engine (the air finally moves)
+
+Playtesting (3,000 ticks x 5 seeds; scent coverage 58–85% of the board, 7–66 confused steps per run) found the Terrain+Water+Flora+Scent landscape under glass: wind existed only as a uniform Gale/Storm gust inside the scent tick and a flat Gale tailwind, with no local airflow, no shelter behind a ridge or thicket, no gusts, and no reason to approach prey from downwind. The Wind Engine (`src/game/wind.rs`) gives every cell a moving vector:
+
+- **A real field**: the prevailing wind (the season's heading, veering a compass point every few hundred ticks, strength set by the front — Fog barely stirs, Gale tears) is shaped cell by cell: high ground is exposed and fast, the lee of a ridge and the inside of dense flora are sheltered and slow, flow deflects along terrain contours, and gust bands travel downwind through strong fronts. Same seed, same air everywhere; no RNG stream consumed.
+- **Scent rides it**: plumes now advect along the local vector in every front, stretching downwind, pooling in shelter, thinning over ridges. **Wind is a verb**: tailwinds refuel sprint stamina and headwinds drain it by the local vector (replacing the flat Gale tailwind), a sustained wind-in-face approach that ends in a meal pays a capped downwind bonus, prey downwind of strong air wind the snake and bolt early, strong air blows flora seeds to new ground, and gust motes drift with the field. **' toggles the wind** (sparse streak arrows in the terminal, pale streaks on web/screenshot); the HUD segment reports compass, speed, and alignment live, and the field is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm wind` stages seed 42's Gale over its landscape and meadow with the head on the windiest cell, and the playtest example opens with the staged wind (ASCII airflow map, downwind approach paying the bonus, tailwind run, prey winding) plus a per-run wind line. Covered by `tests/test_wind.rs` (22 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

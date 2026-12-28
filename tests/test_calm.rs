@@ -87,7 +87,7 @@ fn dial_cycles_and_budgets_tighten_monotonically() {
         ]
     );
     let caps: Vec<usize> = CalmMode::ALL.iter().map(|m| m.popup_cap()).collect();
-    assert_eq!(caps, [12, 6, 4, 3]);
+    assert_eq!(caps, [32, 6, 4, 3]);
     assert!(CalmMode::Balanced.particle_density() < CalmMode::Full.particle_density());
     assert!(CalmMode::Minimal.particle_density() < CalmMode::Calm.particle_density());
     assert!(
