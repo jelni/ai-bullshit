@@ -35,6 +35,7 @@ pub mod calm;
 pub mod input;
 pub mod shadow;
 pub mod conductor;
+pub mod serpent;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -218,6 +219,12 @@ pub use conductor::{
     CLIMAX_MIN_INTENSITY, ConductorCause, ConductorEngine, ConductorEvent,
     ConductorSignals, ConductorTarget, DREAD_MIN_SEVERITY, RELEASE_TICKS,
     SECTION_MIN_DWELL_TICKS, score_signals,
+};
+pub use serpent::{
+    ALERT_MIN_SEVERITY, BASKING_MIN_SUN, FEEDING_TICKS, POSTURE_MIN_DWELL_TICKS,
+    Posture, RATTLE_MIN_SEVERITY, RATTLE_PULSE_TICKS, SerpentEngine, SerpentSignals,
+    SerpentTick, TONGUE_OUT_TICKS, connected_glyph, desired_posture, serpent_skin,
+    tongue_glyph,
 };
 pub use interrupts::{InterruptQueue, PendingInterrupt};
 pub use in_game_upgrade::*;

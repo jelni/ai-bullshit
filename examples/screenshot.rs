@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1120,6 +1120,34 @@ fn main() {
             game.shadow.deep_cells,
             game.shadow.head_sun,
             game.shadow.hud_label(),
+        );
+    }
+    if mode == "serpent" {
+        // Stage the Serpent Engine: the S-curve body coiled
+        // Alert — heavy-line joins, solid head, tongue out,
+        // tail rattling — where it used to be one repeated
+        // skin glyph behind a chevron.
+        game.state = GameState::Playing;
+        let signals = snake_game::game::SerpentSignals {
+            danger_severity: 4,
+            danger_score: 1.0,
+            ..snake_game::game::SerpentSignals::default()
+        };
+        for _ in 0..30 {
+            game.serpent.tick(&signals, false);
+        }
+        game.serpent.tongue_out_left = 3;
+        let body: String = (1..game.snake.body.len())
+            .map(|i| game.serpent.body_glyph(&game.snake.body, i))
+            .collect();
+        eprintln!(
+            "serpent frame: posture={} head={} tongue_out={} rattling={} flicks={} body={body} hud={:?}",
+            game.serpent.posture.name(),
+            game.serpent.posture.head_glyph(game.snake.direction),
+            game.serpent.tongue_out(),
+            game.serpent.rattling,
+            game.serpent.flicks,
+            game.serpent.hud_label(),
         );
     }
     if mode == "frame" {

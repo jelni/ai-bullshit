@@ -517,14 +517,29 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
     let positions = game.anim.positions_for(&game.snake.body);
     let ribbon = crate::anim::smooth_ribbon(&positions, 2);
     let ribbon_len = ribbon.len().max(1);
+    // Serpent Engine (see serpent.rs): posture girth, scale-band
+    // shading, whole-animal tint, rattling tail shake — the same
+    // body language the web canvas draws.
+    let (tint_r, tint_g, tint_b) = game.serpent.posture.tint();
+    let rattle = game.serpent.rattle_offset();
     for (i, pos) in ribbon.iter().enumerate().rev() {
         let t = i as f32 / (ribbon_len - 1).max(1) as f32;
         let seg = (t * (body.len().saturating_sub(1)) as f32).round() as usize;
+        let shade = game.serpent.segment_shade(seg);
+        let tail_shake = if t > 0.85 {
+            rattle * (t - 0.85) / 0.15
+        } else {
+            0.0
+        };
         canvas.circle(
-            (pos.x + shake_x + 0.5) * cellf,
-            (pos.y + shake_y + 0.5) * cellf,
-            crate::anim::radius_at(t) * cellf,
-            scene.snake_rgb(seg, body.len()),
+            (pos.x + shake_x + 0.5 + tail_shake) * cellf,
+            (pos.y + shake_y + 0.5 - tail_shake * 0.6) * cellf,
+            crate::anim::radius_at(t) * game.serpent.posture.girth() * cellf,
+            scene.snake_rgb(seg, body.len()).tint_scale(
+                tint_r * shade,
+                tint_g * shade,
+                tint_b * shade,
+            ),
             1.0,
         );
     }
@@ -565,13 +580,51 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             let ex = (dy.abs() * side * cellf).mul_add(0.18, cx);
             let ey = (dx.abs() * side * cellf).mul_add(0.18, cy);
             canvas.circle(ex, ey, cellf * 0.13, Rgb::WHITE, 1.0);
+            // Pupils dilate with the posture (see serpent.rs).
+            let pupil = match game.serpent.posture {
+                crate::game::Posture::Alert | crate::game::Posture::Umbral => 0.095,
+                crate::game::Posture::Basking | crate::game::Posture::Exhausted => 0.045,
+                _ => 0.07,
+            };
             canvas.circle(
                 (dx * cellf).mul_add(0.05, ex),
                 (dy * cellf).mul_add(0.05, ey),
-                cellf * 0.07,
+                cellf * pupil,
                 Rgb::BLACK,
                 1.0,
             );
+        }
+        // Tongue flick: red dots along the tongue and its fork,
+        // tasting the cell ahead of the head.
+        if game.serpent.tongue_out() {
+            let tongue = Rgb::new(235, 70, 90);
+            for step in 0..=4 {
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "tongue step is at most 4"
+                )]
+                let along = 0.13f32.mul_add(step as f32, 0.42);
+                canvas.circle(
+                    dx.mul_add(along, head.x + shake_x + 0.5) * cellf,
+                    dy.mul_add(along, head.y + shake_y + 0.5) * cellf,
+                    cellf * 0.045,
+                    tongue,
+                    1.0,
+                );
+            }
+            for side in [-1.0f32, 1.0] {
+                canvas.circle(
+                    (dy.abs() * side)
+                        .mul_add(0.13, dx.mul_add(1.08, head.x + shake_x + 0.5))
+                        * cellf,
+                    (dx.abs() * side)
+                        .mul_add(0.13, dy.mul_add(1.08, head.y + shake_y + 0.5))
+                        * cellf,
+                    cellf * 0.04,
+                    tongue,
+                    1.0,
+                );
+            }
         }
     }
 

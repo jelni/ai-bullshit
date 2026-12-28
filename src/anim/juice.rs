@@ -684,6 +684,19 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Serpent { moment, .. } => {
+                // Body language is seen on the body; only the
+                // rattle and the Alert coil earn a banner, so a
+                // player watching the food still gets the warning.
+                let banner = match moment {
+                    7 => Some(("∿ RATTLE".to_string(), Rgb::new(255, 170, 90))),
+                    4 => Some(("▲ ALERT".to_string(), Rgb::new(255, 120, 100))),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.0);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

@@ -142,6 +142,8 @@ pub struct Game {
     pub shadow: crate::game::ShadowEngine,
     /// Conductor Engine: adaptive music form (see `conductor.rs`).
     pub conductor: crate::game::ConductorEngine,
+    /// Serpent Engine: posture, tongue, rattle (see `serpent.rs`).
+    pub serpent: crate::game::SerpentEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1653,6 +1655,7 @@ impl Game {
             input: crate::game::InputEngine::default(),
             shadow: crate::game::ShadowEngine::default(),
             conductor: crate::game::ConductorEngine::default(),
+            serpent: crate::game::SerpentEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2934,6 +2937,7 @@ impl Game {
             input: self.input.clone(),
             shadow: self.shadow.clone(),
             conductor: self.conductor.clone(),
+            serpent: self.serpent.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4069,6 +4073,7 @@ impl Game {
             self.input = state.input;
             self.shadow = state.shadow;
             self.conductor = state.conductor;
+            self.serpent = state.serpent;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -38967,6 +38972,7 @@ impl Game {
         self.input.reset();
         self.shadow.reset();
         self.conductor.reset();
+        self.serpent.reset();
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40631,6 +40637,7 @@ impl Game {
             self.input = state.input;
             self.shadow = state.shadow;
             self.conductor = state.conductor;
+            self.serpent = state.serpent;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41737,6 +41744,7 @@ impl Game {
             input: self.input.clone(),
             shadow: self.shadow.clone(),
             conductor: self.conductor.clone(),
+            serpent: self.serpent.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43184,6 +43192,9 @@ impl Game {
         self.update_calm();
         // Conductor last: it listens to every subsystem above.
         self.update_conductor();
+        // Serpent after conductor: the body reports the final
+        // state of danger/momentum/digestion/shadow this tick.
+        self.update_serpent(fx_food_before);
         // Focus HUD accounting (see `hud_focus.rs`): one layout per
         // tick at the standard budget, so overflow/urgent statistics
         // are real even though frontends redraw at their own width.

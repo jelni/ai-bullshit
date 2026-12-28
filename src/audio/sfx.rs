@@ -160,6 +160,12 @@ pub enum AudioEvent {
     /// A short baton cue in the section's character: the band
     /// itself does the talking from the next barline.
     Conductor { moment: u8, detail: u8 },
+    /// Serpent body language (see `serpent.rs`); `moment` = new
+    /// posture level (0 Cruise .. 6 Exhausted, `detail` = the
+    /// posture left), or 7 = tail rattle (`detail` = danger
+    /// severity). Posture cues are breath and scale-noise; the
+    /// rattle is dry, fast, and unmistakable.
+    Serpent { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -216,6 +222,7 @@ impl AudioEvent {
             Self::Calm { .. } => "calm",
             Self::Shadow { .. } => "shadow",
             Self::Conductor { .. } => "conductor",
+            Self::Serpent { .. } => "serpent",
         }
     }
 
@@ -411,6 +418,7 @@ impl AudioEvent {
             Self::Calm { mode } => calm_notes(mode),
             Self::Shadow { moment, detail } => shadow_notes(moment, detail),
             Self::Conductor { moment, detail } => conductor_notes(moment, detail),
+            Self::Serpent { moment, detail } => serpent_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -1281,5 +1289,54 @@ fn conductor_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .with_gain(0.2),
         ],
         _ => arpeggio(&[69.0, 64.0], 0.1, Waveform::Sine, 0.26),
+    }
+}
+
+/// Serpent body-language phrases: Alert is a hiss (filtered
+/// noise swelling), Exhausted a long exhale, Feeding a soft
+/// gulp-click, Basking/Umbral barely-there scale shimmer,
+/// Sprint a breath drawn in. The rattle (moment 7) is a burst
+/// of dry noise ticks that speeds and sharpens with severity.
+fn serpent_notes(moment: u8, detail: u8) -> Vec<Note> {
+    match moment {
+        7 => {
+            let ticks = 5 + u32::from(detail.min(4));
+            let gap = f32::from(detail.min(4)).mul_add(-0.006, 0.045);
+            (0..ticks)
+                .map(|i| {
+                    #[expect(
+                        clippy::cast_precision_loss,
+                        reason = "rattle tick index is tiny"
+                    )]
+                    let at = i as f32 * gap;
+                    Note::new(at, 0.03, f32::from(detail.min(4)).mul_add(3.0, 96.0), Waveform::Noise)
+                        .with_envelope(Envelope::BLIP)
+                        .with_gain(0.32)
+                })
+                .collect()
+        },
+        4 => vec![
+            Note::new(0.0, 0.34, 88.0, Waveform::Noise)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.3),
+            Note::new(0.05, 0.2, 64.0, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.16),
+        ],
+        6 => vec![Note::new(0.0, 0.5, 62.0, Waveform::Noise)
+            .gliding_to(50.0)
+            .with_envelope(Envelope::PAD)
+            .with_gain(0.2)],
+        2 => arpeggio(&[58.0, 52.0], 0.09, Waveform::Sine, 0.22),
+        3 => vec![Note::new(0.0, 0.22, 70.0, Waveform::Noise)
+            .gliding_to(82.0)
+            .with_envelope(Envelope::BLIP)
+            .with_gain(0.18)],
+        5 => arpeggio(&[76.0, 83.0], 0.12, Waveform::Sine, 0.18),
+        1 => arpeggio(&[72.0, 79.0], 0.14, Waveform::Sine, 0.14),
+        _ => vec![Note::new(0.0, 0.16, 66.0, Waveform::Noise)
+            .with_envelope(Envelope::BLIP)
+            .with_gain(0.1)],
     }
 }

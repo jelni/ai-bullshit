@@ -5529,6 +5529,11 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
     let positions = game.anim.positions_for(&game.snake.body);
     let ribbon = crate::anim::smooth_ribbon(&positions, 2);
     let ribbon_len = ribbon.len().max(1);
+    // Serpent Engine (see serpent.rs): posture girth, scale-band
+    // shading under the travelling wave, whole-animal tint, and
+    // a rattling tail shake on the last ribbon points.
+    let (tint_r, tint_g, tint_b) = game.serpent.posture.tint();
+    let rattle = f64::from(game.serpent.rattle_offset());
     for (i, pos) in ribbon.iter().enumerate().rev() {
         if !is_visible(f64::from(pos.x), f64::from(pos.y)) {
             continue;
@@ -5543,12 +5548,22 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             reason = "Body index ratio does not need exact precision"
         )]
         let seg = (t * (body.len().saturating_sub(1)) as f32).round() as usize;
-        let radius = f64::from(crate::anim::radius_at(t)) * cell_size;
-        ctx.set_fill_style_str(&scene.snake_rgb(seg, body.len()).to_css());
+        let radius = f64::from(crate::anim::radius_at(t))
+            * f64::from(game.serpent.posture.girth())
+            * cell_size;
+        let shade = game.serpent.segment_shade(seg);
+        ctx.set_fill_style_str(
+            &scene
+                .snake_rgb(seg, body.len())
+                .tint_scale(tint_r * shade, tint_g * shade, tint_b * shade)
+                .to_css(),
+        );
+        // Tail shake: strongest at the very tip, fading forward.
+        let shake = if t > 0.85 { rattle * (t - 0.85) / 0.15 } else { 0.0 };
         ctx.begin_path();
         let _ = ctx.arc(
-            (f64::from(pos.x) + 0.5) * cell_size,
-            (f64::from(pos.y) + 0.5) * cell_size,
+            (f64::from(pos.x) + 0.5 + shake) * cell_size,
+            (f64::from(pos.y) + 0.5 - shake * 0.6) * cell_size,
             radius,
             0.0,
             std::f64::consts::TAU,
@@ -5626,14 +5641,42 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             ctx.fill();
             ctx.set_fill_style_str("#000000");
             ctx.begin_path();
+            // Pupils dilate with the posture: wide when Alert or
+            // Umbral, pinpoints while basking.
+            let pupil = match game.serpent.posture {
+                crate::game::Posture::Alert | crate::game::Posture::Umbral => 0.095,
+                crate::game::Posture::Basking | crate::game::Posture::Exhausted => 0.045,
+                _ => 0.07,
+            };
             let _ = ctx.arc(
                 ex + dx * cell_size * 0.05,
                 ey + dy * cell_size * 0.05,
-                cell_size * 0.07,
+                cell_size * pupil,
                 0.0,
                 std::f64::consts::TAU,
             );
             ctx.fill();
+        }
+        // Tongue flick (see serpent.rs): a forked red tongue
+        // tasting the cell ahead, paced by posture.
+        if game.serpent.tongue_out() {
+            let base_x = (f64::from(head.x) + 0.5 + dx * 0.42) * cell_size;
+            let base_y = (f64::from(head.y) + 0.5 + dy * 0.42) * cell_size;
+            let tip_x = (f64::from(head.x) + 0.5 + dx * 0.95) * cell_size;
+            let tip_y = (f64::from(head.y) + 0.5 + dy * 0.95) * cell_size;
+            ctx.set_stroke_style_str("#eb465a");
+            ctx.set_line_width(2.0);
+            ctx.begin_path();
+            ctx.move_to(base_x, base_y);
+            ctx.line_to(tip_x, tip_y);
+            for side in [-1.0f64, 1.0] {
+                ctx.move_to(tip_x, tip_y);
+                ctx.line_to(
+                    tip_x + (dx * 0.16 + dy.abs() * side * 0.13) * cell_size,
+                    tip_y + (dy * 0.16 + dx.abs() * side * 0.13) * cell_size,
+                );
+            }
+            ctx.stroke();
         }
     }
 
@@ -5802,6 +5845,7 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
             summary.extend(game.digestion.summary_lines());
             summary.extend(game.shadow.summary_lines());
             summary.extend(game.conductor.summary_lines());
+            summary.extend(game.serpent.summary_lines());
             summary.extend(game.calm.summary_lines());
             summary.extend(game.stats.expedition.summary_lines());
             summary.extend(game.replay.summary_lines());

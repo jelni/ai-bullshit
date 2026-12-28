@@ -414,6 +414,18 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.conductor.hud_label(),
     );
     println!(
+        "  serpent: posture={} transitions={} alert={} flicks={} rattle_entries={} rattle_ticks={} form={:?} rank={} hud={:?}",
+        game.serpent.posture.name(),
+        game.serpent.transitions,
+        game.serpent.alert_entries,
+        game.serpent.flicks,
+        game.serpent.rattle_entries,
+        game.serpent.rattle_ticks,
+        game.serpent.ticks_total,
+        game.serpent.rank(),
+        game.serpent.hud_label(),
+    );
+    println!(
         "  fx: live={} peak={} spawned={}",
         game.particles.len(),
         game.particles.peak,
@@ -1091,7 +1103,61 @@ fn conductor_playtest() {
     );
 }
 
+fn serpent_playtest() {
+    use std::collections::VecDeque;
+    use snake_game::game::{MomentumTier, Posture, SerpentEngine, SerpentSignals};
+    use snake_game::snake::{Direction, Point};
+    // A staged S-curve body: before the Serpent Engine this
+    // rendered as one repeated skin glyph plus a chevron head.
+    let snake: VecDeque<Point> = [
+        (14, 5), (13, 5), (12, 5), (11, 5), (11, 6), (11, 7), (12, 7), (13, 7),
+        (14, 7), (15, 7), (15, 8), (15, 9), (14, 9), (13, 9), (12, 9),
+    ]
+    .iter()
+    .map(|&(x, y)| Point { x, y })
+    .collect();
+    let mut engine = SerpentEngine::default();
+    let calm = SerpentSignals::default();
+    let stages: [(&str, SerpentSignals, bool, u32); 7] = [
+        ("basking noon", SerpentSignals { head_sun: 240, ..calm }, false, 60),
+        ("meal lands", calm, true, 12),
+        ("sprint", SerpentSignals { sprinting: true, tier: MomentumTier::Overdrive, ..calm }, false, 60),
+        ("cornered", SerpentSignals { danger_severity: 4, danger_score: 1.0, ..calm }, false, 80),
+        ("escaped, exhausted", SerpentSignals { exhausted: true, ..calm }, false, 60),
+        ("umbral", SerpentSignals { umbral: true, head_sun: 20, ..calm }, false, 60),
+        ("cruise home", calm, false, 60),
+    ];
+    for (label, signals, ate, ticks) in stages {
+        for tick in 0..ticks {
+            engine.tick(&signals, ate && tick == 0);
+        }
+        let body: String = (1..snake.len())
+            .map(|i| engine.body_glyph(&snake, i))
+            .collect();
+        println!(
+            "serpent staged {label}: posture={} head={} tongue_out={} rattling={} flicks={} body={body}",
+            engine.posture.name(),
+            engine.posture.head_glyph(Direction::Right),
+            engine.tongue_out(),
+            engine.rattling,
+            engine.flicks,
+        );
+        let _ = Posture::Cruise;
+    }
+    println!(
+        "serpent staged summary: transitions={} alert={} flicks={} rattle_entries={} rattle_ticks={} form={:?} summary={:?}",
+        engine.transitions,
+        engine.alert_entries,
+        engine.flicks,
+        engine.rattle_entries,
+        engine.rattle_ticks,
+        engine.ticks_total,
+        engine.summary_lines(),
+    );
+}
+
 fn main() {
+    serpent_playtest();
     conductor_playtest();
     shadow_playtest();
     input_playtest();

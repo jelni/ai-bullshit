@@ -999,6 +999,8 @@ fn draw_help<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         "V: Open Banked Offer (merchant / level-up)",
         "New here? Snake Academy in the menu teaches every system:",
         "contracts, arena shifts, rivals, ghost pace, seeds, replay.",
+        "Read the snake: heavy coil = Alert, dashed = Exhausted,",
+        "thin = Sprint, rattling tail = the trap is closing.",
     ];
     let skin_line = format!("{} : Snake Body", game.skin);
     let legend = [
@@ -5865,8 +5867,14 @@ fn draw_entities<W: Write>(
     // Draw snake as a head-to-tail gradient. Digestion boluses
     // (see digestion.rs) swell their segment: kind glyph and
     // color, brighter in gut view, so a meal is visible on the
-    // body that ate it.
+    // body that ate it. Plain skins draw as a connected serpent
+    // (see serpent.rs): joined body glyphs whose line weight is
+    // the posture, scale-band shading, a posture head glyph, and
+    // a tongue flick on the cell ahead; purchased emoji/symbol
+    // skins keep their per-segment identity glyph.
     let snake_len = game.snake.body.len();
+    let serpent_body = crate::game::serpent_skin(game.skin);
+    let (tint_r, tint_g, tint_b) = game.serpent.posture.tint();
     for (i, part) in game.snake.body.iter().enumerate() {
         if is_visible(part.x, part.y) {
             stdout.queue(cursor::MoveTo(part.x, part.y))?;
@@ -5890,16 +5898,25 @@ fn draw_entities<W: Write>(
                 write!(stdout, "{}", bolus.kind.glyph())?;
                 continue;
             }
+            let shade = game.serpent.segment_shade(i);
             stdout.queue(SetForegroundColor(
-                scene.snake_rgb(i, snake_len).to_crossterm(),
+                scene
+                    .snake_rgb(i, snake_len)
+                    .tint_scale(tint_r * shade, tint_g * shade, tint_b * shade)
+                    .to_crossterm(),
             ))?;
             if i == 0 {
-                // Head
-                let head_char = match game.snake.direction {
-                    Direction::Up => '^',
-                    Direction::Down => 'v',
-                    Direction::Left => '<',
-                    Direction::Right => '>',
+                // Head: the posture glyph (serpent skins) or the
+                // classic direction chevron.
+                let head_char = if serpent_body {
+                    game.serpent.posture.head_glyph(game.snake.direction)
+                } else {
+                    match game.snake.direction {
+                        Direction::Up => '^',
+                        Direction::Down => 'v',
+                        Direction::Left => '<',
+                        Direction::Right => '>',
+                    }
                 };
                 write!(stdout, "{head_char}")?;
             } else if game.coilcraft.phase_active() {
@@ -5908,9 +5925,57 @@ fn draw_entities<W: Write>(
             } else if game.coilcraft.guard_active() && i % 2 == 0 {
                 // Armoured coil: ringed segments while the guard holds.
                 write!(stdout, "\u{25ce}")?;
+            } else if serpent_body {
+                // Connected serpent body: joins from neighbours,
+                // line weight from posture, tapered tail, and a
+                // cycling rattle glyph when the tail warns.
+                write!(stdout, "{}", game.serpent.body_glyph(&game.snake.body, i))?;
             } else {
                 // Body
                 write!(stdout, "{}", game.skin)?;
+            }
+        }
+    }
+
+    // Tongue flick (see serpent.rs): drawn on the cell ahead of
+    // the head when it is inside the board and not the body
+    // itself — tasting the air, the food, or the trap.
+    if serpent_body && game.serpent.tongue_out() {
+        let head = game.snake.head();
+        let (dx, dy): (i32, i32) = match game.snake.direction {
+            Direction::Up => (0, -1),
+            Direction::Down => (0, 1),
+            Direction::Left => (-1, 0),
+            Direction::Right => (1, 0),
+        };
+        let tx = i32::from(head.x) + dx;
+        let ty = i32::from(head.y) + dy;
+        if tx > 0
+            && ty > 0
+            && tx < i32::from(game.width) - 1
+            && ty < i32::from(game.height) - 1
+        {
+            #[expect(
+                clippy::cast_sign_loss,
+                clippy::cast_possible_truncation,
+                reason = "tongue cell bounds-checked inside the board"
+            )]
+            let tongue_cell = Point {
+                x: tx as u16,
+                y: ty as u16,
+            };
+            if is_visible(tongue_cell.x, tongue_cell.y)
+                && !game.snake.body_map.contains_key(&tongue_cell)
+            {
+                stdout.queue(cursor::MoveTo(tongue_cell.x, tongue_cell.y))?;
+                stdout.queue(SetForegroundColor(
+                    crate::render::Rgb::new(235, 70, 90).to_crossterm(),
+                ))?;
+                write!(
+                    stdout,
+                    "{}",
+                    crate::game::tongue_glyph(game.snake.direction)
+                )?;
             }
         }
     }
@@ -5989,6 +6054,18 @@ fn draw_entities<W: Write>(
                         Direction::Right => '>',
                     };
                     write!(stdout, "{head_char}")?;
+                } else if serpent_body {
+                    // Player 2 is a serpent too, in a neutral
+                    // cruise coil (posture is the player's).
+                    write!(
+                        stdout,
+                        "{}",
+                        crate::game::connected_glyph(
+                            &p2.body,
+                            i,
+                            crate::game::Posture::Cruise,
+                        )
+                    )?;
                 } else {
                     // Body
                     write!(stdout, "{}", game.skin)?;
@@ -8538,6 +8615,7 @@ fn draw_overlays<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     summary.extend(game.input.summary_lines());
     summary.extend(game.shadow.summary_lines());
     summary.extend(game.conductor.summary_lines());
+    summary.extend(game.serpent.summary_lines());
         summary.extend(game.stats.expedition.summary_lines());
         summary.extend(game.replay.summary_lines());
         summary.extend(crate::game::seed_summary_lines(

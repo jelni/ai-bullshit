@@ -51,6 +51,18 @@ Dread/Release/Nocturne) decides the arrangement the sequencer plays
 in both frontends. The HUD segment names the section, layers, and
 the driving cause; Climax and Dread raise it to High priority.
 
+The snake's body is governed by the **Serpent Engine**
+(`src/game/serpent.rs`): a posture state machine (Cruise, Basking,
+Feeding, Sprint, Alert, Umbral, Exhausted) drives connected
+box-drawing body glyphs whose line weight is the posture (heavy =
+Alert/gorged, thin = Sprint, dashed = Exhausted), a posture head
+glyph, a posture-paced tongue flick on the cell ahead, scale
+banding under a travelling wave, and a rattling tail at danger
+severity 3+. Canvas renderers mirror it with ribbon girth, tint,
+pupil dilation, forked tongue, and tail shake. It deliberately
+adds no HUD segment — the strip is saturated; the body is the
+display.
+
 Frames reach the terminal through the **Framebuffer Engine**
 (`src/render/framebuffer.rs`): `ui::draw` renders into a buffer, the presenter
 parses it into a styled cell grid sized to the terminal, and only changed

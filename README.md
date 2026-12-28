@@ -678,6 +678,18 @@ Playtesting found adaptive music that was deaf to the game: its one intensity nu
 
 Judge it headlessly: the playtest example opens with the scripted conductor (calm → doomed short snake → release → full drama → night, with section/layers/notes-per-bar per stage) plus a per-run conductor line, and `cargo run --release --example soundtrack` renders the seven-section form to WAV with per-section levels. Covered by `tests/test_conductor.rs`.
 
+## 🐍 Serpent Engine (the snake finally looks like a snake)
+
+Playtesting found every subsystem around the snake speaking — danger reddens the head light, the Conductor conducts, the sun moves — while the animal itself still rendered as it did a year ago: in the terminal, one repeated skin glyph behind a `^v<>` head (`oooooooooo>`), no taper, no curves, no tongue, and nothing about the body saying whether it was cruising, cornered, sprinting, gorged, or exhausted. Players read twenty HUD segments (Focus HUD overflow share: 1.00) because the one thing always on screen told them nothing. The Serpent Engine (`src/game/serpent.rs`) gives the body a language, with no new HUD segment and no score:
+
+- **Posture**: a dwell-disciplined state machine (Alert entry urgent, Alert hysteresis on the way out) reads danger severity, momentum tier/exhaustion, sprinting, a stuffed gut, Umbral, and head sunlight, and settles into Cruise, Basking, Feeding, Sprint, Alert, Umbral, or Exhausted.
+- **Connected body**: plain skins draw as joined box-drawing glyphs chosen from each segment's neighbours — double line at cruise, **heavy line when Alert or gorged** (the coil thickens), single line stretched thin at Sprint, dashed when Exhausted — tapering to a half-line tail tip. Purchased emoji/symbol skins keep their identity glyph. Player 2 gets the same connected body in a neutral coil.
+- **Head and tongue**: posture head glyphs (`^v<>` cruise, hollow basking, solid `▲▼◀▶` alert, stretched sprint chevrons, a feeding mouth, an Umbral diamond) and a tongue that flicks on the cell ahead at a posture-paced rate — lazy while basking, rapid while Alert, held out after a meal. On canvas the tongue is forked and red, pupils dilate with posture, and the ribbon's girth follows the coil.
+- **Scales**: three-segment scale banding under a brightness wave travelling head-to-tail, plus a whole-animal posture tint (Alert warms, Umbral violets, Exhausted greys), in terminal, web, and screenshot alike.
+- **The rattle**: at danger severity 3+ the tail rattles — cycling glyph in the terminal, shake on canvas, a dry rattle phrase in audio, one narration line and a banner per entry — a warning at the far end of your own body, where the trap usually is. Posture changes get breath/scale-noise cues; Alert and Exhausted narrate. Game-over summary reports the body's form with a serpent rank (Still a Block → Every Scale Speaks). No RNG, no score: seeded runs and fingerprints are untouched.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm serpent` stages the S-curve body coiled Alert (heavy joins, tongue out, tail rattling) in the printed frame, and the playtest example opens with the scripted serpent (basking → feeding → sprint → cornered → exhausted → Umbral → cruise, body glyph string per stage) plus a per-run serpent line. Covered by `tests/test_serpent.rs` (16 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

@@ -478,6 +478,7 @@ pub enum AnnouncementKind {
     Calm,
     Shadow,
     Conductor,
+    Serpent,
     Death,
     System,
 }
