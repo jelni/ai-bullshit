@@ -55,6 +55,7 @@ pub mod hedgehog;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
+pub mod fox;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -458,6 +459,19 @@ pub use deer::{
     deer_activity_permille, deer_alert_permille,
     deer_antler_points, deer_owls_overhead,
     deer_habitat_strength,
+};
+pub use fox::{
+    FOX_ADULT_CAP, FOX_ADULT_TICKS, FOX_EARTH_TICKS,
+    FOX_COVER_DENSITY_MIN, FOX_CUB_TICKS,
+    FOX_YOUNGSTER_TICKS, FOX_MAX, FOX_SHADOW_TICKS,
+    FOX_POPULATION_CAP, FOX_SKULK_COOLDOWN,
+    FOX_SKULK_MIN, FOX_BOLT_TICKS,
+    FOX_STEP_TICKS, FOX_CACHE_MIN,
+    FOX_DEER_FULL, Fox, FoxEngine,
+    FoxEvent, FoxFields, FoxSpecies, FoxStage,
+    fox_activity_permille, fox_stalk_permille,
+    fox_brush_plume, fox_prey_deer,
+    fox_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

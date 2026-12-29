@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -2887,6 +2887,92 @@ if mode == "scent" {
             ),
             game.deer.max_antlers,
             game.deer.hud_label(),
+        );
+    }
+    if mode == "fox" {
+        // Stage the Fox Engine: seed 42's real
+        // flora on a clear night, founders of every
+        // stage in the cover, skulk out hunting and
+        // caches buried behind it.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.cricket.view = false;
+        game.owl.view = false;
+        game.deer.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.fox.reset(42, game.width, game.height);
+        game.fox.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::FoxFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..900 {
+            game.fox.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Clear,
+                4,
+                &fields,
+            );
+        }
+        eprintln!(
+            "fox frame: state={} adults={} hunting={} bolted={} youngster={} cub={} earth={} ear_pricks={} pounces={} catches={} steps={} skulks={} cache_cells={} habitat={} deer_grazing={} brush={} hud={:?}",
+            game.fox.display_state(),
+            game.fox.adults,
+            game.fox.hunting,
+            game.fox.bolted_count,
+            game.fox.youngsters,
+            game.fox.cubs,
+            game.fox.earth_cubs,
+            game.fox.ear_pricks,
+            game.fox.pounces,
+            game.fox.catches,
+            game.fox.steps,
+            game.fox.skulks,
+            game.fox.cache_cells,
+            game.fox.habitat_cells,
+            snake_game::game::fox_prey_deer(
+                game.fox.deer_grazing
+            ),
+            game.fox.max_brush,
+            game.fox.hud_label(),
         );
     }
     if mode == "frame" {

@@ -140,6 +140,8 @@ pub struct SaveState {
     #[serde(default)]
     pub deer: super::DeerEngine,
     #[serde(default)]
+    pub fox: super::FoxEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

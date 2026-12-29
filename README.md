@@ -940,6 +940,17 @@ Playtesting (headless autopilot run) found flora covering 63% of the board, butt
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm deer` stages seed 42's real flora on a clear dawn, and the playtest example opens with the staged deer (ASCII herd map, herd, witnessed joining, company, owl alert, startle, bedding) plus a per-run deer line. Covered by `tests/test_deer.rs` (19 tests).
 
+## 🦊 Fox Engine (the meadow finally has a hunter on four feet)
+
+Playtesting (headless autopilot run) found the herd grazing the flora edge (7 adults, 9 grazing), owls hunting overhead, crickets singing — and fox in no engine at all. The Fox Engine (`src/game/fox.rs`) brings the skulk:
+
+- **A whole lifecycle in the earth**: cubs are born underground and stay in the earth while the adults hunt, then emerge to play at the mouth, disperse as youngsters, and join the skulk as adults — five species from the common red to the rare silver, each with its own coat and bark, the fennec's yip and the silver's scream among them. The brush thickens with adult age into a winter plume, thins for summer, and thickens again; the HUD reports the finest brush. Witness a youngster join the skulk up close and it pays.
+- **Dusk-and-night hunting**: foxes hunt the flora edge at dusk and through the night, den up through midday and storm, and hunt warily at dawn; three or more hunting together are a **skulk**. Frost and snowfall are fine mousing weather, heatwave and rain keep everyone in, and sprinting past **bolts** nearby foxes for the earth.
+- **Listening, pouncing, caching**: a hunting fox pricks its ears at every sound — the stalk sharpens with the Deer Engine's live grazing count, so the hunter now stalks the herd, and the oftener a fox **pounces**. A caught pounce is buried as a **cache** that lingers in the soil (running over a fresh cache gives a little stamina back), and the HUD reports the deer grazing and pounces.
+- **Shadowing is a verb**: linger quietly near a hunting adult while the skulk is out and it lets you shadow it, paying points scaled by how many foxes are hunting, with a bonus when the deer are grazing thick. **% toggles the skulk marks** (adults, youngsters, cubs, earth cubs, and caches in the terminal, coat/cache wash on web/screenshot); the HUD segment reports the population by stage and how many are hunting, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm fox` stages seed 42's real flora on a clear night, and the playtest example opens with the staged foxes (ASCII skulk map, skulk, witnessed joining, shadowing, deer stalk, bolt, denning) plus a per-run fox line. Covered by `tests/test_fox.rs` (19 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

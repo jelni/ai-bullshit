@@ -323,6 +323,12 @@ pub enum AudioEvent {
     /// toggled (`detail` 1 = shown). Herd sounds:
     /// low barks and a roar under them.
     Deer { moment: u8, detail: u8 },
+    /// Fox moment (see `fox.rs`); `moment` 0 skulk
+    /// (`detail` = hunting), 1 shadow / witnessed
+    /// joining, 2 bolt / denning, 3 overlay toggled
+    /// (`detail` 1 = shown). Skulk sounds: sharp
+    /// barks and a scream over them.
+    Fox { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -405,6 +411,7 @@ impl AudioEvent {
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
+            Self::Fox { .. } => "fox",
         }
     }
 
@@ -653,6 +660,9 @@ impl AudioEvent {
             },
             Self::Deer { moment, detail } => {
                 deer_notes(moment, detail)
+            },
+            Self::Fox { moment, detail } => {
+                fox_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3285,6 +3295,75 @@ fn deer_notes(moment: u8, detail: u8) -> Vec<Note> {
                 vec![Note::new(0.0, 0.12, 50.0, Waveform::Sine)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.04)]
+            }
+        },
+    }
+}
+
+fn fox_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Skulk: a scream over answering barks,
+        // more of them as the skulk grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.28, 88.0, Waveform::Sine)
+                    .gliding_to(80.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.16, 0.09, 72.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.32, 0.09, 66.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.48, 0.11, 76.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035),
+            ];
+            if detail >= 6 {
+                notes.push(
+                    Note::new(0.64, 0.11, 84.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.03),
+                );
+            }
+            notes
+        },
+        // Shadow / joining: one soft bark, answered
+        // a little higher; climbs with the tally.
+        1 => vec![
+            Note::new(0.0, 0.1, 69.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.16, 0.1, 72.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.32, 0.16, 66.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+        ],
+        // Bolt / denning: a bark cut off, paws
+        // fading toward the earth.
+        2 => vec![
+            Note::new(0.0, 0.07, 78.0 - tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.2, 0.22, 60.0, Waveform::Sine)
+                .gliding_to(52.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.025),
+        ],
+        // Overlay toggled: one short bark, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.1, 72.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
+            } else {
+                vec![Note::new(0.0, 0.1, 64.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
             }
         },
     }

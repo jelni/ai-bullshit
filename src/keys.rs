@@ -697,6 +697,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Deer Engine herd marks.
             game.toggle_deer_view();
         },
+        Key::Char('%') => {
+            // Toggle the Fox Engine skulk marks.
+            game.toggle_fox_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1183,6 +1187,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('^') => {
             game.toggle_deer_view();
+        },
+        Key::Char('%') => {
+            game.toggle_fox_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

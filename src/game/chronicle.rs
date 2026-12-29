@@ -110,6 +110,7 @@ pub enum BeatKind {
     Cricket,
     Owl,
     Deer,
+    Fox,
 }
 
 impl BeatKind {
@@ -163,6 +164,7 @@ impl BeatKind {
             Self::Cricket => "🦗",
             Self::Owl => "🦉",
             Self::Deer => "🦌",
+            Self::Fox => "🦊",
         }
     }
 
@@ -216,6 +218,7 @@ impl BeatKind {
             Self::Cricket => "cricket",
             Self::Owl => "owl",
             Self::Deer => "deer",
+            Self::Fox => "fox",
         }
     }
 }
@@ -503,6 +506,9 @@ pub struct ChronicleSignals {
     pub deer_herds: u32,
     pub deer_companies: u32,
     pub deer_matured: u32,
+    pub fox_skulks: u32,
+    pub fox_shadows: u32,
+    pub fox_matured: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1669,6 +1675,34 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.fox_skulks > prev.fox_skulks {
+            self.record(
+                signals,
+                BeatKind::Fox,
+                "A skulk hunted the flora edge".to_string(),
+                format!(
+                    "{} skulk(s) · {} shadowed · {} foxes matured",
+                    signals.fox_skulks,
+                    signals.fox_shadows,
+                    signals.fox_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.fox_shadows > prev.fox_shadows {
+            self.record(
+                signals,
+                BeatKind::Fox,
+                "Shadowed a fox".to_string(),
+                format!(
+                    "{} shadowed · {} skulk(s) out",
+                    signals.fox_shadows,
+                    signals.fox_skulks
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2357,6 +2391,9 @@ impl Game {
             deer_herds: self.deer.herds,
             deer_companies: self.deer.companies,
             deer_matured: self.deer.matured,
+            fox_skulks: self.fox.skulks,
+            fox_shadows: self.fox.shadows,
+            fox_matured: self.fox.matured,
         }
     }
 
@@ -2410,6 +2447,7 @@ impl Game {
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());
+        lines.extend(self.fox.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

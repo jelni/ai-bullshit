@@ -548,6 +548,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Fox: the skulk and the shadow matter;
+        // the rest is edge calm.
+        AudioEvent::Fox { moment, .. } => {
+            if moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -670,6 +679,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Deer { moment, .. } => {
             (74, u16::from(moment.min(7)))
         },
+        AudioEvent::Fox { moment, .. } => {
+            (75, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -724,7 +736,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Hedgehog
         | AnnouncementKind::Cricket
         | AnnouncementKind::Owl
-        | AnnouncementKind::Deer => Low,
+        | AnnouncementKind::Deer
+        | AnnouncementKind::Fox => Low,
         _ => Normal,
     }
 }
@@ -786,6 +799,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Cricket => 52,
         AnnouncementKind::Owl => 53,
         AnnouncementKind::Deer => 54,
+        AnnouncementKind::Fox => 55,
     }
 }
 

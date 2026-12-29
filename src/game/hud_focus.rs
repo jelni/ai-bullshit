@@ -1109,6 +1109,19 @@ impl Game {
             };
             push("deer", self.deer.hud_label(), priority);
         }
+        if crate::game::FoxEngine::mode_supported(self.mode) {
+            // Skulk: a skulk out or building a shadow
+            // raises the segment; denned is ambient.
+            let priority = if self.fox.hunting
+                >= crate::game::FOX_SKULK_MIN
+                || self.fox.shadowing
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("fox", self.fox.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

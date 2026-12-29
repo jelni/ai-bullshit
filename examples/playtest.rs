@@ -1058,6 +1058,40 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.deer.hud_label(),
     );
     println!(
+        "  fox: state={} adults={} hunting={} bolted={} youngster={} cub={} earth={} matured={} witnessed={} emerged={} dispersed={} litters={} ear_pricks={} pounces={} catches={} cached={} steps={} skulks={} shadows={} shadow_pts={} bolts={} dennings={} cache_ticks={} peak_adults={} peak_hunting={} deer_grazing={} brush={} rank={} hud={:?}",
+        game.fox.display_state(),
+        game.fox.adults,
+        game.fox.hunting,
+        game.fox.bolted_count,
+        game.fox.youngsters,
+        game.fox.cubs,
+        game.fox.earth_cubs,
+        game.fox.matured,
+        game.fox.witnessed,
+        game.fox.emerged,
+        game.fox.dispersed,
+        game.fox.litters,
+        game.fox.ear_pricks,
+        game.fox.pounces,
+        game.fox.catches,
+        game.fox.cached,
+        game.fox.steps,
+        game.fox.skulks,
+        game.fox.shadows,
+        game.fox.shadow_points,
+        game.fox.bolts,
+        game.fox.dennings,
+        game.fox.cache_ticks,
+        game.fox.peak_adults,
+        game.fox.peak_hunting,
+        snake_game::game::fox_prey_deer(
+            game.fox.deer_grazing
+        ),
+        game.fox.max_brush,
+        game.fox.rank(),
+        game.fox.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -5113,6 +5147,202 @@ fn cricket_playtest() {
 }
 
 
+fn fox_playtest() {
+    use snake_game::game::{
+        FoxEngine, FoxFields, FoxSpecies, FoxStage,
+        Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged hunting edge: a pond in the west,
+    // flora beyond, deer grazing thick. Founders
+    // of every stage seed from the cover, the
+    // clear-night skulk hunts and pounces, quiet
+    // shadowing is allowed, sprinting bolts the
+    // skulk, and a storm dens everyone up. Before
+    // the Fox Engine nothing stalked the herd.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = if x < 8 { 3 } else { 0 };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![4u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = FoxFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = FoxEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            4,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| engine.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("fox map | {row}");
+    }
+    println!(
+        "fox staged skulk: state={} adults={} hunting={} bolted={} youngster={} cub={} earth={} ear_pricks={} pounces={} catches={} cached={} steps={} skulks={} peak_hunting={} cache_cells={} habitat={} stalk={} brush={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.hunting,
+        engine.bolted_count,
+        engine.youngsters,
+        engine.cubs,
+        engine.earth_cubs,
+        engine.ear_pricks,
+        engine.pounces,
+        engine.catches,
+        engine.cached,
+        engine.steps,
+        engine.skulks,
+        engine.peak_hunting,
+        engine.cache_cells,
+        engine.habitat_cells,
+        engine.stalk_permille,
+        engine.max_brush,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.hunting > 0);
+    assert!(engine.skulks > 0);
+    assert!(engine.pounces > 0);
+    assert!(engine.cache_cells > 0);
+    // Witnessed joining beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        FoxSpecies::Silver,
+        FoxStage::Youngster,
+    );
+    for _ in 0..9_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| {
+                s.species == FoxSpecies::Silver
+                    && s.stage == FoxStage::Youngster
+            })
+            .map(|s| s.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            4,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "fox staged maturation: matured={} witnessed={} emerged={} dispersed={} brush={}",
+        engine.matured, engine.witnessed, engine.emerged,
+        engine.dispersed, engine.max_brush,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet shadowing is allowed.
+    let shadows_before = engine.shadows;
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.stage == FoxStage::Adult)
+            .map(|s| s.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            4,
+            &fields,
+        );
+        if engine.shadows > shadows_before {
+            break;
+        }
+    }
+    println!(
+        "fox staged shadow: shadows={} points={} skulks={} rank={}",
+        engine.shadows,
+        engine.shadow_points,
+        engine.skulks,
+        engine.rank(),
+    );
+    assert!(engine.shadows > 0);
+    // Deer grazing thick sharpens the stalk.
+    let ear_pricks_before = engine.ear_pricks;
+    for _ in 0..300 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::Clear,
+            6,
+            &fields,
+        );
+    }
+    println!(
+        "fox staged stalk: stalk={} ear_pricks={} hunting={}",
+        engine.stalk_permille, engine.ear_pricks, engine.hunting,
+    );
+    assert_eq!(engine.stalk_permille, 996);
+    assert!(engine.ear_pricks > ear_pricks_before);
+    // Sprinting bolts; storm dens up.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|s| s.stage == FoxStage::Adult)
+        .map(|s| s.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Night,
+            Front::Clear,
+            4,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Storm,
+            0,
+            &fields,
+        );
+    }
+    println!(
+        "fox staged bolt/denning: bolts={} bolted_up={} dennings={} state={} hunting={} rank={}",
+        engine.bolts,
+        engine.bolted_up,
+        engine.dennings,
+        engine.display_state(),
+        engine.hunting,
+        engine.rank(),
+    );
+    assert!(engine.bolts > 0);
+    assert_eq!(engine.display_state(), "denned up");
+}
+
 fn deer_playtest() {
     use snake_game::game::{
         DeerEngine, DeerFields, DeerSpecies, DeerStage,
@@ -5474,6 +5704,7 @@ fn owl_playtest() {
 
 
 fn main() {
+    fox_playtest();
     deer_playtest();
     owl_playtest();
     cricket_playtest();
