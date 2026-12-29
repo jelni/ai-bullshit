@@ -154,6 +154,8 @@ pub struct SaveState {
     #[serde(default)]
     pub badger: super::BadgerEngine,
     #[serde(default)]
+    pub bat: super::BatEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

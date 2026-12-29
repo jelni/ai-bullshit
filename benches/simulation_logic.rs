@@ -2025,6 +2025,63 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("bat_colony", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let mut depth = vec![0u8; cells];
+                for y in 14..18usize {
+                    for x in 4..36usize {
+                        depth[y * 40 + x] = 3;
+                    }
+                }
+                let flora = vec![140u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![7u8; cells];
+                let song = vec![90u8; cells];
+                let glow = vec![80u8; cells];
+                let mut engine =
+                    snake_game::game::BatEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, depth, flora, flame, level, song, glow)
+            },
+            |(mut engine, depth, flora, flame, level, song, glow)| {
+                // 1,200 dusk/night ticks: founding,
+                // emergence, hawking, sonar pulses.
+                let fields = snake_game::game::BatFields {
+                    depth: &depth,
+                    flora: &flora,
+                    flame: &flame,
+                    level: &level,
+                    song: &song,
+                    glow: &glow,
+                };
+                let mut events = 0usize;
+                for tick in 0..1_200u16 {
+                    let phase = if tick < 300 {
+                        snake_game::game::SunPhase::Dusk
+                    } else {
+                        snake_game::game::SunPhase::Night
+                    };
+                    events += engine
+                        .on_tick(
+                            Point { x: 1, y: 18 },
+                            false,
+                            phase,
+                            snake_game::game::Season::Summer,
+                            snake_game::game::Front::Clear,
+                            1,
+                            &[],
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.flying as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

@@ -117,6 +117,7 @@ pub enum BeatKind {
     Beaver,
     Aurora,
     Badger,
+    Bat,
 }
 
 impl BeatKind {
@@ -177,6 +178,7 @@ impl BeatKind {
             Self::Beaver => "🦫",
             Self::Aurora => "🌌",
             Self::Badger => "🦡",
+            Self::Bat => "🦇",
         }
     }
 
@@ -237,6 +239,7 @@ impl BeatKind {
             Self::Beaver => "beaver",
             Self::Aurora => "aurora",
             Self::Badger => "badger",
+            Self::Bat => "bat",
         }
     }
 }
@@ -545,6 +548,9 @@ pub struct ChronicleSignals {
     pub badger_tours: u32,
     pub badger_digs: u32,
     pub badger_nights: u32,
+    pub bat_tours: u32,
+    pub bat_fledges: u32,
+    pub bat_nights: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1916,6 +1922,33 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.bat_tours > prev.bat_tours {
+            self.record(
+                signals,
+                BeatKind::Bat,
+                "Completed the drinking circuit".to_string(),
+                format!(
+                    "{} tour(s) · {} fledge(s) · {} night(s) out",
+                    signals.bat_tours,
+                    signals.bat_fledges,
+                    signals.bat_nights
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.bat_fledges > prev.bat_fledges {
+            self.record(
+                signals,
+                BeatKind::Bat,
+                "A young bat fledged".to_string(),
+                format!(
+                    "{} fledge(s) · {} night(s) out",
+                    signals.bat_fledges, signals.bat_nights
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2627,6 +2660,9 @@ impl Game {
             badger_tours: self.badger.tours,
             badger_digs: self.badger.digs,
             badger_nights: self.badger.nights_out,
+            bat_tours: self.bat.tours,
+            bat_fledges: self.bat.fledges,
+            bat_nights: self.bat.nights_out,
         }
     }
 
@@ -2687,6 +2723,7 @@ impl Game {
         lines.extend(self.beaver.summary_lines());
         lines.extend(self.aurora.summary_lines());
         lines.extend(self.badger.summary_lines());
+        lines.extend(self.bat.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

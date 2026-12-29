@@ -1017,6 +1017,17 @@ Playtesting (headless autopilot) found dusk belonging to nobody: the fox and owl
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm badger` stages seed 42 held at spring dusk while the clan emerges, and the playtest example stages the clan (ASCII sett map, witness/feast/tour/bolt verbs, dawn return) plus a per-run badger line. Covered by `tests/test_badger.rs` (19 tests).
 
+## 🦇 Bat Engine (the night finally has a voice)
+
+Playtesting (headless autopilot) found the night air belonging to nobody but the owl: the ground is crowded (badger clan, fox, rabbits) and the sky is painted (aurora, fireflies), but nothing streams out of a roost at dusk, nothing hunts by sound, no sonar ring ever washes over the snake, and the moths over the pond are eaten by no one. The Bat Engine (`src/game/bat.rs`) gives the night air a colony:
+
+- **A roost is founded and kept**: the colony picks the best flora-canopy hollow on high ground, marks drinking spots over the pond where bats swoop to drink on the wing, and generations-old flight lanes already connect roost to water. A guano pile grows under the hollow night by night.
+- **The colony streams out at dusk**: adults and juveniles emerge staggered, hawk the night air for moths (the insect field is read from flora, cricket song, and firefly glow, thickest over water), and stream home at dawn. Summer pups stay in the roost and fledge one by one at dusk. Rain, storm, and gale ground the colony; clear and bloom nights are moth feasts; winter is hibernation broken by rare arousal nights.
+- **Echolocation is a field**: every flying bat pulses sonar, the expanding echo rings are painted on the board and fade unless renewed, and feeding buzzes mark the thickest moth patches.
+- **The verbs**: quiet company in the dusk watch ring witnesses the emergence, quiet company inside the strong sonar rings lets the colony map the snake by sound (+10), following a worn flight lane pays by span, and visiting every drinking spot in one night completes the circuit. Sprinting at the roost, a closing owl, or flame at the hollow scatters everyone home. **> toggles the colony marks** (terminal glyphs, sonar wash on web/screenshot); the colony is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm bat` stages seed 42 held at summer dusk while the colony streams out, and the playtest example stages the colony (ASCII roost map, witness/echo/tour/scatter verbs, rain grounding, dawn return) plus a per-run bat line. Covered by `tests/test_bat.rs` (18 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

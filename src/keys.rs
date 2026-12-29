@@ -725,6 +725,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Badger Engine clan marks.
             game.toggle_badger_view();
         },
+        Key::Char('>') => {
+            // Toggle the Bat Engine colony marks.
+            game.toggle_bat_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1232,6 +1236,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('<') => {
             game.toggle_badger_view();
+        },
+        Key::Char('>') => {
+            game.toggle_bat_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

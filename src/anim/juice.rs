@@ -1574,6 +1574,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Bat { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🦇 BATS".to_string(),
+                        Rgb::new(200, 170, 255),
+                    )),
+                    1 => Some((
+                        "🦇 ECHO-LOCATED".to_string(),
+                        Rgb::new(170, 230, 255),
+                    )),
+                    2 => Some((
+                        "🦇 SCATTERED".to_string(),
+                        Rgb::new(240, 170, 200),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🦇 BAT VIEW ON".to_string()
+                        } else {
+                            "🦇 BAT VIEW OFF".to_string()
+                        },
+                        Rgb::new(190, 175, 230),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

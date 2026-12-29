@@ -62,6 +62,7 @@ pub mod frost;
 pub mod beaver;
 pub mod aurora;
 pub mod badger;
+pub mod bat;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -566,6 +567,18 @@ pub use badger::{
     Badger, BadgerEngine, BadgerEvent, BadgerFields,
     BadgerRole, BadgerState, badger_clan,
     badger_comes_out, badger_feast, badger_path_points,
+};
+pub use bat::{
+    BAT_ALARM_COOLDOWN, BAT_ALARM_RADIUS,
+    BAT_DRINK_SPOTS, BAT_ECHO_POINTS, BAT_ECHO_STRONG,
+    BAT_ECHO_TICKS, BAT_EMERGE_STAGGER, BAT_FLEDGE_TICKS,
+    BAT_HIDE_TICKS, BAT_LANE_FOLLOW_MIN, BAT_LANE_MIN,
+    BAT_PREDATOR_RADIUS, BAT_PULSE_EVERY,
+    BAT_TERRITORY_RADIUS, BAT_TOUR_POINTS, BAT_WATCH_MAX,
+    BAT_WATCH_MIN, BAT_WITNESS_COOLDOWN,
+    BAT_WITNESS_POINTS, BAT_WITNESS_TICKS, Bat, BatEngine,
+    BatEvent, BatFields, BatRole, BatState, bat_colony,
+    bat_comes_out, bat_feast, bat_flies, bat_lane_points,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

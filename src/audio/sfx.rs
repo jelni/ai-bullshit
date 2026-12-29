@@ -370,6 +370,15 @@ pub enum AudioEvent {
     /// toggled (`detail` 1 = shown). Clan sounds:
     /// low chuffs, digging scrapes, a bolt thump.
     Badger { moment: u8, detail: u8 },
+    /// Bat moment (see `bat.rs`); `moment`
+    /// 0 founding / emergence / fledge / lane
+    /// followed (`detail` = tier), 1 feast /
+    /// witness / echo-located / return, 2 alarm /
+    /// circuit complete, 3 overlay toggled
+    /// (`detail` 1 = shown). Colony sounds:
+    /// high sonar chirps gliding down, a feeding
+    /// buzz, a scatter flutter.
+    Bat { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -459,6 +468,7 @@ impl AudioEvent {
             Self::Beaver { .. } => "beaver",
             Self::Aurora { .. } => "aurora",
             Self::Badger { .. } => "badger",
+            Self::Bat { .. } => "bat",
         }
     }
 
@@ -728,6 +738,9 @@ impl AudioEvent {
             },
             Self::Badger { moment, detail } => {
                 badger_notes(moment, detail)
+            },
+            Self::Bat { moment, detail } => {
+                bat_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3797,6 +3810,75 @@ fn badger_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(45.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.03)]
+            }
+        },
+    }
+}
+
+fn bat_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Founding / emergence / fledge / lane:
+        // sonar chirps gliding down, higher with
+        // the tier.
+        0 => vec![
+            Note::new(0.0, 0.1, 96.0 + tier, Waveform::Sine)
+                .gliding_to(84.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.07, 0.1, 100.0 + tier, Waveform::Sine)
+                .gliding_to(88.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.14, 0.14, 92.0 + tier, Waveform::Triangle)
+                .gliding_to(80.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.022),
+        ],
+        // Feast / witness / echo-located / return:
+        // a feeding buzz that resolves into one
+        // warm held note.
+        1 => vec![
+            Note::new(0.0, 0.08, 98.0 + tier, Waveform::Sine)
+                .gliding_to(90.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.06, 0.08, 102.0 + tier, Waveform::Sine)
+                .gliding_to(94.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.14, 0.3, 74.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+        ],
+        // Alarm / circuit complete: a scatter
+        // flutter that breaks upward, or a sonar
+        // chord when the circuit closes.
+        2 => vec![
+            Note::new(0.0, 0.16, 70.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.04),
+            Note::new(0.05, 0.24, 88.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(104.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.14, 0.3, 98.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Overlay toggled: one short chirp, up
+        // or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.12, 88.0, Waveform::Sine)
+                    .gliding_to(100.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.028)]
+            } else {
+                vec![Note::new(0.0, 0.12, 96.0, Waveform::Sine)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.028)]
             }
         },
     }

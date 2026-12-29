@@ -1243,6 +1243,27 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.badger.hud_label(),
     );
     println!(
+        "  bat: state={} roost=({},{}) drinks={} colony={} flying={} lanes={} echo={} moths={} nights={} fledges={} alarms={} witnesses={} echo_located={} follows={} tours={} rank={} hud={:?}",
+        game.bat.state.tag(),
+        game.bat.roost.x,
+        game.bat.roost.y,
+        game.bat.drinks.len(),
+        game.bat.colony.len(),
+        game.bat.flying,
+        game.bat.lane_cells(),
+        game.bat.echo_cells(),
+        game.bat.moths_eaten,
+        game.bat.nights_out,
+        game.bat.fledges,
+        game.bat.alarms,
+        game.bat.witnesses,
+        game.bat.echo_located,
+        game.bat.lane_follows,
+        game.bat.tours,
+        game.bat.rank(),
+        game.bat.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6583,6 +6604,7 @@ fn owl_playtest() {
 
 fn main() {
     beaver_playtest();
+    bat_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -6985,5 +7007,210 @@ fn badger_playtest() {
     assert!(engine.founded);
     assert!(engine.digs >= 1);
     assert!(engine.worms_eaten > 0);
+    assert!(engine.tours >= 1);
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged bat scenario, printed in full"
+)]
+fn bat_playtest() {
+    use snake_game::game::{
+        BatEngine, BatFields, Front, Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged colony: canopy over a moth-rich
+    // pond. The colony founds its roost, streams
+    // out at dusk while a pup fledges, hawks a
+    // clear feast night, is witnessed from the
+    // watch ring, echo-locates the head, tours
+    // the drinking spots, and scatters when the
+    // head sprints at the roost. Before the Bat
+    // Engine the night air belonged to nobody.
+    let (w, h) = (40usize, 20usize);
+    let mut depth = vec![0u8; w * h];
+    for y in 14..18usize {
+        for x in 4..36usize {
+            depth[y * w + x] = 3;
+        }
+    }
+    let flora = vec![140u8; w * h];
+    let flame = vec![0u8; w * h];
+    let level = vec![7u8; w * h];
+    let song = vec![90u8; w * h];
+    let glow = vec![80u8; w * h];
+    let fields = BatFields {
+        depth: &depth,
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        song: &song,
+        glow: &glow,
+    };
+    let mut engine = BatEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    for _ in 0..700 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("bat map | {row}");
+    }
+    let (adults, juveniles, pups) = engine.colony_counts();
+    println!(
+        "bat staged roost: state={} roost=({},{}) drinks={} colony={}A/{}J/{}P flying={} lanes={} echo={} fledges={} hud={:?}",
+        engine.state.tag(),
+        engine.roost.x,
+        engine.roost.y,
+        engine.drinks.len(),
+        adults,
+        juveniles,
+        pups,
+        engine.flying,
+        engine.lane_cells(),
+        engine.echo_cells(),
+        engine.fledges,
+        engine.hud_label(),
+    );
+    // Witness from the watch ring, then stand
+    // in the sonar until the colony maps the head.
+    let watch = Point {
+        x: (engine.roost.x + 6).min(38),
+        y: engine.roost.y,
+    };
+    for _ in 0..200 {
+        engine.on_tick(
+            watch,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..900 {
+        let head = engine
+            .colony
+            .iter()
+            .find(|b| b.flying)
+            .map(|b| b.pos)
+            .unwrap_or(corner);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "bat staged night: witnesses={} witness_pts={} echo_located={} echo_pts={} feasts={} moths={} buzzes={} sips={} pulses={} lanes={} flying={}",
+        engine.witnesses,
+        engine.witness_points,
+        engine.echo_located,
+        engine.echo_points,
+        engine.feasts,
+        engine.moths_eaten,
+        engine.buzzes,
+        engine.drinks_taken,
+        engine.pulses,
+        engine.lane_cells(),
+        engine.flying,
+    );
+    // Tour the drinking spots in one night.
+    let drinks = engine.drinks.clone();
+    for spot in drinks {
+        engine.on_tick(
+            spot,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    // Sprint at the roost: the colony scatters.
+    let roost = engine.roost;
+    engine.on_tick(
+        roost,
+        true,
+        SunPhase::Night,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    println!(
+        "bat staged verbs: tours={} tour_pts={} alarms={} flying={} state={} rank={}",
+        engine.tours,
+        engine.tour_points,
+        engine.alarms,
+        engine.flying,
+        engine.state.tag(),
+        engine.rank(),
+    );
+    // Rain grounds them; dawn streams everyone home.
+    for _ in 0..300 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Rain,
+            2,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "bat staged rain: state={} flying={}",
+        engine.state.tag(),
+        engine.flying,
+    );
+    for _ in 0..600 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "bat staged dawn: nights={} flying={} state={} guano={}",
+        engine.nights_out,
+        engine.flying,
+        engine.state.tag(),
+        engine.guano_at(engine.roost),
+    );
+    assert!(engine.founded);
+    assert!(engine.fledges >= 1);
+    assert!(engine.moths_eaten > 0);
     assert!(engine.tours >= 1);
 }

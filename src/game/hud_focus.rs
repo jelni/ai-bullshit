@@ -1214,6 +1214,25 @@ impl Game {
             };
             push("badger", self.badger.hud_label(), priority);
         }
+        if crate::game::BatEngine::mode_supported(self.mode) {
+            // Colony: emergence, a scatter, strong
+            // echo on the head, or a nearly complete
+            // drinking circuit raises the segment;
+            // the roost is ambient otherwise.
+            let priority = if self.bat.state
+                == crate::game::BatState::Emerging
+                || self.bat.state
+                    == crate::game::BatState::Scattered
+                || self.bat.head_echo
+                    >= crate::game::BAT_ECHO_STRONG
+                || self.bat.tour_mask.count_ones() >= 3
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("bat", self.bat.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

@@ -611,6 +611,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
+        // Bat: scatters and circuit tours matter;
+        // witnessing and sonar are dusk calm.
+        AudioEvent::Bat { moment, .. } => {
+            if moment == 1 {
+                Low
+            } else {
+                Normal
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -754,6 +763,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Badger { moment, .. } => {
             (81, u16::from(moment.min(7)))
         },
+        AudioEvent::Bat { moment, .. } => {
+            (82, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -815,7 +827,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Frost
         | AnnouncementKind::Beaver
         | AnnouncementKind::Aurora
-        | AnnouncementKind::Badger => Low,
+        | AnnouncementKind::Badger
+        | AnnouncementKind::Bat => Low,
         _ => Normal,
     }
 }
@@ -884,6 +897,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Beaver => 59,
         AnnouncementKind::Aurora => 60,
         AnnouncementKind::Badger => 61,
+        AnnouncementKind::Bat => 62,
     }
 }
 
