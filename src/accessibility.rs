@@ -503,6 +503,7 @@ pub enum AnnouncementKind {
     Hedgehog,
     Cricket,
     Owl,
+    Deer,
     Death,
     System,
 }

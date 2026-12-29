@@ -1096,6 +1096,19 @@ impl Game {
             };
             push("owl", self.owl.hud_label(), priority);
         }
+        if crate::game::DeerEngine::mode_supported(self.mode) {
+            // Herd: a herd out or building company
+            // raises the segment; bedded is ambient.
+            let priority = if self.deer.grazing
+                >= crate::game::DEER_HERD_MIN
+                || self.deer.keeping_company
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("deer", self.deer.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

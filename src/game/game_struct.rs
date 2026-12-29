@@ -204,6 +204,9 @@ pub struct Game {
     /// Owl Engine: lifecycle, parliament, watch
     /// (see `owl.rs`).
     pub owl: crate::game::OwlEngine,
+    /// Deer Engine: lifecycle, herd, company
+    /// (see `deer.rs`).
+    pub deer: crate::game::DeerEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1740,6 +1743,7 @@ impl Game {
             hedgehog: crate::game::HedgehogEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
+            deer: crate::game::DeerEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3046,6 +3050,7 @@ impl Game {
             hedgehog: self.hedgehog.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
+            deer: self.deer.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4206,6 +4211,7 @@ impl Game {
             self.hedgehog = state.hedgehog;
             self.cricket = state.cricket;
             self.owl = state.owl;
+            self.deer = state.deer;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39173,6 +39179,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.owl
             .reset(self.run_seed, self.width, self.height);
+        self.deer
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40862,6 +40870,7 @@ impl Game {
             self.hedgehog = state.hedgehog;
             self.cricket = state.cricket;
             self.owl = state.owl;
+            self.deer = state.deer;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41993,6 +42002,7 @@ impl Game {
             hedgehog: self.hedgehog.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
+            deer: self.deer.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43538,6 +43548,10 @@ impl Game {
         // by the prey noise the chorus just made,
         // before the Chronicle distils the tick.
         self.update_owl();
+        // Deer after owl: the herd grazes by the
+        // alertness the parliament just raised,
+        // before the Chronicle distils the tick.
+        self.update_deer();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

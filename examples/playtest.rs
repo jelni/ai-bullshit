@@ -1027,6 +1027,37 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.owl.hud_label(),
     );
     println!(
+        "  deer: state={} adults={} grazing={} startled={} yearling={} fawn={} hidden={} matured={} witnessed={} risen={} at_heel={} calvings={} head_ups={} steps={} herds={} companies={} company_pts={} startles={} beddings={} trail_ticks={} peak_adults={} peak_grazing={} owls_overhead={} antlers={} rank={} hud={:?}",
+        game.deer.display_state(),
+        game.deer.adults,
+        game.deer.grazing,
+        game.deer.startled_count,
+        game.deer.yearlings,
+        game.deer.fawns,
+        game.deer.hidden_fawns,
+        game.deer.matured,
+        game.deer.witnessed,
+        game.deer.born,
+        game.deer.at_heel,
+        game.deer.calvings,
+        game.deer.head_ups,
+        game.deer.steps,
+        game.deer.herds,
+        game.deer.companies,
+        game.deer.company_points,
+        game.deer.startles,
+        game.deer.beddings,
+        game.deer.trail_ticks,
+        game.deer.peak_adults,
+        game.deer.peak_grazing,
+        snake_game::game::deer_owls_overhead(
+            game.deer.owls_hunting
+        ),
+        game.deer.max_antlers,
+        game.deer.rank(),
+        game.deer.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -5082,6 +5113,195 @@ fn cricket_playtest() {
 }
 
 
+fn deer_playtest() {
+    use snake_game::game::{
+        DeerEngine, DeerFields, DeerSpecies, DeerStage,
+        Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged grazing meadow: a pond in the west,
+    // flora beyond. Founders of every stage seed
+    // from the cover, the clear-dawn herd grazes,
+    // quiet company is kept, sprinting startles
+    // the herd, and a storm beds everyone down.
+    // Before the Deer Engine nothing grazed the
+    // flora and no herd kept dawn hours.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = if x < 8 { 3 } else { 0 };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![4u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = DeerFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = DeerEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Dawn,
+            Front::Clear,
+            0,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| engine.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("deer map | {row}");
+    }
+    println!(
+        "deer staged herd: state={} adults={} grazing={} startled={} yearling={} fawn={} hidden={} head_ups={} steps={} herds={} peak_grazing={} trail_cells={} habitat={} alert={} antlers={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.grazing,
+        engine.startled_count,
+        engine.yearlings,
+        engine.fawns,
+        engine.hidden_fawns,
+        engine.head_ups,
+        engine.steps,
+        engine.herds,
+        engine.peak_grazing,
+        engine.trail_cells,
+        engine.habitat_cells,
+        engine.alert_permille,
+        engine.max_antlers,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.grazing > 0);
+    assert!(engine.herds > 0);
+    assert!(engine.trail_cells > 0);
+    // Witnessed joining beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        DeerSpecies::Red,
+        DeerStage::Yearling,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.species == DeerSpecies::Red)
+            .map(|s| s.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Dawn,
+            Front::Clear,
+            0,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "deer staged maturation: matured={} witnessed={} risen={} at_heel={} antlers={}",
+        engine.matured, engine.witnessed, engine.born,
+        engine.at_heel, engine.max_antlers,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet company is kept.
+    let companies_before = engine.companies;
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.stage == DeerStage::Adult)
+            .map(|s| s.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Dawn,
+            Front::Clear,
+            0,
+            &fields,
+        );
+        if engine.companies > companies_before {
+            break;
+        }
+    }
+    println!(
+        "deer staged company: companies={} points={} herds={} rank={}",
+        engine.companies,
+        engine.company_points,
+        engine.herds,
+        engine.rank(),
+    );
+    assert!(engine.companies > 0);
+    // Owls overhead raise alertness and head-ups.
+    let head_ups_before = engine.head_ups;
+    for _ in 0..300 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::Clear,
+            5,
+            &fields,
+        );
+    }
+    println!(
+        "deer staged alert: alert={} head_ups={} grazing={}",
+        engine.alert_permille, engine.head_ups, engine.grazing,
+    );
+    assert_eq!(engine.alert_permille, 1_000);
+    assert!(engine.head_ups > head_ups_before);
+    // Sprinting startles; storm beds down.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|s| s.stage == DeerStage::Adult)
+        .map(|s| s.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Dawn,
+            Front::Clear,
+            0,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Storm,
+            0,
+            &fields,
+        );
+    }
+    println!(
+        "deer staged startle/bedding: startles={} startled_up={} beddings={} state={} grazing={} rank={}",
+        engine.startles,
+        engine.startled_up,
+        engine.beddings,
+        engine.display_state(),
+        engine.grazing,
+        engine.rank(),
+    );
+    assert!(engine.startles > 0);
+    assert_eq!(engine.display_state(), "bedded down");
+}
+
 fn owl_playtest() {
     use snake_game::game::{
         OwlEngine, OwlFields, OwlSpecies, OwlStage,
@@ -5254,6 +5474,7 @@ fn owl_playtest() {
 
 
 fn main() {
+    deer_playtest();
     owl_playtest();
     cricket_playtest();
     hedgehog_playtest();

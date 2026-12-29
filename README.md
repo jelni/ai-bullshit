@@ -929,6 +929,17 @@ Playtesting (headless autopilot run) found hedgehogs asleep by day, crickets qui
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm owl` stages seed 42's real flora on a clear night, and the playtest example opens with the staged owls (ASCII parliament map, parliament, witnessed first hunt, watch, flush, grounding) plus a per-run owl line. Covered by `tests/test_owl.rs` (18 tests).
 
+## 🦌 Deer Engine (the meadow finally has a herd)
+
+Playtesting (headless autopilot run) found flora covering 63% of the board, butterflies nectaring, hedgehogs asleep, crickets quiet, owls roosting by day — and deer in no engine at all, only a `fawn=0` counter in the hunt ledger. The Deer Engine (`src/game/deer.rs`) brings the herd:
+
+- **A whole lifecycle in the cover**: fawns are born hidden in the grass and lie still while the herd grazes away, then rise to follow at heel, grow into yearlings, and join the herd as adults — five species from the common roe to the rare red deer, each with its own coat and call, the muntjac's bark and the red deer's roar among them. Antlers grow with adult age, are shed, and grow again; the HUD reports the finest rack in the herd. Witness a yearling join the herd up close and it pays.
+- **Crepuscular grazing**: the herd grazes at dawn and dusk along the flora edge, beds down in cover through midday and storm, and grazes warily by night; four or more grazing together are a **herd**. Frost still grazes, heatwave sends everyone to shade, and sprinting past **startles** nearby deer into a bound, white tails up. Grazing lays **hoofprint game trails** that linger after the herd passes (running a fresh trail gives a little stamina back).
+- **Listening for owls**: a grazing deer lifts its head at every sound — alertness sharpens with the Owl Engine's live hunting count, so the prey now listens to the predator, and the HUD reports the owls overhead.
+- **Keeping company is a verb**: linger quietly near a grazing adult while the herd is out and it accepts your company, paying points scaled by how many deer are grazing, with a bonus for a quiet dawn or dusk with no owls overhead. **^ toggles the herd marks** (adults, yearlings, fawns, hidden fawns, and game trails in the terminal, coat/trail wash on web/screenshot); the HUD segment reports the population by stage and how many are grazing, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm deer` stages seed 42's real flora on a clear dawn, and the playtest example opens with the staged deer (ASCII herd map, herd, witnessed joining, company, owl alert, startle, bedding) plus a per-run deer line. Covered by `tests/test_deer.rs` (19 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

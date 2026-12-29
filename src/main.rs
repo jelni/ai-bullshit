@@ -1117,6 +1117,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Owl Engine parliament marks.
             game.toggle_owl_view();
         },
+        KeyCode::Char('^') => {
+            // Toggle the Deer Engine herd marks.
+            game.toggle_deer_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1600,6 +1604,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('#') => {
             game.toggle_owl_view();
+        },
+        KeyCode::Char('^') => {
+            game.toggle_deer_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

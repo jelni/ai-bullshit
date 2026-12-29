@@ -60,6 +60,7 @@ pub mod snail;
 pub mod hedgehog;
 pub mod cricket;
 pub mod owl;
+pub mod deer;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -450,6 +451,19 @@ pub use owl::{
     OwlEvent, OwlFields, OwlSpecies, OwlStage,
     owl_activity_permille, owl_hearing_permille,
     owl_prey_noise, owl_habitat_strength,
+};
+pub use deer::{
+    DEER_ADULT_CAP, DEER_ADULT_TICKS, DEER_HIDDEN_TICKS,
+    DEER_BROWSE_DENSITY_MIN, DEER_FAWN_TICKS,
+    DEER_YEARLING_TICKS, DEER_MAX, DEER_COMPANY_TICKS,
+    DEER_POPULATION_CAP, DEER_HERD_COOLDOWN,
+    DEER_HERD_MIN, DEER_STARTLE_TICKS,
+    DEER_STEP_TICKS, DEER_TRAIL_MIN,
+    DEER_OWLS_FULL, Deer, DeerEngine,
+    DeerEvent, DeerFields, DeerSpecies, DeerStage,
+    deer_activity_permille, deer_alert_permille,
+    deer_antler_points, deer_owls_overhead,
+    deer_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

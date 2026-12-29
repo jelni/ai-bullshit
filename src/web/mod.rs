@@ -422,6 +422,14 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_owl_view();
                     }
                 },
+                "^" => {
+                    if matches!(
+                        game.state,
+                        GameState::Playing | GameState::Paused
+                    ) {
+                        game.toggle_deer_view();
+                    }
+                },
                 "}" => {
                     if matches!(
                         game.state,

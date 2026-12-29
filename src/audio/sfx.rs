@@ -317,6 +317,12 @@ pub enum AudioEvent {
     /// 3 overlay toggled (`detail` 1 = shown).
     /// Parliament sounds: high pulsed stoops.
     Owl { moment: u8, detail: u8 },
+    /// Deer moment (see `deer.rs`); `moment` 0 herd
+    /// (`detail` = grazing), 1 company / witnessed
+    /// joining, 2 startle / bedding, 3 overlay
+    /// toggled (`detail` 1 = shown). Herd sounds:
+    /// low barks and a roar under them.
+    Deer { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -398,6 +404,7 @@ impl AudioEvent {
             Self::Hedgehog { .. } => "hedgehog",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
+            Self::Deer { .. } => "deer",
         }
     }
 
@@ -643,6 +650,9 @@ impl AudioEvent {
             },
             Self::Owl { moment, detail } => {
                 owl_notes(moment, detail)
+            },
+            Self::Deer { moment, detail } => {
+                deer_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3206,6 +3216,75 @@ fn owl_notes(moment: u8, detail: u8) -> Vec<Note> {
                 vec![Note::new(0.0, 0.14, 48.0, Waveform::Sine)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.045)]
+            }
+        },
+    }
+}
+
+fn deer_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Herd: a low roar under answering barks,
+        // more of them as the herd grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.3, 38.0, Waveform::Sine)
+                    .gliding_to(34.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.18, 0.1, 58.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.36, 0.1, 62.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.54, 0.12, 55.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+            ];
+            if detail >= 8 {
+                notes.push(
+                    Note::new(0.72, 0.12, 66.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.035),
+                );
+            }
+            notes
+        },
+        // Company / joining: one soft bark, answered
+        // a little higher; climbs with the tally.
+        1 => vec![
+            Note::new(0.0, 0.12, 55.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.18, 0.12, 58.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.36, 0.18, 52.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Startle / bedding: a bark cut off, hooves
+        // fading into cover.
+        2 => vec![
+            Note::new(0.0, 0.08, 60.0 - tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.22, 0.25, 45.0, Waveform::Sine)
+                .gliding_to(38.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+        ],
+        // Overlay toggled: one short bark, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.12, 58.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04)]
+            } else {
+                vec![Note::new(0.0, 0.12, 50.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04)]
             }
         },
     }

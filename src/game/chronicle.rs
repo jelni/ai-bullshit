@@ -109,6 +109,7 @@ pub enum BeatKind {
     Hedgehog,
     Cricket,
     Owl,
+    Deer,
 }
 
 impl BeatKind {
@@ -161,6 +162,7 @@ impl BeatKind {
             Self::Hedgehog => "🦔",
             Self::Cricket => "🦗",
             Self::Owl => "🦉",
+            Self::Deer => "🦌",
         }
     }
 
@@ -213,6 +215,7 @@ impl BeatKind {
             Self::Hedgehog => "hedgehog",
             Self::Cricket => "cricket",
             Self::Owl => "owl",
+            Self::Deer => "deer",
         }
     }
 }
@@ -497,6 +500,9 @@ pub struct ChronicleSignals {
     pub owl_parliaments: u32,
     pub owl_watches: u32,
     pub owl_matured: u32,
+    pub deer_herds: u32,
+    pub deer_companies: u32,
+    pub deer_matured: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1635,6 +1641,34 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.deer_herds > prev.deer_herds {
+            self.record(
+                signals,
+                BeatKind::Deer,
+                "A herd grazed the flora edge".to_string(),
+                format!(
+                    "{} herd(s) · {} company kept · {} deer matured",
+                    signals.deer_herds,
+                    signals.deer_companies,
+                    signals.deer_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.deer_companies > prev.deer_companies {
+            self.record(
+                signals,
+                BeatKind::Deer,
+                "Kept company with a deer".to_string(),
+                format!(
+                    "{} company kept · {} herd(s) out",
+                    signals.deer_companies,
+                    signals.deer_herds
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2320,6 +2354,9 @@ impl Game {
             owl_parliaments: self.owl.parliaments,
             owl_watches: self.owl.watches,
             owl_matured: self.owl.matured,
+            deer_herds: self.deer.herds,
+            deer_companies: self.deer.companies,
+            deer_matured: self.deer.matured,
         }
     }
 
@@ -2372,6 +2409,7 @@ impl Game {
         lines.extend(self.hedgehog.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
+        lines.extend(self.deer.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

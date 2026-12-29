@@ -539,6 +539,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Deer: the herd and the company matter;
+        // the rest is cover calm.
+        AudioEvent::Deer { moment, .. } => {
+            if moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -658,6 +667,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Owl { moment, .. } => {
             (73, u16::from(moment.min(7)))
         },
+        AudioEvent::Deer { moment, .. } => {
+            (74, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -711,7 +723,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Snail
         | AnnouncementKind::Hedgehog
         | AnnouncementKind::Cricket
-        | AnnouncementKind::Owl => Low,
+        | AnnouncementKind::Owl
+        | AnnouncementKind::Deer => Low,
         _ => Normal,
     }
 }
@@ -772,6 +785,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Hedgehog => 51,
         AnnouncementKind::Cricket => 52,
         AnnouncementKind::Owl => 53,
+        AnnouncementKind::Deer => 54,
     }
 }
 
