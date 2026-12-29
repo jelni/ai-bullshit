@@ -1462,6 +1462,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Frost { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🧊 ON THE ICE".to_string(),
+                        Rgb::new(190, 226, 246),
+                    )),
+                    1 => Some((
+                        "🧊 ICE CREAKS".to_string(),
+                        Rgb::new(240, 200, 140),
+                    )),
+                    2 => Some((
+                        "🧊 THROUGH THE ICE".to_string(),
+                        Rgb::new(120, 180, 225),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🧊 FROST VIEW ON".to_string()
+                        } else {
+                            "🧊 FROST VIEW OFF".to_string()
+                        },
+                        Rgb::new(170, 215, 240),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

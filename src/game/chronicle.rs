@@ -113,6 +113,7 @@ pub enum BeatKind {
     Fox,
     Rabbit,
     Trophic,
+    Frost,
 }
 
 impl BeatKind {
@@ -169,6 +170,7 @@ impl BeatKind {
             Self::Fox => "🦊",
             Self::Rabbit => "🐰",
             Self::Trophic => "🕸",
+            Self::Frost => "🧊",
         }
     }
 
@@ -225,6 +227,7 @@ impl BeatKind {
             Self::Fox => "fox",
             Self::Rabbit => "rabbit",
             Self::Trophic => "trophic",
+            Self::Frost => "frost",
         }
     }
 }
@@ -521,6 +524,9 @@ pub struct ChronicleSignals {
     pub trophic_harmonies: u32,
     pub trophic_recoveries: u32,
     pub trophic_diversity_peak: u32,
+    pub frost_crossings: u32,
+    pub frost_breakthroughs: u32,
+    pub frost_peak_ice: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1775,6 +1781,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.frost_crossings > prev.frost_crossings {
+            self.record(
+                signals,
+                BeatKind::Frost,
+                "Crossed the frozen pond clean".to_string(),
+                format!(
+                    "{} crossing(s) · {} breakthrough(s) · peak {} ice cells",
+                    signals.frost_crossings,
+                    signals.frost_breakthroughs,
+                    signals.frost_peak_ice
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.frost_breakthroughs
+            > prev.frost_breakthroughs
+        {
+            self.record(
+                signals,
+                BeatKind::Frost,
+                "Through the ice".to_string(),
+                format!(
+                    "{} breakthrough(s) · peak {} ice cells",
+                    signals.frost_breakthroughs,
+                    signals.frost_peak_ice
+                ),
+                48,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2472,6 +2508,9 @@ impl Game {
             trophic_harmonies: self.trophic.harmonies,
             trophic_recoveries: self.trophic.recoveries,
             trophic_diversity_peak: self.trophic.diversity_peak,
+            frost_crossings: self.frost.crossings,
+            frost_breakthroughs: self.frost.breakthroughs,
+            frost_peak_ice: self.frost.peak_ice_cells,
         }
     }
 
@@ -2528,6 +2567,7 @@ impl Game {
         lines.extend(self.fox.summary_lines());
         lines.extend(self.rabbit.summary_lines());
         lines.extend(self.trophic.summary_lines());
+        lines.extend(self.frost.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

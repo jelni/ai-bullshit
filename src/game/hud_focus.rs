@@ -1151,6 +1151,20 @@ impl Game {
             };
             push("trophic", self.trophic.hud_label(), priority);
         }
+        if crate::game::FrostEngine::mode_supported(self.mode) {
+            // Pond: thin or cracking ice under the
+            // head, or a long glide, raises the
+            // segment; the frozen pond is ambient
+            // otherwise.
+            let priority = if self.frost.head_in_danger()
+                || self.frost.glide_streak >= 6
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("frost", self.frost.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

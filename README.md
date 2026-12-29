@@ -973,6 +973,17 @@ Playtesting (headless autopilot runs, seeds 1–2) found a meadow that was full 
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm trophic` stages a real seeded autopilot run's census and hotspot wash, and the playtest example opens with the staged web (ASCII hotspot map, harmony, disturbance, felled-flora keystone shift, fragile/recovery) plus a per-run trophic line. Covered by `tests/test_trophic.rs` (20 tests).
 
+## 🧊 Frost Engine (the pond finally holds you up — and then doesn't)
+
+Playtesting (headless autopilot runs, seeds 1–2) found water and cold with no surface: seed 1 ended at tick 167 (Autumn, Clear) and seed 2 at tick 525 (Spring, Bloom), each with water covering 15% of the board, 9–14 wet steps, 3–5 swim steps, `frozen_ticks=0`, and dew frost 0. Winter was a palette, not a place — movement was identical on grass, river, and the middle of a frozen lake, and the only ice in the game was the static IceRink mode's turn-blocking tiles. The Frost Engine (`src/game/frost.rs`) gives still water a skin:
+
+- **Ice forms where the pond skin runs cold**: every water cell gets a skin temperature from the season and front, the sun on it, its depth (shallows freeze first), hoarfrost on its banks, and elevation. Below the freeze line it thickens layer by layer (0–9); above the melt line it thins; flame on or beside a cell eats the ice edge first.
+- **Thickness is strength, and it talks**: skin and thin ice creak under the snake — sooner sprinting, sooner with a long heavy body. Cracks spread to neighbours, seal slowly in hard cold, and at full crack the ice breaks: breakthrough, cold shock to body temperature, stamina spent hauling out, and a hole that only skins over treacherously before it bears weight again.
+- **Sliding is the verb**: on bearing or thick ice momentum builds with every straight cell and the first turn asked for at speed lags one tick — requeued, not eaten — so the head carries one cell further than the hands wanted. A clean crossing of six or more ice cells pays points scaled by distance and the thickest ice trusted; long glides pay milestones. Thin ice is the shortcut that might not hold; thick ice is the road that will not turn.
+- **Rime and breath**: banks beside the ice and hoarfrosted grass whiten and melt back, thick ice sparkles in deterministic glints, and in hard cold the snake's breath fogs the cell ahead. **| toggles the ice marks** (terminal glyphs, pale sheet wash on web/screenshot); the HUD segment reports state, coverage, mean thickness, thin/thick/cracked/rime/hole cells, glide and momentum, and the pond is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm frost` stages seed 42's real routed water held under a winter frost front, and the playtest example opens with the staged pond (ASCII thickness map, freeze-over, lagged-turn crossing, thin-ice breakthrough, refreeze, heatwave thaw) plus a per-run frost line. Covered by `tests/test_frost.rs` (21 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3131,6 +3131,84 @@ if mode == "scent" {
             game.trophic.disturbances,
             game.trophic.rank(),
             game.trophic.hud_label(),
+        );
+    }
+if mode == "frost" {
+        // Stage the Frost Engine: a real seeded
+        // autopilot run held under a winter frost
+        // front, so the pond freezes over its own
+        // routed water and the ice sheet, rime
+        // banks, and cracks are the game's own.
+        game = Game::new(
+            40,
+            20,
+            false,
+            'o',
+            theme,
+            Difficulty::Normal,
+        );
+        game.set_run_seed(42);
+        game.reset();
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        game.lives = 99;
+        game.state = GameState::Playing;
+        for _ in 0..700 {
+            if game.state != GameState::Playing {
+                game.state = GameState::Playing;
+            }
+            game.season.season =
+                snake_game::game::Season::Winter;
+            game.season.front =
+                snake_game::game::Front::Frost;
+            game.season.intensity = 3;
+            game.is_sprinting = false;
+            game.update();
+        }
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.cricket.view = false;
+        game.owl.view = false;
+        game.deer.view = false;
+        game.fox.view = false;
+        game.rabbit.view = false;
+        game.pollinator.view = false;
+        game.trophic.view = false;
+        game.frost.view = true;
+        eprintln!(
+            "frost frame: state={} ice={}/{} coverage={} mean_tenths={} thin={} thick={} cracked={} rime={} holes={} mean_skin={} freeze_overs={} creaks={} breakthroughs={} crossings={} slide_lags={} peak_ice={} rank={} hud={:?}",
+            game.frost.state.name(),
+            game.frost.ice_cells,
+            game.frost.water_cells,
+            game.frost.coverage_permille(),
+            game.frost.mean_thickness_tenths(),
+            game.frost.thin_cells,
+            game.frost.thick_cells,
+            game.frost.cracked_cells,
+            game.frost.rime_cells,
+            game.frost.hole_cells,
+            game.frost.mean_skin_milli,
+            game.frost.freeze_overs,
+            game.frost.creaks,
+            game.frost.breakthroughs,
+            game.frost.crossings,
+            game.frost.slide_lags,
+            game.frost.peak_ice_cells,
+            game.frost.rank(),
+            game.frost.hud_label(),
         );
     }
     if mode == "frame" {

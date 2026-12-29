@@ -709,6 +709,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Trophic Engine hotspot marks.
             game.toggle_trophic_view();
         },
+        Key::Char('|') => {
+            // Toggle the Frost Engine ice marks.
+            game.toggle_frost_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1204,6 +1208,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('$') => {
             game.toggle_trophic_view();
+        },
+        Key::Char('|') => {
+            game.toggle_frost_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

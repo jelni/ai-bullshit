@@ -58,6 +58,7 @@ pub mod deer;
 pub mod fox;
 pub mod rabbit;
 pub mod trophic;
+pub mod frost;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -502,6 +503,19 @@ pub use trophic::{
     TrophicSighting, TrophicState,
     trophic_balance_permille, trophic_harmony_points,
     trophic_keystone, trophic_ratio_score, trophic_state,
+};
+pub use frost::{
+    FROST_BREAKTHROUGH_CHILL_MILLI,
+    FROST_BREAKTHROUGH_STAMINA, FROST_CRACK_BREAK,
+    FROST_CRACK_WARN, FROST_CREAK_COOLDOWN,
+    FROST_CROSSING_MIN, FROST_FREEZE_OVER_CELLS,
+    FROST_FREEZE_SKIN_MILLI, FROST_HEAVY_LEN,
+    FROST_HOLE_TICKS, FROST_ICE_MAX, FROST_LAYER_CREDIT,
+    FROST_MELT_SKIN_MILLI, FROST_REFREEZE_COOLDOWN,
+    FROST_SLIDE_MIN, FROST_SLIDE_MOMENTUM_MIN,
+    FROST_THIN_MAX, FrostEngine, FrostEvent, FrostFields,
+    FrostState, IceClass, frost_crossing_points,
+    frost_load_stress, frost_skin_milli,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

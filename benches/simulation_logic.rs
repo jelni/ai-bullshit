@@ -1825,6 +1825,56 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("frost_pond", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let depth: Vec<u8> = (0..cells)
+                    .map(|i| if i % 7 == 0 { 2 } else { 0 })
+                    .collect();
+                let sun = vec![90u8; cells];
+                let dew_frost = vec![3u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![5u8; cells];
+                let mut engine =
+                    snake_game::game::FrostEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, depth, sun, dew_frost, flame, level)
+            },
+            |(mut engine, depth, sun, dew_frost, flame, level)| {
+                // 1,200 pond ticks: skin physics,
+                // rime, census, glide arcs.
+                let fields = snake_game::game::FrostFields {
+                    depth: &depth,
+                    sun: &sun,
+                    dew_frost: &dew_frost,
+                    flame: &flame,
+                    level: &level,
+                };
+                let mut events = 0usize;
+                for tick in 0..1_200u16 {
+                    events += engine
+                        .on_tick(
+                            Point {
+                                x: 2 + tick % 36,
+                                y: 10,
+                            },
+                            snake_game::snake::Direction::Right,
+                            false,
+                            12,
+                            snake_game::game::Season::Winter,
+                            snake_game::game::Front::Frost,
+                            2,
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.ice_cells as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

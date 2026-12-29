@@ -1150,6 +1150,35 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.trophic.hud_label(),
     );
     println!(
+        "  frost: state={} ice={}/{} coverage={} mean_tenths={} thin={} thick={} cracked={} rime={} holes={} mean_skin={} head={} glide={} best_glide={} momentum={} freeze_overs={} thaws={} creaks={} breakthroughs={} crossings={} crossing_pts={} slide_lags={} peak_ice={} peak_thickness={} rank={} hud={:?}",
+        game.frost.state.name(),
+        game.frost.ice_cells,
+        game.frost.water_cells,
+        game.frost.coverage_permille(),
+        game.frost.mean_thickness_tenths(),
+        game.frost.thin_cells,
+        game.frost.thick_cells,
+        game.frost.cracked_cells,
+        game.frost.rime_cells,
+        game.frost.hole_cells,
+        game.frost.mean_skin_milli,
+        game.frost.head_thickness,
+        game.frost.glide_streak,
+        game.frost.best_glide,
+        game.frost.momentum,
+        game.frost.freeze_overs,
+        game.frost.thaws,
+        game.frost.creaks,
+        game.frost.breakthroughs,
+        game.frost.crossings,
+        game.frost.crossing_points,
+        game.frost.slide_lags,
+        game.frost.peak_ice_cells,
+        game.frost.peak_thickness,
+        game.frost.rank(),
+        game.frost.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -5208,6 +5237,210 @@ fn cricket_playtest() {
 
 #[expect(
     clippy::too_many_lines,
+    reason = "staged frost scenario, printed in full"
+)]
+fn frost_playtest() {
+    use snake_game::game::{
+        Front, FrostEngine, FrostFields, Season,
+    };
+    use snake_game::snake::{Direction, Point};
+    // Staged pond: a 24x8 sheet of depth-2 water
+    // under a winter frost front, then a glide
+    // crossing with a lagged turn, a sprinting
+    // heavyweight on thin ice, the hole refreezing,
+    // and a summer heatwave thaw. Before the Frost
+    // Engine this pond was swimmable in every
+    // season and turns never lagged anywhere.
+    let (w, h) = (40usize, 20usize);
+    let mut depth = vec![0u8; w * h];
+    for y in 6..14 {
+        for x in 8..32 {
+            depth[y * w + x] = 2;
+        }
+    }
+    let sun = vec![90u8; w * h];
+    let dew_frost = vec![3u8; w * h];
+    let flame = vec![0u8; w * h];
+    let level = vec![5u8; w * h];
+    let fields = FrostFields {
+        depth: &depth,
+        sun: &sun,
+        dew_frost: &dew_frost,
+        flame: &flame,
+        level: &level,
+    };
+    let mut engine = FrostEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let shore = Point { x: 2, y: 2 };
+    for _ in 0..160 {
+        engine.on_tick(
+            shore,
+            Direction::Right,
+            false,
+            12,
+            Season::Winter,
+            Front::Frost,
+            2,
+            fields,
+        );
+    }
+    for y in 5..15u16 {
+        let row: String = (6..34u16)
+            .map(|x| {
+                let t = engine.thickness_at(Point { x, y });
+                if t > 0 {
+                    char::from_digit(u32::from(t), 10)
+                        .unwrap_or('#')
+                } else if engine.rime_at(Point { x, y }) >= 2 {
+                    '*'
+                } else {
+                    '.'
+                }
+            })
+            .collect();
+        println!("frost map | {row}");
+    }
+    println!(
+        "frost staged freeze: state={} ice={}/{} coverage={} mean_tenths={} thin={} thick={} rime={} mean_skin={} freeze_overs={} hud={:?}",
+        engine.state.name(),
+        engine.ice_cells,
+        engine.water_cells,
+        engine.coverage_permille(),
+        engine.mean_thickness_tenths(),
+        engine.thin_cells,
+        engine.thick_cells,
+        engine.rime_cells,
+        engine.mean_skin_milli,
+        engine.freeze_overs,
+        engine.hud_label(),
+    );
+    assert!(engine.ice_cells >= 150);
+    assert_eq!(engine.freeze_overs, 1);
+    // Glide crossing, west shore to east shore,
+    // with the first turn at speed lagged.
+    let mut lagged = false;
+    for x in 8..=32u16 {
+        let head = Point { x, y: 10 };
+        engine.on_tick(
+            head,
+            Direction::Right,
+            false,
+            12,
+            Season::Winter,
+            Front::Frost,
+            2,
+            fields,
+        );
+        if x == 14 {
+            lagged = engine.try_slide_lag(
+                head,
+                Direction::Right,
+                Direction::Up,
+            );
+            assert!(!engine.try_slide_lag(
+                head,
+                Direction::Right,
+                Direction::Up,
+            ));
+        }
+    }
+    println!(
+        "frost staged crossing: lagged={} slide_lags={} crossings={} crossing_pts={} best_glide={} breakthroughs={}",
+        lagged,
+        engine.slide_lags,
+        engine.crossings,
+        engine.crossing_points,
+        engine.best_glide,
+        engine.breakthroughs,
+    );
+    assert!(lagged);
+    assert_eq!(engine.crossings, 1);
+    assert_eq!(engine.breakthroughs, 0);
+    // Thin ice, sprinting heavyweight: creak, then
+    // through.
+    let thin = Point { x: 20, y: 7 };
+    engine.set_ice(thin, 2);
+    for _ in 0..4 {
+        engine.on_tick(
+            thin,
+            Direction::Right,
+            true,
+            40,
+            Season::Winter,
+            Front::Frost,
+            2,
+            fields,
+        );
+    }
+    println!(
+        "frost staged breakthrough: creaks={} breakthroughs={} hole={} thickness={}",
+        engine.creaks,
+        engine.breakthroughs,
+        engine.hole_at(thin),
+        engine.thickness_at(thin),
+    );
+    assert_eq!(engine.breakthroughs, 1);
+    assert!(engine.hole_at(thin));
+    // The hole refreezes until it bears again.
+    for _ in 0..260 {
+        engine.on_tick(
+            shore,
+            Direction::Right,
+            false,
+            12,
+            Season::Winter,
+            Front::Frost,
+            2,
+            fields,
+        );
+    }
+    println!(
+        "frost staged refreeze: refreezes={} hole={} thickness={} state={}",
+        engine.refreezes,
+        engine.hole_at(thin),
+        engine.thickness_at(thin),
+        engine.state.name(),
+    );
+    assert!(engine.refreezes >= 1);
+    assert!(!engine.hole_at(thin));
+    // Summer heatwave: the pond gives the ice back.
+    let hot_sun = vec![255u8; w * h];
+    let no_dew = vec![0u8; w * h];
+    let hot_fields = FrostFields {
+        depth: &depth,
+        sun: &hot_sun,
+        dew_frost: &no_dew,
+        flame: &flame,
+        level: &level,
+    };
+    for _ in 0..220 {
+        engine.on_tick(
+            shore,
+            Direction::Right,
+            false,
+            12,
+            Season::Summer,
+            Front::Heatwave,
+            3,
+            hot_fields,
+        );
+    }
+    println!(
+        "frost staged thaw: state={} ice={} peak_ice={} thaws={} mean_skin={} rank={}",
+        engine.state.name(),
+        engine.ice_cells,
+        engine.peak_ice_cells,
+        engine.thaws,
+        engine.mean_skin_milli,
+        engine.rank(),
+    );
+    assert!(engine.thaws >= 1);
+    assert!(engine.ice_cells * 2 < engine.peak_ice_cells);
+}
+
+#[expect(
+    clippy::too_many_lines,
     reason = "staged trophic scenario, printed in full"
 )]
 fn trophic_playtest() {
@@ -6103,6 +6336,7 @@ fn owl_playtest() {
 
 
 fn main() {
+    frost_playtest();
     trophic_playtest();
     rabbit_playtest();
     fox_playtest();

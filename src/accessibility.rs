@@ -507,6 +507,7 @@ pub enum AnnouncementKind {
     Fox,
     Rabbit,
     Trophic,
+    Frost,
     Death,
     System,
 }

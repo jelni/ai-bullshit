@@ -215,6 +215,9 @@ pub struct Game {
     /// Trophic Engine: census, balance, keystone,
     /// hotspots (see `trophic.rs`).
     pub trophic: crate::game::TrophicEngine,
+    /// Frost Engine: pond ice, cracks, sliding
+    /// (see `frost.rs`).
+    pub frost: crate::game::FrostEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1806,6 +1809,7 @@ impl Game {
             fox: crate::game::FoxEngine::default(),
             rabbit: crate::game::RabbitEngine::default(),
             trophic: crate::game::TrophicEngine::default(),
+            frost: crate::game::FrostEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3081,6 +3085,7 @@ impl Game {
             fox: self.fox.clone(),
             rabbit: self.rabbit.clone(),
             trophic: self.trophic.clone(),
+            frost: self.frost.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4244,6 +4249,7 @@ impl Game {
             self.fox = state.fox;
             self.rabbit = state.rabbit;
             self.trophic = state.trophic;
+            self.frost = state.frost;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39181,6 +39187,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.trophic
             .reset(self.run_seed, self.width, self.height);
+        self.frost
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40874,6 +40882,7 @@ impl Game {
             self.fox = state.fox;
             self.rabbit = state.rabbit;
             self.trophic = state.trophic;
+            self.frost = state.frost;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -42009,6 +42018,7 @@ impl Game {
             fox: self.fox.clone(),
             rabbit: self.rabbit.clone(),
             trophic: self.trophic.clone(),
+            frost: self.frost.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43571,6 +43581,11 @@ impl Game {
         // for the tick, before the Chronicle
         // distils it.
         self.update_trophic();
+        // Frost after trophic: the pond skin reads
+        // the final water, sun, hoarfrost, and
+        // flame of the tick, before the Chronicle
+        // distils it.
+        self.update_frost();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();
@@ -48753,14 +48768,22 @@ impl Game {
             self.input.note_expired();
         }
         if let Some(dir) = self.snake.direction_queue.pop_front() {
-            self.input.note_applied(dir, self.sim_tick);
-            if Self::ice_blocks_turn(
-                self.mode,
-                &self.ice_tiles,
-                self.snake.head(),
-                self.snake.direction,
-                dir,
-            ) {
+            if self.frost_slide_lag(self.snake.direction, dir) {
+                // Frost Engine: thick ice carries the
+                // snake one cell further; the turn is
+                // requeued, delayed not eaten.
+                self.snake.direction_queue.push_front(dir);
+                self.ice_slips += 1;
+            } else if {
+                self.input.note_applied(dir, self.sim_tick);
+                Self::ice_blocks_turn(
+                    self.mode,
+                    &self.ice_tiles,
+                    self.snake.head(),
+                    self.snake.direction,
+                    dir,
+                )
+            } {
                 self.ice_slips += 1;
             } else {
                 self.snake.direction = dir;

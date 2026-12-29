@@ -575,6 +575,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Frost: crossings and breakthroughs
+        // matter; creaks are pond calm.
+        AudioEvent::Frost { moment, .. } => {
+            if moment == 1 {
+                Low
+            } else {
+                Normal
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -706,6 +715,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Trophic { moment, .. } => {
             (77, u16::from(moment.min(7)))
         },
+        AudioEvent::Frost { moment, .. } => {
+            (78, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -763,7 +775,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Deer
         | AnnouncementKind::Fox
         | AnnouncementKind::Rabbit
-        | AnnouncementKind::Trophic => Low,
+        | AnnouncementKind::Trophic
+        | AnnouncementKind::Frost => Low,
         _ => Normal,
     }
 }
@@ -828,6 +841,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Fox => 55,
         AnnouncementKind::Rabbit => 56,
         AnnouncementKind::Trophic => 57,
+        AnnouncementKind::Frost => 58,
     }
 }
 

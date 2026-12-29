@@ -1967,6 +1967,18 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     .trophic
                     .hotspot_at(turf_point)
                     >= crate::game::TROPHIC_DISTURB_MIN;
+                // Frost (see frost.rs): ice reads
+                // through the water glyph it covers;
+                // light rime shows on bare ground.
+                let frost_mark = if game.frost.view
+                    && game.frost.is_generated()
+                {
+                    game.frost.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let frost_strong =
+                    game.frost.strong_at(turf_point);
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2020,6 +2032,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     trophic_mark.filter(|_| trophic_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    frost_mark.filter(|_| frost_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(depth) = water {
@@ -2111,6 +2127,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) = trophic_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = frost_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = mycelium_mark {
@@ -2145,7 +2163,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     {
                         let depth =
                             water.expect("water glyph chosen above");
-                        let (r, g, b) = if game.water.frozen {
+                        let (r, g, b) = if frost_mark.is_some()
+                            && frost_strong
+                        {
+                            game.frost
+                                .color_at(turf_point)
+                                .unwrap_or((190, 226, 246))
+                        } else if game.water.frozen {
                             (190, 225, 240)
                         } else {
                             crate::game::WaterEngine::color(depth)
@@ -2442,6 +2466,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .trophic
                             .color_at(turf_point)
                             .unwrap_or((150, 220, 160));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && frost_mark.is_some()
+                        && (frost_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .frost
+                            .color_at(turf_point)
+                            .unwrap_or((218, 236, 246));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

@@ -342,6 +342,13 @@ pub enum AudioEvent {
     /// toggled (`detail` 1 = shown). Web sounds: a
     /// five-level chord, producers low to apex high.
     Trophic { moment: u8, detail: u8 },
+    /// Frost moment (see `frost.rs`); `moment`
+    /// 0 crossing / glide / freeze-over (`detail`
+    /// = span tier), 1 creak / refreeze (`detail`
+    /// = crack), 2 breakthrough / thaw, 3 overlay
+    /// toggled (`detail` 1 = shown). Ice sounds:
+    /// glassy ticks, a creak that bends, a splash.
+    Frost { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -427,6 +434,7 @@ impl AudioEvent {
             Self::Fox { .. } => "fox",
             Self::Rabbit { .. } => "rabbit",
             Self::Trophic { .. } => "trophic",
+            Self::Frost { .. } => "frost",
         }
     }
 
@@ -684,6 +692,9 @@ impl AudioEvent {
             },
             Self::Trophic { moment, detail } => {
                 trophic_notes(moment, detail)
+            },
+            Self::Frost { moment, detail } => {
+                frost_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3514,6 +3525,66 @@ fn trophic_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_gain(0.035)]
             } else {
                 vec![Note::new(0.0, 0.1, 58.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
+            }
+        },
+    }
+}
+
+
+fn frost_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Crossing / glide / freeze-over: glassy
+        // ticks skating upward, brighter the
+        // longer the span.
+        0 => vec![
+            Note::new(0.0, 0.09, 76.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.07, 0.09, 81.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+            Note::new(0.14, 0.16, 88.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.036),
+        ],
+        // Creak / refreeze: one bending tick, the
+        // pitch sagging as the crack deepens; a
+        // refreeze (detail 8) lands steadier.
+        1 => vec![
+            Note::new(0.0, 0.14, 84.0 - tier, Waveform::Triangle)
+                .gliding_to(78.0 - tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.12, 0.1, 72.0 - tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+        ],
+        // Breakthrough / thaw: the sheet gives,
+        // then dark water.
+        2 => vec![
+            Note::new(0.0, 0.12, 88.0, Waveform::Triangle)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.1, 0.3, 45.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.16, 0.34, 38.0, Waveform::Sine)
+                .gliding_to(33.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Overlay toggled: one short tick, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.1, 84.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
+            } else {
+                vec![Note::new(0.0, 0.1, 76.0, Waveform::Sine)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.035)]
             }
