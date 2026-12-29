@@ -136,8 +136,147 @@ struct PageState {
     countdown_until_ms: f64,
 }
 
+
+/// Handles the touch layer (index.html) drives: the same game,
+/// page state, and audio the keyboard closure owns. Touch input
+/// goes through `dispatch_key`, the exact path keyboard input
+/// takes, so the shared `handle_key_event` sees no difference.
+type TouchHandles = (
+    Rc<RefCell<Game>>,
+    Rc<RefCell<PageState>>,
+    Rc<RefCell<audio::WebAudio>>,
+);
+
+thread_local! {
+    static TOUCH: RefCell<Option<TouchHandles>> = const { RefCell::new(None) };
+}
+
+/// One key press from any frontend device: loop-level intercepts
+/// (boss screen, J/M/L toggles, menu UI sounds) plus the shared
+/// `handle_key_event`. Keyboard and touch both call this.
+fn dispatch_key(
+    key: Key,
+    game: &Rc<RefCell<Game>>,
+    page: &Rc<RefCell<PageState>>,
+    web_audio: &Rc<RefCell<audio::WebAudio>>,
+) {
+    web_audio.borrow_mut().unlock();
+    let mut page = page.borrow_mut();
+    if page.quit {
+        return;
+    }
+    if page.boss {
+        // Any key returns from the boss screen, like the
+        // terminal's press-enter-to-return.
+        page.boss = false;
+        return;
+    }
+    let mut game = game.borrow_mut();
+    if key == Key::Char('j') || key == Key::Char('J') {
+        if matches!(game.state, GameState::Playing | GameState::Paused) {
+            game.anim.reduced_motion = !game.anim.reduced_motion;
+            game.stats.accessibility.reduced_motion = game.anim.reduced_motion;
+            game.save_stats();
+            let message = if game.anim.reduced_motion {
+                "Reduced motion on (J to re-enable juice)."
+            } else {
+                "Animation & juice on (J for reduced motion)."
+            };
+            game.chat_log
+                .push_back((message.to_string(), crate::color::Color::Cyan));
+        }
+    } else if key == Key::Char('m') || key == Key::Char('M') {
+        if matches!(game.state, GameState::Playing | GameState::Paused) {
+            let muted = web_audio.borrow_mut().toggle_muted();
+            game.chat_log.push_back((
+                if muted {
+                    "Audio muted (M to unmute).".to_string()
+                } else {
+                    "Audio on (M to mute).".to_string()
+                },
+                crate::color::Color::Cyan,
+            ));
+        }
+    } else if key == Key::Char('l') || key == Key::Char('L') {
+        if matches!(game.state, GameState::Playing | GameState::Paused) {
+            page.legacy_text = !page.legacy_text;
+            game.chat_log.push_back((
+                if page.legacy_text {
+                    "Legacy text rendering (L for canvas).".to_string()
+                } else {
+                    "Canvas rendering (L for legacy text).".to_string()
+                },
+                crate::color::Color::Cyan,
+            ));
+        }
+    } else if game.state == GameState::Menu && !game.menu_search_active {
+        match key {
+            Key::Up | Key::Down | Key::Char('w' | 'W' | 's' | 'S') => {
+                web_audio.borrow_mut().play_event(AudioEvent::UiMove);
+            },
+            Key::Enter | Key::Char(' ') => {
+                web_audio.borrow_mut().play_event(AudioEvent::UiSelect);
+            },
+            Key::Esc => web_audio.borrow_mut().play_event(AudioEvent::UiBack),
+            _ => {},
+        }
+    }
+    match handle_key_event(key, &mut game) {
+        KeyAction::Quit => {
+            game.save_game();
+            game.save_stats();
+            page.quit = true;
+        },
+        KeyAction::BossKey => page.boss = true,
+        KeyAction::Continue => {},
+    }
+}
+
+/// Touch layer entry point: `key` is a `KeyboardEvent.key` value
+/// (`"ArrowUp"`, `"Enter"`, `"Escape"`, `" "`, `"v"`, …), converted and
+/// dispatched exactly like a physical key press.
+#[wasm_bindgen]
+pub fn touch_key(key: &str) {
+    let Some(key) = Key::from_js(key) else {
+        return;
+    };
+    TOUCH.with(|touch| {
+        if let Some((game, page, web_audio)) = touch.borrow().as_ref() {
+            dispatch_key(key, game, page, web_audio);
+        }
+    });
+}
+
+/// What the touch layer needs to render context-sensitive
+/// controls: `State|offers=N|search=0/1|boss=0/1|quit=0/1`.
+#[wasm_bindgen]
+#[must_use]
+pub fn touch_context() -> String {
+    TOUCH.with(|touch| {
+        let borrowed = touch.borrow();
+        let Some((game, page, _)) = borrowed.as_ref() else {
+            return "Loading|offers=0|search=0|boss=0|quit=0".to_string();
+        };
+        let game = game.borrow();
+        let page = page.borrow();
+        format!(
+            "{:?}|offers={}|search={}|boss={}|quit={}",
+            game.state,
+            game.pending_interrupts.len(),
+            u8::from(game.menu_search_active),
+            u8::from(page.boss),
+            u8::from(page.quit),
+        )
+    })
+}
+
 #[wasm_bindgen(start)]
-#[expect(clippy::missing_panics_doc, clippy::missing_errors_doc)]
+#[expect(
+    clippy::missing_panics_doc,
+    clippy::missing_errors_doc,
+    clippy::too_many_lines,
+    reason = "Bootstrap wires config, canvas, input, and the frame loop"
+)]
 pub fn run() -> Result<(), JsValue> {
     console_error_panic_hook::set_once();
 
@@ -154,10 +293,23 @@ pub fn run() -> Result<(), JsValue> {
         .expect("should have #game-container on the page")
         .dyn_into::<web_sys::HtmlElement>()?;
 
-    // Create canvas (cell size = 15 pixels, board from config)
+    // Create canvas (cell size = 15 CSS pixels, board from
+    // config). The backing store scales with devicePixelRatio
+    // (capped at 2) so the board stays sharp on phone screens;
+    // CSS sizes the element responsively and the frame loop
+    // applies the matching transform before drawing.
+    let dpr = window.device_pixel_ratio().clamp(1.0, 2.0);
     let canvas = document.create_element("canvas")?.dyn_into::<web_sys::HtmlCanvasElement>()?;
-    canvas.set_width(u32::from(config.width) * 15);
-    canvas.set_height(u32::from(config.height) * 15);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Board pixels times a clamped DPR fit u32"
+    )]
+    {
+        canvas.set_width((f64::from(config.width) * 15.0 * dpr) as u32);
+        canvas.set_height((f64::from(config.height) * 15.0 * dpr) as u32);
+    }
+    canvas.set_id("game-canvas");
     container.set_inner_html(""); // Clear loading text
     container.append_child(&canvas)?;
 
@@ -195,6 +347,9 @@ pub fn run() -> Result<(), JsValue> {
         legacy_text: config.legacy_render,
         ..PageState::default()
     }));
+    TOUCH.with(|touch| {
+        *touch.borrow_mut() = Some((game.clone(), page.clone(), web_audio.clone()));
+    });
     let ctx = Rc::new(RefCell::new(ctx));
     let doc = Rc::new(RefCell::new(document));
 
@@ -206,82 +361,13 @@ pub fn run() -> Result<(), JsValue> {
         let web_audio = web_audio.clone();
         let page = page.clone();
         let closure = Closure::<dyn FnMut(_)>::new(move |event: web_sys::KeyboardEvent| {
-            web_audio.borrow_mut().unlock();
             let Some(key) = Key::from_js(&event.key()) else {
                 return;
             };
             if key != Key::F(12) {
                 event.prevent_default();
             }
-            let mut page = page.borrow_mut();
-            if page.quit {
-                return;
-            }
-            if page.boss {
-                // Any key returns from the boss screen, like the
-                // terminal's press-enter-to-return.
-                page.boss = false;
-                return;
-            }
-            let mut game = game.borrow_mut();
-            if key == Key::Char('j') || key == Key::Char('J') {
-                if matches!(game.state, GameState::Playing | GameState::Paused) {
-                    game.anim.reduced_motion = !game.anim.reduced_motion;
-                    game.stats.accessibility.reduced_motion = game.anim.reduced_motion;
-                    game.save_stats();
-                    let message = if game.anim.reduced_motion {
-                        "Reduced motion on (J to re-enable juice)."
-                    } else {
-                        "Animation & juice on (J for reduced motion)."
-                    };
-                    game.chat_log
-                        .push_back((message.to_string(), crate::color::Color::Cyan));
-                }
-            } else if key == Key::Char('m') || key == Key::Char('M') {
-                if matches!(game.state, GameState::Playing | GameState::Paused) {
-                    let muted = web_audio.borrow_mut().toggle_muted();
-                    game.chat_log.push_back((
-                        if muted {
-                            "Audio muted (M to unmute).".to_string()
-                        } else {
-                            "Audio on (M to mute).".to_string()
-                        },
-                        crate::color::Color::Cyan,
-                    ));
-                }
-            } else if key == Key::Char('l') || key == Key::Char('L') {
-                if matches!(game.state, GameState::Playing | GameState::Paused) {
-                    page.legacy_text = !page.legacy_text;
-                    game.chat_log.push_back((
-                        if page.legacy_text {
-                            "Legacy text rendering (L for canvas).".to_string()
-                        } else {
-                            "Canvas rendering (L for legacy text).".to_string()
-                        },
-                        crate::color::Color::Cyan,
-                    ));
-                }
-            } else if game.state == GameState::Menu && !game.menu_search_active {
-                match key {
-                    Key::Up | Key::Down | Key::Char('w' | 'W' | 's' | 'S') => {
-                        web_audio.borrow_mut().play_event(AudioEvent::UiMove);
-                    },
-                    Key::Enter | Key::Char(' ') => {
-                        web_audio.borrow_mut().play_event(AudioEvent::UiSelect);
-                    },
-                    Key::Esc => web_audio.borrow_mut().play_event(AudioEvent::UiBack),
-                    _ => {},
-                }
-            }
-            match handle_key_event(key, &mut game) {
-                KeyAction::Quit => {
-                    game.save_game();
-                    game.save_stats();
-                    page.quit = true;
-                },
-                KeyAction::BossKey => page.boss = true,
-                KeyAction::Continue => {},
-            }
+            dispatch_key(key, &game, &page, &web_audio);
         });
         doc.borrow()
             .add_event_listener_with_callback("keydown", closure.as_ref().unchecked_ref())?;
@@ -306,6 +392,7 @@ pub fn run() -> Result<(), JsValue> {
 
         let canvas_w = f64::from(game_ref.width) * 15.0;
         let canvas_h = f64::from(game_ref.height) * 15.0;
+        let _ = ctx_ref.set_transform(dpr, 0.0, 0.0, dpr, 0.0, 0.0);
 
         if page_ref.quit {
             ui::draw_boss_screen(&ctx_ref, canvas_w, canvas_h);
