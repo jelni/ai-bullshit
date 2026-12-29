@@ -503,6 +503,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Snail: the procession and the pace
+        // matter; the rest is parade calm.
+        AudioEvent::Snail { moment, .. } => {
+            if moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -610,6 +619,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Dragonfly { moment, .. } => {
             (69, u16::from(moment.min(7)))
         },
+        AudioEvent::Snail { moment, .. } => {
+            (70, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -659,7 +671,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Tide
         | AnnouncementKind::Butterfly
         | AnnouncementKind::Frog
-        | AnnouncementKind::Dragonfly => Low,
+        | AnnouncementKind::Dragonfly
+        | AnnouncementKind::Snail => Low,
         _ => Normal,
     }
 }
@@ -716,6 +729,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Butterfly => 47,
         AnnouncementKind::Frog => 48,
         AnnouncementKind::Dragonfly => 49,
+        AnnouncementKind::Snail => 50,
     }
 }
 

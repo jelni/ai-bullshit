@@ -192,6 +192,9 @@ pub struct Game {
     /// Dragonfly Engine: lifecycle, squadron, draft
     /// (see `dragonfly.rs`).
     pub dragonfly: crate::game::DragonflyEngine,
+    /// Snail Engine: lifecycle, procession, pace
+    /// (see `snail.rs`).
+    pub snail: crate::game::SnailEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1724,6 +1727,7 @@ impl Game {
             butterfly: crate::game::ButterflyEngine::default(),
             frog: crate::game::FrogEngine::default(),
             dragonfly: crate::game::DragonflyEngine::default(),
+            snail: crate::game::SnailEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3026,6 +3030,7 @@ impl Game {
             butterfly: self.butterfly.clone(),
             frog: self.frog.clone(),
             dragonfly: self.dragonfly.clone(),
+            snail: self.snail.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4182,6 +4187,7 @@ impl Game {
             self.butterfly = state.butterfly;
             self.frog = state.frog;
             self.dragonfly = state.dragonfly;
+            self.snail = state.snail;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39142,6 +39148,7 @@ impl Game {
         self.frog.reset(self.run_seed, self.width, self.height);
         self.dragonfly
             .reset(self.run_seed, self.width, self.height);
+        self.snail.reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40827,6 +40834,7 @@ impl Game {
             self.butterfly = state.butterfly;
             self.frog = state.frog;
             self.dragonfly = state.dragonfly;
+            self.snail = state.snail;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41954,6 +41962,7 @@ impl Game {
             butterfly: self.butterfly.clone(),
             frog: self.frog.clone(),
             dragonfly: self.dragonfly.clone(),
+            snail: self.snail.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43483,6 +43492,10 @@ impl Game {
         // the final water and bloom, before the
         // Chronicle distils the tick.
         self.update_dragonfly();
+        // Snail after dragonfly: the parade grazes
+        // over the final flora, before the
+        // Chronicle distils the tick.
+        self.update_snail();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

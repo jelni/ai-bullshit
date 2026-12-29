@@ -1803,6 +1803,24 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         d.stage
                             == crate::game::DragonflyStage::Adult
                     });
+                // Snail (see snail.rs): adults read
+                // through flora; juveniles, hatchlings,
+                // eggs, and silver trails show on bare
+                // ground.
+                let snail_mark = if game.snail.view
+                    && game.snail.is_generated()
+                {
+                    game.snail.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let snail_strong = game
+                    .snail
+                    .at(turf_point)
+                    .is_some_and(|s| {
+                        s.stage
+                            == crate::game::SnailStage::Adult
+                    });
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -1824,6 +1842,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     dragonfly_mark.filter(|_| dragonfly_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    snail_mark.filter(|_| snail_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(depth) = water {
@@ -1898,6 +1920,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = frog_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = dragonfly_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = snail_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
@@ -2087,6 +2111,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .dragonfly
                             .color_at(turf_point)
                             .unwrap_or((80, 170, 235));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && snail_mark.is_some()
+                        && (snail_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .snail
+                            .color_at(turf_point)
+                            .unwrap_or((170, 215, 160));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

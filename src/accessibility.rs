@@ -499,6 +499,7 @@ pub enum AnnouncementKind {
     Butterfly,
     Frog,
     Dragonfly,
+    Snail,
     Death,
     System,
 }

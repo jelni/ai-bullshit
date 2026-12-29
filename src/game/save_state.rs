@@ -130,6 +130,8 @@ pub struct SaveState {
     #[serde(default)]
     pub dragonfly: super::DragonflyEngine,
     #[serde(default)]
+    pub snail: super::SnailEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

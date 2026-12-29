@@ -886,6 +886,16 @@ Playtesting (headless autopilot runs) found butterflies nectaring by day, frogs 
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm dragonfly` stages seed 42's real water and flora on a warm day, and the playtest example opens with the staged dragonflies (ASCII patrol map, squadron, witnessed maturation, draft, scatter, grounding) plus a per-run dragonfly line. Covered by `tests/test_dragonfly.rs` (16 tests).
 
+## @ Snail Engine (the meadow finally slows down)
+
+Playtesting (headless autopilot runs) found dragonflies hawking by day, butterflies nectaring, frogs hiding by day, and fireflies asleep — but rain grounds or silences nearly everything, and `snail`, `shell`, and `slime` appeared in no engine. Nothing loved the rain, nothing moved slowly on purpose, and the damp ground under the flora had no grazer. The Snail Engine (`src/game/snail.rs`) puts the missing grazer in:
+
+- **A whole lifecycle in the damp soil**: egg clusters buried in moist earth hatch into hatchlings, grow shells as juveniles, and harden into adults — five species from the common garden snail to the rare Roman, each with its own shell colour and radula rasp. Witness a shell finishing up close and it pays.
+- **The rain parade**: snails graze at dawn, dusk, and night, and rain or fog brings the whole population out at once; four or more grazing together are a **procession**. Dry midday sun slows them to a stop, heat and frost seal them in their shells, and sprinting past startles nearby snails shut. Grazing lays **silver slime trails** that glisten long after the parade passes (running a fresh trail gives a little stamina back).
+- **Keeping pace is a verb**: linger quietly near a grazing adult while the parade is out and you keep pace with it, paying points scaled by how many snails are grazing, with a bonus in the rain. **_ toggles the parade marks** (adults, juveniles, hatchlings, eggs, and trails in the terminal, shell-colour/silver wash on web/screenshot); the HUD segment reports the population by stage and how many are out grazing, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm snail` stages seed 42's real flora on a rainy night, and the playtest example opens with the staged snails (ASCII parade map, procession, witnessed maturation, pace, retreat, sealing) plus a per-run snail line. Covered by `tests/test_snail.rs` (16 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

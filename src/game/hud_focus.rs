@@ -1040,6 +1040,20 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::SnailEngine::mode_supported(self.mode) {
+            // Parade: a procession out or a building
+            // pace raises the segment; sealed is
+            // ambient.
+            let priority = if self.snail.grazing
+                >= crate::game::SNAIL_PROCESSION_MIN
+                || self.snail.pacing
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("snail", self.snail.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

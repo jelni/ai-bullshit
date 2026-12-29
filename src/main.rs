@@ -1101,6 +1101,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Dragonfly Engine patrol marks.
             game.toggle_dragonfly_view();
         },
+        KeyCode::Char('_') => {
+            // Toggle the Snail Engine parade marks.
+            game.toggle_snail_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1572,6 +1576,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char(')') => {
             game.toggle_dragonfly_view();
+        },
+        KeyCode::Char('_') => {
+            game.toggle_snail_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

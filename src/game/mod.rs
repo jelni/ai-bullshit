@@ -56,6 +56,7 @@ pub mod tide;
 pub mod butterfly;
 pub mod frog;
 pub mod dragonfly;
+pub mod snail;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -402,6 +403,16 @@ pub use dragonfly::{
     DragonflyEngine, DragonflyEvent, DragonflyFields,
     DragonflySpecies, DragonflyStage,
     dragonfly_flight_permille, dragonfly_habitat_strength,
+};
+pub use snail::{
+    SNAIL_ADULT_CAP, SNAIL_ADULT_TICKS, SNAIL_EGG_TICKS,
+    SNAIL_GRAZE_DENSITY_MIN, SNAIL_HATCHLING_TICKS,
+    SNAIL_JUVENILE_TICKS, SNAIL_MAX, SNAIL_PACE_TICKS,
+    SNAIL_POPULATION_CAP, SNAIL_PROCESSION_COOLDOWN,
+    SNAIL_PROCESSION_MIN, SNAIL_RETREAT_TICKS,
+    SNAIL_STEP_TICKS, SNAIL_TRAIL_MIN, Snail, SnailEngine,
+    SnailEvent, SnailFields, SnailSpecies, SnailStage,
+    snail_activity_permille, snail_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

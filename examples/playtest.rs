@@ -913,6 +913,33 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.dragonfly.hud_label(),
     );
     println!(
+        "  snail: state={} adults={} grazing={} sealed={} juvenile={} hatchling={} egg={} matured={} witnessed={} hatched={} shelled={} eggs_laid={} grazes={} steps={} processions={} paces={} pace_pts={} retreats={} sealings={} trail_ticks={} peak_adults={} peak_grazing={} rank={} hud={:?}",
+        game.snail.display_state(),
+        game.snail.adults,
+        game.snail.grazing,
+        game.snail.sealed_count,
+        game.snail.juveniles,
+        game.snail.hatchlings,
+        game.snail.eggs,
+        game.snail.matured,
+        game.snail.witnessed,
+        game.snail.hatched,
+        game.snail.shelled,
+        game.snail.eggs_laid,
+        game.snail.grazes,
+        game.snail.steps,
+        game.snail.processions,
+        game.snail.paces,
+        game.snail.pace_points,
+        game.snail.retreats,
+        game.snail.sealings,
+        game.snail.trail_ticks,
+        game.snail.peak_adults,
+        game.snail.peak_grazing,
+        game.snail.rank(),
+        game.snail.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -4461,7 +4488,176 @@ fn dragonfly_playtest() {
 }
 
 
+fn snail_playtest() {
+    use snake_game::game::{
+        Front, SnailEngine, SnailFields, SnailSpecies, SnailStage,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged damp meadow: a pond in the west, wet
+    // flora beyond. Founders of every stage seed
+    // from the grazing ground, the rainy-night
+    // parade grazes into a procession, quiet
+    // company keeps a pace, sprinting startles
+    // shells shut, and frost seals what is left.
+    // Before the Snail Engine nothing loved the
+    // rain and nothing moved slowly on purpose.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = if x < 8 { 3 } else { 0 };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![7u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = SnailFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = SnailEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Rain,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("snail map | {row}");
+    }
+    println!(
+        "snail staged parade: state={} adults={} grazing={} sealed={} juvenile={} hatchling={} egg={} grazes={} steps={} processions={} peak_grazing={} trail_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.grazing,
+        engine.sealed_count,
+        engine.juveniles,
+        engine.hatchlings,
+        engine.eggs,
+        engine.grazes,
+        engine.steps,
+        engine.processions,
+        engine.peak_grazing,
+        engine.trail_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.grazing > 0);
+    assert!(engine.processions > 0);
+    assert!(engine.trail_cells > 0);
+    // Witnessed maturation beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        SnailSpecies::Roman,
+        SnailStage::Juvenile,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.species == SnailSpecies::Roman)
+            .map(|s| s.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Rain,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "snail staged maturation: matured={} witnessed={} hatched={} shelled={}",
+        engine.matured, engine.witnessed, engine.hatched,
+        engine.shelled,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet company keeps a pace.
+    let paces_before = engine.paces;
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.stage == SnailStage::Adult)
+            .map(|s| s.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Rain,
+            &fields,
+        );
+        if engine.paces > paces_before {
+            break;
+        }
+    }
+    println!(
+        "snail staged pace: paces={} points={} processions={} rank={}",
+        engine.paces,
+        engine.pace_points,
+        engine.processions,
+        engine.rank(),
+    );
+    assert!(engine.paces > 0);
+    // Sprinting startles; frost seals.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|s| s.stage == SnailStage::Adult)
+        .map(|s| s.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Night,
+            Front::Rain,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Frost,
+            &fields,
+        );
+    }
+    println!(
+        "snail staged retreat/sealing: retreats={} retreated={} sealings={} state={} grazing={} rank={}",
+        engine.retreats,
+        engine.retreated,
+        engine.sealings,
+        engine.display_state(),
+        engine.grazing,
+        engine.rank(),
+    );
+    assert!(engine.retreats > 0);
+    assert_eq!(engine.display_state(), "sealed");
+}
+
+
 fn main() {
+    snail_playtest();
     dragonfly_playtest();
     frog_playtest();
     butterfly_playtest();

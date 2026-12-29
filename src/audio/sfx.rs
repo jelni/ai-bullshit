@@ -293,6 +293,12 @@ pub enum AudioEvent {
     /// grounding, 3 overlay toggled (`detail` 1 =
     /// shown). Patrol sounds: wing hums darting past.
     Dragonfly { moment: u8, detail: u8 },
+    /// Snail moment (see `snail.rs`); `moment` 0
+    /// procession (`detail` = grazing), 1 pace /
+    /// witnessed maturation, 2 retreat / sealing,
+    /// 3 overlay toggled (`detail` 1 = shown).
+    /// Parade sounds: slow radula rasps.
+    Snail { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -370,6 +376,7 @@ impl AudioEvent {
             Self::Butterfly { .. } => "butterfly",
             Self::Frog { .. } => "frog",
             Self::Dragonfly { .. } => "dragonfly",
+            Self::Snail { .. } => "snail",
         }
     }
 
@@ -603,6 +610,9 @@ impl AudioEvent {
             },
             Self::Dragonfly { moment, detail } => {
                 dragonfly_notes(moment, detail)
+            },
+            Self::Snail { moment, detail } => {
+                snail_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2880,6 +2890,80 @@ fn dragonfly_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(69.0)
                     .with_envelope(Envelope::BLIP)
                     .with_gain(0.06)]
+            }
+        },
+    }
+}
+
+fn snail_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Procession: slow rasps answering each
+        // other across the damp ground, more of
+        // them as the parade grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.4, 55.0, Waveform::Sine)
+                    .gliding_to(57.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.06),
+                Note::new(0.3, 0.4, 59.0, Waveform::Sine)
+                    .gliding_to(60.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.6, 0.5, 62.0, Waveform::Sine)
+                    .gliding_to(64.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+            ];
+            if detail >= 8 {
+                notes.push(
+                    Note::new(0.9, 0.5, 67.0, Waveform::Sine)
+                        .gliding_to(69.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Pace / maturation: one unhurried rasp,
+        // answered a little higher; climbs with
+        // the tally.
+        1 => vec![
+            Note::new(0.0, 0.35, 57.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(60.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.35, 0.45, 64.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(67.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Retreat / sealing: a rasp that slows to
+        // a stop inside the shell.
+        2 => vec![
+            Note::new(0.0, 0.3, 62.0 - tier, Waveform::Sine)
+                .gliding_to(53.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.3, 0.5, 50.0, Waveform::Sine)
+                .gliding_to(46.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Overlay toggled: one slow glide, up or
+        // down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.35, 55.0, Waveform::Sine)
+                    .gliding_to(62.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
+            } else {
+                vec![Note::new(0.0, 0.35, 62.0, Waveform::Sine)
+                    .gliding_to(53.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
             }
         },
     }

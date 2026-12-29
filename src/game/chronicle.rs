@@ -105,6 +105,7 @@ pub enum BeatKind {
     Butterfly,
     Frog,
     Dragonfly,
+    Snail,
 }
 
 impl BeatKind {
@@ -153,6 +154,7 @@ impl BeatKind {
             Self::Butterfly => "🦋",
             Self::Frog => "🐸",
             Self::Dragonfly => "⋈",
+            Self::Snail => "🐌",
         }
     }
 
@@ -201,6 +203,7 @@ impl BeatKind {
             Self::Butterfly => "butterfly",
             Self::Frog => "frog",
             Self::Dragonfly => "dragonfly",
+            Self::Snail => "snail",
         }
     }
 }
@@ -473,6 +476,9 @@ pub struct ChronicleSignals {
     pub dragonfly_squadrons: u32,
     pub dragonfly_drafts: u32,
     pub dragonfly_matured: u32,
+    pub snail_processions: u32,
+    pub snail_paces: u32,
+    pub snail_matured: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1495,6 +1501,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.snail_processions
+            > prev.snail_processions
+        {
+            self.record(
+                signals,
+                BeatKind::Snail,
+                "A procession took the damp ground".to_string(),
+                format!(
+                    "{} procession(s) · {} pace(s) kept · {} snail(s) matured",
+                    signals.snail_processions,
+                    signals.snail_paces,
+                    signals.snail_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.snail_paces > prev.snail_paces {
+            self.record(
+                signals,
+                BeatKind::Snail,
+                "Kept pace with a snail".to_string(),
+                format!(
+                    "{} pace(s) kept · {} procession(s) seen",
+                    signals.snail_paces,
+                    signals.snail_processions
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2168,6 +2204,9 @@ impl Game {
             dragonfly_squadrons: self.dragonfly.squadrons,
             dragonfly_drafts: self.dragonfly.drafts,
             dragonfly_matured: self.dragonfly.matured,
+            snail_processions: self.snail.processions,
+            snail_paces: self.snail.paces,
+            snail_matured: self.snail.matured,
         }
     }
 
@@ -2216,6 +2255,7 @@ impl Game {
         lines.extend(self.butterfly.summary_lines());
         lines.extend(self.frog.summary_lines());
         lines.extend(self.dragonfly.summary_lines());
+        lines.extend(self.snail.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());
