@@ -1204,6 +1204,24 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.beaver.hud_label(),
     );
     println!(
+        "  aurora: state={} kp={} vis={} lit={} bright={} corona={} reflected={} charge={} witnesses={} crossings={} discharges={} substorms={} peak_lit={} rank={} hud={:?}",
+        game.aurora.state.name(),
+        game.aurora.kp,
+        game.aurora.visibility,
+        game.aurora.lit_cells,
+        game.aurora.bright_cells,
+        game.aurora.corona_cells,
+        game.aurora.reflected_cells,
+        game.aurora.charge,
+        game.aurora.witnesses,
+        game.aurora.crossings,
+        game.aurora.discharges,
+        game.aurora.substorms,
+        game.aurora.peak_lit_cells,
+        game.aurora.rank(),
+        game.aurora.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6544,6 +6562,7 @@ fn owl_playtest() {
 
 fn main() {
     beaver_playtest();
+    aurora_playtest();
     frost_playtest();
     trophic_playtest();
     rabbit_playtest();
@@ -6597,4 +6616,181 @@ fn main() {
     }
     ghost_race();
     replay_playtest();
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged aurora scenario, printed in full"
+)]
+fn aurora_playtest() {
+    use snake_game::game::{
+        AuroraEngine, AuroraFields, Front, Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged sky: a clear winter night over a
+    // dark board with a pond strip. The Kp wave
+    // builds to a substorm, the curtain paints
+    // its arcs, and the head witnesses quietly,
+    // charges to a discharge, and crosses a
+    // whole arc. Before the Aurora Engine the
+    // night was only a dimmer palette.
+    let (w, h) = (40usize, 20usize);
+    let sun = vec![40u8; w * h];
+    let flame = vec![0u8; w * h];
+    let level = vec![5u8; w * h];
+    let mut depth = vec![0u8; w * h];
+    for y in 14..18 {
+        for x in 8..32 {
+            depth[y * w + x] = 2;
+        }
+    }
+    let fields = AuroraFields {
+        sun: &sun,
+        flame: &flame,
+        level: &level,
+        depth: &depth,
+    };
+    let mut engine = AuroraEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 2, y: 18 };
+    for _ in 0..900 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Night,
+            Season::Winter,
+            Front::Clear,
+            1,
+            fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                let value =
+                    engine.intensity_at(Point { x, y });
+                if value == 0 {
+                    ' '
+                } else {
+                    char::from_digit(u32::from(value), 10)
+                        .unwrap_or('#')
+                }
+            })
+            .collect();
+        println!("aurora map | {row}");
+    }
+    println!(
+        "aurora staged display: state={} kp={} vis={} lit={} bright={} corona={} reflected={} displays={} substorms={} peak_kp={} hush={} hud={:?}",
+        engine.state.name(),
+        engine.kp,
+        engine.visibility,
+        engine.lit_cells,
+        engine.bright_cells,
+        engine.corona_cells,
+        engine.reflected_cells,
+        engine.displays,
+        engine.substorms,
+        engine.peak_kp,
+        engine.hush_ticks,
+        engine.hud_label(),
+    );
+    // Witness + charge: follow the brightest cell
+    // quietly until both verbs have paid.
+    for _ in 0..600 {
+        let mut head = corner;
+        let mut best = 0;
+        for y in 1..19u16 {
+            for x in 1..39u16 {
+                let value =
+                    engine.intensity_at(Point { x, y });
+                if value > best {
+                    best = value;
+                    head = Point { x, y };
+                }
+            }
+        }
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Night,
+            Season::Winter,
+            Front::Clear,
+            1,
+            fields,
+        );
+        if engine.witnesses >= 1 && engine.discharges >= 1 {
+            break;
+        }
+    }
+    println!(
+        "aurora staged verbs: witnesses={} witness_pts={} discharges={} discharge_pts={} coronas={} charge={}",
+        engine.witnesses,
+        engine.witness_points,
+        engine.discharges,
+        engine.discharge_points,
+        engine.coronas,
+        engine.charge,
+    );
+    // Cross a whole arc along its brightest row,
+    // then leave for the dark corner.
+    let mut row = 10u16;
+    let mut best = 0;
+    for y in 1..19u16 {
+        for x in 1..39u16 {
+            let value = engine.intensity_at(Point { x, y });
+            if value > best {
+                best = value;
+                row = y;
+            }
+        }
+    }
+    for x in 1..39u16 {
+        engine.on_tick(
+            Point { x, y: row },
+            false,
+            SunPhase::Night,
+            Season::Winter,
+            Front::Clear,
+            1,
+            fields,
+        );
+    }
+    for _ in 0..5 {
+        engine.on_tick(
+            Point { x: 1, y: 19 },
+            false,
+            SunPhase::Night,
+            Season::Winter,
+            Front::Clear,
+            1,
+            fields,
+        );
+    }
+    println!(
+        "aurora staged crossing: crossings={} crossing_pts={} rank={}",
+        engine.crossings,
+        engine.crossing_points,
+        engine.rank(),
+    );
+    // Veil: a summer storm takes the sky back.
+    engine.on_tick(
+        corner,
+        false,
+        SunPhase::Night,
+        Season::Summer,
+        Front::Storm,
+        3,
+        fields,
+    );
+    println!(
+        "aurora staged veil: state={} lit={} veils={} peak_lit={}",
+        engine.state.name(),
+        engine.lit_cells,
+        engine.veils,
+        engine.peak_lit_cells,
+    );
+    assert!(engine.displays >= 1);
+    assert!(engine.witnesses >= 1);
+    assert!(engine.discharges >= 1);
 }

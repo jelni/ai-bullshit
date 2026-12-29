@@ -509,6 +509,7 @@ pub enum AnnouncementKind {
     Trophic,
     Frost,
     Beaver,
+    Aurora,
     Death,
     System,
 }

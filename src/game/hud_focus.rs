@@ -1180,6 +1180,22 @@ impl Game {
             };
             push("beaver", self.beaver.hud_label(), priority);
         }
+        if crate::game::AuroraEngine::mode_supported(self.mode) {
+            // Sky: a substorm, a near-full charge,
+            // or an arc crossing under way raises
+            // the segment; the forecast is ambient
+            // otherwise.
+            let priority = if self.aurora.state
+                == crate::game::AuroraState::Substorm
+                || self.aurora.charge >= 75
+                || self.aurora.crossing_cells >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("aurora", self.aurora.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

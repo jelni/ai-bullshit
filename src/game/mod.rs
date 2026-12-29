@@ -60,6 +60,7 @@ pub mod rabbit;
 pub mod trophic;
 pub mod frost;
 pub mod beaver;
+pub mod aurora;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -535,6 +536,20 @@ pub use beaver::{
     BeaverFields, BeaverState, beaver_crossing_points,
     beaver_pond_target, beaver_pressure,
     beaver_workers,
+};
+pub use aurora::{
+    AURORA_CHARGE_MAX, AURORA_CHARGE_MIN,
+    AURORA_CORONA_POINTS, AURORA_CROSSING_MIN,
+    AURORA_DISCHARGE_POINTS, AURORA_DISCHARGE_STAMINA,
+    AURORA_FIRST_LIGHT_CELLS, AURORA_HUSH_TICKS,
+    AURORA_INTENSITY_MAX, AURORA_KP_PERIOD,
+    AURORA_SUBSTORM_KP, AURORA_SUBSTORM_PERIOD,
+    AURORA_SUBSTORM_WINDOW, AURORA_WITNESS_COOLDOWN,
+    AURORA_WITNESS_MIN, AURORA_WITNESS_POINTS,
+    AURORA_WITNESS_TICKS, AuroraEngine, AuroraEvent,
+    AuroraFields, AuroraHue, AuroraState,
+    aurora_charge_rate, aurora_crossing_points,
+    aurora_kp, aurora_visibility,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

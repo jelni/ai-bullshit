@@ -1925,6 +1925,56 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("aurora_curtain", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let sun = vec![40u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![5u8; cells];
+                let mut depth = vec![0u8; cells];
+                for y in 14..18 {
+                    for x in 8..32 {
+                        depth[y * 40 + x] = 2;
+                    }
+                }
+                let mut engine =
+                    snake_game::game::AuroraEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, sun, flame, level, depth)
+            },
+            |(mut engine, sun, flame, level, depth)| {
+                // 1,200 night ticks: Kp forecast,
+                // curtain painting, charge arcs.
+                let fields = snake_game::game::AuroraFields {
+                    sun: &sun,
+                    flame: &flame,
+                    level: &level,
+                    depth: &depth,
+                };
+                let mut events = 0usize;
+                for tick in 0..1_200u16 {
+                    events += engine
+                        .on_tick(
+                            Point {
+                                x: 2 + tick % 36,
+                                y: 10,
+                            },
+                            false,
+                            snake_game::game::SunPhase::Night,
+                            snake_game::game::Season::Winter,
+                            snake_game::game::Front::Clear,
+                            1,
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.lit_cells as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

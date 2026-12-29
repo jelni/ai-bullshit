@@ -1992,6 +1992,19 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let beaver_strong =
                     game.beaver.strong_at(turf_point);
+                // Aurora (see aurora.rs): bright
+                // curtain reads through the ground
+                // it lights; faint curtain shows on
+                // bare cells.
+                let aurora_mark = if game.aurora.view
+                    && game.aurora.is_generated()
+                {
+                    game.aurora.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let aurora_strong =
+                    game.aurora.strong_at(turf_point);
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2049,6 +2062,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     beaver_mark.filter(|_| beaver_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    aurora_mark.filter(|_| aurora_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
@@ -2148,6 +2165,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) = beaver_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = aurora_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = mycelium_mark {
@@ -2182,7 +2201,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     {
                         let depth =
                             water.expect("water glyph chosen above");
-                        let (r, g, b) = if beaver_mark.is_some()
+                        let (r, g, b) = if aurora_mark.is_some()
+                            && aurora_strong
+                        {
+                            game.aurora
+                                .color_at(turf_point)
+                                .unwrap_or((110, 235, 170))
+                        } else if beaver_mark.is_some()
                             && beaver_strong
                         {
                             game.beaver
@@ -2507,6 +2532,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .beaver
                             .color_at(turf_point)
                             .unwrap_or((90, 170, 160));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && aurora_mark.is_some()
+                        && (aurora_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .aurora
+                            .color_at(turf_point)
+                            .unwrap_or((110, 235, 170));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

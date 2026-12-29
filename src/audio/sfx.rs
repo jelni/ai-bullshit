@@ -356,6 +356,13 @@ pub enum AudioEvent {
     /// toggled (`detail` 1 = shown). Colony
     /// sounds: wooden knocks, a tail-slap splash.
     Beaver { moment: u8, detail: u8 },
+    /// Aurora moment (see `aurora.rs`); `moment`
+    /// 0 first light / arc crossing (`detail` =
+    /// Kp or span tier), 1 witness / corona /
+    /// veil, 2 substorm / discharge, 3 overlay
+    /// toggled (`detail` 1 = shown). Sky sounds:
+    /// slow shimmering pads, a substorm swell.
+    Aurora { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -443,6 +450,7 @@ impl AudioEvent {
             Self::Trophic { .. } => "trophic",
             Self::Frost { .. } => "frost",
             Self::Beaver { .. } => "beaver",
+            Self::Aurora { .. } => "aurora",
         }
     }
 
@@ -706,6 +714,9 @@ impl AudioEvent {
             },
             Self::Beaver { moment, detail } => {
                 beaver_notes(moment, detail)
+            },
+            Self::Aurora { moment, detail } => {
+                aurora_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3655,6 +3666,66 @@ fn beaver_notes(moment: u8, detail: u8) -> Vec<Note> {
                 vec![Note::new(0.0, 0.1, 52.0, Waveform::Triangle)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.035)]
+            }
+        },
+    }
+}
+
+fn aurora_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // First light / arc crossing: a slow
+        // shimmering pad climbing with Kp or span.
+        0 => vec![
+            Note::new(0.0, 0.4, 57.0 + tier, Waveform::Sine)
+                .gliding_to(64.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.12, 0.4, 69.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.24, 0.5, 76.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.022),
+        ],
+        // Witness / corona / veil: one held note,
+        // bright for corona, dim for the veil.
+        1 => vec![
+            Note::new(0.0, 0.35, 62.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+            Note::new(0.1, 0.3, 74.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+        ],
+        // Substorm / discharge: a swell that
+        // breaks upward, rose over green.
+        2 => vec![
+            Note::new(0.0, 0.5, 45.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(57.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.08, 0.45, 69.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(81.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.2, 0.4, 88.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.02),
+        ],
+        // Overlay toggled: one short shimmer, up
+        // or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.18, 72.0, Waveform::Sine)
+                    .gliding_to(79.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
+            } else {
+                vec![Note::new(0.0, 0.18, 67.0, Waveform::Sine)
+                    .gliding_to(60.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
             }
         },
     }

@@ -150,6 +150,8 @@ pub struct SaveState {
     #[serde(default)]
     pub beaver: super::BeaverEngine,
     #[serde(default)]
+    pub aurora: super::AuroraEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3211,7 +3211,83 @@ if mode == "frost" {
             game.frost.hud_label(),
         );
     }
-if mode == "beaver" {
+if mode == "aurora" {
+        // Stage the Aurora Engine: a real seeded
+        // autopilot run held in a clear winter
+        // night, so the Kp wave builds to a
+        // substorm over the game's own board and
+        // the curtain is the game's own.
+        game = Game::new(
+            40,
+            20,
+            false,
+            'o',
+            theme,
+            Difficulty::Normal,
+        );
+        game.set_run_seed(42);
+        game.reset();
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        game.lives = 99;
+        game.state = GameState::Playing;
+        for _ in 0..900 {
+            if game.state != GameState::Playing {
+                game.state = GameState::Playing;
+            }
+            game.season.season =
+                snake_game::game::Season::Winter;
+            game.season.front =
+                snake_game::game::Front::Clear;
+            game.season.intensity = 1;
+            game.shadow.cycle_tick = 1_700;
+            game.is_sprinting = false;
+            game.update();
+        }
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.cricket.view = false;
+        game.owl.view = false;
+        game.deer.view = false;
+        game.fox.view = false;
+        game.rabbit.view = false;
+        game.pollinator.view = false;
+        game.trophic.view = false;
+        game.frost.view = false;
+        game.beaver.view = false;
+        game.aurora.view = true;
+        eprintln!(
+            "aurora frame: state={} kp={} vis={} lit={} bright={} corona={} reflected={} displays={} substorms={} witnesses={} crossings={} discharges={} rank={} hud={:?}",
+            game.aurora.state.name(),
+            game.aurora.kp,
+            game.aurora.visibility,
+            game.aurora.lit_cells,
+            game.aurora.bright_cells,
+            game.aurora.corona_cells,
+            game.aurora.reflected_cells,
+            game.aurora.displays,
+            game.aurora.substorms,
+            game.aurora.witnesses,
+            game.aurora.crossings,
+            game.aurora.discharges,
+            game.aurora.rank(),
+            game.aurora.hud_label(),
+        );
+    }
+    if mode == "beaver" {
         // Stage the Beaver Engine: a real seeded
         // autopilot run under a clear front, so
         // the colony founds its lodge on the game's

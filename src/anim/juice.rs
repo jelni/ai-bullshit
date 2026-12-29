@@ -1518,6 +1518,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Aurora { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🌌 AURORA".to_string(),
+                        Rgb::new(110, 235, 170),
+                    )),
+                    1 => Some((
+                        "🌌 WITNESSED".to_string(),
+                        Rgb::new(110, 225, 215),
+                    )),
+                    2 => Some((
+                        "🌌 SUBSTORM".to_string(),
+                        Rgb::new(220, 140, 240),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🌌 AURORA VIEW ON".to_string()
+                        } else {
+                            "🌌 AURORA VIEW OFF".to_string()
+                        },
+                        Rgb::new(140, 220, 190),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

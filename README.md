@@ -995,6 +995,17 @@ Playtesting (headless autopilot runs, seeds 1–2) found water covering about 15
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm beaver` stages seed 42's real routed water under a clear front while the colony builds, and the playtest example opens with the staged pond (ASCII dam map, build, pond rise and flooding, storm breach, repair, stillness, dry crossing, tail-slap) plus a per-run beaver line. Covered by `tests/test_beaver.rs` (23 tests).
 
+## 🌌 Aurora Engine (the night finally has a sky)
+
+Playtesting (headless autopilot runs, seeds 1–2) found the night doing nothing: seed 1 ended at tick 167 (score 623) and seed 2 at tick 525 (score 2115), and the Shadow Engine's night was only a dimmer palette and a moon — the sky never changed, never paid, and never asked the snake to be anywhere, and `aurora` appeared in zero source files. The Aurora Engine (`src/game/aurora.rs`) gives the night a curtain:
+
+- **A forecast from tick zero**: a deterministic geomagnetic Kp index (0–9) rides a slow solar-wind wave seeded by the run, with substorm spikes; the HUD always shows Kp and visibility, so even a short daytime run plays toward a sky.
+- **Visibility is earned**: night is necessary and dusk only stirs, winter nights run strong while summer nights barely glow, and clear/frost fronts open the sky while rain, storm, fog, and snowfall veil it. Flame is light pollution and blanks its own cell, high ground reads the curtain brighter, and still water reflects it brighter still.
+- **Curtains, rays, colour**: one to four arcs undulate across the board — green lower edges, teal bodies, violet fringes, rose substorm peaks — with ray striations drifting through them, intensity 0–9 per cell.
+- **The verbs**: standing under bright curtain charges starlight (a full charge discharges for points and stamina), quiet unsprinted ticks under a bright arc are witnessed and pay, crossing a whole arc dark-to-dark pays by span and peak, and touching a rose corona cell pays once per display. A substorm hushes the fireflies and crickets and doubles the charge rate. **? toggles the curtain marks** (terminal glyphs, curtain wash on web/screenshot); the sky is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm aurora` stages seed 42 held in a clear winter night while the Kp wave builds, and the playtest example stages the display (ASCII curtain map, witness/discharge verbs, arc crossing, storm veil) plus a per-run aurora line. Covered by `tests/test_aurora.rs` (17 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

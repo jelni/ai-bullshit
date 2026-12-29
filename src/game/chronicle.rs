@@ -115,6 +115,7 @@ pub enum BeatKind {
     Trophic,
     Frost,
     Beaver,
+    Aurora,
 }
 
 impl BeatKind {
@@ -173,6 +174,7 @@ impl BeatKind {
             Self::Trophic => "🕸",
             Self::Frost => "🧊",
             Self::Beaver => "🦫",
+            Self::Aurora => "🌌",
         }
     }
 
@@ -231,6 +233,7 @@ impl BeatKind {
             Self::Trophic => "trophic",
             Self::Frost => "frost",
             Self::Beaver => "beaver",
+            Self::Aurora => "aurora",
         }
     }
 }
@@ -533,6 +536,9 @@ pub struct ChronicleSignals {
     pub beaver_crossings: u32,
     pub beaver_breaches: u32,
     pub beaver_peak_pond: u32,
+    pub aurora_crossings: u32,
+    pub aurora_substorms: u32,
+    pub aurora_peak_lit: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1847,6 +1853,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.aurora_crossings > prev.aurora_crossings {
+            self.record(
+                signals,
+                BeatKind::Aurora,
+                "Crossed a whole arc".to_string(),
+                format!(
+                    "{} arc crossing(s) · {} substorm(s) · peak {} lit cells",
+                    signals.aurora_crossings,
+                    signals.aurora_substorms,
+                    signals.aurora_peak_lit
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.aurora_substorms
+            > prev.aurora_substorms
+        {
+            self.record(
+                signals,
+                BeatKind::Aurora,
+                "The sky substormed".to_string(),
+                format!(
+                    "{} substorm(s) · peak {} lit cells",
+                    signals.aurora_substorms,
+                    signals.aurora_peak_lit
+                ),
+                48,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2552,6 +2588,9 @@ impl Game {
             beaver_peak_pond: u32::from(
                 self.beaver.peak_pond_level,
             ),
+            aurora_crossings: self.aurora.crossings,
+            aurora_substorms: self.aurora.substorms,
+            aurora_peak_lit: self.aurora.peak_lit_cells,
         }
     }
 
@@ -2610,6 +2649,7 @@ impl Game {
         lines.extend(self.trophic.summary_lines());
         lines.extend(self.frost.summary_lines());
         lines.extend(self.beaver.summary_lines());
+        lines.extend(self.aurora.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

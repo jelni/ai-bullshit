@@ -593,6 +593,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
+        // Aurora: substorms and discharges matter;
+        // witnessing is sky calm.
+        AudioEvent::Aurora { moment, .. } => {
+            if moment == 1 {
+                Low
+            } else {
+                Normal
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -730,6 +739,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Beaver { moment, .. } => {
             (79, u16::from(moment.min(7)))
         },
+        AudioEvent::Aurora { moment, .. } => {
+            (80, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -789,7 +801,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Rabbit
         | AnnouncementKind::Trophic
         | AnnouncementKind::Frost
-        | AnnouncementKind::Beaver => Low,
+        | AnnouncementKind::Beaver
+        | AnnouncementKind::Aurora => Low,
         _ => Normal,
     }
 }
@@ -856,6 +869,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Trophic => 57,
         AnnouncementKind::Frost => 58,
         AnnouncementKind::Beaver => 59,
+        AnnouncementKind::Aurora => 60,
     }
 }
 
