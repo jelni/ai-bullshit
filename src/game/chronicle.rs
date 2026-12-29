@@ -102,6 +102,7 @@ pub enum BeatKind {
     Dew,
     Firefly,
     Tide,
+    Butterfly,
 }
 
 impl BeatKind {
@@ -147,6 +148,7 @@ impl BeatKind {
             Self::Dew => "💧",
             Self::Firefly => "✨",
             Self::Tide => "🌙",
+            Self::Butterfly => "🦋",
         }
     }
 
@@ -192,6 +194,7 @@ impl BeatKind {
             Self::Dew => "dew",
             Self::Firefly => "firefly",
             Self::Tide => "tide",
+            Self::Butterfly => "butterfly",
         }
     }
 }
@@ -455,6 +458,9 @@ pub struct ChronicleSignals {
     pub tide_gifts: u32,
     pub tide_high_waters: u32,
     pub tide_spring_tides: u32,
+    pub butterfly_emergences: u32,
+    pub butterfly_escorts: u32,
+    pub butterfly_kaleidoscopes: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1386,6 +1392,38 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.butterfly_kaleidoscopes
+            > prev.butterfly_kaleidoscopes
+        {
+            self.record(
+                signals,
+                BeatKind::Butterfly,
+                "A kaleidoscope gathered".to_string(),
+                format!(
+                    "{} kaleidoscope(s) · {} emergence(s) · {} escort(s) earned",
+                    signals.butterfly_kaleidoscopes,
+                    signals.butterfly_emergences,
+                    signals.butterfly_escorts
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.butterfly_escorts
+            > prev.butterfly_escorts
+        {
+            self.record(
+                signals,
+                BeatKind::Butterfly,
+                "Earned an escort".to_string(),
+                format!(
+                    "{} escort(s) earned · {} emergence(s) in the leaves",
+                    signals.butterfly_escorts,
+                    signals.butterfly_emergences
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2048,6 +2086,11 @@ impl Game {
             tide_gifts: self.tide.gifts_collected,
             tide_high_waters: self.tide.high_waters,
             tide_spring_tides: self.tide.spring_tides,
+            butterfly_emergences: self.butterfly.emergences,
+            butterfly_escorts: self.butterfly.escort_joins,
+            butterfly_kaleidoscopes: self
+                .butterfly
+                .kaleidoscopes,
         }
     }
 
@@ -2093,6 +2136,7 @@ impl Game {
         lines.extend(self.dew.summary_lines());
         lines.extend(self.firefly.summary_lines());
         lines.extend(self.tide.summary_lines());
+        lines.extend(self.butterfly.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

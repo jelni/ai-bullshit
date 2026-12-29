@@ -476,6 +476,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Butterfly: emergence, kaleidoscope, and the
+        // escort matter; the rest is meadow calm.
+        AudioEvent::Butterfly { moment, detail } => {
+            if (detail >= 15 && moment == 0) || moment == 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -574,6 +583,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Tide { moment, .. } => {
             (66, u16::from(moment.min(7)))
         },
+        AudioEvent::Butterfly { moment, .. } => {
+            (67, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -620,7 +632,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Burrow
         | AnnouncementKind::Dew
         | AnnouncementKind::Firefly
-        | AnnouncementKind::Tide => Low,
+        | AnnouncementKind::Tide
+        | AnnouncementKind::Butterfly => Low,
         _ => Normal,
     }
 }
@@ -674,6 +687,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Dew => 44,
         AnnouncementKind::Firefly => 45,
         AnnouncementKind::Tide => 46,
+        AnnouncementKind::Butterfly => 47,
     }
 }
 

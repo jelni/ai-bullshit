@@ -1267,6 +1267,74 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("butterfly_lifecycle", |b| {
+        b.iter_batched(
+            || {
+                let mut bloom = vec![0u8; 40 * 20];
+                for y in 0..20usize {
+                    for x in 0..40usize {
+                        bloom[y * 40 + x] =
+                            if x < 20 { 8 } else { 2 };
+                    }
+                }
+                let density = vec![7u8; 40 * 20];
+                let moisture = vec![6u8; 40 * 20];
+                let depth = vec![0u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let shelter = vec![6u8; 40 * 20];
+                let vx = vec![0i8; 40 * 20];
+                let vy = vec![0i8; 40 * 20];
+                let mut engine =
+                    snake_game::game::ButterflyEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (
+                    engine, density, moisture, bloom, depth,
+                    flame, shelter, vx, vy,
+                )
+            },
+            |(
+                mut engine,
+                density,
+                moisture,
+                bloom,
+                depth,
+                flame,
+                shelter,
+                vx,
+                vy,
+            )| {
+                // 1,200 ticks: founders fly and nectar,
+                // eggs hatch, caterpillars graze and
+                // pupate, chrysalises emerge.
+                let fields =
+                    snake_game::game::ButterflyFields {
+                        density: &density,
+                        moisture: &moisture,
+                        bloom: &bloom,
+                        depth: &depth,
+                        flame: &flame,
+                        shelter: &shelter,
+                        vx: &vx,
+                        vy: &vy,
+                    };
+                let mut events = 0usize;
+                for _ in 0..1_200 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 39, y: 19 },
+                            false,
+                            snake_game::game::SunPhase::Day,
+                            snake_game::game::Front::Clear,
+                            &fields,
+                        )
+                        .len();
+                }
+                events + engine.adults as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

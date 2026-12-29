@@ -1752,6 +1752,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     .is_some()
                     || game.tide.inundation_at(turf_point) >= 6
                     || game.tide.pool_at(turf_point) > 0;
+                // Butterfly (see butterfly.rs): adults
+                // read through flora; eggs, larvae,
+                // chrysalises, and dust show on bare
+                // ground.
+                let butterfly_mark = if game.butterfly.view
+                    && game.butterfly.is_generated()
+                {
+                    game.butterfly.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let butterfly_strong = game
+                    .butterfly
+                    .at(turf_point)
+                    .is_some_and(|b| {
+                        b.stage == crate::game::Stage::Adult
+                    });
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -1802,6 +1819,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    butterfly_mark.filter(|_| butterfly_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     pollinator_mark.filter(|_| pollinator_strong)
                 {
                     (mark, 1.0)
@@ -1829,6 +1850,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = firefly_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = tide_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = butterfly_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
@@ -1969,6 +1992,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .tide
                             .color_at(turf_point)
                             .unwrap_or((90, 170, 230));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && fire_mark.is_none()
+                        && butterfly_mark.is_some()
+                        && (butterfly_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .butterfly
+                            .color_at(turf_point)
+                            .unwrap_or((255, 190, 110));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

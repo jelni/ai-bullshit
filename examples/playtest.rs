@@ -827,6 +827,34 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.tide.hud_label(),
     );
     println!(
+        "  butterfly: state={} adults={} flying={} nectaring={} chrysalis={} caterpillar={} egg={} emerged={} witnessed={} hatched={} pupated={} eggs_laid={} nectar_stops={} escorts={} escort_nectars={} escort_pts={} kaleidoscopes={} scatters={} roosts={} grazed={} dust_ticks={} peak_adults={} peak_flying={} rank={} hud={:?}",
+        game.butterfly.display_state(),
+        game.butterfly.adults,
+        game.butterfly.flying,
+        game.butterfly.nectaring,
+        game.butterfly.chrysalises,
+        game.butterfly.caterpillars,
+        game.butterfly.eggs,
+        game.butterfly.emergences,
+        game.butterfly.witnessed,
+        game.butterfly.hatched,
+        game.butterfly.pupated,
+        game.butterfly.eggs_laid,
+        game.butterfly.nectar_stops,
+        game.butterfly.escort_joins,
+        game.butterfly.escort_nectars,
+        game.butterfly.escort_points,
+        game.butterfly.kaleidoscopes,
+        game.butterfly.scatters,
+        game.butterfly.roosts,
+        game.butterfly.grazed,
+        game.butterfly.dust_ticks,
+        game.butterfly.peak_adults,
+        game.butterfly.peak_flying,
+        game.butterfly.rank(),
+        game.butterfly.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -3846,7 +3874,192 @@ fn wind_playtest() {
     );
 }
 
+fn butterfly_playtest() {
+    use snake_game::game::{
+        ButterflyEngine, ButterflyFields, Front, Species, Stage,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged meadow: dense moist flora, strong bloom
+    // in the west. Founders of every stage seed from
+    // the habitat, adults nectar and shed dust, a
+    // chrysalis emerges beside the head, quiet
+    // company earns an escort, sprinting scatters,
+    // and night roosts the population. Before the
+    // Butterfly Engine the day had no wings at all.
+    let mut bloom = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            bloom[y * 40 + x] = if x < 20 { 8 } else { 2 };
+        }
+    }
+    let density = vec![7u8; 40 * 20];
+    let moisture = vec![6u8; 40 * 20];
+    let depth = vec![0u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let shelter = vec![6u8; 40 * 20];
+    let vx = vec![0i8; 40 * 20];
+    let vy = vec![0i8; 40 * 20];
+    let fields = ButterflyFields {
+        density: &density,
+        moisture: &moisture,
+        bloom: &bloom,
+        depth: &depth,
+        flame: &flame,
+        shelter: &shelter,
+        vx: &vx,
+        vy: &vy,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = ButterflyEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..600 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("butterfly map | {row}");
+    }
+    println!(
+        "butterfly staged day: state={} adults={} flying={} nectaring={} chrysalis={} caterpillar={} egg={} nectar_stops={} dust_cells={} kaleidoscopes={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.flying,
+        engine.nectaring,
+        engine.chrysalises,
+        engine.caterpillars,
+        engine.eggs,
+        engine.nectar_stops,
+        engine.dust_cells,
+        engine.kaleidoscopes,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.nectar_stops > 0);
+    // Witnessed emergence beside the head.
+    engine.add(
+        Point { x: 10, y: 10 },
+        Species::Monarch,
+        Stage::Chrysalis,
+    );
+    for _ in 0..4_000 {
+        engine.on_tick(
+            Point { x: 11, y: 10 },
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "butterfly staged emergence: emerged={} witnessed={} hatched={} pupated={}",
+        engine.emergences,
+        engine.witnessed,
+        engine.hatched,
+        engine.pupated,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet company earns an escort; sprinting
+    // scatters; night roosts.
+    for _ in 0..600 {
+        let near = engine
+            .population
+            .iter()
+            .find(|b| b.stage == Stage::Adult)
+            .map(|b| b.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+        if engine.escort_joins > 0 {
+            break;
+        }
+    }
+    for _ in 0..900 {
+        let escort_pos = engine
+            .population
+            .iter()
+            .find(|b| b.escort)
+            .map(|b| b.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            escort_pos,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+        if engine.escort_nectars > 0 {
+            break;
+        }
+    }
+    println!(
+        "butterfly staged escort: joins={} nectars={} points={} escorted={} rank={}",
+        engine.escort_joins,
+        engine.escort_nectars,
+        engine.escort_points,
+        engine.escorted,
+        engine.rank(),
+    );
+    assert!(engine.escort_joins > 0);
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|b| b.stage == Stage::Adult)
+        .map(|b| b.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            &fields,
+        );
+    }
+    println!(
+        "butterfly staged scatter/roost: scatters={} scattered={} roosts={} state={} flying={} rank={}",
+        engine.scatters,
+        engine.scattered,
+        engine.roosts,
+        engine.display_state(),
+        engine.flying,
+        engine.rank(),
+    );
+    assert!(engine.scatters > 0);
+    assert_eq!(engine.flying, 0);
+}
+
 fn main() {
+    butterfly_playtest();
     tide_playtest();
     firefly_playtest();
     dew_playtest();

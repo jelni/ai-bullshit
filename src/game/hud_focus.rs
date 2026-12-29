@@ -992,6 +992,23 @@ impl Game {
             };
             push("tide", self.tide.hud_label(), priority);
         }
+        if crate::game::ButterflyEngine::mode_supported(self.mode)
+        {
+            // Wings: a kaleidoscope or an escort raises
+            // the segment; ordinary flight is ambient.
+            let priority = if self.butterfly.kaleidoscope_ticks > 0
+                || self.butterfly.escorted
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "butterfly",
+                self.butterfly.hud_label(),
+                priority,
+            );
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

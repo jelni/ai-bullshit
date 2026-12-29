@@ -53,6 +53,7 @@ pub mod burrow;
 pub mod dew;
 pub mod firefly;
 pub mod tide;
+pub mod butterfly;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -367,6 +368,17 @@ pub use tide::{
     WRACK_TICKS, front_surge_milli, inundation_strength,
     moon_phase_at, mudflat_strength, tide_level_milli,
     tide_rising, ticks_to_turn,
+};
+pub use butterfly::{
+    ADULT_CAP, ADULT_TICKS, BUTTERFLY_MAX,
+    Butterfly, ButterflyEngine, ButterflyEvent,
+    ButterflyFields, CATERPILLAR_TICKS, CHRYSALIS_TICKS,
+    DUST_MIN, EGG_TICKS, ESCORT_TICKS,
+    KALEIDOSCOPE_COOLDOWN, KALEIDOSCOPE_MIN,
+    KALEIDOSCOPE_TICKS, NECTAR_BLOOM_MIN, NECTAR_TICKS,
+    POPULATION_CAP, Species, Stage, TRUST_TICKS,
+    activity_permille, emergence_weather,
+    habitat_strength as butterfly_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

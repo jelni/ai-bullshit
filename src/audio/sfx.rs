@@ -274,6 +274,13 @@ pub enum AudioEvent {
     /// shown). Shore sounds: a low swell breathing
     /// in and out.
     Tide { moment: u8, detail: u8 },
+    /// Butterfly moment (see `butterfly.rs`); `moment`
+    /// 0 emergence / kaleidoscope (`detail` 15 =
+    /// witnessed or gathered), 1 escort joined /
+    /// nectar, 2 scatter / roost, 3 overlay toggled
+    /// (`detail` 1 = shown). Day sounds: two soft
+    /// wing-flutter glissandi, up then down.
+    Butterfly { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -348,6 +355,7 @@ impl AudioEvent {
             Self::Dew { .. } => "dew",
             Self::Firefly { .. } => "firefly",
             Self::Tide { .. } => "tide",
+            Self::Butterfly { .. } => "butterfly",
         }
     }
 
@@ -572,6 +580,9 @@ impl AudioEvent {
             },
             Self::Tide { moment, detail } => {
                 tide_notes(moment, detail)
+            },
+            Self::Butterfly { moment, detail } => {
+                butterfly_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2640,6 +2651,72 @@ fn tide_notes(moment: u8, detail: u8) -> Vec<Note> {
                 vec![Note::new(0.0, 0.3, 64.0, Waveform::Sine)
                     .gliding_to(52.0)
                     .with_envelope(Envelope::PAD)
+                    .with_gain(0.08)]
+            }
+        },
+    }
+}
+fn butterfly_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Emergence / kaleidoscope: wings unfold —
+        // a flutter rising, then settling open.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.16, 79.0, Waveform::Triangle)
+                    .gliding_to(91.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08),
+                Note::new(0.1, 0.3, 86.0, Waveform::Sine)
+                    .gliding_to(98.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.07),
+            ];
+            if detail >= 15 {
+                notes.push(
+                    Note::new(0.2, 0.34, 103.0, Waveform::Sine)
+                        .gliding_to(110.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.06),
+                );
+            }
+            notes
+        },
+        // Escort / nectar: a companionable two-note
+        // flutter that climbs with the tally.
+        1 => vec![
+            Note::new(0.0, 0.12, 84.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(91.0 + tier / 2.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.08),
+            Note::new(0.09, 0.2, 91.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(84.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+        ],
+        // Scatter / roost: the flutter falls away
+        // into the leaves.
+        2 => vec![
+            Note::new(0.0, 0.2, 91.0 - tier / 2.0, Waveform::Triangle)
+                .gliding_to(79.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.14, 0.3, 84.0, Waveform::Sine)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Overlay toggled: wings in, or wings out.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.2, 84.0, Waveform::Triangle)
+                    .gliding_to(96.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08)]
+            } else {
+                vec![Note::new(0.0, 0.2, 96.0, Waveform::Triangle)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::BLIP)
                     .with_gain(0.08)]
             }
         },

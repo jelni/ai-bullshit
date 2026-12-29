@@ -366,6 +366,14 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_tide_view();
                     }
                 },
+                "+" => {
+                    if matches!(
+                        game.state,
+                        GameState::Playing | GameState::Paused
+                    ) {
+                        game.toggle_butterfly_view();
+                    }
+                },
                 "}" => {
                     if matches!(
                         game.state,

@@ -856,6 +856,16 @@ Playtesting (headless autopilot runs to game over) found rivers that flood and d
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm tide` stages seed 42's real drainage at spring high water, and the playtest example opens with the staged tide (ASCII shore map, spring flood, ebb, mudflat gifts, wash-away) plus a per-run tide line. Covered by `tests/test_tide.rs` (21 tests).
 
+## 🦋 Butterfly Engine (the meadow finally has a daytime)
+
+Playtesting (headless autopilot runs) found flora covering 63-77% of the board, the pollinator bloom peaking at 119 cells, bees working it and then sitting grounded for 599 ticks, birds flocking overhead, and the fireflies sleeping through the day — while `butterfly`, `caterpillar`, and `chrysalis` appeared in zero source files. The night had a display and the day had workers, but nothing in the meadow ever changed its shape. The Butterfly Engine (`src/game/butterfly.rs`) puts the missing life in:
+
+- **A whole lifecycle on the board**: eggs laid on dense flora hatch into caterpillars that crawl and graze the leaves, pupate into chrysalises that hang through cold and rain, and emerge as adults on a warm morning — five species from the common cabbage white to the rare monarch, each with its own wing colour. Witness an emergence up close and it pays.
+- **Adults work the bloom by day**: they bask at dawn, nectar from bloom cell to bloom cell (drifting with the wind, never into flame or open water), and roost in the leaves at dusk, at night, and under storm, rain, gale, or frost fronts. Flight sheds **wing dust** that settles and fades; running a dusted cell gives a little stamina back, so a butterfly's route is a readable, followable trail.
+- **Trust is a verb**: linger near an adult without sprinting and it joins you as an **escort**, and every bloom it nectars on the wing pays points; sprint at it and it scatters. When enough adults are airborne together they gather into a **kaleidoscope** (the real collective noun) and drift as one cloud over the bloom. **+ toggles the wing marks** (adults, chrysalises, caterpillars, eggs, and dust in the terminal, wing-colour/gold-dust wash on web/screenshot); the HUD segment reports the population by stage, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm butterfly` stages seed 42's real flora under a flowering clear day, and the playtest example opens with the staged butterflies (ASCII wing map, nectar, witnessed emergence, escort, scatter, roost) plus a per-run butterfly line. Covered by `tests/test_butterfly.rs` (16 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

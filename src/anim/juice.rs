@@ -1150,6 +1150,38 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Butterfly { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        if detail >= 15 {
+                            "🦋 EMERGENCE".to_string()
+                        } else {
+                            "🦋 BUTTERFLY".to_string()
+                        },
+                        Rgb::new(255, 190, 110),
+                    )),
+                    1 => Some((
+                        "🦋 ESCORT".to_string(),
+                        Rgb::new(255, 215, 150),
+                    )),
+                    2 => Some((
+                        "🦋 SCATTER".to_string(),
+                        Rgb::new(210, 200, 180),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🦋 WING VIEW ON".to_string()
+                        } else {
+                            "🦋 WING VIEW OFF".to_string()
+                        },
+                        Rgb::new(255, 200, 130),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

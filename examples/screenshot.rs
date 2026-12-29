@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -2255,6 +2255,90 @@ if mode == "scent" {
             game.tide.spring_tides,
             game.tide.display_state(),
             game.tide.hud_label(),
+        );
+    }
+    if mode == "butterfly" {
+        // Stage the Butterfly Engine: seed 42's real
+        // flora and bloom on a clear day, founders of
+        // every stage on the wing and in the leaves.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.pollinator.reset(42, game.width, game.height);
+        game.butterfly.reset(42, game.width, game.height);
+        game.butterfly.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        // Seed 42's bloom is young; stage a flowering
+        // meadow over its real flora so the adults
+        // have somewhere to nectar.
+        let bloom: Vec<u8> = density
+            .iter()
+            .map(|&d| if d >= 3 { 8 } else { 1 })
+            .collect();
+        let depth = game.water.depth.clone();
+        let flame = vec![0u8; cells];
+        let shelter = vec![6u8; cells];
+        let vx = vec![0i8; cells];
+        let vy = vec![0i8; cells];
+        let fields = snake_game::game::ButterflyFields {
+            density: &density,
+            moisture: &moisture,
+            bloom: &bloom,
+            depth: &depth,
+            flame: &flame,
+            shelter: &shelter,
+            vx: &vx,
+            vy: &vy,
+        };
+        let head = game.snake.head();
+        for _ in 0..600 {
+            game.butterfly.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Day,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        eprintln!(
+            "butterfly frame: state={} adults={} flying={} nectaring={} chrysalis={} caterpillar={} egg={} nectar_stops={} dust_cells={} kaleidoscopes={} habitat={} hud={:?}",
+            game.butterfly.display_state(),
+            game.butterfly.adults,
+            game.butterfly.flying,
+            game.butterfly.nectaring,
+            game.butterfly.chrysalises,
+            game.butterfly.caterpillars,
+            game.butterfly.eggs,
+            game.butterfly.nectar_stops,
+            game.butterfly.dust_cells,
+            game.butterfly.kaleidoscopes,
+            game.butterfly.habitat_cells,
+            game.butterfly.hud_label(),
         );
     }
     if mode == "frame" {
