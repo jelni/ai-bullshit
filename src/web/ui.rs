@@ -1,4 +1,5 @@
 use crate::game::{Game, GameState};
+use crate::render::Rgb;
 use web_sys::CanvasRenderingContext2d;
 
 use rand::{Rng, SeedableRng};

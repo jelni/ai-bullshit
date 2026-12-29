@@ -82,15 +82,9 @@ should ship with `examples/soundtrack.rs` level measurements.
 
 ## Continuous integration (`.github/workflows/`)
 
-- **`quality.yml`** — runs the complete test suite with `--all-targets --no-fail-fast`,
-  `./clippy.sh`, all-target and benchmark compilation, and the feature-minimal WASM
-  `cargo check` on pushes and PRs to `main`.
-- **`pages.yml`** — builds the WASM game and deploys it to GitHub Pages when a PR
-  targeting `main` is merged (or on manual dispatch).
-- **`check-merge-conflicts.yml`** — on PRs from the `google-labs-jules[bot]` user,
-  rebases the branch onto `origin/main` and pushes conflict resolutions.
-- **`jules-auto-merge.yml`** — auto-merge bot for PRs from `google-labs-jules[bot]`:
-  waits for the `check-conflicts` job and squash-merges when it succeeds.
+- **`pages.yml`** — builds the WASM game with wasm-pack and deploys `index.html`
+  plus the generated `pkg/` to GitHub Pages on every push to `main` (or on manual
+  dispatch). It is the only workflow; tests and clippy run locally.
 
 ## Project layout
 

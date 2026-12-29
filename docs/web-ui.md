@@ -6,8 +6,8 @@ Documentation for the browser build of the game: `src/web/` and the static host 
 
 ## `index.html`
 
-Static host page for GitHub Pages (deployed by `.github/workflows/pages.yml` when a PR
-to `main` is merged). Dark-themed page with a `#game-container` div that the WASM app
+Static host page for GitHub Pages (deployed by `.github/workflows/pages.yml` on
+every push to `main`). Dark-themed page with a `#game-container` div that the WASM app
 replaces with a `<canvas>`.
 
 ## `src/web/mod.rs` — bootstrap & main loop
