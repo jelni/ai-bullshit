@@ -906,6 +906,17 @@ Playtesting (headless autopilot run) found snails sheltering sealed by day, drag
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm hedgehog` stages seed 42's real flora on a leaf-fall night, and the playtest example opens with the staged hedgehogs (ASCII ramble map, snuffle, witnessed maturation, amble, curl, hibernation) plus a per-run hedgehog line. Covered by `tests/test_hedgehog.rs` (16 tests).
 
+## 🦗 Cricket Engine (the meadow finally sings)
+
+Playtesting (headless autopilot run) found hedgehogs asleep by day, snails sheltering sealed, dragonflies hawking, and fireflies waiting for dark — and `cricket` appeared in no engine. Nothing sang at dusk, nothing hushed when you rushed it, and the meadow's temperature was a HUD number no living thing reported. The Cricket Engine (`src/game/cricket.rs`) puts the chorus in:
+
+- **A whole lifecycle in the warm grass**: eggs laid in the soil hatch wingless nymphs, who molt into wing-bud juveniles before they sing as adults — five species from the field cricket to the rare Jerusalem cricket, each with its own shell colour and chirp pitch, the snowy tree cricket (nature's thermometer) among them. Witness a first song up close and it pays.
+- **The dusk chorus**: adults sing at dusk and night when the air is warm enough, heatwaves and bloom bring the whole meadow out, and five or more singing together are a **chorus**. Cold air silences everyone whatever the hour, and sprinting past **hushes** nearby crickets mid-chirp. Singing lays **song trails** in the grass that linger after the chorus passes (running a fresh song gives a little stamina back).
+- **Dolbear's law**: chirp rate is temperature — the chorus chirps faster the warmer the Thermal Engine says the meadow is, and the HUD reads the temperature back off the song (`~26°C by Dolbear`), the way the snowy tree cricket has always told it. The fauna now reports the weather.
+- **Listening is a verb**: linger quietly near a singing adult while the chorus is out and you listen to it, paying points scaled by how many crickets are singing, with a bonus on a warm full-dusk night. **@ toggles the chorus marks** (adults, juveniles, nymphs, eggs, and songs in the terminal, shell-colour/song wash on web/screenshot); the HUD segment reports the population by stage and how many are singing, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm cricket` stages seed 42's real flora on a heatwave night, and the playtest example opens with the staged crickets (ASCII chorus map, chorus, witnessed first song, listen, hush, silence) plus a per-run cricket line. Covered by `tests/test_cricket.rs` (18 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

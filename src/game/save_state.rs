@@ -134,6 +134,8 @@ pub struct SaveState {
     #[serde(default)]
     pub hedgehog: super::HedgehogEngine,
     #[serde(default)]
+    pub cricket: super::CricketEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

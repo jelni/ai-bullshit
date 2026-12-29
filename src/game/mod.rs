@@ -58,6 +58,7 @@ pub mod frog;
 pub mod dragonfly;
 pub mod snail;
 pub mod hedgehog;
+pub mod cricket;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -424,6 +425,18 @@ pub use hedgehog::{
     HEDGEHOG_STEP_TICKS, HEDGEHOG_RUSTLE_MIN, Hedgehog, HedgehogEngine,
     HedgehogEvent, HedgehogFields, HedgehogSpecies, HedgehogStage,
     hedgehog_activity_permille, hedgehog_habitat_strength,
+};
+pub use cricket::{
+    CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,
+    CRICKET_SING_DENSITY_MIN, CRICKET_NYMPH_TICKS,
+    CRICKET_JUVENILE_TICKS, CRICKET_MAX, CRICKET_LISTEN_TICKS,
+    CRICKET_POPULATION_CAP, CRICKET_CHORUS_COOLDOWN,
+    CRICKET_CHORUS_MIN, CRICKET_HUSH_TICKS,
+    CRICKET_STEP_TICKS, CRICKET_SONG_MIN,
+    CRICKET_SING_TEMP_MIN_MILLI, Cricket, CricketEngine,
+    CricketEvent, CricketFields, CricketSpecies, CricketStage,
+    cricket_activity_permille, cricket_chirps_per_minute,
+    cricket_dolbear_temp_c, cricket_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

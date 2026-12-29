@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -2643,6 +2643,86 @@ if mode == "scent" {
             game.hedgehog.rustle_cells,
             game.hedgehog.habitat_cells,
             game.hedgehog.hud_label(),
+        );
+    }
+    if mode == "cricket" {
+        // Stage the Cricket Engine: seed 42's real
+        // flora on a heatwave night, founders of
+        // every stage in the warm grass, chorus out
+        // and songs behind it.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.cricket.reset(42, game.width, game.height);
+        game.cricket.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::CricketFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..900 {
+            game.cricket.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Heatwave,
+                26_000,
+                &fields,
+            );
+        }
+        eprintln!(
+            "cricket frame: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} chirps={} hops={} choruses={} song_cells={} habitat={} dolbear={} hud={:?}",
+            game.cricket.display_state(),
+            game.cricket.adults,
+            game.cricket.singing,
+            game.cricket.hushed_count,
+            game.cricket.juveniles,
+            game.cricket.nymphs,
+            game.cricket.eggs,
+            game.cricket.chirps,
+            game.cricket.steps,
+            game.cricket.choruses,
+            game.cricket.song_cells,
+            game.cricket.habitat_cells,
+            snake_game::game::cricket_dolbear_temp_c(
+                game.cricket.temp_milli
+            ),
+            game.cricket.hud_label(),
         );
     }
     if mode == "frame" {

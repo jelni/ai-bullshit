@@ -67,6 +67,7 @@ pub struct HistoryState {
     pub dragonfly: super::DragonflyEngine,
     pub snail: super::SnailEngine,
     pub hedgehog: super::HedgehogEngine,
+    pub cricket: super::CricketEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

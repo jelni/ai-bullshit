@@ -198,6 +198,9 @@ pub struct Game {
     /// Hedgehog Engine: lifecycle, snuffle, amble
     /// (see `hedgehog.rs`).
     pub hedgehog: crate::game::HedgehogEngine,
+    /// Cricket Engine: lifecycle, chorus, listen
+    /// (see `cricket.rs`).
+    pub cricket: crate::game::CricketEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1732,6 +1735,7 @@ impl Game {
             dragonfly: crate::game::DragonflyEngine::default(),
             snail: crate::game::SnailEngine::default(),
             hedgehog: crate::game::HedgehogEngine::default(),
+            cricket: crate::game::CricketEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3036,6 +3040,7 @@ impl Game {
             dragonfly: self.dragonfly.clone(),
             snail: self.snail.clone(),
             hedgehog: self.hedgehog.clone(),
+            cricket: self.cricket.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4194,6 +4199,7 @@ impl Game {
             self.dragonfly = state.dragonfly;
             self.snail = state.snail;
             self.hedgehog = state.hedgehog;
+            self.cricket = state.cricket;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39157,6 +39163,8 @@ impl Game {
         self.snail.reset(self.run_seed, self.width, self.height);
         self.hedgehog
             .reset(self.run_seed, self.width, self.height);
+        self.cricket
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40844,6 +40852,7 @@ impl Game {
             self.dragonfly = state.dragonfly;
             self.snail = state.snail;
             self.hedgehog = state.hedgehog;
+            self.cricket = state.cricket;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41973,6 +41982,7 @@ impl Game {
             dragonfly: self.dragonfly.clone(),
             snail: self.snail.clone(),
             hedgehog: self.hedgehog.clone(),
+            cricket: self.cricket.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43510,6 +43520,10 @@ impl Game {
         // over the final flora (and past the parade),
         // before the Chronicle distils the tick.
         self.update_hedgehog();
+        // Cricket after hedgehog: the chorus sings
+        // over the final flora and thermal air,
+        // before the Chronicle distils the tick.
+        self.update_cricket();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

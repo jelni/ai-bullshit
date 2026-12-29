@@ -107,6 +107,7 @@ pub enum BeatKind {
     Dragonfly,
     Snail,
     Hedgehog,
+    Cricket,
 }
 
 impl BeatKind {
@@ -157,6 +158,7 @@ impl BeatKind {
             Self::Dragonfly => "⋈",
             Self::Snail => "🐌",
             Self::Hedgehog => "🦔",
+            Self::Cricket => "🦗",
         }
     }
 
@@ -207,6 +209,7 @@ impl BeatKind {
             Self::Dragonfly => "dragonfly",
             Self::Snail => "snail",
             Self::Hedgehog => "hedgehog",
+            Self::Cricket => "cricket",
         }
     }
 }
@@ -485,6 +488,9 @@ pub struct ChronicleSignals {
     pub hedgehog_snuffles: u32,
     pub hedgehog_ambles: u32,
     pub hedgehog_matured: u32,
+    pub cricket_choruses: u32,
+    pub cricket_listens: u32,
+    pub cricket_matured: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1567,6 +1573,34 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.cricket_choruses > prev.cricket_choruses {
+            self.record(
+                signals,
+                BeatKind::Cricket,
+                "A chorus took the warm grass".to_string(),
+                format!(
+                    "{} chorus(es) · {} listen(s) · {} cricket(s) matured",
+                    signals.cricket_choruses,
+                    signals.cricket_listens,
+                    signals.cricket_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.cricket_listens > prev.cricket_listens {
+            self.record(
+                signals,
+                BeatKind::Cricket,
+                "Listened to a cricket".to_string(),
+                format!(
+                    "{} listen(s) · {} chorus(es) heard",
+                    signals.cricket_listens,
+                    signals.cricket_choruses
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2246,6 +2280,9 @@ impl Game {
             hedgehog_snuffles: self.hedgehog.snuffles,
             hedgehog_ambles: self.hedgehog.ambles,
             hedgehog_matured: self.hedgehog.matured,
+            cricket_choruses: self.cricket.choruses,
+            cricket_listens: self.cricket.listens,
+            cricket_matured: self.cricket.matured,
         }
     }
 
@@ -2296,6 +2333,7 @@ impl Game {
         lines.extend(self.dragonfly.summary_lines());
         lines.extend(self.snail.summary_lines());
         lines.extend(self.hedgehog.summary_lines());
+        lines.extend(self.cricket.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

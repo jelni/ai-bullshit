@@ -1068,6 +1068,20 @@ impl Game {
             };
             push("hedgehog", self.hedgehog.hud_label(), priority);
         }
+        if crate::game::CricketEngine::mode_supported(self.mode) {
+            // Chorus: a chorus out or a building
+            // listen raises the segment; hushed is
+            // ambient.
+            let priority = if self.cricket.singing
+                >= crate::game::CRICKET_CHORUS_MIN
+                || self.cricket.listening
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("cricket", self.cricket.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

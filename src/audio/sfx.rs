@@ -305,6 +305,12 @@ pub enum AudioEvent {
     /// 3 overlay toggled (`detail` 1 = shown).
     /// Ramble sounds: busy snuffles.
     Hedgehog { moment: u8, detail: u8 },
+    /// Cricket moment (see `cricket.rs`); `moment` 0
+    /// chorus (`detail` = singing), 1 listen /
+    /// witnessed first song, 2 hush / silence,
+    /// 3 overlay toggled (`detail` 1 = shown).
+    /// Chorus sounds: high pulsed chirps.
+    Cricket { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -384,6 +390,7 @@ impl AudioEvent {
             Self::Dragonfly { .. } => "dragonfly",
             Self::Snail { .. } => "snail",
             Self::Hedgehog { .. } => "hedgehog",
+            Self::Cricket { .. } => "cricket",
         }
     }
 
@@ -623,6 +630,9 @@ impl AudioEvent {
             },
             Self::Hedgehog { moment, detail } => {
                 hedgehog_notes(moment, detail)
+            },
+            Self::Cricket { moment, detail } => {
+                cricket_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3048,6 +3058,75 @@ fn hedgehog_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(53.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.05)]
+            }
+        },
+    }
+}
+
+fn cricket_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Chorus: chirps answering each other across
+        // the warm grass, more of them as the chorus
+        // grows, pitched where crickets actually sing.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.12, 93.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.16, 0.12, 93.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.32, 0.12, 96.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.48, 0.14, 91.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+            ];
+            if detail >= 8 {
+                notes.push(
+                    Note::new(0.64, 0.14, 98.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Listen / first song: one clear chirp,
+        // answered a little higher; climbs with
+        // the tally.
+        1 => vec![
+            Note::new(0.0, 0.14, 88.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.055),
+            Note::new(0.2, 0.14, 88.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.4, 0.2, 93.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Hush / silence: a chirp cut off mid-pulse.
+        2 => vec![
+            Note::new(0.0, 0.08, 91.0 - tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.3, 0.25, 79.0, Waveform::Sine)
+                .gliding_to(74.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+        ],
+        // Overlay toggled: one short chirp, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.14, 93.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
+            } else {
+                vec![Note::new(0.0, 0.14, 86.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
             }
         },
     }

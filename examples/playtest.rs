@@ -967,6 +967,36 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.hedgehog.hud_label(),
     );
     println!(
+        "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
+        game.cricket.display_state(),
+        game.cricket.adults,
+        game.cricket.singing,
+        game.cricket.hushed_count,
+        game.cricket.juveniles,
+        game.cricket.nymphs,
+        game.cricket.eggs,
+        game.cricket.matured,
+        game.cricket.witnessed,
+        game.cricket.born,
+        game.cricket.molted,
+        game.cricket.clutches,
+        game.cricket.chirps,
+        game.cricket.steps,
+        game.cricket.choruses,
+        game.cricket.listens,
+        game.cricket.listen_points,
+        game.cricket.hushes,
+        game.cricket.silences,
+        game.cricket.song_ticks,
+        game.cricket.peak_adults,
+        game.cricket.peak_singing,
+        snake_game::game::cricket_dolbear_temp_c(
+            game.cricket.temp_milli
+        ),
+        game.cricket.rank(),
+        game.cricket.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -4851,7 +4881,179 @@ fn hedgehog_playtest() {
 }
 
 
+fn cricket_playtest() {
+    use snake_game::game::{
+        CricketEngine, CricketFields, CricketSpecies, CricketStage,
+        Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged warm-grass meadow: a pond in the west,
+    // dry flora beyond. Founders of every stage seed
+    // from the singing ground, the heatwave-night
+    // chorus sings, quiet company listens, sprinting
+    // hushes the song, and frost silences what is
+    // left. Before the Cricket Engine nothing sang
+    // at dusk and nothing hushed when rushed.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = if x < 8 { 3 } else { 0 };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![4u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = CricketFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = CricketEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Heatwave,
+            26_000,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| engine.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("cricket map | {row}");
+    }
+    println!(
+        "cricket staged chorus: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} chirps={} hops={} choruses={} peak_singing={} song_cells={} habitat={} chirps_per_minute={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.singing,
+        engine.hushed_count,
+        engine.juveniles,
+        engine.nymphs,
+        engine.eggs,
+        engine.chirps,
+        engine.steps,
+        engine.choruses,
+        engine.peak_singing,
+        engine.song_cells,
+        engine.habitat_cells,
+        engine.chirps_per_minute,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.singing > 0);
+    assert!(engine.choruses > 0);
+    assert!(engine.song_cells > 0);
+    // Witnessed first song beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        CricketSpecies::Jerusalem,
+        CricketStage::Juvenile,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.species == CricketSpecies::Jerusalem)
+            .map(|s| s.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Heatwave,
+            26_000,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "cricket staged maturation: matured={} witnessed={} hatched={} molted={}",
+        engine.matured, engine.witnessed, engine.born,
+        engine.molted,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet company listens.
+    let listens_before = engine.listens;
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.stage == CricketStage::Adult)
+            .map(|s| s.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Heatwave,
+            26_000,
+            &fields,
+        );
+        if engine.listens > listens_before {
+            break;
+        }
+    }
+    println!(
+        "cricket staged listen: listens={} points={} choruses={} rank={}",
+        engine.listens,
+        engine.listen_points,
+        engine.choruses,
+        engine.rank(),
+    );
+    assert!(engine.listens > 0);
+    // Sprinting hushes; frost silences.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|s| s.stage == CricketStage::Adult)
+        .map(|s| s.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Night,
+            Front::Heatwave,
+            26_000,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Frost,
+            -2_000,
+            &fields,
+        );
+    }
+    println!(
+        "cricket staged hush/silence: hushes={} hushed_up={} silences={} state={} singing={} rank={}",
+        engine.hushes,
+        engine.hushed_up,
+        engine.silences,
+        engine.display_state(),
+        engine.singing,
+        engine.rank(),
+    );
+    assert!(engine.hushes > 0);
+    assert_eq!(engine.display_state(), "silent");
+}
+
+
 fn main() {
+    cricket_playtest();
     hedgehog_playtest();
     snail_playtest();
     dragonfly_playtest();
