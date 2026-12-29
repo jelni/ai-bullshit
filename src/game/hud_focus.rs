@@ -1022,6 +1022,24 @@ impl Game {
             };
             push("frog", self.frog.hud_label(), priority);
         }
+        if crate::game::DragonflyEngine::mode_supported(self.mode) {
+            // Patrol: a squadron aloft or a building
+            // draft raises the segment; perched is
+            // ambient.
+            let priority = if self.dragonfly.hawking
+                >= crate::game::DRAGONFLY_SQUADRON_MIN
+                || self.dragonfly.drafting
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "dragonfly",
+                self.dragonfly.hud_label(),
+                priority,
+            );
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

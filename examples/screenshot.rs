@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -2416,6 +2416,84 @@ if mode == "scent" {
             game.frog.ripple_cells,
             game.frog.habitat_cells,
             game.frog.hud_label(),
+        );
+    }
+    if mode == "dragonfly" {
+        // Stage the Dragonfly Engine: seed 42's real water
+        // and flora on a warm day, founders of every
+        // stage at the patrol ground, squadron aloft.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.pollinator.reset(42, game.width, game.height);
+        game.dragonfly.reset(42, game.width, game.height);
+        game.dragonfly.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let bloom: Vec<u8> = density
+            .iter()
+            .map(|&d| if d >= 3 { 8 } else { 1 })
+            .collect();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::DragonflyFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            bloom: &bloom,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..900 {
+            game.dragonfly.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Day,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        eprintln!(
+            "dragonfly frame: state={} adults={} hawking={} perched={} emergent={} nymph={} egg={} flights={} joins={} squadrons={} wake_cells={} habitat={} hud={:?}",
+            game.dragonfly.display_state(),
+            game.dragonfly.adults,
+            game.dragonfly.hawking,
+            game.dragonfly.perched,
+            game.dragonfly.emergents,
+            game.dragonfly.nymphs,
+            game.dragonfly.eggs,
+            game.dragonfly.flights,
+            game.dragonfly.joins,
+            game.dragonfly.squadrons,
+            game.dragonfly.wake_cells,
+            game.dragonfly.habitat_cells,
+            game.dragonfly.hud_label(),
         );
     }
     if mode == "frame" {

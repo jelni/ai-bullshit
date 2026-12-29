@@ -104,6 +104,7 @@ pub enum BeatKind {
     Tide,
     Butterfly,
     Frog,
+    Dragonfly,
 }
 
 impl BeatKind {
@@ -151,6 +152,7 @@ impl BeatKind {
             Self::Tide => "🌙",
             Self::Butterfly => "🦋",
             Self::Frog => "🐸",
+            Self::Dragonfly => "⋈",
         }
     }
 
@@ -198,6 +200,7 @@ impl BeatKind {
             Self::Tide => "tide",
             Self::Butterfly => "butterfly",
             Self::Frog => "frog",
+            Self::Dragonfly => "dragonfly",
         }
     }
 }
@@ -467,6 +470,9 @@ pub struct ChronicleSignals {
     pub frog_choruses: u32,
     pub frog_duets: u32,
     pub frog_matured: u32,
+    pub dragonfly_squadrons: u32,
+    pub dragonfly_drafts: u32,
+    pub dragonfly_matured: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1457,6 +1463,38 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.dragonfly_squadrons
+            > prev.dragonfly_squadrons
+        {
+            self.record(
+                signals,
+                BeatKind::Dragonfly,
+                "A squadron took the pond".to_string(),
+                format!(
+                    "{} squadron(s) · {} draft(s) ridden · {} dragonfly(ies) matured",
+                    signals.dragonfly_squadrons,
+                    signals.dragonfly_drafts,
+                    signals.dragonfly_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.dragonfly_drafts
+            > prev.dragonfly_drafts
+        {
+            self.record(
+                signals,
+                BeatKind::Dragonfly,
+                "Rode the draft".to_string(),
+                format!(
+                    "{} draft(s) ridden · {} squadron(s) seen",
+                    signals.dragonfly_drafts,
+                    signals.dragonfly_squadrons
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2127,6 +2165,9 @@ impl Game {
             frog_choruses: self.frog.choruses,
             frog_duets: self.frog.duets,
             frog_matured: self.frog.matured,
+            dragonfly_squadrons: self.dragonfly.squadrons,
+            dragonfly_drafts: self.dragonfly.drafts,
+            dragonfly_matured: self.dragonfly.matured,
         }
     }
 
@@ -2174,6 +2215,7 @@ impl Game {
         lines.extend(self.tide.summary_lines());
         lines.extend(self.butterfly.summary_lines());
         lines.extend(self.frog.summary_lines());
+        lines.extend(self.dragonfly.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

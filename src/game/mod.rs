@@ -55,6 +55,7 @@ pub mod firefly;
 pub mod tide;
 pub mod butterfly;
 pub mod frog;
+pub mod dragonfly;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -389,6 +390,18 @@ pub use frog::{
     FROG_SPAWN_TICKS, FROG_TADPOLE_TICKS, Frog, FrogEngine,
     FrogEvent, FrogFields, FrogSpecies, FrogStage,
     frog_chorus_permille, frog_habitat_strength,
+};
+pub use dragonfly::{
+    DRAGONFLY_ADULT_CAP, DRAGONFLY_ADULT_TICKS,
+    DRAGONFLY_DRAFT_TICKS, DRAGONFLY_EGG_TICKS,
+    DRAGONFLY_EMERGENT_TICKS, DRAGONFLY_FLIGHT_TICKS,
+    DRAGONFLY_HAWK_BLOOM_MIN, DRAGONFLY_MAX,
+    DRAGONFLY_NYMPH_TICKS, DRAGONFLY_PERCH_TICKS,
+    DRAGONFLY_POPULATION_CAP, DRAGONFLY_SQUADRON_COOLDOWN,
+    DRAGONFLY_SQUADRON_MIN, DRAGONFLY_WAKE_MIN, Dragonfly,
+    DragonflyEngine, DragonflyEvent, DragonflyFields,
+    DragonflySpecies, DragonflyStage,
+    dragonfly_flight_permille, dragonfly_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

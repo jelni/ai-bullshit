@@ -1785,6 +1785,24 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     .is_some_and(|f| {
                         f.stage == crate::game::FrogStage::Adult
                     });
+                // Dragonfly (see dragonfly.rs): adults
+                // read through water and flora; eggs,
+                // nymphs, emergents, and wakes show on
+                // bare ground.
+                let dragonfly_mark = if game.dragonfly.view
+                    && game.dragonfly.is_generated()
+                {
+                    game.dragonfly.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let dragonfly_strong = game
+                    .dragonfly
+                    .at(turf_point)
+                    .is_some_and(|d| {
+                        d.stage
+                            == crate::game::DragonflyStage::Adult
+                    });
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -1802,6 +1820,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     }
                 } else if let Some(mark) =
                     frog_mark.filter(|_| frog_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    dragonfly_mark.filter(|_| dragonfly_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(depth) = water {
@@ -1874,6 +1896,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = butterfly_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = frog_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = dragonfly_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
@@ -2047,6 +2071,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .frog
                             .color_at(turf_point)
                             .unwrap_or((110, 200, 110));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && dragonfly_mark.is_some()
+                        && (dragonfly_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .dragonfly
+                            .color_at(turf_point)
+                            .unwrap_or((80, 170, 235));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

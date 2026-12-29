@@ -876,6 +876,16 @@ Playtesting (headless autopilot runs) found water covering 8-15% of the board wi
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm frog` stages seed 42's real water and flora on a rainy night, and the playtest example opens with the staged frogs (ASCII pond map, chorus, witnessed maturation, duet, plop, silence) plus a per-run frog line. Covered by `tests/test_frog.rs` (16 tests).
 
+## ⋈ Dragonfly Engine (the pond finally has a hunter)
+
+Playtesting (headless autopilot runs) found butterflies nectaring by day, frogs silent and hiding by day, fireflies asleep, and bees grounded — but the air over the water was empty: `dragonfly`, `nymph`, and `hawker` appeared in no engine, and nothing darted, hovered, perched, or patrolled the richest hunting ground on the board. The Dragonfly Engine (`src/game/dragonfly.rs`) puts the missing hunter in:
+
+- **A whole lifecycle across two worlds**: eggs dipped into the shallows hatch into nymphs that stalk the wet cells underwater, climb out onto the bank as pale emergents, and harden into adults — five species from the common darter to the rare golden-ringed, each with its own body colour and wing hum. Witness a hardening up close and it pays.
+- **Hawking**: adults fly by day and dusk in warm weather, darting cell to cell over water and bloom and snatching insects on the wing; a fresh flight draws neighbours up to join, so the patrol gathers, and four or more airborne together are a **squadron**. Night, rain, frost, and storm ground them on the reeds; sprinting past the bank scatters them to perches faster, ringing **wakes** that spread cell to cell and fade (running a waked cell gives a little stamina back).
+- **The draft is a verb**: linger quietly near a hawking adult while the squadron flies and you ride its slipstream, paying points scaled by how many wings are airborne. Perched adults also launch in three-cell darts toward better hunting ground (emperors over open water). **) toggles the patrol marks** (adults, emergents, nymphs, eggs, and wakes in the terminal, body-colour/wake wash on web/screenshot); the HUD segment reports the population by stage and the size of the patrol, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm dragonfly` stages seed 42's real water and flora on a warm day, and the playtest example opens with the staged dragonflies (ASCII patrol map, squadron, witnessed maturation, draft, scatter, grounding) plus a per-run dragonfly line. Covered by `tests/test_dragonfly.rs` (16 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

@@ -855,7 +855,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.butterfly.hud_label(),
     );
     println!(
-        "  frog: state={} adults={} calling={} hidden={} froglet={} tadpole={} spawn={} matured={} witnessed={} hatched={} legged={} spawn_laid={} calls={} answers={} choruses={} duets={} duet_pts={} plops={} silences={} leaps={} snaps={} ripple_ticks={} peak_adults={} peak_calling={} rank={} hud={:?}",
+        "  frog: state={} adults={} calling={} hidden={} froglet={} tadpole={} spawn={} matured={} witnessed={} hatched={} legged={} spawn_laid={} calls={} answers={} choruses={} duets={} draft_pts={} plops={} silences={} leaps={} snaps={} ripple_ticks={} peak_adults={} peak_calling={} rank={} hud={:?}",
         game.frog.display_state(),
         game.frog.adults,
         game.frog.calling,
@@ -882,6 +882,35 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.frog.peak_calling,
         game.frog.rank(),
         game.frog.hud_label(),
+    );
+    println!(
+        "  dragonfly: state={} adults={} hawking={} perched={} emergent={} nymph={} egg={} matured={} witnessed={} hatched={} climbed_out={} eggs_laid={} flights={} joins={} squadrons={} drafts={} draft_pts={} flushes={} groundings={} darts={} hawks={} wake_ticks={} peak_adults={} peak_hawking={} rank={} hud={:?}",
+        game.dragonfly.display_state(),
+        game.dragonfly.adults,
+        game.dragonfly.hawking,
+        game.dragonfly.perched,
+        game.dragonfly.emergents,
+        game.dragonfly.nymphs,
+        game.dragonfly.eggs,
+        game.dragonfly.matured,
+        game.dragonfly.witnessed,
+        game.dragonfly.hatched,
+        game.dragonfly.climbed_out,
+        game.dragonfly.eggs_laid,
+        game.dragonfly.flights,
+        game.dragonfly.joins,
+        game.dragonfly.squadrons,
+        game.dragonfly.drafts,
+        game.dragonfly.draft_points,
+        game.dragonfly.flushes,
+        game.dragonfly.groundings,
+        game.dragonfly.darts,
+        game.dragonfly.hawks,
+        game.dragonfly.wake_ticks,
+        game.dragonfly.peak_adults,
+        game.dragonfly.peak_hawking,
+        game.dragonfly.rank(),
+        game.dragonfly.hud_label(),
     );
     println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
@@ -4259,7 +4288,181 @@ fn frog_playtest() {
     assert_eq!(engine.calling, 0);
 }
 
+fn dragonfly_playtest() {
+    use snake_game::game::{
+        Front, DragonflyEngine, DragonflyFields, DragonflySpecies, DragonflyStage,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged pond: shallows in the west, a damp bank,
+    // dry meadow beyond. Founders of every stage seed
+    // from the patrol ground, the warm-day patrol
+    // gathers over the pond, quiet company rides a
+    // draft, sprinting scatters the bank, and frost
+    // grounds what is left. Before the Dragonfly
+    // Engine the air over the water was empty.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = if x < 14 {
+                2
+            } else if x < 17 {
+                1
+            } else {
+                0
+            };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![7u8; 40 * 20];
+    let bloom = vec![6u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = DragonflyFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        bloom: &bloom,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = DragonflyEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("dragonfly map | {row}");
+    }
+    println!(
+        "dragonfly staged patrol: state={} adults={} hawking={} perched={} emergent={} nymph={} egg={} flights={} joins={} squadrons={} peak_hawking={} wake_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.hawking,
+        engine.perched,
+        engine.emergents,
+        engine.nymphs,
+        engine.eggs,
+        engine.flights,
+        engine.joins,
+        engine.squadrons,
+        engine.peak_hawking,
+        engine.wake_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.flights > 0);
+    assert!(engine.joins > 0);
+    // Witnessed maturation beside the head.
+    engine.add(
+        Point { x: 15, y: 10 },
+        DragonflySpecies::GoldenRinged,
+        DragonflyStage::Emergent,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|f| f.species == DragonflySpecies::GoldenRinged)
+            .map(|f| f.pos)
+            .unwrap_or(Point { x: 16, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "dragonfly staged maturation: matured={} witnessed={} hatched={} climbed_out={}",
+        engine.matured, engine.witnessed, engine.hatched,
+        engine.climbed_out,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet company rides a draft.
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|f| f.stage == DragonflyStage::Adult)
+            .map(|f| f.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+        if engine.drafts > 0 {
+            break;
+        }
+    }
+    println!(
+        "dragonfly staged draft: drafts={} points={} squadrons={} rank={}",
+        engine.drafts,
+        engine.draft_points,
+        engine.squadrons,
+        engine.rank(),
+    );
+    assert!(engine.drafts > 0);
+    // Sprinting flushes; frost groundings.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|f| f.stage == DragonflyStage::Adult)
+        .map(|f| f.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Frost,
+            &fields,
+        );
+    }
+    println!(
+        "dragonfly staged scatter/grounding: flushes={} flushed={} groundings={} state={} hawking={} rank={}",
+        engine.flushes,
+        engine.flushed,
+        engine.groundings,
+        engine.display_state(),
+        engine.hawking,
+        engine.rank(),
+    );
+    assert!(engine.flushes > 0);
+    assert_eq!(engine.display_state(), "grounded");
+}
+
+
 fn main() {
+    dragonfly_playtest();
     frog_playtest();
     butterfly_playtest();
     tide_playtest();

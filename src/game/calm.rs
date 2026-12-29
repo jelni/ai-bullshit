@@ -494,6 +494,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Dragonfly: the squadron and the draft
+        // matter; the rest is patrol calm.
+        AudioEvent::Dragonfly { moment, .. } => {
+            if moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -598,6 +607,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Frog { moment, .. } => {
             (68, u16::from(moment.min(7)))
         },
+        AudioEvent::Dragonfly { moment, .. } => {
+            (69, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -646,7 +658,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Firefly
         | AnnouncementKind::Tide
         | AnnouncementKind::Butterfly
-        | AnnouncementKind::Frog => Low,
+        | AnnouncementKind::Frog
+        | AnnouncementKind::Dragonfly => Low,
         _ => Normal,
     }
 }
@@ -702,6 +715,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Tide => 46,
         AnnouncementKind::Butterfly => 47,
         AnnouncementKind::Frog => 48,
+        AnnouncementKind::Dragonfly => 49,
     }
 }
 

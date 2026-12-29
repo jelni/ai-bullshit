@@ -1210,6 +1210,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Dragonfly { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "⋈ SQUADRON".to_string(),
+                        Rgb::new(120, 200, 245),
+                    )),
+                    1 => Some((
+                        "⋈ DRAFT".to_string(),
+                        Rgb::new(160, 225, 250),
+                    )),
+                    2 => Some((
+                        "⋈ SCATTER".to_string(),
+                        Rgb::new(180, 210, 200),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "⋈ PATROL VIEW ON".to_string()
+                        } else {
+                            "⋈ PATROL VIEW OFF".to_string()
+                        },
+                        Rgb::new(120, 205, 240),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

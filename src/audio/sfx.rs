@@ -287,6 +287,12 @@ pub enum AudioEvent {
     /// overlay toggled (`detail` 1 = shown). Pond
     /// sounds: low croaks answering each other.
     Frog { moment: u8, detail: u8 },
+    /// Dragonfly moment (see `dragonfly.rs`);
+    /// `moment` 0 squadron (`detail` = wings), 1
+    /// draft / witnessed maturation, 2 scatter /
+    /// grounding, 3 overlay toggled (`detail` 1 =
+    /// shown). Patrol sounds: wing hums darting past.
+    Dragonfly { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -363,6 +369,7 @@ impl AudioEvent {
             Self::Tide { .. } => "tide",
             Self::Butterfly { .. } => "butterfly",
             Self::Frog { .. } => "frog",
+            Self::Dragonfly { .. } => "dragonfly",
         }
     }
 
@@ -593,6 +600,9 @@ impl AudioEvent {
             },
             Self::Frog { moment, detail } => {
                 frog_notes(moment, detail)
+            },
+            Self::Dragonfly { moment, detail } => {
+                dragonfly_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2799,6 +2809,77 @@ fn frog_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(43.0)
                     .with_envelope(Envelope::BASS)
                     .with_gain(0.08)]
+            }
+        },
+    }
+}
+
+fn dragonfly_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Squadron: wing hums darting past, rising
+        // with the number airborne.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.18, 72.0, Waveform::Triangle)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.07),
+                Note::new(0.1, 0.18, 76.0, Waveform::Triangle)
+                    .gliding_to(88.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.06),
+                Note::new(0.2, 0.22, 79.0, Waveform::Sine)
+                    .gliding_to(91.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+            ];
+            if detail >= 6 {
+                notes.push(
+                    Note::new(0.32, 0.26, 84.0, Waveform::Sine)
+                        .gliding_to(96.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.05),
+                );
+            }
+            notes
+        },
+        // Draft / maturation: one hum swept past,
+        // answered higher; climbs with the tally.
+        1 => vec![
+            Note::new(0.0, 0.16, 74.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(86.0 + tier / 2.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.07),
+            Note::new(0.12, 0.2, 81.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(89.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+        ],
+        // Scatter / grounding: a hum that drops away
+        // to the reeds, then nothing.
+        2 => vec![
+            Note::new(0.0, 0.14, 84.0 - tier, Waveform::Triangle)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.07),
+            Note::new(0.1, 0.28, 62.0, Waveform::Sine)
+                .gliding_to(55.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Overlay toggled: one dart, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.16, 72.0, Waveform::Triangle)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.06)]
+            } else {
+                vec![Note::new(0.0, 0.16, 84.0, Waveform::Triangle)
+                    .gliding_to(69.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.06)]
             }
         },
     }
