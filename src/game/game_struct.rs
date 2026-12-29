@@ -166,6 +166,9 @@ pub struct Game {
     pub fire: crate::game::FireEngine,
     /// Mycelium Engine: hyphae, caps, spores (see `mycelium.rs`).
     pub mycelium: crate::game::MyceliumEngine,
+    /// Pollinator Engine: bloom, bees, hives, honey
+    /// (see `pollinator.rs`).
+    pub pollinator: crate::game::PollinatorEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1689,6 +1692,7 @@ impl Game {
             decay: crate::game::DecayEngine::default(),
             fire: crate::game::FireEngine::default(),
             mycelium: crate::game::MyceliumEngine::default(),
+            pollinator: crate::game::PollinatorEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2982,6 +2986,7 @@ impl Game {
             decay: self.decay.clone(),
             fire: self.fire.clone(),
             mycelium: self.mycelium.clone(),
+            pollinator: self.pollinator.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4129,6 +4134,7 @@ impl Game {
             self.decay = state.decay;
             self.fire = state.fire;
             self.mycelium = state.mycelium;
+            self.pollinator = state.pollinator;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39079,6 +39085,7 @@ impl Game {
         self.decay.reset(self.run_seed, self.width, self.height);
         self.fire.reset(self.run_seed, self.width, self.height);
         self.mycelium.reset(self.run_seed, self.width, self.height);
+        self.pollinator.reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40755,6 +40762,7 @@ impl Game {
             self.decay = state.decay;
             self.fire = state.fire;
             self.mycelium = state.mycelium;
+            self.pollinator = state.pollinator;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41873,6 +41881,7 @@ impl Game {
             decay: self.decay.clone(),
             fire: self.fire.clone(),
             mycelium: self.mycelium.clone(),
+            pollinator: self.pollinator.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43366,6 +43375,10 @@ impl Game {
         // sterilizes, old ash fruits morels); prey read
         // it next tick.
         self.update_mycelium(fx_food_before, scent_hunt_before);
+        // Pollinator after mycelium: bloom, bees, and
+        // hives read the final flora, water, burn, and
+        // wind; prey read fruit and hives next tick.
+        self.update_pollinator();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

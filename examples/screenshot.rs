@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1774,6 +1774,74 @@ if mode == "scent" {
             game.mycelium.fruiting_cells(),
             game.mycelium.peak_fruiting,
             game.mycelium.hud_label(),
+        );
+    }
+    if mode == "pollinator" {
+        // Stage the Pollinator Engine: seed 42's real
+        // flora under a Bloom front so hives, bees,
+        // bloom, and fruit are the picture.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.pollinator.reset(42, game.width, game.height);
+        game.pollinator.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let density = game.flora.density.clone();
+        let kind = game.flora.kind.clone();
+        let moisture = game.flora.moisture.clone();
+        let depth = game.water.depth.clone();
+        let flame = vec![0u8; cells];
+        let smoke = vec![0u8; cells];
+        let wind_vx = vec![0i8; cells];
+        let wind_vy = vec![0i8; cells];
+        let fields = snake_game::game::PollenFields {
+            density: &density,
+            kind: &kind,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            smoke: &smoke,
+            wind_vx: &wind_vx,
+            wind_vy: &wind_vy,
+        };
+        let head = game.snake.head();
+        for _ in 0..1500 {
+            game.pollinator.on_tick(
+                head,
+                snake_game::game::Front::Bloom,
+                1,
+                &fields,
+            );
+        }
+        eprintln!(
+            "pollinator frame: hives={} bees={} bloom={} peak_bloom={} visits={} pollinated={} fruit={} honey={} hud={:?}",
+            game.pollinator.hive_count(),
+            game.pollinator.bees.len(),
+            game.pollinator.bloom_cells(),
+            game.pollinator.peak_bloom_cells,
+            game.pollinator.flower_visits,
+            game.pollinator.pollinated,
+            game.pollinator.fruit_cells(),
+            game.pollinator.honey_total(),
+            game.pollinator.hud_label(),
         );
     }
     if mode == "frame" {

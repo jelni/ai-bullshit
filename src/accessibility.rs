@@ -490,6 +490,7 @@ pub enum AnnouncementKind {
     Decay,
     Fire,
     Mycelium,
+    Pollinator,
     Death,
     System,
 }

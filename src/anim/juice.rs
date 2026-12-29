@@ -948,6 +948,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Pollinator { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("🍯 HARVEST {detail}"),
+                        Rgb::new(245, 200, 90),
+                    )),
+                    1 => Some((
+                        "🐝 SWARM".to_string(),
+                        Rgb::new(240, 180, 60),
+                    )),
+                    2 => Some((
+                        "🌸 POLLINATED".to_string(),
+                        Rgb::new(240, 150, 190),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🐝 COLONY VIEW ON".to_string()
+                        } else {
+                            "🐝 COLONY VIEW OFF".to_string()
+                        },
+                        Rgb::new(235, 195, 110),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

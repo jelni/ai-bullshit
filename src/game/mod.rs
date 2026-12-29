@@ -47,6 +47,7 @@ pub mod echo;
 pub mod decay;
 pub mod fire;
 pub mod mycelium;
+pub mod pollinator;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -307,6 +308,15 @@ pub use mycelium::{
     SPORES_PER_CAP, SPREAD_HYPHAE_MIN, WEB_BONUS_CAP,
     WEB_MATURE_MIN, WEB_STREAK_MIN, WebStage, front_mycelium,
     fruiting_front, suitability,
+};
+pub use pollinator::{
+    BEE_CAP, BEE_DRIFT_WIND_MIN, BEE_STEP_TICKS, BEES_PER_HIVE,
+    BLOOM_MAX, BLOOM_OPEN_MIN, Bee, FLOWERS_PER_TRIP, FRUIT_MAX as POLLEN_FRUIT_MAX,
+    FRUIT_RIPE_MIN, FRUIT_STAMINA, HIVE_MAX, HONEY_HARVEST_MIN,
+    HONEY_MAX, HONEY_STAMINA, NECTAR_PER_HONEY, POLLEN_STEP_TICKS,
+    PollenFields, PollenStage, PollinatorEngine, PollinatorEvent,
+    SMOKE_CALM_MIN, STING_STAMINA, SUPERBLOOM_CELLS, bees_fly,
+    bloom_capacity, front_pollinator,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

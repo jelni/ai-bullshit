@@ -1065,6 +1065,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Mycelium Engine web marks.
             game.toggle_mycelium_view();
         },
+        KeyCode::Char('[') => {
+            // Toggle the Pollinator Engine colony marks.
+            game.toggle_pollinator_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1509,6 +1513,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('=') => {
             game.toggle_mycelium_view();
+        },
+        KeyCode::Char('[') => {
+            game.toggle_pollinator_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

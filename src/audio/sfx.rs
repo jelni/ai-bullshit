@@ -231,6 +231,13 @@ pub enum AudioEvent {
     /// spores planted, 3 overlay toggled (`detail` 1 =
     /// shown). Soft plucks, a damp bloom, one low thump.
     Mycelium { moment: u8, detail: u8 },
+    /// Pollinator moment (see `pollinator.rs`); `moment`
+    /// 0 fruit/honey harvest (`detail` = ripeness or
+    /// honey), 1 sting or angry robbery or hive burned,
+    /// 2 pollination/superbloom/honey ready, 3 overlay
+    /// toggled (`detail` 1 = shown). Bright plucks, one
+    /// honest buzz.
+    Pollinator { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -299,6 +306,7 @@ impl AudioEvent {
             Self::Decay { .. } => "decay",
             Self::Fire { .. } => "fire",
             Self::Mycelium { .. } => "mycelium",
+            Self::Pollinator { .. } => "pollinator",
         }
     }
 
@@ -506,6 +514,9 @@ impl AudioEvent {
             Self::Decay { moment, detail } => decay_notes(moment, detail),
             Self::Fire { moment, detail } => fire_notes(moment, detail),
             Self::Mycelium { moment, detail } => mycelium_notes(moment, detail),
+            Self::Pollinator { moment, detail } => {
+                pollinator_notes(moment, detail)
+            },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -2156,6 +2167,60 @@ fn mycelium_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.3, 65.0, Waveform::Triangle)
                     .gliding_to(53.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.09)]
+            }
+        },
+    }
+}
+
+fn pollinator_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Harvest: a bright pluck, riper or richer higher.
+        0 => vec![
+            Note::new(0.0, 0.25, 69.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.16),
+            Note::new(0.07, 0.4, 76.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.13),
+        ],
+        // Sting / angry colony / hive burned: one honest
+        // buzz, falling.
+        1 => vec![
+            Note::new(0.0, 0.35, 88.0, Waveform::Square)
+                .gliding_to(74.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.1),
+            Note::new(0.05, 0.3, 91.0, Waveform::Square)
+                .gliding_to(77.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.07),
+        ],
+        // Pollination / superbloom / honey ready: a
+        // sunny arpeggio over the flowers.
+        2 => vec![
+            Note::new(0.0, 0.4, 64.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.12),
+            Note::new(0.07, 0.4, 71.0 + tier / 2.0, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.12),
+            Note::new(0.14, 0.5, 78.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.11),
+        ],
+        // Overlay toggled: wings up, or back to the hive.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.3, 67.0, Waveform::Triangle)
+                    .gliding_to(79.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.11)]
+            } else {
+                vec![Note::new(0.0, 0.3, 79.0, Waveform::Triangle)
+                    .gliding_to(67.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.09)]
             }

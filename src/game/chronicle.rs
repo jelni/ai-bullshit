@@ -96,6 +96,7 @@ pub enum BeatKind {
     Decay,
     Fire,
     Mycelium,
+    Pollinator,
 }
 
 impl BeatKind {
@@ -135,6 +136,7 @@ impl BeatKind {
             Self::Decay => "🍂",
             Self::Fire => "🔥",
             Self::Mycelium => "🍄",
+            Self::Pollinator => "🐝",
         }
     }
 
@@ -174,6 +176,7 @@ impl BeatKind {
             Self::Decay => "decay",
             Self::Fire => "fire",
             Self::Mycelium => "mycelium",
+            Self::Pollinator => "pollinator",
         }
     }
 }
@@ -419,6 +422,9 @@ pub struct ChronicleSignals {
     pub mycelium_harvests: u32,
     pub mycelium_planted: u32,
     pub mycelium_peak_fruiting: u32,
+    pub pollinator_honey_harvests: u32,
+    pub pollinator_pollinated: u32,
+    pub pollinator_peak_bloom: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1175,6 +1181,39 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.pollinator_honey_harvests
+            > prev.pollinator_honey_harvests
+        {
+            self.record(
+                signals,
+                BeatKind::Pollinator,
+                "Robbed the colony".to_string(),
+                format!(
+                    "{} honey harvest(s) · {} pollination(s) · peak {} bloom cells",
+                    signals.pollinator_honey_harvests,
+                    signals.pollinator_pollinated,
+                    signals.pollinator_peak_bloom
+                ),
+                56,
+                &mut events,
+            );
+        } else if signals.pollinator_peak_bloom
+            >= crate::game::SUPERBLOOM_CELLS
+            && prev.pollinator_peak_bloom
+                < crate::game::SUPERBLOOM_CELLS
+        {
+            self.record(
+                signals,
+                BeatKind::Pollinator,
+                "The meadow opened".to_string(),
+                format!(
+                    "peak {} cells in open bloom",
+                    signals.pollinator_peak_bloom
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -1815,6 +1854,13 @@ impl Game {
             mycelium_harvests: self.mycelium.harvests,
             mycelium_planted: self.mycelium.colonies_planted,
             mycelium_peak_fruiting: self.mycelium.peak_fruiting,
+            pollinator_honey_harvests: self
+                .pollinator
+                .honey_harvests,
+            pollinator_pollinated: self.pollinator.pollinated,
+            pollinator_peak_bloom: self
+                .pollinator
+                .peak_bloom_cells,
         }
     }
 
@@ -1854,6 +1900,7 @@ impl Game {
         lines.extend(self.decay.summary_lines());
         lines.extend(self.fire.summary_lines());
         lines.extend(self.mycelium.summary_lines());
+        lines.extend(self.pollinator.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

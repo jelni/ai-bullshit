@@ -1672,6 +1672,21 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Pollinator (see pollinator.rs): hives,
+                // ripe fruit, and bees show through the
+                // brush; bloom reads where flora is thin.
+                let pollinator_mark = if game.pollinator.view
+                    && game.pollinator.is_generated()
+                {
+                    game.pollinator.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let pollinator_strong =
+                    game.pollinator.hive_at(turf_point) > 0
+                        || game.pollinator.fruit_at(turf_point)
+                            >= crate::game::FRUIT_RIPE_MIN
+                        || game.pollinator.bee_at(turf_point);
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1696,6 +1711,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     )
                 } else if let Some(mark) = fire_mark {
                     (mark, 1.0)
+                } else if let Some(mark) =
+                    pollinator_mark.filter(|_| pollinator_strong)
+                {
+                    (mark, 1.0)
                 } else if let Some(mark) = mycelium_mark.filter(|_| {
                     game.mycelium.fruit_at(turf_point)
                         >= crate::game::HARVEST_FRUIT_MIN
@@ -1711,6 +1730,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         ),
                         1.0,
                     )
+                } else if let Some(mark) = pollinator_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = mycelium_mark {
                     (mark, 1.0)
                 } else if let Some(ring) = echo_mark {
@@ -1763,6 +1784,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .fire
                             .color_at(turf_point)
                             .unwrap_or((255, 120, 40));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && fire_mark.is_none()
+                        && pollinator_mark.is_some()
+                        && (pollinator_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .pollinator
+                            .color_at(turf_point)
+                            .unwrap_or((235, 180, 60));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

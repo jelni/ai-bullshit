@@ -422,6 +422,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Pollinator: harvests and stings matter;
+        // pollination and toggles are meadow calm.
+        AudioEvent::Pollinator { moment, .. } => {
+            if moment == 0 || moment == 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -502,6 +511,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Decay { moment, .. } => (58, u16::from(moment.min(7))),
         AudioEvent::Fire { moment, .. } => (59, u16::from(moment.min(7))),
         AudioEvent::Mycelium { moment, .. } => (60, u16::from(moment.min(7))),
+        AudioEvent::Pollinator { moment, .. } => {
+            (61, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -542,7 +554,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Echo
         | AnnouncementKind::Decay
         | AnnouncementKind::Fire
-        | AnnouncementKind::Mycelium => Low,
+        | AnnouncementKind::Mycelium
+        | AnnouncementKind::Pollinator => Low,
         _ => Normal,
     }
 }
@@ -590,6 +603,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Decay => 38,
         AnnouncementKind::Fire => 39,
         AnnouncementKind::Mycelium => 40,
+        AnnouncementKind::Pollinator => 41,
     }
 }
 

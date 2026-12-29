@@ -797,6 +797,15 @@ Playtesting (3,000 ticks x 5 seeds headless autopilot) found flora covering 68-8
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm mycelium` stages seed 42 under rain with the web fruiting, and the playtest example opens with the staged mycelium (ASCII web map, harvest, spore planting, flame sterilization) plus a per-run mycelium line. Covered by `tests/test_mycelium.rs` (18 tests).
 
+## 🐝 Pollinator Engine (the meadow finally flowers)
+
+Playtesting (3,000 ticks x seeds headless autopilot) found flora covering 69-74% of the board with real cover at 18-24%, the biome even reporting "bloom x2", the snake picking up and planting dozens of seeds per run — and not one flower ever opening. No bee flew, no fruit set, no hive hung in the canopy, and honey, the one treasure a meadow guards, did not exist; the vegetation was all leaf, forever. The Pollinator Engine (`src/game/pollinator.rs`) puts the missing half of the meadow's life cycle on the board:
+
+- **Bloom, hives, and bees**: every flora cell has a bloom capacity from its kind and niche (brush and grass flower hard, canopy blossoms, reeds and pine mostly refuse, open water holds nothing); Bloom fronts and clear weather open flowers, frost/heat/storm/flame close them. Deterministic founder hives hang in dense brush and canopy, each launching a workforce of real bee agents that route to open bloom, load pollen, deliver it at a second flower (that crossing is pollination), then haul nectar home. Rain, storm, snowfall, and frost ground the workforce; a gale shoves bees downwind; flame eats hives.
+- **Fruit, honey, and the swarm**: pollinated flowers set fruit that ripens while bloom holds — the head harvests it for points and stamina, prey graze toward it, and the snake itself is a pollinator, dusted with pollen crossing open bloom and setting fruit at the next flower. Nectar trips bank honey in the hive; crossing a ripe hive robs it for the richest points on the board, and the colony answers with a chasing, stinging swarm. Smoke calms bees (rob under a smoke screen and nobody objects) and diving through water or smoke shakes a chase off. **[ toggles the colony marks** (hive/fruit/bee/bloom glyphs in the terminal, colony wash on web/screenshot); the HUD segment reports the colony live, and bees are saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm pollinator` stages seed 42's real flora under a Bloom front with the colony flying, and the playtest example opens with the staged pollinator (ASCII colony map, robbery, swarm stings, smoke-calm robbery, rain grounding) plus a per-run pollinator line. Covered by `tests/test_pollinator.rs` (20 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

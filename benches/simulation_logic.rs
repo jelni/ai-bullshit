@@ -899,6 +899,68 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("pollinator_colony", |b| {
+        b.iter_batched(
+            || {
+                let density = vec![8u8; 40 * 20];
+                let kind = vec![3u8; 40 * 20];
+                let moisture = vec![5u8; 40 * 20];
+                let depth = vec![0u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let smoke = vec![0u8; 40 * 20];
+                let wind_vx = vec![0i8; 40 * 20];
+                let wind_vy = vec![0i8; 40 * 20];
+                let mut engine =
+                    snake_game::game::PollinatorEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (
+                    engine, density, kind, moisture, depth, flame,
+                    smoke, wind_vx, wind_vy,
+                )
+            },
+            |(
+                mut engine,
+                density,
+                kind,
+                moisture,
+                depth,
+                flame,
+                smoke,
+                wind_vx,
+                wind_vy,
+            )| {
+                // 960 bloom ticks: seeding, bloom steps,
+                // bee routing, pollination, honey banking
+                // over a brush meadow.
+                let fields = snake_game::game::PollenFields {
+                    density: &density,
+                    kind: &kind,
+                    moisture: &moisture,
+                    depth: &depth,
+                    flame: &flame,
+                    smoke: &smoke,
+                    wind_vx: &wind_vx,
+                    wind_vy: &wind_vy,
+                };
+                let mut events = 0usize;
+                for _ in 0..960 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 2, y: 2 },
+                            snake_game::game::Front::Bloom,
+                            1,
+                            &fields,
+                        )
+                        .len();
+                }
+                events
+                    + engine.bloom_cells() as usize
+                    + engine.pollinated as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

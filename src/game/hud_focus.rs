@@ -897,6 +897,26 @@ impl Game {
             };
             push("mycelium", self.mycelium.hud_label(), priority);
         }
+        if crate::game::PollinatorEngine::mode_supported(self.mode) {
+            // Colony state: an angry swarm, ripe honey
+            // under the head, or a superbloom raises the
+            // segment; quiet foraging is ambient.
+            let priority = if self.pollinator.aggro_ticks > 0
+                || self.pollinator.head_honey
+                    >= crate::game::HONEY_HARVEST_MIN
+                || self.pollinator.bloom_cells()
+                    >= crate::game::SUPERBLOOM_CELLS
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "pollinator",
+                self.pollinator.hud_label(),
+                priority,
+            );
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

@@ -669,6 +669,41 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.mycelium.hud_label(),
     );
     println!(
+        "  pollinator: stage={} head_bloom={} head_fruit={} head_hive={} head_honey={} bees_near={} hives={} burned={} bees={} visits={} pollinated={} snake_pollinated={} fruit_set={} bloom={} peak_bloom={} fruit={} peak_fruit={} superblooms={} fruit_harvests={} fruit_pts={} deposits={} honey_banked={} honey_total={} honey_harvests={} honey_pts={} calm={} stings={} aggro={} grounded={} wind_blown={} rank={} hud={:?}",
+        game.pollinator.head_stage.name(),
+        game.pollinator.head_bloom,
+        game.pollinator.head_fruit,
+        game.pollinator.head_hive,
+        game.pollinator.head_honey,
+        game.pollinator.bees_near_head,
+        game.pollinator.hive_count(),
+        game.pollinator.hives_burned,
+        game.pollinator.bees.len(),
+        game.pollinator.flower_visits,
+        game.pollinator.pollinated,
+        game.pollinator.snake_pollinated,
+        game.pollinator.fruit_set,
+        game.pollinator.bloom_cells(),
+        game.pollinator.peak_bloom_cells,
+        game.pollinator.fruit_cells(),
+        game.pollinator.peak_fruit_cells,
+        game.pollinator.superblooms,
+        game.pollinator.fruit_harvests,
+        game.pollinator.fruit_points,
+        game.pollinator.nectar_deposits,
+        game.pollinator.honey_banked,
+        game.pollinator.honey_total(),
+        game.pollinator.honey_harvests,
+        game.pollinator.honey_points,
+        game.pollinator.calm_harvests,
+        game.pollinator.stings,
+        game.pollinator.aggro_ticks,
+        game.pollinator.grounded_steps,
+        game.pollinator.wind_blown,
+        game.pollinator.rank(),
+        game.pollinator.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1966,6 +2001,171 @@ fn flora_playtest() {
 
 
 
+
+
+#[expect(clippy::too_many_arguments, reason = "landscape snapshots")]
+fn pollen_fields<'a>(
+    density: &'a [u8],
+    kind: &'a [u8],
+    moisture: &'a [u8],
+    depth: &'a [u8],
+    flame: &'a [u8],
+    smoke: &'a [u8],
+    wind_vx: &'a [i8],
+    wind_vy: &'a [i8],
+) -> snake_game::game::PollenFields<'a> {
+    snake_game::game::PollenFields {
+        density,
+        kind,
+        moisture,
+        depth,
+        flame,
+        smoke,
+        wind_vx,
+        wind_vy,
+    }
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged colony: bloom, bees, honey, swarm, rain"
+)]
+fn pollinator_playtest() {
+    use snake_game::game::{Front, PollinatorEngine};
+    use snake_game::snake::Point;
+    // Staged colony: brush meadow under a Bloom front,
+    // founder hives launching bees that cross-pollinate
+    // fruit and bank honey; then a robbery and the
+    // swarm, a smoke-calm robbery, and rain grounding
+    // the workforce. Before the Pollinator Engine the
+    // Bloom front bloomed nothing at all.
+    let density: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(2 + ((i % 40) * 3 + (i / 40) * 5) % 8)
+                .unwrap_or(2)
+        })
+        .collect();
+    let kind = vec![3u8; 40 * 20];
+    let moisture: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(2 + ((i % 40) * 7 + (i / 40) * 13) % 6)
+                .unwrap_or(2)
+        })
+        .collect();
+    let depth = vec![0u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let mut smoke = vec![0u8; 40 * 20];
+    let wind_vx = vec![0i8; 40 * 20];
+    let wind_vy = vec![0i8; 40 * 20];
+    let mut colony = PollinatorEngine::default();
+    colony.reset(42, 40, 20);
+    colony.ensure(42, 40, 20);
+    for _ in 0..1500 {
+        colony.on_tick(
+            Point { x: 2, y: 2 },
+            Front::Bloom,
+            1,
+            &pollen_fields(&density, &kind, &moisture, &depth, &flame, &smoke, &wind_vx, &wind_vy),
+        );
+    }
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| colony.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("pollinator map | {row}");
+    }
+    println!(
+        "pollinator staged bloom: hives={} bees={} bloom={} peak_bloom={} visits={} pollinated={} fruit_set={} fruit={} deposits={} honey_banked={} honey_total={} superblooms={} hud={:?}",
+        colony.hive_count(),
+        colony.bees.len(),
+        colony.bloom_cells(),
+        colony.peak_bloom_cells,
+        colony.flower_visits,
+        colony.pollinated,
+        colony.fruit_set,
+        colony.fruit_cells(),
+        colony.nectar_deposits,
+        colony.honey_banked,
+        colony.honey_total(),
+        colony.superblooms,
+        colony.hud_label(),
+    );
+    assert!(colony.hive_count() >= 1);
+    assert!(colony.pollinated > 0);
+    // Rob the richest hive and take the swarm.
+    let hive = (0..20u16)
+        .flat_map(|y| (0..40u16).map(move |x| Point { x, y }))
+        .max_by_key(|p| colony.honey_at(*p))
+        .expect("a hive stands");
+    let honey_before = colony.honey_at(hive);
+    if honey_before < 4 {
+        let idx = usize::from(hive.y) * 40 + usize::from(hive.x);
+        colony.honey[idx] = 6;
+    }
+    let events = colony.on_tick(hive, Front::Clear, 1, &pollen_fields(&density, &kind, &moisture, &depth, &flame, &smoke, &wind_vx, &wind_vy));
+    println!(
+        "pollinator staged robbery: hive={hive:?} honey_was={} events={events:?} aggro={}",
+        colony.honey_at(hive),
+        colony.aggro_ticks,
+    );
+    assert_eq!(colony.honey_harvests, 1);
+    assert!(colony.aggro_ticks > 0);
+    for _ in 0..300 {
+        colony.on_tick(
+            Point {
+                x: hive.x.saturating_add(2).min(39),
+                y: hive.y,
+            },
+            Front::Clear,
+            1,
+            &pollen_fields(&density, &kind, &moisture, &depth, &flame, &smoke, &wind_vx, &wind_vy),
+        );
+    }
+    println!(
+        "pollinator staged swarm: stings={} aggro={} rank={}",
+        colony.stings,
+        colony.aggro_ticks,
+        colony.rank(),
+    );
+    assert!(colony.stings > 0);
+    // Smoke keeps the next robbery calm.
+    let idx = usize::from(hive.y) * 40 + usize::from(hive.x);
+    colony.honey[idx] = 6;
+    colony.fruit[idx] = 0;
+    colony.aggro_ticks = 0;
+    smoke[idx] = 6;
+    colony.on_tick(hive, Front::Clear, 1, &pollen_fields(&density, &kind, &moisture, &depth, &flame, &smoke, &wind_vx, &wind_vy));
+    println!(
+        "pollinator staged smoke robbery: calm={} aggro={}",
+        colony.calm_harvests, colony.aggro_ticks,
+    );
+    assert_eq!(colony.calm_harvests, 1);
+    assert_eq!(colony.aggro_ticks, 0);
+    // Rain grounds the workforce at home.
+    smoke[idx] = 0;
+    let visits = colony.flower_visits;
+    for _ in 0..400 {
+        colony.on_tick(
+            Point { x: 2, y: 2 },
+            Front::Rain,
+            1,
+            &pollen_fields(&density, &kind, &moisture, &depth, &flame, &smoke, &wind_vx, &wind_vy),
+        );
+    }
+    println!(
+        "pollinator staged rain: visits={} grounded={} bees_home={}/{}",
+        colony.flower_visits,
+        colony.grounded_steps,
+        colony
+            .bees
+            .iter()
+            .filter(|bee| bee.pos == bee.home)
+            .count(),
+        colony.bees.len(),
+    );
+    assert_eq!(colony.flower_visits, visits);
+}
+
 #[expect(clippy::too_many_lines, reason = "staged web: rain, harvest, plant, flame")]
 fn mycelium_playtest() {
     use snake_game::game::{Front, MyceliumEngine};
@@ -2694,6 +2894,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    pollinator_playtest();
     mycelium_playtest();
     fire_playtest();
     decay_playtest();
