@@ -788,6 +788,15 @@ Playtesting (3,000 ticks x 5 seeds headless autopilot) found flora covering 60-8
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm fire` stages seed 42 with a heatwave burn running east through dry brush, and the playtest example opens with the staged fire (ASCII burn map, rain dousing, river firebreak, ember eat) plus a per-run fire line. Covered by `tests/test_fire.rs` (18 tests).
 
+## 🍄 Mycelium Engine (the meadow finally has an underground)
+
+Playtesting (3,000 ticks x 5 seeds headless autopilot) found flora covering 68-80% of the board and decay banking 10-14 rich cells and 92-144 fertility per run, rain fronts passing over damp lowlands and fire leaving ash — and nothing underground ever answering: rich soil fed only its own cell, rain grew no mushrooms, ash grew no morels, and the snake carried flora seeds but no spores. The Mycelium Engine (`src/game/mycelium.rs`) grows the wood wide web under the board:
+
+- **Colonies and mycorrhiza**: deterministic founder colonies seed damp, dense, fertile ground (and old ash, where morels belong); hyphae thicken where moisture, fertility, and standing flora agree and thread into neighbours that can support them, while open water, flame, frost, and heatwave push the web back. A mature web trades with the flora standing on it — fed cells thicken past their usual capacity, paid out of banked soil fertility — so the map of good ambush ground is drawn underground.
+- **Fruiting, harvest, spores**: rain, storm, and leaf-fall fronts wake a mature web into mushrooms, hardest on old ash; the head harvests a ripe cap for points and stamina and comes away carrying spores, which settle on damp bare ground to found colonies the web could never reach — the snake is the fungus's legs. Prey graze toward the flush, eating after a sustained run on mature hyphae pays a capped tremor bonus, and flame sterilizes the web it crosses. **= toggles the web marks** (cap/thread glyphs in the terminal, web wash on web/screenshot); the HUD segment reports the web live, and the field is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm mycelium` stages seed 42 under rain with the web fruiting, and the playtest example opens with the staged mycelium (ASCII web map, harvest, spore planting, flame sterilization) plus a per-run mycelium line. Covered by `tests/test_mycelium.rs` (18 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

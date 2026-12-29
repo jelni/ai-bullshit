@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1712,6 +1712,68 @@ if mode == "scent" {
             game.fire.cells_burned,
             game.fire.peak_flames,
             game.fire.hud_label(),
+        );
+    }
+    if mode == "mycelium" {
+        // Stage the Mycelium Engine: seed 42's landscape
+        // under rain so founder colonies fruit into a
+        // flush and the web wash is the picture.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.decay.reset(42, game.width, game.height);
+        game.mycelium.reset(42, game.width, game.height);
+        game.mycelium.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        // The real landscape: flora density/moisture and
+        // decay fertility decide where the web can live.
+        let _ = cells;
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let fertility = game.decay.fertility.clone();
+        let depth = game.water.depth.clone();
+        let flame = vec![0u8; cells];
+        let scar = vec![0u16; cells];
+        let head = game.snake.head();
+        for _ in 0..960 {
+            game.mycelium.on_tick(
+                head,
+                snake_game::game::Front::Rain,
+                1,
+                &density,
+                &moisture,
+                &fertility,
+                &depth,
+                &flame,
+                &scar,
+            );
+        }
+        eprintln!(
+            "mycelium frame: colonies={} web={} mature={} coverage={}% caps={} peak_caps={} hud={:?}",
+            game.mycelium.colonies_seeded,
+            game.mycelium.web_cells(),
+            game.mycelium.mature_cells(),
+            game.mycelium.coverage_percent(),
+            game.mycelium.fruiting_cells(),
+            game.mycelium.peak_fruiting,
+            game.mycelium.hud_label(),
         );
     }
     if mode == "frame" {

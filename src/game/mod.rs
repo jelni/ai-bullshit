@@ -46,6 +46,7 @@ pub mod thermal;
 pub mod echo;
 pub mod decay;
 pub mod fire;
+pub mod mycelium;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -298,6 +299,14 @@ pub use fire::{
     SCAR_AGE_CAP, SCAR_FRESH_STEPS, SMOKE_MASK_MIN, SMOKE_MAX,
     SPARK_AMBIENT_MIN, SPARK_DENSITY_MIN, SPREAD_FLAME_MIN,
     WILDFIRE_CELLS, flammability, front_fire,
+};
+pub use mycelium::{
+    FLUSH_CELLS, FRUIT_MAX, HARVEST_FRUIT_MIN, HARVEST_STAMINA,
+    HYPHAE_MAX, MyceliumEngine, MyceliumEvent,
+    MYCELIUM_STEP_TICKS, SPORE_CARRY_CAP, SPORE_MOISTURE_MIN,
+    SPORES_PER_CAP, SPREAD_HYPHAE_MIN, WEB_BONUS_CAP,
+    WEB_MATURE_MIN, WEB_STREAK_MIN, WebStage, front_mycelium,
+    fruiting_front, suitability,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

@@ -858,6 +858,47 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("mycelium_web", |b| {
+        b.iter_batched(
+            || {
+                let density = vec![8u8; 40 * 20];
+                let moisture = vec![8u8; 40 * 20];
+                let fertility = vec![6u8; 40 * 20];
+                let depth = vec![0u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let scar = vec![0u16; 40 * 20];
+                let mut engine =
+                    snake_game::game::MyceliumEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, density, moisture, fertility, depth, flame, scar)
+            },
+            |(mut engine, density, moisture, fertility, depth, flame, scar)| {
+                // 960 rain ticks: seeding, growth, spread,
+                // fruiting, feeding over a damp board.
+                let mut events = 0usize;
+                for _ in 0..960 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 2, y: 2 },
+                            snake_game::game::Front::Rain,
+                            1,
+                            &density,
+                            &moisture,
+                            &fertility,
+                            &depth,
+                            &flame,
+                            &scar,
+                        )
+                        .len();
+                }
+                events
+                    + engine.web_cells() as usize
+                    + engine.fruiting_cells() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

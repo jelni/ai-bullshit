@@ -920,6 +920,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Mycelium { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("🍄 CAP {detail}"),
+                        Rgb::new(220, 160, 200),
+                    )),
+                    1 => Some((
+                        "🍄 FLUSH".to_string(),
+                        Rgb::new(205, 120, 190),
+                    )),
+                    2 => Some((
+                        "🍄 PLANTED".to_string(),
+                        Rgb::new(180, 150, 210),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🍄 WEB VIEW ON".to_string()
+                        } else {
+                            "🍄 WEB VIEW OFF".to_string()
+                        },
+                        Rgb::new(200, 170, 220),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

@@ -413,6 +413,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Mycelium: harvests and flushes matter; planting
+        // and toggles are underground calm.
+        AudioEvent::Mycelium { moment, .. } => {
+            if moment == 0 || moment == 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -492,6 +501,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Echo { moment, .. } => (57, u16::from(moment.min(7))),
         AudioEvent::Decay { moment, .. } => (58, u16::from(moment.min(7))),
         AudioEvent::Fire { moment, .. } => (59, u16::from(moment.min(7))),
+        AudioEvent::Mycelium { moment, .. } => (60, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -531,7 +541,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Thermal
         | AnnouncementKind::Echo
         | AnnouncementKind::Decay
-        | AnnouncementKind::Fire => Low,
+        | AnnouncementKind::Fire
+        | AnnouncementKind::Mycelium => Low,
         _ => Normal,
     }
 }
@@ -578,6 +589,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Echo => 37,
         AnnouncementKind::Decay => 38,
         AnnouncementKind::Fire => 39,
+        AnnouncementKind::Mycelium => 40,
     }
 }
 

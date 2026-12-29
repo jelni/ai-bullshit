@@ -95,6 +95,7 @@ pub enum BeatKind {
     Echo,
     Decay,
     Fire,
+    Mycelium,
 }
 
 impl BeatKind {
@@ -133,6 +134,7 @@ impl BeatKind {
             Self::Echo => "🔊",
             Self::Decay => "🍂",
             Self::Fire => "🔥",
+            Self::Mycelium => "🍄",
         }
     }
 
@@ -171,6 +173,7 @@ impl BeatKind {
             Self::Echo => "echo",
             Self::Decay => "decay",
             Self::Fire => "fire",
+            Self::Mycelium => "mycelium",
         }
     }
 }
@@ -413,6 +416,9 @@ pub struct ChronicleSignals {
     pub fire_ember_eats: u32,
     pub fire_cells_burned: u32,
     pub fire_peak_flames: u32,
+    pub mycelium_harvests: u32,
+    pub mycelium_planted: u32,
+    pub mycelium_peak_fruiting: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1140,6 +1146,35 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.mycelium_harvests > prev.mycelium_harvests {
+            self.record(
+                signals,
+                BeatKind::Mycelium,
+                "Picked from the wood wide web".to_string(),
+                format!(
+                    "{} cap(s) harvested · {} colon(ies) planted · peak {} fruiting",
+                    signals.mycelium_harvests,
+                    signals.mycelium_planted,
+                    signals.mycelium_peak_fruiting
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.mycelium_peak_fruiting >= 10
+            && prev.mycelium_peak_fruiting < 10
+        {
+            self.record(
+                signals,
+                BeatKind::Mycelium,
+                "The rain woke the underground".to_string(),
+                format!(
+                    "peak {} caps fruiting at once",
+                    signals.mycelium_peak_fruiting
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -1777,6 +1812,9 @@ impl Game {
             fire_ember_eats: self.fire.ember_eats,
             fire_cells_burned: self.fire.cells_burned,
             fire_peak_flames: self.fire.peak_flames,
+            mycelium_harvests: self.mycelium.harvests,
+            mycelium_planted: self.mycelium.colonies_planted,
+            mycelium_peak_fruiting: self.mycelium.peak_fruiting,
         }
     }
 
@@ -1815,6 +1853,7 @@ impl Game {
         lines.extend(self.echo.summary_lines());
         lines.extend(self.decay.summary_lines());
         lines.extend(self.fire.summary_lines());
+        lines.extend(self.mycelium.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

@@ -1362,6 +1362,9 @@ impl Game {
         // `fire.rs`): flame and smoke repel, ash draws.
         let decay = &self.decay;
         let fire = &self.fire;
+        // The web reads on the same ground (see
+        // `mycelium.rs`): ripe caps draw grazing prey.
+        let mycelium = &self.mycelium;
         let events = self.hunt.tick_with_ground(
             self.width,
             self.height,
@@ -1378,6 +1381,7 @@ impl Game {
             Some(&|point| {
                 decay.ground_score_at(point)
                     + fire.ground_score_at(point)
+                    + mycelium.ground_score_at(point)
             }),
         );
         for event in events {

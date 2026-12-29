@@ -225,6 +225,12 @@ pub enum AudioEvent {
     /// (`detail` 1 = shown). Crackle, a rising flare, one
     /// honest alarm.
     Fire { moment: u8, detail: u8 },
+    /// Mycelium moment (see `mycelium.rs`); `moment` 0
+    /// harvest/tremor eat (`detail` = cap or streak
+    /// tier), 1 flush (`detail` = caps standing), 2
+    /// spores planted, 3 overlay toggled (`detail` 1 =
+    /// shown). Soft plucks, a damp bloom, one low thump.
+    Mycelium { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -292,6 +298,7 @@ impl AudioEvent {
             Self::Echo { .. } => "echo",
             Self::Decay { .. } => "decay",
             Self::Fire { .. } => "fire",
+            Self::Mycelium { .. } => "mycelium",
         }
     }
 
@@ -498,6 +505,7 @@ impl AudioEvent {
             Self::Echo { moment, detail } => echo_notes(moment, detail),
             Self::Decay { moment, detail } => decay_notes(moment, detail),
             Self::Fire { moment, detail } => fire_notes(moment, detail),
+            Self::Mycelium { moment, detail } => mycelium_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -2101,6 +2109,55 @@ fn fire_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(55.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.10)]
+            }
+        },
+    }
+}
+
+fn mycelium_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Harvest / tremor eat: a soft pluck through
+        // the threads, riper cap higher.
+        0 => vec![
+            Note::new(0.0, 0.3, 57.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.15),
+            Note::new(0.08, 0.45, 64.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.13),
+        ],
+        // Flush: a damp bloom chord, more caps wider.
+        1 => vec![
+            Note::new(0.0, 0.5, 52.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.13),
+            Note::new(0.07, 0.5, 59.0 + tier / 2.0, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.12),
+            Note::new(0.14, 0.6, 66.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.11),
+        ],
+        // Planted: one low thump into damp ground.
+        2 => vec![
+            Note::new(0.0, 0.35, 45.0 + tier, Waveform::Sine)
+                .gliding_to(52.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.14),
+        ],
+        // Overlay toggled: threads up, or back underground.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.3, 53.0, Waveform::Triangle)
+                    .gliding_to(65.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.11)]
+            } else {
+                vec![Note::new(0.0, 0.3, 65.0, Waveform::Triangle)
+                    .gliding_to(53.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.09)]
             }
         },
     }

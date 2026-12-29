@@ -318,6 +318,14 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_fire_view();
                     }
                 },
+                "=" => {
+                    if matches!(
+                        game.state,
+                        GameState::Playing | GameState::Paused
+                    ) {
+                        game.toggle_mycelium_view();
+                    }
+                },
                 "p" | "P" => {
                     if game.state == GameState::Playing {
                         game.state = GameState::Paused;

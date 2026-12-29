@@ -164,6 +164,8 @@ pub struct Game {
     pub decay: crate::game::DecayEngine,
     /// Fire Engine: flame, smoke, scar, ash (see `fire.rs`).
     pub fire: crate::game::FireEngine,
+    /// Mycelium Engine: hyphae, caps, spores (see `mycelium.rs`).
+    pub mycelium: crate::game::MyceliumEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1686,6 +1688,7 @@ impl Game {
             echo: crate::game::EchoEngine::default(),
             decay: crate::game::DecayEngine::default(),
             fire: crate::game::FireEngine::default(),
+            mycelium: crate::game::MyceliumEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2978,6 +2981,7 @@ impl Game {
             echo: self.echo.clone(),
             decay: self.decay.clone(),
             fire: self.fire.clone(),
+            mycelium: self.mycelium.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4124,6 +4128,7 @@ impl Game {
             self.echo = state.echo;
             self.decay = state.decay;
             self.fire = state.fire;
+            self.mycelium = state.mycelium;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -32258,6 +32263,22 @@ impl Game {
         }
         cost
     }
+    /// One obstacle chosen by the seeded run RNG over the
+    /// sorted set. `HashSet` iteration order is per-instance
+    /// random, so `iter().next()` here made seeded runs
+    /// diverge whenever an earthquake shook rubble loose
+    /// (found via the Mycelium Engine playtest, 2026-12-29:
+    /// seed 1 fingerprints split at the first quake).
+    fn random_obstacle(&mut self) -> Option<Point> {
+        if self.obstacles.is_empty() {
+            return None;
+        }
+        let mut sorted: Vec<Point> =
+            self.obstacles.iter().copied().collect();
+        sorted.sort_by_key(|point| (point.y, point.x));
+        let index = self.rng.gen_range(0..sorted.len());
+        sorted.get(index).copied()
+    }
     fn manage_quake(&mut self) {
         if self.mode != GameMode::Quake {
             return;
@@ -32271,7 +32292,7 @@ impl Game {
         self.quake_count += 1;
         // A quake either shakes an existing obstacle loose or drops a new rubble pile
         if !self.obstacles.is_empty() && self.rng.gen_bool(0.5) {
-            if let Some(obs) = self.obstacles.iter().next().copied() {
+            if let Some(obs) = self.random_obstacle() {
                 self.obstacles.remove(&obs);
                 self.spawn_floating_text(
                     f32::from(obs.x),
@@ -39057,6 +39078,7 @@ impl Game {
         self.echo.reset(self.run_seed, self.width, self.height);
         self.decay.reset(self.run_seed, self.width, self.height);
         self.fire.reset(self.run_seed, self.width, self.height);
+        self.mycelium.reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40732,6 +40754,7 @@ impl Game {
             self.echo = state.echo;
             self.decay = state.decay;
             self.fire = state.fire;
+            self.mycelium = state.mycelium;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41849,6 +41872,7 @@ impl Game {
             echo: self.echo.clone(),
             decay: self.decay.clone(),
             fire: self.fire.clone(),
+            mycelium: self.mycelium.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43337,6 +43361,11 @@ impl Game {
         // water, wind, and temperature; ash lands in the
         // soil decay just settled; prey read it next tick.
         self.update_fire(fx_food_before, scent_hunt_before);
+        // Mycelium after fire: the web grows against the
+        // final flora, soil, water, and burn (flame
+        // sterilizes, old ash fruits morels); prey read
+        // it next tick.
+        self.update_mycelium(fx_food_before, scent_hunt_before);
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();
@@ -47400,7 +47429,7 @@ impl Game {
             && self.rng.gen_bool(0.05)
         {
             if !self.obstacles.is_empty() && self.rng.gen_bool(0.5) {
-                if let Some(obs) = self.obstacles.iter().next().copied() {
+                if let Some(obs) = self.random_obstacle() {
                     self.obstacles.remove(&obs);
                 }
             } else {
@@ -53593,7 +53622,7 @@ if self.mode == GameMode::Steamroller {
             );
         }
         if self.mode == GameMode::Quake
-            && let Some(obs) = self.obstacles.iter().next().copied()
+            && let Some(obs) = self.random_obstacle()
         {
             self.obstacles.remove(&obs);
             self.spawn_floating_text(

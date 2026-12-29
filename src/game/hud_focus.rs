@@ -882,6 +882,21 @@ impl Game {
             };
             push("fire", self.fire.hud_label(), priority);
         }
+        if crate::game::MyceliumEngine::mode_supported(self.mode) {
+            // Web under the head: a ripe cap or a board
+            // flush raises the segment; bare ground is
+            // ambient.
+            let priority = if self.mycelium.head_fruit
+                >= crate::game::HARVEST_FRUIT_MIN
+                || self.mycelium.fruiting_cells()
+                    >= crate::game::FLUSH_CELLS
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("mycelium", self.mycelium.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

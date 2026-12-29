@@ -1662,6 +1662,16 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Mycelium (see mycelium.rs): ripe caps
+                // show through the brush; threads read
+                // where the flora is thin.
+                let mycelium_mark = if game.mycelium.view
+                    && game.mycelium.is_generated()
+                {
+                    game.mycelium.glyph_at(turf_point)
+                } else {
+                    None
+                };
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1686,6 +1696,11 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     )
                 } else if let Some(mark) = fire_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = mycelium_mark.filter(|_| {
+                    game.mycelium.fruit_at(turf_point)
+                        >= crate::game::HARVEST_FRUIT_MIN
+                }) {
+                    (mark, 1.0)
                 } else if let Some(mark) = decay_mark {
                     (mark, 1.0)
                 } else if let Some(density) = flora {
@@ -1696,6 +1711,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         ),
                         1.0,
                     )
+                } else if let Some(mark) = mycelium_mark {
+                    (mark, 1.0)
                 } else if let Some(ring) = echo_mark {
                     (ring, 1.0)
                 } else if let Some(streak) = wind_streak {
@@ -1746,6 +1763,25 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .fire
                             .color_at(turf_point)
                             .unwrap_or((255, 120, 40));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && fire_mark.is_none()
+                        && mycelium_mark.is_some()
+                        && (game.mycelium.fruit_at(turf_point)
+                            >= crate::game::HARVEST_FRUIT_MIN
+                            || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .mycelium
+                            .color_at(turf_point)
+                            .unwrap_or((205, 90, 70));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

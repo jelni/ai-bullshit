@@ -644,6 +644,31 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.fire.hud_label(),
     );
     println!(
+        "  mycelium: stage={} head_hyphae={} head_fruit={} colonies={} planted={} spread={} web={} mature={} coverage={}% caps={} peak_caps={} flushes={} harvests={} harvest_pts={} spores={} picked={} flora_fed={} sterilized={} web_eats={} web_pts={} rank={} hud={:?}",
+        game.mycelium.head_stage.name(),
+        game.mycelium.head_hyphae,
+        game.mycelium.head_fruit,
+        game.mycelium.colonies_seeded,
+        game.mycelium.colonies_planted,
+        game.mycelium.spread_cells,
+        game.mycelium.web_cells(),
+        game.mycelium.mature_cells(),
+        game.mycelium.coverage_percent(),
+        game.mycelium.fruiting_cells(),
+        game.mycelium.peak_fruiting,
+        game.mycelium.flushes,
+        game.mycelium.harvests,
+        game.mycelium.harvest_points,
+        game.mycelium.spores_carried,
+        game.mycelium.spores_picked,
+        game.mycelium.flora_fed,
+        game.mycelium.sterilized,
+        game.mycelium.web_eats,
+        game.mycelium.web_points,
+        game.mycelium.rank(),
+        game.mycelium.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1941,6 +1966,141 @@ fn flora_playtest() {
 
 
 
+#[expect(clippy::too_many_lines, reason = "staged web: rain, harvest, plant, flame")]
+fn mycelium_playtest() {
+    use snake_game::game::{Front, MyceliumEngine};
+    use snake_game::snake::Point;
+    // Staged web: damp fertile brush under rain, founder
+    // colonies fruiting into a flush, a cap harvested for
+    // spores, spores planted on bare damp ground, and the
+    // same web sterilized by flame. Before the Mycelium
+    // Engine rain over rich soil grew nothing at all.
+    // Patchy ground: damp fertile pockets in dry thin
+    // soil, so colonies form where the land allows.
+    let density: Vec<u8> = (0..40 * 20)
+        .map(|i| u8::try_from(((i % 40) * 3 + (i / 40) * 5) % 8).unwrap_or(0))
+        .collect();
+    let moisture: Vec<u8> = (0..40 * 20)
+        .map(|i| u8::try_from(((i % 40) * 7 + (i / 40) * 13) % 7).unwrap_or(0))
+        .collect();
+    let fertility: Vec<u8> = (0..40 * 20)
+        .map(|i| u8::try_from(((i % 40) + (i / 40)) % 5).unwrap_or(0))
+        .collect();
+    let depth = vec![0u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let scar = vec![0u16; 40 * 20];
+    let mut web = MyceliumEngine::default();
+    web.reset(42, 40, 20);
+    web.ensure(42, 40, 20);
+    for _ in 0..480 {
+        web.on_tick(
+            Point { x: 2, y: 2 },
+            Front::Rain,
+            1,
+            &density,
+            &moisture,
+            &fertility,
+            &depth,
+            &flame,
+            &scar,
+        );
+    }
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| web.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("mycelium map | {row}");
+    }
+    println!(
+        "mycelium staged rain: colonies={} web={} mature={} coverage={}% caps={} peak_caps={} flushes={} spread={} fed={} hud={:?}",
+        web.colonies_seeded,
+        web.web_cells(),
+        web.mature_cells(),
+        web.coverage_percent(),
+        web.fruiting_cells(),
+        web.peak_fruiting,
+        web.flushes,
+        web.spread_cells,
+        web.fed_cells.len(),
+        web.hud_label(),
+    );
+    assert!(web.fruiting_cells() >= 10);
+    // Harvest the ripest cap, then plant its spores.
+    let cap = (0..20u16)
+        .flat_map(|y| (0..40u16).map(move |x| Point { x, y }))
+        .max_by_key(|p| web.fruit_at(*p))
+        .expect("a cap stands");
+    let events = web.on_tick(
+        cap,
+        Front::Rain,
+        1,
+        &density,
+        &moisture,
+        &fertility,
+        &depth,
+        &flame,
+        &scar,
+    );
+    println!(
+        "mycelium staged harvest: cap={cap:?} events={events:?} harvests={} pts={} spores={}",
+        web.harvests, web.harvest_points, web.spores_carried,
+    );
+    assert!(web.harvests >= 1);
+    assert!(web.spores_carried > 0);
+    let bare = (0..20u16)
+        .flat_map(|y| (0..40u16).map(move |x| Point { x, y }))
+        .find(|p| {
+            web.hyphae_at(*p) == 0
+                && moisture[usize::from(p.y) * 40
+                    + usize::from(p.x)]
+                    >= 5
+        })
+        .expect("bare damp ground exists");
+    web.on_tick(
+        bare,
+        Front::Clear,
+        1,
+        &density,
+        &moisture,
+        &fertility,
+        &depth,
+        &flame,
+        &scar,
+    );
+    println!(
+        "mycelium staged planting: at={bare:?} planted={} hyphae={}",
+        web.colonies_planted,
+        web.hyphae_at(bare),
+    );
+    assert_eq!(web.colonies_planted, 1);
+    // Flame sterilizes what it crosses.
+    web.spores_carried = 0;
+    let mut burning = flame.clone();
+    for cell in &mut burning {
+        *cell = 7;
+    }
+    for _ in 0..24 {
+        web.on_tick(
+            Point { x: 2, y: 2 },
+            Front::Clear,
+            1,
+            &density,
+            &moisture,
+            &fertility,
+            &depth,
+            &burning,
+            &scar,
+        );
+    }
+    println!(
+        "mycelium staged flame: web={} sterilized={} rank={}",
+        web.web_cells(),
+        web.sterilized,
+        web.rank(),
+    );
+    assert_eq!(web.web_cells(), 0);
+}
+
 fn fire_playtest() {
     use snake_game::game::{FireEngine, Front};
     use snake_game::snake::Point;
@@ -2534,6 +2694,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    mycelium_playtest();
     fire_playtest();
     decay_playtest();
     echo_playtest();

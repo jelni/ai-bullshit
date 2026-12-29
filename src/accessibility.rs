@@ -489,6 +489,7 @@ pub enum AnnouncementKind {
     Echo,
     Decay,
     Fire,
+    Mycelium,
     Death,
     System,
 }
