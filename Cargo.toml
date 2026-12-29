@@ -23,8 +23,15 @@ libc = { version = "0.2.186", optional = true }
 getrandom = { version = "0.2.16", features = ["js"], optional = true }
 wasm-bindgen = { version = "0.2.121", optional = true }
 console_error_panic_hook = { version = "0.1.7", optional = true }
-web-sys = { version = "0.3.98", features = ["Window", "Document", "HtmlElement", "Element", "Node", "Performance", "KeyboardEvent", "HtmlCanvasElement", "CanvasRenderingContext2d", "EventTarget", "AudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioNode", "AudioDestinationNode", "GainNode", "AudioParam", "BaseAudioContext"], optional = true }
+web-sys = { version = "0.3.98", features = ["Window", "Document", "HtmlElement", "Element", "Node", "Performance", "KeyboardEvent", "HtmlCanvasElement", "CanvasRenderingContext2d", "EventTarget", "AudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioNode", "AudioDestinationNode", "GainNode", "AudioParam", "BaseAudioContext", "Storage", "Location"], optional = true }
 web-time = "1.1.0"
+
+# wasm-opt (binaryen) is a download-and-pray step in the Pages
+# build and its bundled version lags the wasm features current
+# rustc emits; the unoptimized module is a few MB and deploys
+# reliably, which matters more.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
 
 [features]
 default = ["cli"]

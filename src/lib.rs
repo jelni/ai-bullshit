@@ -4,8 +4,10 @@ pub mod audio;
 pub mod color;
 pub mod render;
 pub mod game;
+pub mod keys;
 pub mod snake;
-#[cfg(feature = "cli")]
+pub mod storage;
+pub mod term;
 pub mod ui;
 #[cfg(feature = "wasm")]
 pub mod web;

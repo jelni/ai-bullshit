@@ -1,9 +1,19 @@
 #![allow(clippy::missing_errors_doc)]
 use std::io::{self, Write};
 
+// The CLI links real crossterm; other builds (the WASM page)
+// link the ANSI shim in `term`, so these exact screens render
+// into a byte buffer the page paints cell by cell.
+#[cfg(feature = "cli")]
 use crossterm::{
     QueueableCommand, cursor,
-    style::{Color, SetForegroundColor},
+    style::{Color, SetBackgroundColor, SetForegroundColor},
+    terminal::{Clear, ClearType},
+};
+#[cfg(not(feature = "cli"))]
+use crate::term::{
+    QueueableCommand, cursor,
+    style::{Color, SetBackgroundColor, SetForegroundColor},
     terminal::{Clear, ClearType},
 };
 
@@ -12,6 +22,20 @@ use crate::{
     snake::{Direction, Point},
 };
 use rand::{Rng, SeedableRng};
+
+/// Terminal size for layout that adapts to it (chat column, HUD
+/// budget). The page has no terminal: it reports a wide-enough
+/// virtual size so the same layout code runs there.
+#[cfg(feature = "cli")]
+fn terminal_size() -> io::Result<(u16, u16)> {
+    crossterm::terminal::size()
+}
+
+#[cfg(not(feature = "cli"))]
+fn terminal_size() -> io::Result<(u16, u16)> {
+    Ok((120, 40))
+}
+
 
 /// # Errors
 ///
@@ -1427,7 +1451,7 @@ fn draw_juice<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     scene
                         .snake_rgb(i, positions.len())
                         .scale(alpha.mul_add(-0.7, 1.0))
-                        .to_crossterm(),
+                        .to_terminal(),
                 ))?;
                 write!(stdout, "{glyph}")?;
             }
@@ -1452,7 +1476,7 @@ fn draw_juice<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
                 stdout.queue(SetForegroundColor(
-                    scene.snake_rgb(0, positions.len()).to_crossterm(),
+                    scene.snake_rgb(0, positions.len()).to_terminal(),
                 ))?;
                 write!(stdout, "{block}")?;
             }
@@ -1473,7 +1497,7 @@ fn draw_juice<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         );
         stdout.queue(cursor::MoveTo(x, y))?;
         stdout.queue(SetForegroundColor(
-            popup.color.scale(popup.alpha()).to_crossterm(),
+            popup.color.scale(popup.alpha()).to_terminal(),
         ))?;
         write!(stdout, "{}", popup.text)?;
     }
@@ -2454,7 +2478,7 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .quantized(8)
                     };
                     if last_color != Some(color) {
-                        stdout.queue(SetForegroundColor(color.to_crossterm()))?;
+                        stdout.queue(SetForegroundColor(color.to_terminal()))?;
                         last_color = Some(color);
                     }
                 }
@@ -2538,38 +2562,38 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         for (pt, &id) in &game.painted_tiles {
             if pt.x >= min_x && pt.x < max_x && pt.y >= min_y && pt.y < max_y {
                 if id == 1 {
-                    stdout.queue(crossterm::style::SetBackgroundColor(
-                        crossterm::style::Color::DarkBlue,
+                    stdout.queue(SetBackgroundColor(
+                        Color::DarkBlue,
                     ))?;
                 } else if id == 2 {
-                    stdout.queue(crossterm::style::SetBackgroundColor(
-                        crossterm::style::Color::DarkMagenta,
+                    stdout.queue(SetBackgroundColor(
+                        Color::DarkMagenta,
                     ))?;
                 } else if id == 3 {
-                    stdout.queue(crossterm::style::SetBackgroundColor(
-                        crossterm::style::Color::DarkRed,
+                    stdout.queue(SetBackgroundColor(
+                        Color::DarkRed,
                     ))?;
                 } else if id == 4 {
-                    stdout.queue(crossterm::style::SetBackgroundColor(
-                        crossterm::style::Color::DarkGreen,
+                    stdout.queue(SetBackgroundColor(
+                        Color::DarkGreen,
                     ))?;
                 } else {
-                    stdout.queue(crossterm::style::SetBackgroundColor(
-                        crossterm::style::Color::DarkYellow,
+                    stdout.queue(SetBackgroundColor(
+                        Color::DarkYellow,
                     ))?;
                 }
                 stdout.queue(cursor::MoveTo(pt.x, pt.y))?;
                 write!(stdout, " ")?;
             }
         }
-        stdout.queue(crossterm::style::SetBackgroundColor(crossterm::style::Color::Reset))?;
+        stdout.queue(SetBackgroundColor(Color::Reset))?;
     }
 
     Ok(())
 }
 
 fn draw_chat<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
-    if let Ok((term_width, _term_height)) = crossterm::terminal::size() {
+    if let Ok((term_width, _term_height)) = terminal_size() {
         let required_width = game.width + 30; // Need at least 30 cols for chat
         if term_width >= required_width {
             let chat_start_x = game.width + 2;
@@ -2724,7 +2748,7 @@ fn draw_borders<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 if let Some(flash) = &game.anim.juice.flash {
                     color = color.lerp(flash.color, flash.strength());
                 }
-                stdout.queue(SetForegroundColor(color.to_crossterm()))?;
+                stdout.queue(SetForegroundColor(color.to_terminal()))?;
             }
             stdout.queue(cursor::MoveTo(x, y))?;
             write!(stdout, "{glyph}")
@@ -2866,7 +2890,7 @@ fn draw_entities<W: Write>(
 
         if px > 0 && px < game.width - 1 && py > 0 && py < game.height - 1 && is_visible(px, py) {
             stdout.queue(cursor::MoveTo(px, py))?;
-            stdout.queue(SetForegroundColor(scene.particle_rgb(p).to_crossterm()))?;
+            stdout.queue(SetForegroundColor(scene.particle_rgb(p).to_terminal()))?;
             write!(stdout, "{}", p.symbol)?;
         }
     }
@@ -3104,7 +3128,7 @@ fn draw_entities<W: Write>(
             stdout.queue(cursor::MoveTo(laser.position.x, laser.position.y))?;
             if laser.player == 1 {
                 stdout.queue(SetForegroundColor(
-                    scene.palette.snake_head.to_crossterm(),
+                    scene.palette.snake_head.to_terminal(),
                 ))?;
             } else {
                 stdout.queue(SetForegroundColor(Color::Blue))?;
@@ -3198,7 +3222,7 @@ fn draw_entities<W: Write>(
     // Draw food (pulsing render-engine color; halo is in the floor pass)
     if is_visible(game.food.x, game.food.y) {
         stdout.queue(cursor::MoveTo(game.food.x, game.food.y))?;
-        stdout.queue(SetForegroundColor(scene.food_rgb().to_crossterm()))?;
+        stdout.queue(SetForegroundColor(scene.food_rgb().to_terminal()))?;
         write!(stdout, "●")?;
     }
 
@@ -3225,12 +3249,12 @@ fn draw_entities<W: Write>(
             stdout.queue(cursor::MoveTo(obs.x, obs.y))?;
             if game.arena.walls.contains(obs) {
                 stdout.queue(SetForegroundColor(
-                    scene.vision.adapt_rgb(crate::render::Rgb::new(255, 170, 60)).to_crossterm(),
+                    scene.vision.adapt_rgb(crate::render::Rgb::new(255, 170, 60)).to_terminal(),
                 ))?;
                 write!(stdout, "\u{2593}")?;
             } else {
                 stdout.queue(SetForegroundColor(
-                    scene.obstacle_rgb(obs.x, obs.y).to_crossterm(),
+                    scene.obstacle_rgb(obs.x, obs.y).to_terminal(),
                 ))?;
                 write!(stdout, "X")?;
             }
@@ -3240,7 +3264,7 @@ fn draw_entities<W: Write>(
     // Telegraph: incoming arena walls blink as ghosts before they rise.
     if game.arena.is_telegraphing() && (game.tick_counter / 3).is_multiple_of(2) {
         stdout.queue(SetForegroundColor(
-            scene.vision.adapt_rgb(crate::render::Rgb::new(255, 210, 110)).to_crossterm(),
+            scene.vision.adapt_rgb(crate::render::Rgb::new(255, 210, 110)).to_terminal(),
         ))?;
         for cell in &game.arena.telegraph {
             if is_visible(cell.x, cell.y) {
@@ -3262,7 +3286,7 @@ fn draw_entities<W: Write>(
             '\u{25c7}'
         };
         stdout.queue(SetForegroundColor(
-            crate::render::Rgb::new(255, 215, 90).to_crossterm(),
+            crate::render::Rgb::new(255, 215, 90).to_terminal(),
         ))?;
         write!(stdout, "{glyph}")?;
     }
@@ -3303,7 +3327,7 @@ fn draw_entities<W: Write>(
             };
             stdout.queue(cursor::MoveTo(tile.point.x, tile.point.y))?;
             stdout.queue(SetForegroundColor(
-                scene.vision.adapt_rgb(color).to_crossterm(),
+                scene.vision.adapt_rgb(color).to_terminal(),
             ))?;
             write!(stdout, "{glyph}")?;
         }
@@ -3354,7 +3378,7 @@ fn draw_entities<W: Write>(
                 scene
                     .vision
                     .adapt_rgb(crate::render::Rgb::new(scale(r), scale(g), scale(b)))
-                    .to_crossterm(),
+                    .to_terminal(),
             ))?;
             write!(stdout, "{glyph}")?;
         }
@@ -3368,7 +3392,7 @@ fn draw_entities<W: Write>(
                 scene
                     .vision
                     .adapt_rgb(crate::render::Rgb::new(r, g, b))
-                    .to_crossterm(),
+                    .to_terminal(),
             ))?;
             write!(stdout, "\u{25ce}")?;
         }
@@ -3400,7 +3424,7 @@ fn draw_entities<W: Write>(
             scene
                 .vision
                 .adapt_rgb(crate::render::Rgb::new(scale(r), scale(g), scale(b)))
-                .to_crossterm(),
+                .to_terminal(),
         ))?;
         write!(stdout, "{}", if image.fatal { '\u{26a1}' } else { '\u{25cc}' })?;
     }
@@ -3451,7 +3475,7 @@ fn draw_entities<W: Write>(
                 scene
                     .vision
                     .adapt_rgb(crate::render::Rgb::new(scale(r), scale(g), scale(b)))
-                    .to_crossterm(),
+                    .to_terminal(),
             ))?;
             write!(
                 stdout,
@@ -3489,7 +3513,7 @@ fn draw_entities<W: Write>(
                     scene
                         .vision
                         .adapt_rgb(crate::render::Rgb::new(255, 90, 70))
-                        .to_crossterm(),
+                        .to_terminal(),
                 ))?;
                 write!(stdout, "{}", reason.glyph())?;
             }
@@ -3514,7 +3538,7 @@ fn draw_entities<W: Write>(
             scene
                 .vision
                 .adapt_rgb(crate::render::Rgb::new(r, g, b))
-                .to_crossterm(),
+                .to_terminal(),
         ))?;
         write!(stdout, "{}", stage.glyph())?;
     }
@@ -3561,7 +3585,7 @@ fn draw_entities<W: Write>(
                     scene
                         .vision
                         .adapt_rgb(crate::render::Rgb::new(r / 2, g / 2, b / 2))
-                        .to_crossterm(),
+                        .to_terminal(),
                 ))?;
                 write!(stdout, "\u{b7}")?;
             }
@@ -3588,7 +3612,7 @@ fn draw_entities<W: Write>(
             scene
                 .vision
                 .adapt_rgb(crate::render::Rgb::new(r, g, b))
-                .to_crossterm(),
+                .to_terminal(),
         ))?;
         write!(stdout, "{}", prey.species.glyph())?;
     }
@@ -3603,7 +3627,7 @@ fn draw_entities<W: Write>(
             scene
                 .vision
                 .adapt_rgb(crate::render::Rgb::new(r / 2, g / 2, b / 2))
-                .to_crossterm(),
+                .to_terminal(),
         ))?;
         for y in 1..game.height.saturating_sub(1) {
             for x in 1..game.width.saturating_sub(1) {
@@ -3635,7 +3659,7 @@ fn draw_entities<W: Write>(
             scene
                 .vision
                 .adapt_rgb(crate::render::Rgb::new(150, 150, 165))
-                .to_crossterm(),
+                .to_terminal(),
         ))?;
         write!(stdout, "\u{2020}")?;
     }
@@ -3654,7 +3678,7 @@ fn draw_entities<W: Write>(
             scene
                 .vision
                 .adapt_rgb(crate::render::Rgb::new(r, g, b))
-                .to_crossterm(),
+                .to_terminal(),
         ))?;
         write!(stdout, "{}", shard.kind.glyph())?;
     }
@@ -3670,7 +3694,7 @@ fn draw_entities<W: Write>(
             scene
                 .vision
                 .adapt_rgb(crate::render::Rgb::new(170, 220, 180))
-                .to_crossterm(),
+                .to_terminal(),
         ))?;
         write!(stdout, "\u{25cc}")?;
     }
@@ -6609,7 +6633,7 @@ fn draw_entities<W: Write>(
                 .accessibility
                 .vision
                 .adapt_rgb(crate::render::legacy_rgb(crate::color::Color::DarkMagenta))
-                .to_crossterm(),
+                .to_terminal(),
         ))?;
         write!(stdout, "{}", game.stats.accessibility.poison_glyph())?;
     }
@@ -6720,7 +6744,7 @@ fn draw_entities<W: Write>(
                     reason = "Segment ratio does not need exact precision"
                 )]
                 let fade = 0.55f32.mul_add(-(i as f32 / len as f32), 1.0);
-                stdout.queue(SetForegroundColor(base.scale(fade).to_crossterm()))?;
+                stdout.queue(SetForegroundColor(base.scale(fade).to_terminal()))?;
                 if i == 0 {
                     let head_char = match rival.direction {
                         Direction::Up => '^',
@@ -6765,7 +6789,7 @@ fn draw_entities<W: Write>(
                 stdout.queue(SetForegroundColor(
                     crate::render::Rgb::new(r, g, b)
                         .scale(intensity)
-                        .to_crossterm(),
+                        .to_terminal(),
                 ))?;
                 write!(stdout, "{}", bolus.kind.glyph())?;
                 continue;
@@ -6775,7 +6799,7 @@ fn draw_entities<W: Write>(
                 scene
                     .snake_rgb(i, snake_len)
                     .tint_scale(tint_r * shade, tint_g * shade, tint_b * shade)
-                    .to_crossterm(),
+                    .to_terminal(),
             ))?;
             if i == 0 {
                 // Head: the posture glyph (serpent skins) or the
@@ -6841,7 +6865,7 @@ fn draw_entities<W: Write>(
             {
                 stdout.queue(cursor::MoveTo(tongue_cell.x, tongue_cell.y))?;
                 stdout.queue(SetForegroundColor(
-                    crate::render::Rgb::new(235, 70, 90).to_crossterm(),
+                    crate::render::Rgb::new(235, 70, 90).to_terminal(),
                 ))?;
                 write!(
                     stdout,
@@ -7177,7 +7201,7 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     // their own line below the core score line, instead of one
     // concatenated strip wrapping over the board. Tab cycles
     // Focus/Full/Minimal.
-    let hud_budget = crossterm::terminal::size()
+    let hud_budget = terminal_size()
         .map_or(crate::game::HUD_DEFAULT_BUDGET, |(width, _)| {
             usize::from(width).clamp(crate::game::HUD_MIN_BUDGET, 160)
         });

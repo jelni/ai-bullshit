@@ -119,11 +119,24 @@ impl Rgb {
         format!("#{:02X}{:02X}{:02X}", self.r, self.g, self.b)
     }
 
-    /// Crossterm truecolor form for the terminal renderer.
+    /// Truecolor form for the terminal screen renderer: real
+    /// crossterm on the CLI, the ANSI shim elsewhere.
     #[cfg(feature = "cli")]
     #[must_use]
-    pub const fn to_crossterm(self) -> crossterm::style::Color {
+    pub const fn to_terminal(self) -> crossterm::style::Color {
         crossterm::style::Color::Rgb {
+            r: self.r,
+            g: self.g,
+            b: self.b,
+        }
+    }
+
+    /// Truecolor form for the terminal screen renderer: real
+    /// crossterm on the CLI, the ANSI shim elsewhere.
+    #[cfg(not(feature = "cli"))]
+    #[must_use]
+    pub const fn to_terminal(self) -> crate::term::style::Color {
+        crate::term::style::Color::Rgb {
             r: self.r,
             g: self.g,
             b: self.b,

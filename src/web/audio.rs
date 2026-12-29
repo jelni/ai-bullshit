@@ -59,6 +59,13 @@ impl WebAudio {
         }
     }
 
+    pub fn set_muted(&mut self, muted: bool) {
+        self.muted = muted;
+        if let Some(master) = &self.master {
+            master.gain().set_value(if self.muted { 0.0 } else { 0.9 });
+        }
+    }
+
     pub fn toggle_muted(&mut self) -> bool {
         self.muted = !self.muted;
         if let Some(master) = &self.master {
@@ -80,7 +87,7 @@ impl WebAudio {
         self.schedule_music(game);
     }
 
-    fn play_event(&self, event: AudioEvent) {
+    pub fn play_event(&self, event: AudioEvent) {
         if let Some(context) = &self.context
             && let Ok(buffer) = self.to_audio_buffer(context, &event.render())
         {

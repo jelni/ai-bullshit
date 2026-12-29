@@ -4,13 +4,7 @@ pub use campaign_maps::*;
 use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
 use serde_with::serde_as;
-#[cfg(not(target_arch = "wasm32"))]
-use std::fs;
-use std::{
-    collections::HashSet,
-    fs::File,
-    io::{self, Read, Write},
-};
+use std::{collections::HashSet, io};
 use web_time::{Duration, Instant};
 
 pub mod a_star_state;

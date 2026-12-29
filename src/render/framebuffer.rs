@@ -94,6 +94,25 @@ impl Style {
             && color_similar(self.bg.as_deref(), other.bg.as_deref(), tolerance)
     }
 
+    /// Foreground as a CSS color, for canvas frontends painting
+    /// a parsed terminal frame. `None` means the default color.
+    #[must_use]
+    pub fn fg_css(&self) -> Option<String> {
+        self.fg.as_deref().and_then(sgr_color_css)
+    }
+
+    /// Background as a CSS color. `None` means transparent.
+    #[must_use]
+    pub fn bg_css(&self) -> Option<String> {
+        self.bg.as_deref().and_then(sgr_color_css)
+    }
+
+    /// Whether the bold attribute is set.
+    #[must_use]
+    pub fn is_bold(&self) -> bool {
+        self.attrs.iter().any(|a| a == "1")
+    }
+
     fn reset(&mut self) {
         self.fg = None;
         self.bg = None;
@@ -151,6 +170,43 @@ impl Style {
             }
             i += 1;
         }
+    }
+}
+
+/// Convert one wire-form SGR color (`31`, `96`, `38;5;196`,
+/// `38;2;255;170;60`, background forms likewise) to CSS.
+fn sgr_color_css(wire: &str) -> Option<String> {
+    const PALETTE: [&str; 16] = [
+        "#000000", "#AA0000", "#00AA00", "#AA5500", "#0000AA", "#AA00AA", "#00AAAA",
+        "#AAAAAA", "#555555", "#FF5555", "#55FF55", "#FFFF55", "#5555FF", "#FF55FF",
+        "#55FFFF", "#FFFFFF",
+    ];
+    let parts: Vec<u32> = wire.split(';').filter_map(|p| p.parse().ok()).collect();
+    match parts.as_slice() {
+        [code @ 30..=37] => Some(PALETTE[(code - 30) as usize].to_string()),
+        [code @ 40..=47] => Some(PALETTE[(code - 40) as usize].to_string()),
+        [code @ 90..=97] => Some(PALETTE[(code - 90 + 8) as usize].to_string()),
+        [code @ 100..=107] => Some(PALETTE[(code - 100 + 8) as usize].to_string()),
+        [38 | 48, 5, n] => {
+            let n = *n;
+            if n < 16 {
+                Some(PALETTE[n as usize].to_string())
+            } else if n < 232 {
+                let n = n - 16;
+                let component = |v: u32| if v == 0 { 0 } else { v * 40 + 55 };
+                Some(format!(
+                    "#{:02X}{:02X}{:02X}",
+                    component(n / 36),
+                    component((n / 6) % 6),
+                    component(n % 6)
+                ))
+            } else {
+                let grey = (n - 232) * 10 + 8;
+                Some(format!("#{grey:02X}{grey:02X}{grey:02X}"))
+            }
+        },
+        [38 | 48, 2, r, g, b] => Some(format!("#{r:02X}{g:02X}{b:02X}")),
+        _ => None,
     }
 }
 

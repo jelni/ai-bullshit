@@ -16,14 +16,13 @@
 )]
 use super::{
     AStarState, Achievement, Boss, BossType, Boulder, Comet, Companion, CompanionType, Difficulty, Direction,
-    Duration, File, FloatingText, GameMode, GameState, Goblin, HashSet, HistoryState,
+    Duration, FloatingText, GameMode, GameState, Goblin, HashSet, HistoryState,
     InGameUpgrade, Instant, LandslideRock, Laser, MatchOutcome, Meteor, Planet, Point,
     PowerUp,
-    PowerUpType, Read, Resource, Rng, SaveState, SawBlade, SeedableRng, Snake, Statistics, Theme, Tournament,
+    PowerUpType, Resource, Rng, SaveState, SawBlade, SeedableRng, Snake, Statistics, Theme, Tournament,
     Turret, Weather, beep, default_unlocked_themes,
 };
-#[cfg(not(target_arch = "wasm32"))]
-use super::{fs, io, Write};
+use super::io;
 use serde::{Deserialize, Serialize};
 
 /// Magnetic dipole polarity of a Dipole-mode tile: `Attract` pulls an adjacent
@@ -1510,6 +1509,57 @@ impl Game {
     pub const fn sim_now_secs(&self) -> u64 {
         self.sim_tick / crate::game::TICKS_PER_SECOND
     }
+    /// Milliseconds per simulation tick at the current difficulty
+    /// and modifiers (planet gravity, faction, food eaten, skin,
+    /// gear, vehicle, active power-up, accessibility assist).
+    /// Shared by every frontend so the page plays at exactly the
+    /// terminal's speed; the Replay Theater always runs at the
+    /// nominal 100 ms the film was recorded at.
+    #[must_use]
+    pub fn tick_rate_ms(&self) -> f64 {
+        if self.state == GameState::ReplayTheater {
+            return 100.0;
+        }
+        let mut rate: f64 = match self.difficulty {
+            Difficulty::Easy => 200.0,
+            Difficulty::Normal => 150.0,
+            Difficulty::Hard => 100.0,
+            Difficulty::Insane => 60.0,
+            Difficulty::GodMode => 30.0,
+        };
+        match self.current_planet {
+            Planet::Moon => rate *= 1.5,
+            Planet::Jupiter => rate *= 0.7,
+            _ => {},
+        }
+        if self.stats.faction == Some(crate::game::Faction::AzureCobras) {
+            let reduction = f64::from(10 + (self.stats.faction_rep / 1000));
+            rate = (rate - reduction).max(30.0);
+        }
+        if self.food_eaten_session > 0 {
+            rate = (rate - f64::from(self.food_eaten_session) * 5.0).max(50.0);
+        }
+        if self.skin == '🐍' {
+            rate = (rate - 15.0).max(30.0);
+        }
+        if self.stats.equipped_gear == Some(crate::game::Equipment::SpeedTail) {
+            rate = (rate - 10.0).max(30.0);
+        }
+        if self.stats.equipped_vehicle == Some(crate::game::Vehicle::Bike) {
+            rate = (rate - 15.0).max(30.0);
+        }
+        if let Some(power_up) = &self.power_up
+            && let Some(activation_time) = power_up.activation_time
+            && self.sim_now_secs().saturating_sub(activation_time) < self.powerup_duration()
+        {
+            match power_up.p_type {
+                PowerUpType::SlowDown => rate += 100.0,
+                PowerUpType::SpeedBoost => rate = (rate - 50.0).max(30.0),
+                _ => {},
+            }
+        }
+        rate / f64::from(self.stats.accessibility.assist_speed.factor())
+    }
     /// Whether the active power-up of `kind` is still within its
     /// tick-based duration.
     #[must_use]
@@ -2828,10 +2878,7 @@ impl Game {
     }
     #[must_use]
     pub fn load_high_scores_from_file(path: &str) -> Vec<(String, u32)> {
-        let mut content = String::new();
-        File::open(path).and_then(|f| f.take(1024 * 1024).read_to_string(&mut content)).map_or_else(
-            |_| Vec::new(),
-            |_| {
+        crate::storage::read(path, 1024 * 1024).map_or_else(Vec::new, |content| {
                 content
                     .lines()
                     .filter_map(|line| {
@@ -2847,8 +2894,7 @@ impl Game {
                         None
                     })
                     .collect()
-            },
-        )
+        })
     }
     fn load_stats() -> Statistics {
         Self::load_stats_from_file("stats.json")
@@ -2866,28 +2912,13 @@ impl Game {
         stats
     }
     fn load_stats_from_file(path: &str) -> Statistics {
-        let stats: Statistics = File::open(path)
-            .ok()
-            .and_then(|f| serde_json::from_reader(f.take(1024 * 1024)).ok())
+        let stats: Statistics = crate::storage::read(path, 1024 * 1024)
+            .and_then(|content| serde_json::from_str(&content).ok())
             .unwrap_or_default();
         Self::normalize_stats(stats)
     }
-    #[cfg(not(target_arch = "wasm32"))]
     fn atomic_write(path: &str, content: impl AsRef<[u8]>) -> io::Result<()> {
-        let mut rng = rand::rngs::StdRng::from_entropy();
-        let suffix: u32 = rng.r#gen();
-        let tmp_path = format!("{path}.{suffix}.tmp");
-        let mut options = fs::File::options();
-        options.write(true).create_new(true);
-        #[cfg(all(unix, feature = "cli"))]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.custom_flags(libc::O_NOFOLLOW);
-        }
-        let mut file = options.open(&tmp_path)?;
-        file.write_all(content.as_ref())?;
-        file.sync_all()?;
-        fs::rename(tmp_path, path)
+        crate::storage::write(path, &String::from_utf8_lossy(content.as_ref()))
     }
     pub fn save_stats(&self) {
         if self.persistence_enabled {
@@ -2914,17 +2945,11 @@ impl Game {
         self.stats.player_elo = new_p_elo;
         self.stats.bot_elo = new_bot_elo;
     }
-    #[cfg(target_arch = "wasm32")]
-    pub fn save_stats_to_file(&self, _path: &str) {}
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn save_stats_to_file(&self, path: &str) {
         if let Ok(json) = serde_json::to_string(&self.stats) {
             let _ = Self::atomic_write(path, json);
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    pub fn save_high_score(&mut self, _name: String, _score: u32) {}
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn save_high_score(&mut self, name: String, score: u32) {
         if self.persistence_enabled {
             let filename = Self::get_high_score_filename(self.difficulty, self.mode);
@@ -2938,9 +2963,6 @@ impl Game {
         ));
         self.high_score = self.high_scores.first().map_or(0, |(_, s)| *s);
     }
-    #[cfg(target_arch = "wasm32")]
-    pub fn save_high_score_to_file(&mut self, _path: &str, _name: String, _score: u32) {}
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn save_high_score_to_file(&mut self, path: &str, name: String, score: u32) {
         if let Some(pos) = self.high_scores.iter().position(|(n, _)| n == &name) {
             if self.high_scores[pos].1 < score {
@@ -2958,9 +2980,6 @@ impl Game {
     pub fn save_game(&self) {
         self.save_game_to_file("savegame.json");
     }
-    #[cfg(target_arch = "wasm32")]
-    pub fn save_custom_level(&self) {}
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn save_custom_level(&self) {
         if let Ok(json) = serde_json::to_string(&self.obstacles) {
             let _ = Self::atomic_write("custom_level.json", json);
@@ -2968,14 +2987,10 @@ impl Game {
     }
     #[must_use]
     pub fn load_custom_level() -> HashSet<Point> {
-        File::open("custom_level.json")
-            .ok()
-            .and_then(|f| serde_json::from_reader(f.take(1024 * 1024)).ok())
+        crate::storage::read("custom_level.json", 1024 * 1024)
+            .and_then(|content| serde_json::from_str(&content).ok())
             .unwrap_or_default()
     }
-    #[cfg(target_arch = "wasm32")]
-    pub fn save_game_to_file(&self, _path: &str) {}
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn save_game_to_file(&self, path: &str) {
         let state = SaveState {
             mode: self.mode,
@@ -4095,9 +4110,8 @@ impl Game {
     }
     #[expect(clippy::too_many_lines, reason = "Loading game requires assigning many fields")]
     pub(crate) fn load_game_from_file(&mut self, path: &str) -> bool {
-        File::open(path)
-            .ok()
-            .and_then(|f| serde_json::from_reader::<_, SaveState>(f.take(1024 * 1024)).ok())
+        crate::storage::read(path, 1024 * 1024)
+            .and_then(|content| serde_json::from_str::<SaveState>(&content).ok())
             .is_some_and(|mut state| {
                 let valid_point =
                     |p: &Point| p.x > 0 && p.x < self.width - 1 && p.y > 0 && p.y < self.height - 1;
@@ -36219,20 +36233,9 @@ impl Game {
             .cloned()
     }
 
-    #[cfg(target_arch = "wasm32")]
     fn load_ghost_store() -> crate::game::GhostStore {
-        crate::game::GhostStore::default()
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn load_ghost_store() -> crate::game::GhostStore {
-        File::open(crate::game::ghost::GHOST_STORE_FILE)
-            .ok()
-            .and_then(|f| {
-                let mut content = String::new();
-                f.take(64 * 1024 * 1024).read_to_string(&mut content).ok()?;
-                serde_json::from_str(&content).ok()
-            })
+        crate::storage::read(crate::game::ghost::GHOST_STORE_FILE, 64 * 1024 * 1024)
+            .and_then(|content| serde_json::from_str(&content).ok())
             .unwrap_or_default()
     }
 
@@ -36245,17 +36248,12 @@ impl Game {
         if !self.persistence_enabled || self.used_bot_this_session {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
+        let mut store = Self::load_ghost_store();
+        if store.upsert(run)
+            && let Ok(json) = serde_json::to_string(&store)
         {
-            let mut store = Self::load_ghost_store();
-            if store.upsert(run)
-                && let Ok(json) = serde_json::to_string(&store)
-            {
-                let _ = Self::atomic_write(crate::game::ghost::GHOST_STORE_FILE, json);
-            }
+            let _ = Self::atomic_write(crate::game::ghost::GHOST_STORE_FILE, json);
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = run;
     }
     /// Load the persisted replay library into the theater when
     /// this session has not recorded or loaded one yet.
@@ -36263,18 +36261,10 @@ impl Game {
         if !self.persistence_enabled || self.replay.has_replay() {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let store = File::open(crate::game::REPLAY_STORE_FILE)
-                .ok()
-                .and_then(|f| {
-                    let mut content = String::new();
-                    f.take(64 * 1024 * 1024).read_to_string(&mut content).ok()?;
-                    serde_json::from_str(&content).ok()
-                })
-                .unwrap_or_default();
-            self.replay.load_store(store);
-        }
+        let store = crate::storage::read(crate::game::REPLAY_STORE_FILE, 64 * 1024 * 1024)
+            .and_then(|content| serde_json::from_str(&content).ok())
+            .unwrap_or_default();
+        self.replay.load_store(store);
     }
 
     /// Load the best-per-seed table into memory (persistence only).
@@ -36282,17 +36272,9 @@ impl Game {
         if !self.persistence_enabled || !self.seed_store.records.is_empty() {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.seed_store = File::open(crate::game::SEED_STORE_FILE)
-                .ok()
-                .and_then(|f| {
-                    let mut content = String::new();
-                    f.take(16 * 1024 * 1024).read_to_string(&mut content).ok()?;
-                    serde_json::from_str(&content).ok()
-                })
-                .unwrap_or_default();
-        }
+        self.seed_store = crate::storage::read(crate::game::SEED_STORE_FILE, 16 * 1024 * 1024)
+            .and_then(|content| serde_json::from_str(&content).ok())
+            .unwrap_or_default();
     }
 
     /// Persist the best-per-seed table (persistence only, no bots).
@@ -36300,11 +36282,8 @@ impl Game {
         if !self.persistence_enabled || self.used_bot_this_session {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if let Ok(json) = serde_json::to_string(&self.seed_store) {
-                let _ = Self::atomic_write(crate::game::SEED_STORE_FILE, json);
-            }
+        if let Ok(json) = serde_json::to_string(&self.seed_store) {
+            let _ = Self::atomic_write(crate::game::SEED_STORE_FILE, json);
         }
     }
 
@@ -36322,11 +36301,8 @@ impl Game {
         if !self.persistence_enabled || bot_driven {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if let Ok(json) = serde_json::to_string(&self.replay.store()) {
-                let _ = Self::atomic_write(crate::game::REPLAY_STORE_FILE, json);
-            }
+        if let Ok(json) = serde_json::to_string(&self.replay.store()) {
+            let _ = Self::atomic_write(crate::game::REPLAY_STORE_FILE, json);
         }
     }
 

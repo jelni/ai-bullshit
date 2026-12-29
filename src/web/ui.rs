@@ -4,6 +4,112 @@ use web_sys::CanvasRenderingContext2d;
 
 use rand::{Rng, SeedableRng};
 
+/// Paint the terminal renderer's frame for the current state:
+/// `ui::draw` into an ANSI buffer, Framebuffer Engine parse,
+/// then each styled cell onto the canvas, cropped to the used
+/// bounds and scaled to fit.
+fn draw_text_screen(game: &Game, ctx: &CanvasRenderingContext2d) {
+    let canvas_w = f64::from(game.width) * 15.0;
+    let canvas_h = f64::from(game.height) * 15.0;
+    ctx.set_fill_style_str("#000000");
+    ctx.fill_rect(0.0, 0.0, canvas_w, canvas_h);
+
+    let mut raw: Vec<u8> = Vec::new();
+    if crate::ui::draw(game, &mut raw).is_err() {
+        return;
+    }
+    let Some(frame) = crate::render::FrameBuffer::parse(&raw, 160, 60) else {
+        return;
+    };
+
+    // Crop to the used bounds so small screens scale up legibly.
+    let (mut min_x, mut min_y) = (u16::MAX, u16::MAX);
+    let (mut max_x, mut max_y) = (0u16, 0u16);
+    for y in 0..frame.height() {
+        for x in 0..frame.width() {
+            if frame.cell(x, y).is_some_and(|c| !c.is_blank()) {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+            }
+        }
+    }
+    if min_x == u16::MAX {
+        return;
+    }
+    let cols = f64::from(max_x - min_x + 1);
+    let rows = f64::from(max_y - min_y + 1);
+    // Monospace advance is ~0.6em; line height 1.15em.
+    let font_px = (canvas_w / (cols * 0.6)).min(canvas_h / (rows * 1.15));
+    let char_w = font_px * 0.6;
+    let line_h = font_px * 1.15;
+    let origin_x = (canvas_w - cols * char_w) / 2.0;
+    let origin_y = (canvas_h - rows * line_h) / 2.0;
+
+    ctx.set_text_align("left");
+    ctx.set_text_baseline("top");
+    for y in min_y..=max_y {
+        for x in min_x..=max_x {
+            let Some(cell) = frame.cell(x, y) else {
+                continue;
+            };
+            if cell.wide_continuation {
+                continue;
+            }
+            let px = origin_x + f64::from(x - min_x) * char_w;
+            let py = origin_y + f64::from(y - min_y) * line_h;
+            if let Some(bg) = cell.style.bg_css() {
+                ctx.set_fill_style_str(&bg);
+                ctx.fill_rect(px, py, char_w * 1.02, line_h);
+            }
+            if cell.text.trim().is_empty() {
+                continue;
+            }
+            let weight = if cell.style.is_bold() { "bold " } else { "" };
+            ctx.set_font(&format!("{weight}{font_px:.1}px 'Courier New', Courier, monospace"));
+            ctx.set_fill_style_str(cell.style.fg_css().as_deref().unwrap_or("#FFFFFF"));
+            let _ = ctx.fill_text(&cell.text, px, py);
+        }
+    }
+}
+
+/// The boss-key fake terminal, same text as the CLI's.
+pub fn draw_boss_screen(ctx: &CanvasRenderingContext2d, canvas_w: f64, canvas_h: f64) {
+    ctx.set_fill_style_str("#000000");
+    ctx.fill_rect(0.0, 0.0, canvas_w, canvas_h);
+    ctx.set_fill_style_str("#CCCCCC");
+    ctx.set_font("14px 'Courier New', Courier, monospace");
+    ctx.set_text_align("left");
+    ctx.set_text_baseline("top");
+    let lines = [
+        "user@workstation:~/projects/reports$ ",
+        "user@workstation:~/projects/reports$ ./compile_report.sh",
+        "Compiling report... [=================>         ] 65%",
+        "",
+        "(press any key to return)",
+    ];
+    for (i, line) in lines.iter().enumerate() {
+        let _ = ctx.fill_text(line, 16.0, 16.0 + i as f64 * 20.0);
+    }
+}
+
+/// Death countdown overlay (3…2…1), like the terminal's.
+pub fn draw_countdown_screen(
+    ctx: &CanvasRenderingContext2d,
+    canvas_w: f64,
+    canvas_h: f64,
+    count: u32,
+) {
+    ctx.set_fill_style_str("rgba(0,0,0,0.55)");
+    ctx.fill_rect(0.0, 0.0, canvas_w, canvas_h);
+    ctx.set_fill_style_str("#FFFFFF");
+    ctx.set_font("bold 72px 'Courier New', Courier, monospace");
+    ctx.set_text_align("center");
+    ctx.set_text_baseline("middle");
+    let _ = ctx.fill_text(&count.to_string(), canvas_w / 2.0, canvas_h / 2.0);
+}
+
 fn draw_menu_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x: f64) {
     let canvas_width = f64::from(game.width) * 15.0;
     let canvas_height = f64::from(game.height) * 15.0;
@@ -307,7 +413,28 @@ fn draw_expedition_overlay(game: &Game, ctx: &CanvasRenderingContext2d, center_x
 /// # Panics
 ///
 /// Panics if the active power-up type is unwrapped but does not exist.
-pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d) {
+pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d, legacy_text: bool) {
+    // Screens without a dedicated canvas overlay (shops, skill
+    // tree, settings, help, …) render through the exact terminal
+    // screen code, parsed back into cells and painted here, so
+    // the page shows every screen the CLI shows. Legacy mode
+    // (`L`, like the terminal's legacy renderer) does this for
+    // every state, board included.
+    let canvas_state = matches!(
+        game.state,
+        GameState::Menu
+            | GameState::Playing
+            | GameState::Paused
+            | GameState::GameOver
+            | GameState::ExpeditionMap
+            | GameState::ReplayTheater
+            | GameState::SeedEntry
+            | GameState::Academy
+    );
+    if legacy_text || !canvas_state {
+        draw_text_screen(game, ctx);
+        return;
+    }
     let cell_size = 15.0;
 
     // Trauma screen shake: the whole board (not the HUD) offsets by a
