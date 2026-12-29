@@ -398,6 +398,14 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_snail_view();
                     }
                 },
+                "!" => {
+                    if matches!(
+                        game.state,
+                        GameState::Playing | GameState::Paused
+                    ) {
+                        game.toggle_hedgehog_view();
+                    }
+                },
                 "}" => {
                     if matches!(
                         game.state,

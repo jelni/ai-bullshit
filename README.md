@@ -896,6 +896,16 @@ Playtesting (headless autopilot runs) found dragonflies hawking by day, butterfl
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm snail` stages seed 42's real flora on a rainy night, and the playtest example opens with the staged snails (ASCII parade map, procession, witnessed maturation, pace, retreat, sealing) plus a per-run snail line. Covered by `tests/test_snail.rs` (16 tests).
 
+## 🦔 Hedgehog Engine (the meadow finally snuffles)
+
+Playtesting (headless autopilot run) found snails sheltering sealed by day, dragonflies hawking, butterflies nectaring, frogs hiding, and fireflies asleep — and `hedgehog` appeared in no engine. Nothing foraged the ground at night, nothing curled up when startled, and the leaf litter under the flora rustled for nobody. The Hedgehog Engine (`src/game/hedgehog.rs`) puts the night forager in:
+
+- **A whole lifecycle in the leaf litter**: nests tucked in dense brush bear hoglets, whose soft spines harden as juveniles before they ramble as adults — five species from the common hedgehog to the rare Brandt's, each with its own spine colour and snuffle pitch. Witness one growing into its spines up close and it pays.
+- **The dusk ramble**: hedgehogs forage at dusk and night, leaf-fall brings the whole population out fattening, and four or more foraging together are a **snuffle**. Midday is for sleeping, frost sends everyone into hibernation, and sprinting past curls nearby hedgehogs into spiny balls. Foraging stirs **rustle trails** in the litter that linger after the ramble passes (running a fresh rustle gives a little stamina back).
+- **Ambling along is a verb**: linger quietly near a foraging adult while the ramble is out and you amble along with it, paying points scaled by how many hedgehogs are foraging, with a bonus at full dusk. **! toggles the ramble marks** (adults, juveniles, hoglets, nests, and rustles in the terminal, spine-colour/rustle wash on web/screenshot); the HUD segment reports the population by stage and how many are out foraging, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm hedgehog` stages seed 42's real flora on a leaf-fall night, and the playtest example opens with the staged hedgehogs (ASCII ramble map, snuffle, witnessed maturation, amble, curl, hibernation) plus a per-run hedgehog line. Covered by `tests/test_hedgehog.rs` (16 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

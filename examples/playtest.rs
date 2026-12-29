@@ -940,6 +940,33 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.snail.hud_label(),
     );
     println!(
+        "  hedgehog: state={} adults={} foraging={} curled={} juvenile={} hoglet={} nest={} matured={} witnessed={} born={} spined={} litters={} forages={} steps={} snuffles={} ambles={} amble_pts={} curls={} hibernations={} rustle_ticks={} peak_adults={} peak_foraging={} rank={} hud={:?}",
+        game.hedgehog.display_state(),
+        game.hedgehog.adults,
+        game.hedgehog.foraging,
+        game.hedgehog.curled_count,
+        game.hedgehog.juveniles,
+        game.hedgehog.hoglets,
+        game.hedgehog.nests,
+        game.hedgehog.matured,
+        game.hedgehog.witnessed,
+        game.hedgehog.born,
+        game.hedgehog.spined,
+        game.hedgehog.litters,
+        game.hedgehog.forages,
+        game.hedgehog.steps,
+        game.hedgehog.snuffles,
+        game.hedgehog.ambles,
+        game.hedgehog.amble_points,
+        game.hedgehog.curls,
+        game.hedgehog.hibernations,
+        game.hedgehog.rustle_ticks,
+        game.hedgehog.peak_adults,
+        game.hedgehog.peak_foraging,
+        game.hedgehog.rank(),
+        game.hedgehog.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -4656,7 +4683,176 @@ fn snail_playtest() {
 }
 
 
+fn hedgehog_playtest() {
+    use snake_game::game::{
+        Front, HedgehogEngine, HedgehogFields, HedgehogSpecies, HedgehogStage,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged leaf-litter meadow: a pond in the west, dense
+    // flora beyond. Founders of every stage seed
+    // from the foraging ground, the leaf-fall night
+    // ramble forages into a snuffle, quiet
+    // company keeps a amble, sprinting startles
+    // spines shut, and frost seals what is left.
+    // Before the Hedgehog Engine nothing loved the
+    // rain and nothing moved slowly on purpose.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = if x < 8 { 3 } else { 0 };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![7u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = HedgehogFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = HedgehogEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("hedgehog map | {row}");
+    }
+    println!(
+        "hedgehog staged ramble: state={} adults={} foraging={} curled={} juvenile={} hoglet={} nest={} forages={} steps={} snuffles={} peak_foraging={} rustle_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.foraging,
+        engine.curled_count,
+        engine.juveniles,
+        engine.hoglets,
+        engine.nests,
+        engine.forages,
+        engine.steps,
+        engine.snuffles,
+        engine.peak_foraging,
+        engine.rustle_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.foraging > 0);
+    assert!(engine.snuffles > 0);
+    assert!(engine.rustle_cells > 0);
+    // Witnessed maturation beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        HedgehogSpecies::Brandts,
+        HedgehogStage::Juvenile,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.species == HedgehogSpecies::Brandts)
+            .map(|s| s.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "hedgehog staged maturation: matured={} witnessed={} born={} spined={}",
+        engine.matured, engine.witnessed, engine.born,
+        engine.spined,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet company keeps a amble.
+    let ambles_before = engine.ambles;
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.stage == HedgehogStage::Adult)
+            .map(|s| s.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.ambles > ambles_before {
+            break;
+        }
+    }
+    println!(
+        "hedgehog staged amble: ambles={} points={} snuffles={} rank={}",
+        engine.ambles,
+        engine.amble_points,
+        engine.snuffles,
+        engine.rank(),
+    );
+    assert!(engine.ambles > 0);
+    // Sprinting startles; frost seals.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|s| s.stage == HedgehogStage::Adult)
+        .map(|s| s.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Frost,
+            &fields,
+        );
+    }
+    println!(
+        "hedgehog staged curl/sealing: curls={} curled_up={} hibernations={} state={} foraging={} rank={}",
+        engine.curls,
+        engine.curled_up,
+        engine.hibernations,
+        engine.display_state(),
+        engine.foraging,
+        engine.rank(),
+    );
+    assert!(engine.curls > 0);
+    assert_eq!(engine.display_state(), "hibernating");
+}
+
+
 fn main() {
+    hedgehog_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

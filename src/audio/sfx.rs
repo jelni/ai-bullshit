@@ -299,6 +299,12 @@ pub enum AudioEvent {
     /// 3 overlay toggled (`detail` 1 = shown).
     /// Parade sounds: slow radula rasps.
     Snail { moment: u8, detail: u8 },
+    /// Hedgehog moment (see `hedgehog.rs`); `moment` 0
+    /// snuffle (`detail` = foraging), 1 amble /
+    /// witnessed maturation, 2 curl / sealing,
+    /// 3 overlay toggled (`detail` 1 = shown).
+    /// Ramble sounds: busy snuffles.
+    Hedgehog { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -377,6 +383,7 @@ impl AudioEvent {
             Self::Frog { .. } => "frog",
             Self::Dragonfly { .. } => "dragonfly",
             Self::Snail { .. } => "snail",
+            Self::Hedgehog { .. } => "hedgehog",
         }
     }
 
@@ -613,6 +620,9 @@ impl AudioEvent {
             },
             Self::Snail { moment, detail } => {
                 snail_notes(moment, detail)
+            },
+            Self::Hedgehog { moment, detail } => {
+                hedgehog_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2961,6 +2971,80 @@ fn snail_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_gain(0.05)]
             } else {
                 vec![Note::new(0.0, 0.35, 62.0, Waveform::Sine)
+                    .gliding_to(53.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
+            }
+        },
+    }
+}
+
+fn hedgehog_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Snuffle: snuffles answering each
+        // other across the leaf litter, more of
+        // them as the snuffle grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.4, 69.0, Waveform::Sine)
+                    .gliding_to(57.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.06),
+                Note::new(0.3, 0.4, 66.0, Waveform::Sine)
+                    .gliding_to(60.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.6, 0.5, 69.0, Waveform::Sine)
+                    .gliding_to(64.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+            ];
+            if detail >= 8 {
+                notes.push(
+                    Note::new(0.9, 0.5, 67.0, Waveform::Sine)
+                        .gliding_to(69.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Amble / maturation: one busy snuffle,
+        // answered a little higher; climbs with
+        // the tally.
+        1 => vec![
+            Note::new(0.0, 0.35, 57.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(60.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.35, 0.45, 64.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(67.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Curl / sealing: a snuffle that stops
+        // as the ball curls shut.
+        2 => vec![
+            Note::new(0.0, 0.3, 62.0 - tier, Waveform::Sine)
+                .gliding_to(53.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.3, 0.5, 50.0, Waveform::Sine)
+                .gliding_to(46.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Overlay toggled: one short snuffle, up or
+        // down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.35, 69.0, Waveform::Sine)
+                    .gliding_to(62.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
+            } else {
+                vec![Note::new(0.0, 0.35, 69.0, Waveform::Sine)
                     .gliding_to(53.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.05)]

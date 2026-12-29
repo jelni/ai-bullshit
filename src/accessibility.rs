@@ -500,6 +500,7 @@ pub enum AnnouncementKind {
     Frog,
     Dragonfly,
     Snail,
+    Hedgehog,
     Death,
     System,
 }

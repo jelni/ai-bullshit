@@ -1266,6 +1266,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Hedgehog { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🦔 SNUFFLE".to_string(),
+                        Rgb::new(170, 215, 160),
+                    )),
+                    1 => Some((
+                        "🦔 AMBLE".to_string(),
+                        Rgb::new(195, 230, 185),
+                    )),
+                    2 => Some((
+                        "🦔 CURLED".to_string(),
+                        Rgb::new(200, 195, 175),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🦔 RAMBLE VIEW ON".to_string()
+                        } else {
+                            "🦔 RAMBLE VIEW OFF".to_string()
+                        },
+                        Rgb::new(175, 220, 165),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

@@ -512,6 +512,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Hedgehog: the snuffle and the amble
+        // matter; the rest is ramble calm.
+        AudioEvent::Hedgehog { moment, .. } => {
+            if moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -622,6 +631,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Snail { moment, .. } => {
             (70, u16::from(moment.min(7)))
         },
+        AudioEvent::Hedgehog { moment, .. } => {
+            (71, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -672,7 +684,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Butterfly
         | AnnouncementKind::Frog
         | AnnouncementKind::Dragonfly
-        | AnnouncementKind::Snail => Low,
+        | AnnouncementKind::Snail
+        | AnnouncementKind::Hedgehog => Low,
         _ => Normal,
     }
 }
@@ -730,6 +743,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Frog => 48,
         AnnouncementKind::Dragonfly => 49,
         AnnouncementKind::Snail => 50,
+        AnnouncementKind::Hedgehog => 51,
     }
 }
 

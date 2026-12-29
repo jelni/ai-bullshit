@@ -106,6 +106,7 @@ pub enum BeatKind {
     Frog,
     Dragonfly,
     Snail,
+    Hedgehog,
 }
 
 impl BeatKind {
@@ -155,6 +156,7 @@ impl BeatKind {
             Self::Frog => "🐸",
             Self::Dragonfly => "⋈",
             Self::Snail => "🐌",
+            Self::Hedgehog => "🦔",
         }
     }
 
@@ -204,6 +206,7 @@ impl BeatKind {
             Self::Frog => "frog",
             Self::Dragonfly => "dragonfly",
             Self::Snail => "snail",
+            Self::Hedgehog => "hedgehog",
         }
     }
 }
@@ -479,6 +482,9 @@ pub struct ChronicleSignals {
     pub snail_processions: u32,
     pub snail_paces: u32,
     pub snail_matured: u32,
+    pub hedgehog_snuffles: u32,
+    pub hedgehog_ambles: u32,
+    pub hedgehog_matured: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1531,6 +1537,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.hedgehog_snuffles
+            > prev.hedgehog_snuffles
+        {
+            self.record(
+                signals,
+                BeatKind::Hedgehog,
+                "A snuffle took the leaf litter".to_string(),
+                format!(
+                    "{} snuffle(s) · {} amble(s) along · {} hedgehog(s) matured",
+                    signals.hedgehog_snuffles,
+                    signals.hedgehog_ambles,
+                    signals.hedgehog_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.hedgehog_ambles > prev.hedgehog_ambles {
+            self.record(
+                signals,
+                BeatKind::Hedgehog,
+                "Ambled along with a hedgehog".to_string(),
+                format!(
+                    "{} amble(s) along · {} snuffle(s) seen",
+                    signals.hedgehog_ambles,
+                    signals.hedgehog_snuffles
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2207,6 +2243,9 @@ impl Game {
             snail_processions: self.snail.processions,
             snail_paces: self.snail.paces,
             snail_matured: self.snail.matured,
+            hedgehog_snuffles: self.hedgehog.snuffles,
+            hedgehog_ambles: self.hedgehog.ambles,
+            hedgehog_matured: self.hedgehog.matured,
         }
     }
 
@@ -2256,6 +2295,7 @@ impl Game {
         lines.extend(self.frog.summary_lines());
         lines.extend(self.dragonfly.summary_lines());
         lines.extend(self.snail.summary_lines());
+        lines.extend(self.hedgehog.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

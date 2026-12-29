@@ -1105,6 +1105,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Snail Engine parade marks.
             game.toggle_snail_view();
         },
+        KeyCode::Char('!') => {
+            // Toggle the Hedgehog Engine ramble marks.
+            game.toggle_hedgehog_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1579,6 +1583,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('_') => {
             game.toggle_snail_view();
+        },
+        KeyCode::Char('!') => {
+            game.toggle_hedgehog_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

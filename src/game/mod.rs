@@ -57,6 +57,7 @@ pub mod butterfly;
 pub mod frog;
 pub mod dragonfly;
 pub mod snail;
+pub mod hedgehog;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -413,6 +414,16 @@ pub use snail::{
     SNAIL_STEP_TICKS, SNAIL_TRAIL_MIN, Snail, SnailEngine,
     SnailEvent, SnailFields, SnailSpecies, SnailStage,
     snail_activity_permille, snail_habitat_strength,
+};
+pub use hedgehog::{
+    HEDGEHOG_ADULT_CAP, HEDGEHOG_ADULT_TICKS, HEDGEHOG_NEST_TICKS,
+    HEDGEHOG_FORAGE_DENSITY_MIN, HEDGEHOG_HOGLET_TICKS,
+    HEDGEHOG_JUVENILE_TICKS, HEDGEHOG_MAX, HEDGEHOG_AMBLE_TICKS,
+    HEDGEHOG_POPULATION_CAP, HEDGEHOG_SNUFFLE_COOLDOWN,
+    HEDGEHOG_SNUFFLE_MIN, HEDGEHOG_CURL_TICKS,
+    HEDGEHOG_STEP_TICKS, HEDGEHOG_RUSTLE_MIN, Hedgehog, HedgehogEngine,
+    HedgehogEvent, HedgehogFields, HedgehogSpecies, HedgehogStage,
+    hedgehog_activity_permille, hedgehog_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

@@ -1054,6 +1054,20 @@ impl Game {
             };
             push("snail", self.snail.hud_label(), priority);
         }
+        if crate::game::HedgehogEngine::mode_supported(self.mode) {
+            // Ramble: a snuffle out or a building
+            // amble raises the segment; curled is
+            // ambient.
+            let priority = if self.hedgehog.foraging
+                >= crate::game::HEDGEHOG_SNUFFLE_MIN
+                || self.hedgehog.ambling
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("hedgehog", self.hedgehog.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }
