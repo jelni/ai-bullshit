@@ -94,6 +94,7 @@ pub enum BeatKind {
     Thermal,
     Echo,
     Decay,
+    Fire,
 }
 
 impl BeatKind {
@@ -131,6 +132,7 @@ impl BeatKind {
             Self::Thermal => "🌡",
             Self::Echo => "🔊",
             Self::Decay => "🍂",
+            Self::Fire => "🔥",
         }
     }
 
@@ -168,6 +170,7 @@ impl BeatKind {
             Self::Thermal => "thermal",
             Self::Echo => "echo",
             Self::Decay => "decay",
+            Self::Fire => "fire",
         }
     }
 }
@@ -407,6 +410,9 @@ pub struct ChronicleSignals {
     pub decay_harvests: u32,
     pub decay_rich_made: u32,
     pub decay_rotted: u32,
+    pub fire_ember_eats: u32,
+    pub fire_cells_burned: u32,
+    pub fire_peak_flames: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1104,6 +1110,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.fire_ember_eats > prev.fire_ember_eats {
+            self.record(
+                signals,
+                BeatKind::Fire,
+                "Struck from inside the smoke".to_string(),
+                format!(
+                    "{} ember eat(s) · {} cell(s) burned out · peak {} aflame",
+                    signals.fire_ember_eats,
+                    signals.fire_cells_burned,
+                    signals.fire_peak_flames
+                ),
+                58,
+                &mut events,
+            );
+        } else if signals.fire_cells_burned >= 24
+            && prev.fire_cells_burned < 24
+        {
+            self.record(
+                signals,
+                BeatKind::Fire,
+                "The meadow burned and the ash stayed".to_string(),
+                format!(
+                    "{} cell(s) burned out · peak {} aflame",
+                    signals.fire_cells_burned,
+                    signals.fire_peak_flames
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -1738,6 +1774,9 @@ impl Game {
             decay_harvests: self.decay.harvests,
             decay_rich_made: self.decay.rich_made,
             decay_rotted: self.decay.rotted_mass,
+            fire_ember_eats: self.fire.ember_eats,
+            fire_cells_burned: self.fire.cells_burned,
+            fire_peak_flames: self.fire.peak_flames,
         }
     }
 
@@ -1775,6 +1814,7 @@ impl Game {
         lines.extend(self.thermal.summary_lines());
         lines.extend(self.echo.summary_lines());
         lines.extend(self.decay.summary_lines());
+        lines.extend(self.fire.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

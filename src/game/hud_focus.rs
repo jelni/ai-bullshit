@@ -865,6 +865,23 @@ impl Game {
             };
             push("decay", self.decay.hud_label(), priority);
         }
+        if crate::game::FireEngine::mode_supported(self.mode) {
+            // Burn under the head: open flame, masking
+            // smoke, or a board-wide wildfire raises the
+            // segment; unburned ground is ambient.
+            let priority = if self.fire.head_flame
+                >= crate::game::BURN_FLAME_MIN
+                || self.fire.head_smoke
+                    >= crate::game::SMOKE_MASK_MIN
+                || self.fire.burning_cells()
+                    >= crate::game::WILDFIRE_CELLS
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("fire", self.fire.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

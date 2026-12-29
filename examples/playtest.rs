@@ -619,6 +619,31 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.decay.hud_label(),
     );
     println!(
+        "  fire: stage={} head_flame={} head_smoke={} ignitions={} sparks={} burned={} flora_burned={} ash={} peak={} flames={} smoke_cells={} scar={} smoke_ticks={} masks={} burn_ticks={} burn_warn={} hearth={} ember={} ember_pts={} doused={} rank={} hud={:?}",
+        game.fire.head_stage.name(),
+        game.fire.head_flame,
+        game.fire.head_smoke,
+        game.fire.ignitions,
+        game.fire.sparks,
+        game.fire.cells_burned,
+        game.fire.flora_burned,
+        game.fire.ash_made,
+        game.fire.peak_flames,
+        game.fire.burning_cells(),
+        game.fire.smoke_cells(),
+        game.fire.scar_cells(),
+        game.fire.smoke_ticks,
+        game.fire.smoke_masks,
+        game.fire.burn_ticks,
+        game.fire.burn_warnings,
+        game.fire.hearth_ticks,
+        game.fire.ember_eats,
+        game.fire.ember_points,
+        game.fire.doused,
+        game.fire.rank(),
+        game.fire.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -1916,6 +1941,138 @@ fn flora_playtest() {
 
 
 
+fn fire_playtest() {
+    use snake_game::game::{FireEngine, Front};
+    use snake_game::snake::Point;
+    // Staged burn: dry brush in a heatwave with an east
+    // wind, one ignition, and the fire front, smoke drift,
+    // and scar read off the map. Then the same ignition
+    // under rain, a river firebreak, and a smoke-screen
+    // ember eat. Before the Fire Engine dense dry brush
+    // was permanent cover and nothing could ever catch.
+    let mut density = vec![9u8; 40 * 20];
+    let moisture = vec![0u8; 40 * 20];
+    let depth = vec![0u8; 40 * 20];
+    let ambient = vec![36_000i32; 40 * 20];
+    let vx = vec![6i8; 40 * 20];
+    let vy = vec![0i8; 40 * 20];
+    let mut fire = FireEngine::default();
+    fire.reset(42, 40, 20);
+    fire.ensure(42, 40, 20);
+    fire.ignite(Point { x: 8, y: 10 }, 7);
+    for _ in 0..160 {
+        fire.on_tick(
+            Point { x: 2, y: 2 },
+            Front::Heatwave,
+            1,
+            &ambient,
+            &density,
+            &moisture,
+            &depth,
+            &vx,
+            &vy,
+            false,
+            false,
+        );
+        // Fuel the flame ate comes off the flora, exactly
+        // as the game lands it.
+        for point in std::mem::take(&mut fire.burned_cells) {
+            let idx = usize::from(point.y) * 40
+                + usize::from(point.x);
+            density[idx] = density[idx].saturating_sub(1);
+        }
+    }
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| fire.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("fire map | {row}");
+    }
+    println!(
+        "fire staged heatwave-eastwind: flames={} smoke_cells={} scar={} burned={} peak={} ignitions={} hud={:?}",
+        fire.burning_cells(),
+        fire.smoke_cells(),
+        fire.scar_cells(),
+        fire.cells_burned,
+        fire.peak_flames,
+        fire.ignitions,
+        fire.hud_label(),
+    );
+    assert!(fire.burning_cells() + fire.cells_burned > 12);
+    // Rain fights its own fire: same ignition, doused.
+    let mut rained = FireEngine::default();
+    rained.reset(42, 40, 20);
+    rained.ensure(42, 40, 20);
+    rained.ignite(Point { x: 20, y: 10 }, 6);
+    let damp = vec![6u8; 40 * 20];
+    let mild = vec![20_000i32; 40 * 20];
+    let calm = vec![0i8; 40 * 20];
+    for _ in 0..160 {
+        rained.on_tick(
+            Point { x: 2, y: 2 },
+            Front::Rain,
+            2,
+            &mild,
+            &density,
+            &damp,
+            &depth,
+            &calm,
+            &calm,
+            false,
+            false,
+        );
+    }
+    println!(
+        "fire staged rain: flames={} doused={} scar={} ash_cells={}",
+        rained.burning_cells(),
+        rained.doused,
+        rained.scar_cells(),
+        rained.ash_cells.len(),
+    );
+    assert_eq!(rained.flame_at(Point { x: 20, y: 10 }), 0);
+    // River firebreak: a water column the burn cannot cross.
+    let mut river = FireEngine::default();
+    river.reset(42, 40, 20);
+    river.ensure(42, 40, 20);
+    let mut river_depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        river_depth[y * 40 + 25] = 2;
+    }
+    river.ignite(Point { x: 20, y: 10 }, 7);
+    for _ in 0..480 {
+        river.on_tick(
+            Point { x: 2, y: 2 },
+            Front::Clear,
+            1,
+            &ambient,
+            &density,
+            &moisture,
+            &river_depth,
+            &vx,
+            &vy,
+            false,
+            false,
+        );
+    }
+    let east_burned = (25..40u16)
+        .map(|x| {
+            u32::from(river.flame_at(Point { x, y: 10 }) > 0)
+                + u32::from(river.scar_at(Point { x, y: 10 }) > 0)
+        })
+        .sum::<u32>();
+    println!(
+        "fire staged river: east_burned={east_burned} burned={} scar={}",
+        river.cells_burned,
+        river.scar_cells(),
+    );
+    assert_eq!(east_burned, 0);
+    // Ember eat from inside the smoke screen.
+    fire.head_smoke = 8;
+    let ember = fire.note_eat();
+    println!("fire staged ember: eat={ember:?} rank={}", fire.rank());
+    assert!(ember.is_some());
+}
+
 fn decay_playtest() {
     use snake_game::game::{DecayEngine, Front, RotStage};
     use snake_game::snake::Point;
@@ -2377,6 +2534,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    fire_playtest();
     decay_playtest();
     echo_playtest();
     thermal_playtest();

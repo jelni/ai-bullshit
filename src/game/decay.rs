@@ -774,6 +774,28 @@ impl DecayEngine {
         }
     }
 
+    /// Land fire ash on a cell (see `fire.rs`): ash is
+    /// instant fertility, and the burn takes half the
+    /// carrion with it. Returns whether soil was gained.
+    pub fn add_ash(&mut self, point: Point) -> bool {
+        let Some(idx) = self.index(point) else {
+            return false;
+        };
+        let mut gained = false;
+        if let Some(cell) = self.fertility.get_mut(idx)
+            && *cell < FERTILITY_CAP
+        {
+            *cell = (*cell + 2).min(FERTILITY_CAP);
+            gained = true;
+            self.fertility_made =
+                self.fertility_made.saturating_add(1);
+        }
+        if let Some(cell) = self.remains.get_mut(idx) {
+            *cell /= 2;
+        }
+        gained
+    }
+
     /// Harvest bonus for eating on fertile ground, capped.
     #[must_use]
     pub const fn harvest_points(fertility: u8) -> u32 {

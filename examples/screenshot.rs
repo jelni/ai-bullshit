@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1641,6 +1641,77 @@ if mode == "scent" {
             game.decay.ripe_cells(),
             game.decay.mean_fertility_x10(),
             game.decay.hud_label(),
+        );
+    }
+    if mode == "fire" {
+        // Stage the Fire Engine: seed 42's landscape, a
+        // heatwave burn lit in the brush with an east wind
+        // so flame, smoke drift, and scar are the picture.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.fire.reset(42, game.width, game.height);
+        game.fire.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        // Dry the board out so the staged burn reads.
+        let mut density = vec![9u8; cells];
+        let moisture = vec![0u8; cells];
+        let depth = game.water.depth.clone();
+        let ambient = vec![36_000i32; cells];
+        let vx = vec![6i8; cells];
+        let vy = vec![0i8; cells];
+        game.fire.ignite(
+            snake_game::snake::Point { x: 8, y: 10 },
+            7,
+        );
+        let head = game.snake.head();
+        for _ in 0..160 {
+            game.fire.on_tick(
+                head,
+                snake_game::game::Front::Heatwave,
+                1,
+                &ambient,
+                &density,
+                &moisture,
+                &depth,
+                &vx,
+                &vy,
+                false,
+                false,
+            );
+            for point in
+                std::mem::take(&mut game.fire.burned_cells)
+            {
+                let idx = usize::from(point.y)
+                    * usize::from(game.width)
+                    + usize::from(point.x);
+                density[idx] = density[idx].saturating_sub(1);
+            }
+        }
+        eprintln!(
+            "fire frame: flames={} smoke_cells={} scar={} burned={} peak={} hud={:?}",
+            game.fire.burning_cells(),
+            game.fire.smoke_cells(),
+            game.fire.scar_cells(),
+            game.fire.cells_burned,
+            game.fire.peak_flames,
+            game.fire.hud_label(),
         );
     }
     if mode == "frame" {

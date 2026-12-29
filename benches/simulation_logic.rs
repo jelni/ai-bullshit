@@ -814,6 +814,50 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("fire_spread", |b| {
+        b.iter_batched(
+            || {
+                let density = vec![9u8; 40 * 20];
+                let moisture = vec![0u8; 40 * 20];
+                let depth = vec![0u8; 40 * 20];
+                let vx = vec![6i8; 40 * 20];
+                let vy = vec![0i8; 40 * 20];
+                let mut engine =
+                    snake_game::game::FireEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                engine.ignite(Point { x: 8, y: 10 }, 7);
+                (engine, density, moisture, depth, vx, vy)
+            },
+            |(mut engine, density, moisture, depth, vx, vy)| {
+                // 480 heatwave ticks: spread, smoke drift,
+                // scar aging over a dry board.
+                let ambient = vec![36_000i32; 40 * 20];
+                let mut events = 0usize;
+                for _ in 0..480 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 2, y: 2 },
+                            snake_game::game::Front::Heatwave,
+                            1,
+                            &ambient,
+                            &density,
+                            &moisture,
+                            &depth,
+                            &vx,
+                            &vy,
+                            false,
+                            false,
+                        )
+                        .len();
+                }
+                events
+                    + engine.burning_cells() as usize
+                    + engine.scar_cells() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

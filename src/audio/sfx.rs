@@ -219,6 +219,12 @@ pub enum AudioEvent {
     /// warning, 3 overlay toggled (`detail` 1 = shown).
     /// Earthy plucks, a bloom chord, one sour buzz.
     Decay { moment: u8, detail: u8 },
+    /// Fire moment (see `fire.rs`); `moment` 0 ember eat
+    /// (`detail` = smoke), 1 ignition/wildfire (`detail`
+    /// = cells aflame), 2 burn warning, 3 overlay toggled
+    /// (`detail` 1 = shown). Crackle, a rising flare, one
+    /// honest alarm.
+    Fire { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -285,6 +291,7 @@ impl AudioEvent {
             Self::Thermal { .. } => "thermal",
             Self::Echo { .. } => "echo",
             Self::Decay { .. } => "decay",
+            Self::Fire { .. } => "fire",
         }
     }
 
@@ -490,6 +497,7 @@ impl AudioEvent {
             Self::Thermal { moment, detail } => thermal_notes(moment, detail),
             Self::Echo { moment, detail } => echo_notes(moment, detail),
             Self::Decay { moment, detail } => decay_notes(moment, detail),
+            Self::Fire { moment, detail } => fire_notes(moment, detail),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -2037,6 +2045,60 @@ fn decay_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.3, 50.0, Waveform::Triangle)
                     .gliding_to(62.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.10)]
+            }
+        },
+    }
+}
+
+fn fire_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Ember eat: a warm pluck through smoke, thicker
+        // screen higher.
+        0 => vec![
+            Note::new(0.0, 0.3, 62.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.16),
+            Note::new(0.09, 0.4, 69.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.14),
+        ],
+        // Ignition / wildfire: crackle rising into flare,
+        // more cells aflame, higher and louder.
+        1 => vec![
+            Note::new(0.0, 0.25, 50.0 + tier, Waveform::Noise)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.10),
+            Note::new(0.06, 0.5, 57.0 + tier, Waveform::Sawtooth)
+                .gliding_to(69.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.13),
+            Note::new(0.16, 0.6, 64.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.11),
+        ],
+        // Burn warning: one searing buzz, unmistakable.
+        2 => vec![
+            Note::new(0.0, 0.4, 71.0 + tier, Waveform::Sawtooth)
+                .gliding_to(66.0 + tier)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.15),
+            Note::new(0.02, 0.35, 72.0 + tier, Waveform::Sawtooth)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.10),
+        ],
+        // Overlay toggled: strike, or bank the coals.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.3, 55.0, Waveform::Triangle)
+                    .gliding_to(67.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.12)]
+            } else {
+                vec![Note::new(0.0, 0.3, 67.0, Waveform::Triangle)
+                    .gliding_to(55.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.10)]
             }

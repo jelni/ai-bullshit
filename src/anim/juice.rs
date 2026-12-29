@@ -920,6 +920,37 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Fire { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        format!("🔥 EMBER {detail}"),
+                        Rgb::new(255, 170, 80),
+                    )),
+                    1 => Some((
+                        "🔥 FIRE".to_string(),
+                        Rgb::new(255, 120, 50),
+                    )),
+                    2 => Some((
+                        "🔥 BURNING".to_string(),
+                        Rgb::new(255, 90, 60),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🔥 FIRE VIEW ON".to_string()
+                        } else {
+                            "🔥 FIRE VIEW OFF".to_string()
+                        },
+                        Rgb::new(240, 180, 120),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+                if moment == 2 {
+                    self.add_trauma(0.12);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

@@ -108,6 +108,8 @@ pub struct SaveState {
     #[serde(default)]
     pub decay: super::DecayEngine,
     #[serde(default)]
+    pub fire: super::FireEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

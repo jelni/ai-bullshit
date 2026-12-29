@@ -45,6 +45,7 @@ pub mod wind;
 pub mod thermal;
 pub mod echo;
 pub mod decay;
+pub mod fire;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -288,6 +289,15 @@ pub use decay::{
     RICH_MILESTONE_CELLS, RICH_MIN, RIPE_MIN, RotStage,
     STENCH_DRAIN_PER_TICK, STENCH_MIN, STENCH_WARN_COOLDOWN,
     front_rot, rot_rate, stench_of,
+};
+pub use fire::{
+    BURN_DRAIN_PER_FLAME, BURN_FLAME_MIN, BURN_WARN_COOLDOWN,
+    BurnStage, DRY_MOISTURE_MAX, EMBER_BONUS_CAP, FIRE_STEP_TICKS,
+    FLAME_MAX, FireEngine, FireEvent, HEAT_IGNITE_AMBIENT,
+    HEARTH_BODY_MAX_MILLI, HEARTH_WARM_MILLI, IGNITE_DENSITY_MIN,
+    SCAR_AGE_CAP, SCAR_FRESH_STEPS, SMOKE_MASK_MIN, SMOKE_MAX,
+    SPARK_AMBIENT_MIN, SPARK_DENSITY_MIN, SPREAD_FLAME_MIN,
+    WILDFIRE_CELLS, flammability, front_fire,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

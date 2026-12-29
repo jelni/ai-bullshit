@@ -404,6 +404,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Fire: burn warnings and ignitions matter; ember
+        // eats and toggles are hearthside calm.
+        AudioEvent::Fire { moment, .. } => {
+            if moment == 1 || moment == 2 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -482,6 +491,7 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Thermal { moment, .. } => (56, u16::from(moment.min(7))),
         AudioEvent::Echo { moment, .. } => (57, u16::from(moment.min(7))),
         AudioEvent::Decay { moment, .. } => (58, u16::from(moment.min(7))),
+        AudioEvent::Fire { moment, .. } => (59, u16::from(moment.min(7))),
     };
     kind * 8 + sub
 }
@@ -520,7 +530,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Wind
         | AnnouncementKind::Thermal
         | AnnouncementKind::Echo
-        | AnnouncementKind::Decay => Low,
+        | AnnouncementKind::Decay
+        | AnnouncementKind::Fire => Low,
         _ => Normal,
     }
 }
@@ -566,6 +577,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Thermal => 36,
         AnnouncementKind::Echo => 37,
         AnnouncementKind::Decay => 38,
+        AnnouncementKind::Fire => 39,
     }
 }
 

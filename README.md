@@ -779,6 +779,15 @@ Playtesting (3,000 ticks x 5 seeds headless autopilot; seed 1 alone ate 16 food 
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm decay` stages seed 42's litter with carcasses rotted through warm rain, and the playtest example opens with the staged decay (ASCII litter map, carcass to humus with peak stench and harvest, frost preservation) plus a per-run decay line. Covered by `tests/test_decay.rs` (18 tests).
 
+## 🔥 Fire Engine (the meadow finally burns)
+
+Playtesting (3,000 ticks x 5 seeds headless autopilot) found flora covering 60-80% of the board with real cover at 10-20% every run, warm boards at 88-91% warm ambient, gales pushing air at speed 9 — and none of it could ever catch. Dense dry brush was permanent cover, rivers were only a movement obstacle, heatwaves warmed the snake but threatened nothing, and there was no smoke, no ash, no burn scar. The Fire Engine (`src/game/fire.rs`) makes the landscape flammable:
+
+- **Ignition and spread**: heatwave sun on dry dense brush, storm lightning (the rain then fights its own fire), and friction sparks when the snake sprints through dry brush in real heat — starting a burn is a verb. Flame eats flora density as fuel and jumps to neighbours by flammability: dry, dense, hot, and downwind catches (the Wind Engine's field is the steering wheel); wet, sparse, upwind resists. Rivers and lakes never burn, so water is finally a firebreak, and rain, storm, and snowfall douse what they touch.
+- **Smoke, scar, ash, heat**: burning cells pour smoke that drifts downwind, masks the snake's own scent, and pays a capped ember bonus for eating or catching from inside the screen; prey refuse to flee into flame, thick smoke, or fresh char, but graze old ash. Burned-out cells scar, and the ash lands in the Decay Engine as soil fertility (burning carrion clean), so cover the fire took grows back thicker on humus. Standing in flame drains stamina with a warning; standing at its edge warms a cold body like a hearth. **- toggles the burn marks** (flame/smoke/scar glyphs in the terminal, burn wash on web/screenshot); the HUD segment reports the burn live, and the field is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm fire` stages seed 42 with a heatwave burn running east through dry brush, and the playtest example opens with the staged fire (ASCII burn map, rain dousing, river firebreak, ember eat) plus a per-run fire line. Covered by `tests/test_fire.rs` (18 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

@@ -1652,6 +1652,16 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Fire (see fire.rs): flame and smoke show
+                // through everything on the ground; scar
+                // and ash read where the brush is gone.
+                let fire_mark = if game.fire.view
+                    && game.fire.is_generated()
+                {
+                    game.fire.glyph_at(turf_point)
+                } else {
+                    None
+                };
                 let (glyph, brighten) = if let Some(umbra) = umbra {
                     umbra
                 } else if let Some((glyph, _, _)) = plume {
@@ -1674,6 +1684,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         },
                         1.0,
                     )
+                } else if let Some(mark) = fire_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = decay_mark {
                     (mark, 1.0)
                 } else if let Some(density) = flora {
@@ -1723,6 +1735,21 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
                             .scale(0.75)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && fire_mark.is_some()
+                    {
+                        let (r, g, b) = game
+                            .fire
+                            .color_at(turf_point)
+                            .unwrap_or((255, 120, 40));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
                             .quantized(8)
                     } else if umbra.is_none()
                         && plume.is_none()

@@ -1358,7 +1358,10 @@ impl Game {
         let echo = &self.echo;
         // Prey read last tick's ground (see `decay.rs`):
         // rich soil draws them, ripe carrion warns them.
+        // The burn reads on the same ground (see
+        // `fire.rs`): flame and smoke repel, ash draws.
         let decay = &self.decay;
+        let fire = &self.fire;
         let events = self.hunt.tick_with_ground(
             self.width,
             self.height,
@@ -1372,7 +1375,10 @@ impl Game {
             concealed,
             Some(&|point| echo.heard_at(point)),
             echo.sense_adjustment(),
-            Some(&|point| decay.ground_score_at(point)),
+            Some(&|point| {
+                decay.ground_score_at(point)
+                    + fire.ground_score_at(point)
+            }),
         );
         for event in events {
             match event {

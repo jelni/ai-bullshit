@@ -162,6 +162,8 @@ pub struct Game {
     pub echo: crate::game::EchoEngine,
     /// Decay Engine: remains, rot, soil fertility (see `decay.rs`).
     pub decay: crate::game::DecayEngine,
+    /// Fire Engine: flame, smoke, scar, ash (see `fire.rs`).
+    pub fire: crate::game::FireEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1683,6 +1685,7 @@ impl Game {
             thermal: crate::game::ThermalEngine::default(),
             echo: crate::game::EchoEngine::default(),
             decay: crate::game::DecayEngine::default(),
+            fire: crate::game::FireEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2974,6 +2977,7 @@ impl Game {
             thermal: self.thermal.clone(),
             echo: self.echo.clone(),
             decay: self.decay.clone(),
+            fire: self.fire.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4119,6 +4123,7 @@ impl Game {
             self.thermal = state.thermal;
             self.echo = state.echo;
             self.decay = state.decay;
+            self.fire = state.fire;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39051,6 +39056,7 @@ impl Game {
         );
         self.echo.reset(self.run_seed, self.width, self.height);
         self.decay.reset(self.run_seed, self.width, self.height);
+        self.fire.reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40725,6 +40731,7 @@ impl Game {
             self.thermal = state.thermal;
             self.echo = state.echo;
             self.decay = state.decay;
+            self.fire = state.fire;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41841,6 +41848,7 @@ impl Game {
             thermal: self.thermal.clone(),
             echo: self.echo.clone(),
             decay: self.decay.clone(),
+            fire: self.fire.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43325,6 +43333,10 @@ impl Game {
         // board against final flora/water/temperature, feed
         // rich ground into flora; prey read it next hunt tick.
         self.update_decay(fx_food_before, scent_hunt_before);
+        // Fire after decay: burn against final flora,
+        // water, wind, and temperature; ash lands in the
+        // soil decay just settled; prey read it next tick.
+        self.update_fire(fx_food_before, scent_hunt_before);
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

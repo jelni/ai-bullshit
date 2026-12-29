@@ -54,6 +54,7 @@ pub struct HistoryState {
     pub thermal: super::ThermalEngine,
     pub echo: super::EchoEngine,
     pub decay: super::DecayEngine,
+    pub fire: super::FireEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

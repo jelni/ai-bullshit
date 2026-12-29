@@ -488,6 +488,7 @@ pub enum AnnouncementKind {
     Thermal,
     Echo,
     Decay,
+    Fire,
     Death,
     System,
 }
