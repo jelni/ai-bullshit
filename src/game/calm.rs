@@ -485,6 +485,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Frog: the full chorus and the duet matter;
+        // the rest is pond calm.
+        AudioEvent::Frog { moment, .. } => {
+            if moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -586,6 +595,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Butterfly { moment, .. } => {
             (67, u16::from(moment.min(7)))
         },
+        AudioEvent::Frog { moment, .. } => {
+            (68, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -633,7 +645,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Dew
         | AnnouncementKind::Firefly
         | AnnouncementKind::Tide
-        | AnnouncementKind::Butterfly => Low,
+        | AnnouncementKind::Butterfly
+        | AnnouncementKind::Frog => Low,
         _ => Normal,
     }
 }
@@ -688,6 +701,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Firefly => 45,
         AnnouncementKind::Tide => 46,
         AnnouncementKind::Butterfly => 47,
+        AnnouncementKind::Frog => 48,
     }
 }
 

@@ -855,6 +855,35 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.butterfly.hud_label(),
     );
     println!(
+        "  frog: state={} adults={} calling={} hidden={} froglet={} tadpole={} spawn={} matured={} witnessed={} hatched={} legged={} spawn_laid={} calls={} answers={} choruses={} duets={} duet_pts={} plops={} silences={} leaps={} snaps={} ripple_ticks={} peak_adults={} peak_calling={} rank={} hud={:?}",
+        game.frog.display_state(),
+        game.frog.adults,
+        game.frog.calling,
+        game.frog.hidden,
+        game.frog.froglets,
+        game.frog.tadpoles,
+        game.frog.spawn,
+        game.frog.matured,
+        game.frog.witnessed,
+        game.frog.hatched,
+        game.frog.legged,
+        game.frog.spawn_laid,
+        game.frog.calls,
+        game.frog.answers,
+        game.frog.choruses,
+        game.frog.duets,
+        game.frog.duet_points,
+        game.frog.plops,
+        game.frog.silences,
+        game.frog.leaps,
+        game.frog.snaps,
+        game.frog.ripple_ticks,
+        game.frog.peak_adults,
+        game.frog.peak_calling,
+        game.frog.rank(),
+        game.frog.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -4058,7 +4087,180 @@ fn butterfly_playtest() {
     assert_eq!(engine.flying, 0);
 }
 
+fn frog_playtest() {
+    use snake_game::game::{
+        Front, FrogEngine, FrogFields, FrogSpecies, FrogStage,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged pond: shallows in the west, a damp bank,
+    // dry meadow beyond. Founders of every stage seed
+    // from the shore, the rainy-night chorus answers
+    // itself around the pond, quiet company completes
+    // a duet, sprinting plops the bank silent, and
+    // frost silences what is left. Before the Frog
+    // Engine the shore never answered back.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = if x < 14 {
+                2
+            } else if x < 17 {
+                1
+            } else {
+                0
+            };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![7u8; 40 * 20];
+    let bloom = vec![6u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = FrogFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        bloom: &bloom,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = FrogEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Rain,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("frog map | {row}");
+    }
+    println!(
+        "frog staged chorus: state={} adults={} calling={} hidden={} froglet={} tadpole={} spawn={} calls={} answers={} choruses={} peak_calling={} ripple_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.calling,
+        engine.hidden,
+        engine.froglets,
+        engine.tadpoles,
+        engine.spawn,
+        engine.calls,
+        engine.answers,
+        engine.choruses,
+        engine.peak_calling,
+        engine.ripple_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.calls > 0);
+    assert!(engine.answers > 0);
+    // Witnessed maturation beside the head.
+    engine.add(
+        Point { x: 15, y: 10 },
+        FrogSpecies::MarshFrog,
+        FrogStage::Froglet,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|f| f.species == FrogSpecies::MarshFrog)
+            .map(|f| f.pos)
+            .unwrap_or(Point { x: 16, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Rain,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "frog staged maturation: matured={} witnessed={} hatched={} legged={}",
+        engine.matured, engine.witnessed, engine.hatched,
+        engine.legged,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet company completes a duet.
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|f| f.stage == FrogStage::Adult)
+            .map(|f| f.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Rain,
+            &fields,
+        );
+        if engine.duets > 0 {
+            break;
+        }
+    }
+    println!(
+        "frog staged duet: duets={} points={} choruses={} rank={}",
+        engine.duets,
+        engine.duet_points,
+        engine.choruses,
+        engine.rank(),
+    );
+    assert!(engine.duets > 0);
+    // Sprinting plops; frost silences.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|f| f.stage == FrogStage::Adult)
+        .map(|f| f.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Night,
+            Front::Rain,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Frost,
+            &fields,
+        );
+    }
+    println!(
+        "frog staged plop/silence: plops={} plopped={} silences={} state={} calling={} rank={}",
+        engine.plops,
+        engine.plopped,
+        engine.silences,
+        engine.display_state(),
+        engine.calling,
+        engine.rank(),
+    );
+    assert!(engine.plops > 0);
+    assert_eq!(engine.calling, 0);
+}
+
 fn main() {
+    frog_playtest();
     butterfly_playtest();
     tide_playtest();
     firefly_playtest();

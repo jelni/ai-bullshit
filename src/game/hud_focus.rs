@@ -1009,6 +1009,19 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::FrogEngine::mode_supported(self.mode) {
+            // Pond: a full chorus or a building duet
+            // raises the segment; basking is ambient.
+            let priority = if self.frog.calling
+                >= crate::game::FROG_CHORUS_MIN
+                || self.frog.duetting
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("frog", self.frog.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

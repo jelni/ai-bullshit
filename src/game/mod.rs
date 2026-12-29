@@ -54,6 +54,7 @@ pub mod dew;
 pub mod firefly;
 pub mod tide;
 pub mod butterfly;
+pub mod frog;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -379,6 +380,15 @@ pub use butterfly::{
     POPULATION_CAP, Species, Stage, TRUST_TICKS,
     activity_permille, emergence_weather,
     habitat_strength as butterfly_habitat_strength,
+};
+pub use frog::{
+    FROG_ADULT_CAP, FROG_ADULT_TICKS, FROG_CALL_TICKS,
+    FROG_CHORUS_COOLDOWN, FROG_CHORUS_MIN, FROG_DUET_TICKS,
+    FROG_FROGLET_TICKS, FROG_HIDE_TICKS, FROG_MAX,
+    FROG_POPULATION_CAP, FROG_RIPPLE_MIN, FROG_SNAP_BLOOM_MIN,
+    FROG_SPAWN_TICKS, FROG_TADPOLE_TICKS, Frog, FrogEngine,
+    FrogEvent, FrogFields, FrogSpecies, FrogStage,
+    frog_chorus_permille, frog_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

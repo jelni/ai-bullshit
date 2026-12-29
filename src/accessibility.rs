@@ -497,6 +497,7 @@ pub enum AnnouncementKind {
     Firefly,
     Tide,
     Butterfly,
+    Frog,
     Death,
     System,
 }

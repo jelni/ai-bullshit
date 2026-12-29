@@ -126,6 +126,8 @@ pub struct SaveState {
     #[serde(default)]
     pub butterfly: super::ButterflyEngine,
     #[serde(default)]
+    pub frog: super::FrogEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

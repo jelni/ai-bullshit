@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -2339,6 +2339,83 @@ if mode == "scent" {
             game.butterfly.kaleidoscopes,
             game.butterfly.habitat_cells,
             game.butterfly.hud_label(),
+        );
+    }
+    if mode == "frog" {
+        // Stage the Frog Engine: seed 42's real water
+        // and flora on a rainy night, founders of
+        // every stage at the shore, chorus singing.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.pollinator.reset(42, game.width, game.height);
+        game.frog.reset(42, game.width, game.height);
+        game.frog.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let bloom: Vec<u8> = density
+            .iter()
+            .map(|&d| if d >= 3 { 8 } else { 1 })
+            .collect();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::FrogFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            bloom: &bloom,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..900 {
+            game.frog.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Rain,
+                &fields,
+            );
+        }
+        eprintln!(
+            "frog frame: state={} adults={} calling={} hidden={} froglet={} tadpole={} spawn={} calls={} answers={} choruses={} ripple_cells={} habitat={} hud={:?}",
+            game.frog.display_state(),
+            game.frog.adults,
+            game.frog.calling,
+            game.frog.hidden,
+            game.frog.froglets,
+            game.frog.tadpoles,
+            game.frog.spawn,
+            game.frog.calls,
+            game.frog.answers,
+            game.frog.choruses,
+            game.frog.ripple_cells,
+            game.frog.habitat_cells,
+            game.frog.hud_label(),
         );
     }
     if mode == "frame" {

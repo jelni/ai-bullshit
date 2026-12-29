@@ -866,6 +866,16 @@ Playtesting (headless autopilot runs) found flora covering 63-77% of the board, 
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm butterfly` stages seed 42's real flora under a flowering clear day, and the playtest example opens with the staged butterflies (ASCII wing map, nectar, witnessed emergence, escort, scatter, roost) plus a per-run butterfly line. Covered by `tests/test_butterfly.rs` (16 tests).
 
+## 🐸 Frog Engine (the pond finally answers back)
+
+Playtesting (headless autopilot runs) found water covering 8-15% of the board with springs, surges, and a tide that floods and ebbs, butterflies kaleidoscoping by day and fireflies synchronising by night — but the shore itself was silent: `frog`, `tadpole`, and `spawn` appeared in no engine, and nothing ever called, answered, or plopped. The Frog Engine (`src/game/frog.rs`) puts the missing voices in:
+
+- **A whole lifecycle at the water's edge**: spawn jelly laid in the shallows hatches into tadpoles that swim the wet cells, grows legs into froglets that haul out onto the bank, and matures into adults — five species from the common frog to the rare marsh frog, each with its own skin colour and call pitch. Witness a maturation up close and it pays.
+- **The chorus**: adults call at dusk and through the night, louder in rain; a call wakes the neighbours, who answer a few ticks later, so the song travels around the pond, and four or more voices together are a **full chorus**. Frost, storm, and hard day silence them; sprinting past the bank silences them faster — every nearby frog **plops** into the water and hides, ringing **ripples** that spread cell to cell and fade (running a rippled cell gives a little stamina back).
+- **The duet is a verb**: linger quietly beside a calling adult while the chorus sings and the phrase completes with you in it, paying points scaled by how many voices are singing. Adults also leap bank to bank toward better shore (tree frogs into the dense flora) and tongue-snap at bloom insects by day. **( toggles the pond marks** (adults, froglets, tadpoles, spawn, and ripples in the terminal, skin-colour/ripple wash on web/screenshot); the HUD segment reports the population by stage and the size of the chorus, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm frog` stages seed 42's real water and flora on a rainy night, and the playtest example opens with the staged frogs (ASCII pond map, chorus, witnessed maturation, duet, plop, silence) plus a per-run frog line. Covered by `tests/test_frog.rs` (16 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

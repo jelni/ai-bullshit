@@ -281,6 +281,12 @@ pub enum AudioEvent {
     /// (`detail` 1 = shown). Day sounds: two soft
     /// wing-flutter glissandi, up then down.
     Butterfly { moment: u8, detail: u8 },
+    /// Frog moment (see `frog.rs`); `moment` 0 full
+    /// chorus (`detail` = voices), 1 duet phrase /
+    /// witnessed maturation, 2 plop / silence, 3
+    /// overlay toggled (`detail` 1 = shown). Pond
+    /// sounds: low croaks answering each other.
+    Frog { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -356,6 +362,7 @@ impl AudioEvent {
             Self::Firefly { .. } => "firefly",
             Self::Tide { .. } => "tide",
             Self::Butterfly { .. } => "butterfly",
+            Self::Frog { .. } => "frog",
         }
     }
 
@@ -583,6 +590,9 @@ impl AudioEvent {
             },
             Self::Butterfly { moment, detail } => {
                 butterfly_notes(moment, detail)
+            },
+            Self::Frog { moment, detail } => {
+                frog_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2717,6 +2727,77 @@ fn butterfly_notes(moment: u8, detail: u8) -> Vec<Note> {
                 vec![Note::new(0.0, 0.2, 96.0, Waveform::Triangle)
                     .gliding_to(84.0)
                     .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08)]
+            }
+        },
+    }
+}
+
+fn frog_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Full chorus: croaks answering across the
+        // pond, low to high, more voices with detail.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.22, 43.0, Waveform::Square)
+                    .gliding_to(38.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.09),
+                Note::new(0.14, 0.22, 50.0, Waveform::Square)
+                    .gliding_to(45.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.08),
+                Note::new(0.28, 0.26, 57.0, Waveform::Triangle)
+                    .gliding_to(52.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.07),
+            ];
+            if detail >= 6 {
+                notes.push(
+                    Note::new(0.42, 0.3, 64.0, Waveform::Triangle)
+                        .gliding_to(59.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.06),
+                );
+            }
+            notes
+        },
+        // Duet / maturation: one croak, answered a
+        // third higher; climbs with the tally.
+        1 => vec![
+            Note::new(0.0, 0.2, 48.0 + tier / 2.0, Waveform::Square)
+                .gliding_to(43.0 + tier / 2.0)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.09),
+            Note::new(0.16, 0.24, 55.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(50.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.07),
+        ],
+        // Plop / silence: a splash that sinks, then
+        // nothing.
+        2 => vec![
+            Note::new(0.0, 0.14, 62.0 - tier, Waveform::Sine)
+                .gliding_to(40.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.09),
+            Note::new(0.1, 0.3, 45.0, Waveform::Sine)
+                .gliding_to(36.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Overlay toggled: one croak, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.2, 48.0, Waveform::Square)
+                    .gliding_to(55.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.08)]
+            } else {
+                vec![Note::new(0.0, 0.2, 55.0, Waveform::Square)
+                    .gliding_to(43.0)
+                    .with_envelope(Envelope::BASS)
                     .with_gain(0.08)]
             }
         },

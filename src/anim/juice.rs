@@ -1182,6 +1182,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Frog { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🐸 FULL CHORUS".to_string(),
+                        Rgb::new(140, 230, 150),
+                    )),
+                    1 => Some((
+                        "🐸 DUET".to_string(),
+                        Rgb::new(170, 240, 170),
+                    )),
+                    2 => Some((
+                        "🐸 PLOP".to_string(),
+                        Rgb::new(150, 220, 235),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🐸 POND VIEW ON".to_string()
+                        } else {
+                            "🐸 POND VIEW OFF".to_string()
+                        },
+                        Rgb::new(140, 220, 160),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

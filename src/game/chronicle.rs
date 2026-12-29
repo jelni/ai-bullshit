@@ -103,6 +103,7 @@ pub enum BeatKind {
     Firefly,
     Tide,
     Butterfly,
+    Frog,
 }
 
 impl BeatKind {
@@ -149,6 +150,7 @@ impl BeatKind {
             Self::Firefly => "✨",
             Self::Tide => "🌙",
             Self::Butterfly => "🦋",
+            Self::Frog => "🐸",
         }
     }
 
@@ -195,6 +197,7 @@ impl BeatKind {
             Self::Firefly => "firefly",
             Self::Tide => "tide",
             Self::Butterfly => "butterfly",
+            Self::Frog => "frog",
         }
     }
 }
@@ -461,6 +464,9 @@ pub struct ChronicleSignals {
     pub butterfly_emergences: u32,
     pub butterfly_escorts: u32,
     pub butterfly_kaleidoscopes: u32,
+    pub frog_choruses: u32,
+    pub frog_duets: u32,
+    pub frog_matured: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1424,6 +1430,33 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.frog_choruses > prev.frog_choruses {
+            self.record(
+                signals,
+                BeatKind::Frog,
+                "A full chorus sang".to_string(),
+                format!(
+                    "{} chorus(es) · {} duet(s) completed · {} frog(s) matured",
+                    signals.frog_choruses,
+                    signals.frog_duets,
+                    signals.frog_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.frog_duets > prev.frog_duets {
+            self.record(
+                signals,
+                BeatKind::Frog,
+                "Joined the duet".to_string(),
+                format!(
+                    "{} duet(s) completed · {} chorus(es) heard",
+                    signals.frog_duets, signals.frog_choruses
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2091,6 +2124,9 @@ impl Game {
             butterfly_kaleidoscopes: self
                 .butterfly
                 .kaleidoscopes,
+            frog_choruses: self.frog.choruses,
+            frog_duets: self.frog.duets,
+            frog_matured: self.frog.matured,
         }
     }
 
@@ -2137,6 +2173,7 @@ impl Game {
         lines.extend(self.firefly.summary_lines());
         lines.extend(self.tide.summary_lines());
         lines.extend(self.butterfly.summary_lines());
+        lines.extend(self.frog.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

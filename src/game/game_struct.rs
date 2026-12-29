@@ -187,6 +187,8 @@ pub struct Game {
     /// Butterfly Engine: lifecycle, escort, kaleidoscope
     /// (see `butterfly.rs`).
     pub butterfly: crate::game::ButterflyEngine,
+    /// Frog Engine: lifecycle, chorus, duet (see `frog.rs`).
+    pub frog: crate::game::FrogEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1717,6 +1719,7 @@ impl Game {
             firefly: crate::game::FireflyEngine::default(),
             tide: crate::game::TideEngine::default(),
             butterfly: crate::game::ButterflyEngine::default(),
+            frog: crate::game::FrogEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3017,6 +3020,7 @@ impl Game {
             firefly: self.firefly.clone(),
             tide: self.tide.clone(),
             butterfly: self.butterfly.clone(),
+            frog: self.frog.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4171,6 +4175,7 @@ impl Game {
             self.firefly = state.firefly;
             self.tide = state.tide;
             self.butterfly = state.butterfly;
+            self.frog = state.frog;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39128,6 +39133,7 @@ impl Game {
         self.firefly.reset(self.run_seed, self.width, self.height);
         self.tide.reset(self.run_seed, self.width, self.height);
         self.butterfly.reset(self.run_seed, self.width, self.height);
+        self.frog.reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40811,6 +40817,7 @@ impl Game {
             self.firefly = state.firefly;
             self.tide = state.tide;
             self.butterfly = state.butterfly;
+            self.frog = state.frog;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41936,6 +41943,7 @@ impl Game {
             firefly: self.firefly.clone(),
             tide: self.tide.clone(),
             butterfly: self.butterfly.clone(),
+            frog: self.frog.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43457,6 +43465,10 @@ impl Game {
         // over the final flora and bloom, before the
         // Chronicle distils the tick.
         self.update_butterfly();
+        // Frog after butterfly: the chorus sings over
+        // the final water and shore, before the
+        // Chronicle distils the tick.
+        self.update_frog();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();
