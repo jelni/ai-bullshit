@@ -467,6 +467,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Tide: spring, surge, and the gift matter;
+        // the rest is shore calm.
+        AudioEvent::Tide { moment, detail } => {
+            if (detail >= 15 && moment == 0) || moment == 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -562,6 +571,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Firefly { moment, .. } => {
             (65, u16::from(moment.min(7)))
         },
+        AudioEvent::Tide { moment, .. } => {
+            (66, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -607,7 +619,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Aviary
         | AnnouncementKind::Burrow
         | AnnouncementKind::Dew
-        | AnnouncementKind::Firefly => Low,
+        | AnnouncementKind::Firefly
+        | AnnouncementKind::Tide => Low,
         _ => Normal,
     }
 }
@@ -660,6 +673,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Burrow => 43,
         AnnouncementKind::Dew => 44,
         AnnouncementKind::Firefly => 45,
+        AnnouncementKind::Tide => 46,
     }
 }
 

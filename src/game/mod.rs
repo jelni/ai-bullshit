@@ -52,6 +52,7 @@ pub mod aviary;
 pub mod burrow;
 pub mod dew;
 pub mod firefly;
+pub mod tide;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -356,6 +357,16 @@ pub use firefly::{
     LANTERN_MAX_TICKS, LANTERN_TICKS_PER_CATCH,
     SYNC_MIN_FLYING, SYNC_WAVE_PERMILLE, emergence_permille,
     front_glow, glow_active, habitat_strength,
+};
+pub use tide::{
+    DRAG_MIN, GIFT_CAP, GIFT_STAMINA, GIFT_STREAK_WINDOW,
+    GIFT_TTL_TICKS, GiftKind, HIGH_WATER_MILLI,
+    LOW_WATER_MILLI, LUNAR_CYCLE_TICKS, MoonPhase,
+    SPRING_AMPLITUDE_MILLI, TIDE_CYCLE_TICKS, TIDE_MAX,
+    TideEngine, TideEvent, TideFields, TideGift,
+    WRACK_TICKS, front_surge_milli, inundation_strength,
+    moon_phase_at, mudflat_strength, tide_level_milli,
+    tide_rising, ticks_to_turn,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

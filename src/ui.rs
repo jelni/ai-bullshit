@@ -1738,6 +1738,20 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         && crate::game::glow_active(
                             game.firefly.phase,
                         ));
+                // Tide (see tide.rs): gifts and deep
+                // inundation read through thin flora;
+                // mudflat and wrack show on bare ground.
+                let tide_mark = if game.tide.view
+                    && game.tide.is_generated()
+                {
+                    game.tide.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let tide_strong = game.tide.gift_at(turf_point)
+                    .is_some()
+                    || game.tide.inundation_at(turf_point) >= 6
+                    || game.tide.pool_at(turf_point) > 0;
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -1784,6 +1798,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    tide_mark.filter(|_| tide_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     pollinator_mark.filter(|_| pollinator_strong)
                 {
                     (mark, 1.0)
@@ -1809,6 +1827,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = dew_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = firefly_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = tide_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
@@ -1932,6 +1952,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .firefly
                             .color_at(turf_point)
                             .unwrap_or((215, 255, 140));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && fire_mark.is_none()
+                        && tide_mark.is_some()
+                        && (tide_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .tide
+                            .color_at(turf_point)
+                            .unwrap_or((90, 170, 230));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

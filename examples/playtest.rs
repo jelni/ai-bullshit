@@ -802,6 +802,31 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.firefly.hud_label(),
     );
     println!(
+        "  tide: moon={} state={} level={} rising={} flooded={} peak_flooded={} mudflat={} peak_mudflat={} pools={} wrack={} high={} low={} spring={} neap={} surges={} gifts={}/{} washed={} drag={} flat_ticks={} rank={} hud={:?}",
+        game.tide.moon.name(),
+        game.tide.display_state(),
+        game.tide.level_milli,
+        game.tide.rising,
+        game.tide.flooded_cells,
+        game.tide.peak_flooded,
+        game.tide.mudflat_cells,
+        game.tide.peak_mudflat,
+        game.tide.pool_cells,
+        game.tide.wrack_cells,
+        game.tide.high_waters,
+        game.tide.low_waters,
+        game.tide.spring_tides,
+        game.tide.neap_tides,
+        game.tide.surges,
+        game.tide.gifts_collected,
+        game.tide.gifts_spawned,
+        game.tide.gifts_washed,
+        game.tide.drag_ticks,
+        game.tide.mudflat_ticks,
+        game.tide.rank(),
+        game.tide.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -2133,6 +2158,113 @@ fn pollen_fields<'a>(
     clippy::too_many_lines,
     reason = "staged flock: forage, alarm, chorus, owl, murmuration, rain"
 )]
+fn tide_playtest() {
+    use snake_game::game::{Front, TideEngine, TideFields};
+    use snake_game::snake::Point;
+    // Staged shore: a river down x=5, shallows beside
+    // it, ground rising away. Spring high water
+    // floods the low bank, the ebb lays its wrack
+    // line, low water exposes the flat and leaves
+    // gifts, and the returning flood takes the rest.
+    // Before the Tide Engine the moon was scenery.
+    let mut depth = vec![0u8; 40 * 20];
+    let mut ground = vec![0u8; 40 * 20];
+    let mut moisture = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            let idx = y * 40 + x;
+            let dist = x.abs_diff(5);
+            depth[idx] = match x {
+                5 => 3,
+                6 | 7 => 1,
+                _ => 0,
+            };
+            ground[idx] = u8::try_from(dist.min(9)).unwrap_or(9);
+            moisture[idx] = if dist <= 3 { 8 } else { 2 };
+        }
+    }
+    let density = vec![3u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = TideFields {
+        depth: &depth,
+        ground: &ground,
+        moisture: &moisture,
+        density: &density,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut tide = TideEngine::default();
+    tide.reset(42, 40, 20);
+    tide.ensure(42, 40, 20);
+    tide.set_clock(0);
+    for _ in 0..300 {
+        tide.on_tick(far, Front::Clear, &fields);
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| tide.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("tide map | {row}");
+    }
+    println!(
+        "tide staged spring high: moon={} level={} flooded={} peak_flooded={} high={} spring={} state={} hud={:?}",
+        tide.moon.name(),
+        tide.level_milli,
+        tide.flooded_cells,
+        tide.peak_flooded,
+        tide.high_waters,
+        tide.spring_tides,
+        tide.display_state(),
+        tide.hud_label(),
+    );
+    assert!(tide.flooded_cells > 0);
+    assert!(tide.spring_tides >= 1);
+    for _ in 0..300 {
+        tide.on_tick(far, Front::Clear, &fields);
+    }
+    println!(
+        "tide staged low: level={} mudflat={} peak_mudflat={} pools={} wrack={} low={} gifts_waiting={} gifts_spawned={} state={}",
+        tide.level_milli,
+        tide.mudflat_cells,
+        tide.peak_mudflat,
+        tide.pool_cells,
+        tide.wrack_cells,
+        tide.low_waters,
+        tide.gifts.len(),
+        tide.gifts_spawned,
+        tide.display_state(),
+    );
+    assert!(tide.low_waters >= 1);
+    assert!(tide.peak_mudflat > 0);
+    if let Some(gift) = tide.gifts.first().copied() {
+        for _ in 0..5 {
+            tide.on_tick(gift.pos, Front::Clear, &fields);
+            if tide.gifts_collected >= 1 {
+                break;
+            }
+        }
+    }
+    println!(
+        "tide staged gift: collected={} points={} rank={}",
+        tide.gifts_collected,
+        tide.gift_points,
+        tide.rank(),
+    );
+    for _ in 0..600 {
+        tide.on_tick(far, Front::Storm, &fields);
+    }
+    println!(
+        "tide staged storm cycle: level={} surges={} washed={} high={} low={} state={} rank={}",
+        tide.level_milli,
+        tide.surges,
+        tide.gifts_washed,
+        tide.high_waters,
+        tide.low_waters,
+        tide.display_state(),
+        tide.rank(),
+    );
+}
+
 fn firefly_playtest() {
     use snake_game::game::{
         FireflyEngine, FireflyFields, Front, SunPhase,
@@ -3715,6 +3847,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    tide_playtest();
     firefly_playtest();
     dew_playtest();
     burrow_playtest();

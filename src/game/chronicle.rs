@@ -101,6 +101,7 @@ pub enum BeatKind {
     Burrow,
     Dew,
     Firefly,
+    Tide,
 }
 
 impl BeatKind {
@@ -145,6 +146,7 @@ impl BeatKind {
             Self::Burrow => "🦡",
             Self::Dew => "💧",
             Self::Firefly => "✨",
+            Self::Tide => "🌙",
         }
     }
 
@@ -189,6 +191,7 @@ impl BeatKind {
             Self::Burrow => "burrow",
             Self::Dew => "dew",
             Self::Firefly => "firefly",
+            Self::Tide => "tide",
         }
     }
 }
@@ -449,6 +452,9 @@ pub struct ChronicleSignals {
     pub firefly_caught: u32,
     pub firefly_synchronies: u32,
     pub firefly_lantern_ticks: u32,
+    pub tide_gifts: u32,
+    pub tide_high_waters: u32,
+    pub tide_spring_tides: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1353,6 +1359,33 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.tide_spring_tides > prev.tide_spring_tides {
+            self.record(
+                signals,
+                BeatKind::Tide,
+                "The spring tide ran".to_string(),
+                format!(
+                    "{} spring tide(s) · {} high water(s) · {} gift(s) gathered from the flat",
+                    signals.tide_spring_tides,
+                    signals.tide_high_waters,
+                    signals.tide_gifts
+                ),
+                48,
+                &mut events,
+            );
+        } else if signals.tide_gifts >= prev.tide_gifts + 4 {
+            self.record(
+                signals,
+                BeatKind::Tide,
+                "Worked the mudflat".to_string(),
+                format!(
+                    "{} tide gift(s) gathered so far · {} high water(s) weathered",
+                    signals.tide_gifts, signals.tide_high_waters
+                ),
+                42,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2012,6 +2045,9 @@ impl Game {
             firefly_caught: self.firefly.caught,
             firefly_synchronies: self.firefly.synchronies,
             firefly_lantern_ticks: self.firefly.lantern_ticks_total,
+            tide_gifts: self.tide.gifts_collected,
+            tide_high_waters: self.tide.high_waters,
+            tide_spring_tides: self.tide.spring_tides,
         }
     }
 
@@ -2056,6 +2092,7 @@ impl Game {
         lines.extend(self.burrow.summary_lines());
         lines.extend(self.dew.summary_lines());
         lines.extend(self.firefly.summary_lines());
+        lines.extend(self.tide.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

@@ -846,6 +846,16 @@ Playtesting (headless autopilot 1,500 ticks, seed 1) found a night board that is
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm firefly` stages seed 42's real flora under a warm dusk with the display risen, and the playtest example opens with the staged fireflies (ASCII glow map, emergence, synchrony, catch, scatter, dawn) plus a per-run firefly line. Covered by `tests/test_firefly.rs` (23 tests).
 
+## 🌙 Tide Engine (the water finally answers the moon)
+
+Playtesting (headless autopilot runs to game over) found rivers that flood and drought on a weather timer, dew beading at dawn, fireflies rising at dusk, and a moon crossing the night sky throwing shadows — and `tide` in zero source files. The water never rose or fell on a rhythm a player could read, plan around, or harvest: low ground by the river was the same at every hour, and the moon was scenery. The Tide Engine (`src/game/tide.rs`) puts the missing pull in:
+
+- **The moon has a phase**: an eight-phase lunar cycle (new, crescent, quarter, gibbous, full, and back) turns over two day cycles, illumination reported live. The phase sets the tide's amplitude — **spring tides** at new and full moon, **neap tides** at the quarters — and the semi-diurnal level turns twice a day cycle on a period the player can learn, the HUD counting down to the next turn.
+- **High water floods the low shore**: dry cells near open water whose ground sits below the rising surface inundate cell by cell, a storm or gale front piles a **surge** on top of a spring tide, and deep inundation drags at the head. **Low water exposes the mudflat**: shallows and damp low ground drain into flat and trapped pools, the ebb leaves a **wrack line** along the high-water mark, and the pools hold **tide gifts** — shells, amber, glass floats — that the next flood washes away unclaimed.
+- **The gift is a verb**: running a gift collects it for points and stamina, with a streak for working the flat before the water returns; firm mudflat under the head is easy going. **~ toggles the shore marks** (inundation, mudflat, pools, wrack, and gifts in the terminal, flood-blue/flat-sand wash on web/screenshot); the HUD segment reports moon, level, and next turn, and the tide is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm tide` stages seed 42's real drainage at spring high water, and the playtest example opens with the staged tide (ASCII shore map, spring flood, ebb, mudflat gifts, wash-away) plus a per-run tide line. Covered by `tests/test_tide.rs` (21 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

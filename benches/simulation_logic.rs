@@ -1213,6 +1213,60 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("tide_cycle", |b| {
+        b.iter_batched(
+            || {
+                let mut depth = vec![0u8; 40 * 20];
+                let mut ground = vec![0u8; 40 * 20];
+                let mut moisture = vec![0u8; 40 * 20];
+                for y in 0..20usize {
+                    for x in 0..40usize {
+                        let idx = y * 40 + x;
+                        let dist = x.abs_diff(5);
+                        depth[idx] = match x {
+                            5 => 3,
+                            6 | 7 => 1,
+                            _ => 0,
+                        };
+                        ground[idx] =
+                            u8::try_from(dist.min(9)).unwrap_or(9);
+                        moisture[idx] = if dist <= 3 { 8 } else { 2 };
+                    }
+                }
+                let density = vec![3u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let mut engine =
+                    snake_game::game::TideEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, depth, ground, moisture, density, flame)
+            },
+            |(mut engine, depth, ground, moisture, density, flame)| {
+                // 1,200 ticks: two full tide cycles of
+                // flooding, ebb, mudflat, and gifts over
+                // a staged shore.
+                let fields = snake_game::game::TideFields {
+                    depth: &depth,
+                    ground: &ground,
+                    moisture: &moisture,
+                    density: &density,
+                    flame: &flame,
+                };
+                let mut events = 0usize;
+                for _ in 0..1_200 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 39, y: 19 },
+                            snake_game::game::Front::Clear,
+                            &fields,
+                        )
+                        .len();
+                }
+                events + engine.flooded_cells as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

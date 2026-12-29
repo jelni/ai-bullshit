@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -2187,6 +2187,74 @@ if mode == "scent" {
             game.firefly.synchronies,
             game.firefly.display_state(),
             game.firefly.hud_label(),
+        );
+    }
+    if mode == "tide" {
+        // Stage the Tide Engine: seed 42's real
+        // drainage and terrain at spring high water,
+        // the low shore flooded under a full moon.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.tide.reset(42, game.width, game.height);
+        game.tide.ensure(42, game.width, game.height);
+        // Full moon (clock 2400) plus a quarter tide
+        // cycle lands on spring high water.
+        game.tide.set_clock(2_400);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let ground = game.terrain.levels.clone();
+        let moisture = game.flora.moisture.clone();
+        let density = game.flora.density.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::TideFields {
+            depth: &depth,
+            ground: &ground,
+            moisture: &moisture,
+            density: &density,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..300 {
+            game.tide.on_tick(
+                head,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        eprintln!(
+            "tide frame: moon={} level={} flooded={} peak_flooded={} mudflat={} high={} spring={} state={} hud={:?}",
+            game.tide.moon.name(),
+            game.tide.level_milli,
+            game.tide.flooded_cells,
+            game.tide.peak_flooded,
+            game.tide.mudflat_cells,
+            game.tide.high_waters,
+            game.tide.spring_tides,
+            game.tide.display_state(),
+            game.tide.hud_label(),
         );
     }
     if mode == "frame" {

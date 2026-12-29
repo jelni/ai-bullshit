@@ -1118,6 +1118,38 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Tide { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        if detail >= 15 {
+                            "🌊 SPRING TIDE".to_string()
+                        } else {
+                            "🌊 HIGH WATER".to_string()
+                        },
+                        Rgb::new(110, 190, 240),
+                    )),
+                    1 => Some((
+                        "🐚 TIDE GIFT".to_string(),
+                        Rgb::new(255, 220, 175),
+                    )),
+                    2 => Some((
+                        "🌙 LOW WATER".to_string(),
+                        Rgb::new(170, 200, 225),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🌙 TIDE VIEW ON".to_string()
+                        } else {
+                            "🌙 TIDE VIEW OFF".to_string()
+                        },
+                        Rgb::new(150, 205, 235),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

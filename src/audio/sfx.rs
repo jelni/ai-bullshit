@@ -267,6 +267,13 @@ pub enum AudioEvent {
     /// 3 overlay toggled (`detail` 1 = shown). Dusk
     /// sounds: soft chimes rising together.
     Firefly { moment: u8, detail: u8 },
+    /// Tide moment (see `tide.rs`); `moment` 0 high
+    /// water / spring / surge (`detail` 15 = spring
+    /// or surge), 1 gift collected, 2 low water /
+    /// washed away, 3 overlay toggled (`detail` 1 =
+    /// shown). Shore sounds: a low swell breathing
+    /// in and out.
+    Tide { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -340,6 +347,7 @@ impl AudioEvent {
             Self::Burrow { .. } => "burrow",
             Self::Dew { .. } => "dew",
             Self::Firefly { .. } => "firefly",
+            Self::Tide { .. } => "tide",
         }
     }
 
@@ -561,6 +569,9 @@ impl AudioEvent {
             },
             Self::Firefly { moment, detail } => {
                 firefly_notes(moment, detail)
+            },
+            Self::Tide { moment, detail } => {
+                tide_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2564,6 +2575,71 @@ fn firefly_notes(moment: u8, detail: u8) -> Vec<Note> {
                 vec![Note::new(0.0, 0.22, 104.0, Waveform::Sine)
                     .gliding_to(92.0)
                     .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08)]
+            }
+        },
+    }
+}
+
+fn tide_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // High water / spring / surge: a low swell
+        // breathing in; spring and surge (detail 15)
+        // crest with a foam hiss on top.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.5, 45.0 + tier / 3.0, Waveform::Sine)
+                    .gliding_to(52.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.10),
+                Note::new(0.12, 0.42, 57.0, Waveform::Triangle)
+                    .gliding_to(64.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.06),
+            ];
+            if detail >= 15 {
+                notes.push(
+                    Note::new(0.2, 0.3, 76.0, Waveform::Noise)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Gift collected: a shell-bright plink.
+        1 => vec![
+            Note::new(0.0, 0.14, 88.0 + tier, Waveform::Sine)
+                .gliding_to(96.0 + tier)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.09),
+            Note::new(0.1, 0.26, 101.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+        ],
+        // Low water / washed away: the swell breathes
+        // back out and leaves the flat quiet.
+        2 => vec![
+            Note::new(0.0, 0.5, 57.0, Waveform::Sine)
+                .gliding_to(45.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.08),
+            Note::new(0.16, 0.36, 69.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(60.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Overlay toggled: shore in, or shore out.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.3, 52.0, Waveform::Sine)
+                    .gliding_to(64.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.08)]
+            } else {
+                vec![Note::new(0.0, 0.3, 64.0, Waveform::Sine)
+                    .gliding_to(52.0)
+                    .with_envelope(Envelope::PAD)
                     .with_gain(0.08)]
             }
         },

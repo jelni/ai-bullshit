@@ -1085,6 +1085,10 @@ fn handle_playing_input(code: KeyCode, game: &mut Game) -> bool {
             // Toggle the Firefly Engine glow marks.
             game.toggle_firefly_view();
         },
+        KeyCode::Char('~') => {
+            // Toggle the Tide Engine shore marks.
+            game.toggle_tide_view();
+        },
         KeyCode::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1544,6 +1548,9 @@ fn handle_paused_input(code: KeyCode, game: &mut Game) -> bool {
         },
         KeyCode::Char('*') => {
             game.toggle_firefly_view();
+        },
+        KeyCode::Char('~') => {
+            game.toggle_tide_view();
         },
         KeyCode::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

@@ -978,6 +978,20 @@ impl Game {
             };
             push("firefly", self.firefly.hud_label(), priority);
         }
+        if crate::game::TideEngine::mode_supported(self.mode) {
+            // The moon's pull: a surge or a flat full
+            // of gifts raises the segment; an ordinary
+            // turn of the tide is ambient.
+            let priority = if self.tide.display_state()
+                == "storm surge"
+                || self.tide.gifts.len() >= 3
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("tide", self.tide.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

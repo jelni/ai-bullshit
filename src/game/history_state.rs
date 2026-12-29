@@ -61,6 +61,7 @@ pub struct HistoryState {
     pub burrow: super::BurrowEngine,
     pub dew: super::DewEngine,
     pub firefly: super::FireflyEngine,
+    pub tide: super::TideEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,
