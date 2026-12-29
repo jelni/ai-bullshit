@@ -2005,6 +2005,19 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let aurora_strong =
                     game.aurora.strong_at(turf_point);
+                // Badger (see badger.rs): the clan
+                // and its sett read through the
+                // ground; worn runs show on bare
+                // cells.
+                let badger_mark = if game.badger.view
+                    && game.badger.is_generated()
+                {
+                    game.badger.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let badger_strong =
+                    game.badger.strong_at(turf_point);
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2062,6 +2075,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     beaver_mark.filter(|_| beaver_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    badger_mark.filter(|_| badger_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
@@ -2165,6 +2182,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) = beaver_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = badger_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = aurora_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
@@ -2201,7 +2220,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     {
                         let depth =
                             water.expect("water glyph chosen above");
-                        let (r, g, b) = if aurora_mark.is_some()
+                        let (r, g, b) = if badger_mark.is_some()
+                            && badger_strong
+                        {
+                            game.badger
+                                .color_at(turf_point)
+                                .unwrap_or((235, 230, 220))
+                        } else if aurora_mark.is_some()
                             && aurora_strong
                         {
                             game.aurora
@@ -2532,6 +2557,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .beaver
                             .color_at(turf_point)
                             .unwrap_or((90, 170, 160));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && badger_mark.is_some()
+                        && (badger_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .badger
+                            .color_at(turf_point)
+                            .unwrap_or((235, 230, 220));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

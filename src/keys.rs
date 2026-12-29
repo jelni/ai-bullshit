@@ -721,6 +721,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Aurora Engine curtain marks.
             game.toggle_aurora_view();
         },
+        Key::Char('<') => {
+            // Toggle the Badger Engine clan marks.
+            game.toggle_badger_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1225,6 +1229,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('?') => {
             game.toggle_aurora_view();
+        },
+        Key::Char('<') => {
+            game.toggle_badger_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

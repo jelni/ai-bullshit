@@ -510,6 +510,7 @@ pub enum AnnouncementKind {
     Frost,
     Beaver,
     Aurora,
+    Badger,
     Death,
     System,
 }

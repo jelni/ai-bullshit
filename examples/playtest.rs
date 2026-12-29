@@ -1222,6 +1222,27 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.aurora.hud_label(),
     );
     println!(
+        "  badger: state={} sett=({},{}) holes={} latrines={} clan={} out={} paths={} worms={} nights={} digs={} alarms={} witnesses={} plays={} follows={} tours={} rank={} hud={:?}",
+        game.badger.state.tag(),
+        game.badger.sett.x,
+        game.badger.sett.y,
+        game.badger.entrances.len(),
+        game.badger.latrines.len(),
+        game.badger.clan.len(),
+        game.badger.surfaced,
+        game.badger.path_cells(),
+        game.badger.worms_eaten,
+        game.badger.nights_out,
+        game.badger.digs,
+        game.badger.alarms,
+        game.badger.witnesses,
+        game.badger.plays,
+        game.badger.path_follows,
+        game.badger.tours,
+        game.badger.rank(),
+        game.badger.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6562,6 +6583,7 @@ fn owl_playtest() {
 
 fn main() {
     beaver_playtest();
+    badger_playtest();
     aurora_playtest();
     frost_playtest();
     trophic_playtest();
@@ -6793,4 +6815,175 @@ fn aurora_playtest() {
     assert!(engine.displays >= 1);
     assert!(engine.witnesses >= 1);
     assert!(engine.discharges >= 1);
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged badger scenario, printed in full"
+)]
+fn badger_playtest() {
+    use snake_game::game::{
+        BadgerEngine, BadgerFields, Front, Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged clan: a dry flora-rich bank over a
+    // worm-rich pasture. The clan founds its
+    // sett, emerges at dusk while a yearling
+    // digs, forages a rainy feast night, is
+    // witnessed from the watch ring, and bolts
+    // when the head sprints at the sett. Before
+    // the Badger Engine dusk belonged to nobody.
+    let (w, h) = (40usize, 20usize);
+    let depth = vec![0u8; w * h];
+    let flora = vec![120u8; w * h];
+    let flame = vec![0u8; w * h];
+    let level = vec![6u8; w * h];
+    let worm = vec![160u8; w * h];
+    let fields = BadgerFields {
+        depth: &depth,
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        worm: &worm,
+    };
+    let mut engine = BadgerEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    for _ in 0..600 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine
+                    .glyph_at(Point { x, y })
+                    .unwrap_or(' ')
+            })
+            .collect();
+        println!("badger map | {row}");
+    }
+    let (adults, yearlings, cubs) = engine.clan_counts();
+    println!(
+        "badger staged sett: state={} sett=({},{}) holes={} latrines={} clan={}A/{}Y/{}C out={} paths={} digs={} hud={:?}",
+        engine.state.tag(),
+        engine.sett.x,
+        engine.sett.y,
+        engine.entrances.len(),
+        engine.latrines.len(),
+        adults,
+        yearlings,
+        cubs,
+        engine.surfaced,
+        engine.path_cells(),
+        engine.digs,
+        engine.hud_label(),
+    );
+    // Witness from the watch ring, then a rainy
+    // feast night of foraging.
+    let watch = Point {
+        x: (engine.sett.x + 6).min(38),
+        y: engine.sett.y,
+    };
+    for _ in 0..120 {
+        engine.on_tick(
+            watch,
+            false,
+            SunPhase::Night,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..900 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Night,
+            Season::Spring,
+            Front::Rain,
+            2,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "badger staged night: witnesses={} witness_pts={} plays={} feasts={} worms={} paths={} out={}",
+        engine.witnesses,
+        engine.witness_points,
+        engine.plays,
+        engine.feasts,
+        engine.worms_eaten,
+        engine.path_cells(),
+        engine.surfaced,
+    );
+    // Tour the latrine ring in one night.
+    let latrines = engine.latrines.clone();
+    for pit in latrines {
+        engine.on_tick(
+            pit,
+            false,
+            SunPhase::Night,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    // Sprint at the sett: the clan bolts.
+    let sett = engine.sett;
+    engine.on_tick(
+        sett,
+        true,
+        SunPhase::Night,
+        Season::Spring,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    println!(
+        "badger staged verbs: tours={} tour_pts={} alarms={} out={} state={} rank={}",
+        engine.tours,
+        engine.tour_points,
+        engine.alarms,
+        engine.surfaced,
+        engine.state.tag(),
+        engine.rank(),
+    );
+    // Dawn files everyone home.
+    for _ in 0..600 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "badger staged dawn: nights={} out={} state={}",
+        engine.nights_out,
+        engine.surfaced,
+        engine.state.tag(),
+    );
+    assert!(engine.founded);
+    assert!(engine.digs >= 1);
+    assert!(engine.worms_eaten > 0);
+    assert!(engine.tours >= 1);
 }

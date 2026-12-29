@@ -61,6 +61,7 @@ pub mod trophic;
 pub mod frost;
 pub mod beaver;
 pub mod aurora;
+pub mod badger;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -550,6 +551,21 @@ pub use aurora::{
     AuroraFields, AuroraHue, AuroraState,
     aurora_charge_rate, aurora_crossing_points,
     aurora_kp, aurora_visibility,
+};
+pub use badger::{
+    BADGER_ALARM_COOLDOWN, BADGER_ALARM_RADIUS,
+    BADGER_DIG_TICKS, BADGER_EMERGE_STAGGER,
+    BADGER_ENTRANCES_MAX, BADGER_ENTRANCES_START,
+    BADGER_HIDE_TICKS, BADGER_LATRINES,
+    BADGER_MUSK_MAX, BADGER_PATH_FOLLOW_MIN,
+    BADGER_PATH_MIN, BADGER_PLAY_POINTS,
+    BADGER_PREDATOR_RADIUS, BADGER_TERRITORY_RADIUS,
+    BADGER_TOUR_POINTS, BADGER_WATCH_MAX,
+    BADGER_WATCH_MIN, BADGER_WITNESS_COOLDOWN,
+    BADGER_WITNESS_POINTS, BADGER_WITNESS_TICKS,
+    Badger, BadgerEngine, BadgerEvent, BadgerFields,
+    BadgerRole, BadgerState, badger_clan,
+    badger_comes_out, badger_feast, badger_path_points,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

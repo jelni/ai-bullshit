@@ -1196,6 +1196,24 @@ impl Game {
             };
             push("aurora", self.aurora.hud_label(), priority);
         }
+        if crate::game::BadgerEngine::mode_supported(self.mode) {
+            // Clan: emergence, cub play, a bolt, or
+            // a nearly complete ring raises the
+            // segment; the sett is ambient otherwise.
+            let priority = if self.badger.state
+                == crate::game::BadgerState::Emerging
+                || self.badger.state
+                    == crate::game::BadgerState::Playing
+                || self.badger.state
+                    == crate::game::BadgerState::Hidden
+                || self.badger.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("badger", self.badger.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

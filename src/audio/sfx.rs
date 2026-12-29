@@ -363,6 +363,13 @@ pub enum AudioEvent {
     /// toggled (`detail` 1 = shown). Sky sounds:
     /// slow shimmering pads, a substorm swell.
     Aurora { moment: u8, detail: u8 },
+    /// Badger moment (see `badger.rs`); `moment`
+    /// 0 founding / emergence / dig / run followed
+    /// (`detail` = tier), 1 feast / witness / play
+    /// / return, 2 alarm / ring complete, 3 overlay
+    /// toggled (`detail` 1 = shown). Clan sounds:
+    /// low chuffs, digging scrapes, a bolt thump.
+    Badger { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -451,6 +458,7 @@ impl AudioEvent {
             Self::Frost { .. } => "frost",
             Self::Beaver { .. } => "beaver",
             Self::Aurora { .. } => "aurora",
+            Self::Badger { .. } => "badger",
         }
     }
 
@@ -717,6 +725,9 @@ impl AudioEvent {
             },
             Self::Aurora { moment, detail } => {
                 aurora_notes(moment, detail)
+            },
+            Self::Badger { moment, detail } => {
+                badger_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3724,6 +3735,66 @@ fn aurora_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.18, 67.0, Waveform::Sine)
                     .gliding_to(60.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
+            }
+        },
+    }
+}
+
+fn badger_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Founding / emergence / dig / run: low
+        // chuffs and a digging scrape, rising
+        // with the tier.
+        0 => vec![
+            Note::new(0.0, 0.16, 41.0 + tier / 2.0, Waveform::Triangle)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.05),
+            Note::new(0.1, 0.14, 48.0 + tier / 2.0, Waveform::Triangle)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.04),
+            Note::new(0.2, 0.2, 55.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+        ],
+        // Feast / witness / play / return: one
+        // warm held note, brighter for cubs.
+        1 => vec![
+            Note::new(0.0, 0.3, 53.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+            Note::new(0.09, 0.26, 65.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Alarm / ring complete: a bolt thump
+        // that breaks upward, or a boundary
+        // chord when the tour closes.
+        2 => vec![
+            Note::new(0.0, 0.22, 36.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.05),
+            Note::new(0.06, 0.3, 50.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(62.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.16, 0.34, 74.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+        ],
+        // Overlay toggled: one short chuff, up
+        // or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.16, 57.0, Waveform::Triangle)
+                    .gliding_to(64.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
+            } else {
+                vec![Note::new(0.0, 0.16, 52.0, Waveform::Triangle)
+                    .gliding_to(45.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.03)]
             }

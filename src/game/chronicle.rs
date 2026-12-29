@@ -116,6 +116,7 @@ pub enum BeatKind {
     Frost,
     Beaver,
     Aurora,
+    Badger,
 }
 
 impl BeatKind {
@@ -175,6 +176,7 @@ impl BeatKind {
             Self::Frost => "🧊",
             Self::Beaver => "🦫",
             Self::Aurora => "🌌",
+            Self::Badger => "🦡",
         }
     }
 
@@ -234,6 +236,7 @@ impl BeatKind {
             Self::Frost => "frost",
             Self::Beaver => "beaver",
             Self::Aurora => "aurora",
+            Self::Badger => "badger",
         }
     }
 }
@@ -539,6 +542,9 @@ pub struct ChronicleSignals {
     pub aurora_crossings: u32,
     pub aurora_substorms: u32,
     pub aurora_peak_lit: u32,
+    pub badger_tours: u32,
+    pub badger_digs: u32,
+    pub badger_nights: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1883,6 +1889,33 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.badger_tours > prev.badger_tours {
+            self.record(
+                signals,
+                BeatKind::Badger,
+                "Completed the latrine ring".to_string(),
+                format!(
+                    "{} tour(s) · {} dig(s) · {} night(s) out",
+                    signals.badger_tours,
+                    signals.badger_digs,
+                    signals.badger_nights
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.badger_digs > prev.badger_digs {
+            self.record(
+                signals,
+                BeatKind::Badger,
+                "The sett deepened".to_string(),
+                format!(
+                    "{} dig(s) · {} night(s) out",
+                    signals.badger_digs, signals.badger_nights
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2591,6 +2624,9 @@ impl Game {
             aurora_crossings: self.aurora.crossings,
             aurora_substorms: self.aurora.substorms,
             aurora_peak_lit: self.aurora.peak_lit_cells,
+            badger_tours: self.badger.tours,
+            badger_digs: self.badger.digs,
+            badger_nights: self.badger.nights_out,
         }
     }
 
@@ -2650,6 +2686,7 @@ impl Game {
         lines.extend(self.frost.summary_lines());
         lines.extend(self.beaver.summary_lines());
         lines.extend(self.aurora.summary_lines());
+        lines.extend(self.badger.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

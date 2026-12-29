@@ -1006,6 +1006,17 @@ Playtesting (headless autopilot runs, seeds 1–2) found the night doing nothing
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm aurora` stages seed 42 held in a clear winter night while the Kp wave builds, and the playtest example stages the display (ASCII curtain map, witness/discharge verbs, arc crossing, storm veil) plus a per-run aurora line. Covered by `tests/test_aurora.rs` (17 tests).
 
+## 🦡 Badger Engine (the meadow finally has a clan)
+
+Playtesting (headless autopilot) found dusk belonging to nobody: the fox and owl hunt, the rabbits graze, the moles dig, but no animal kept a home the snake could learn — no sett to watch at dusk, no worn paths to follow, no territory boundary to read, and `badger` appeared in zero source files. The Badger Engine (`src/game/badger.rs`) gives dusk a clan:
+
+- **A sett is founded and kept**: the clan picks the best dry, flora-rich bank, digs its entrances, heaps spoil beside them, and marks a ring of latrine pits on its territory boundary, with generations-old runs already wearing paths from the sett to every latrine. A yearling digs at dusk, and every finished dig opens a new entrance — the home visibly deepens over a run.
+- **The clan is nocturnal**: a boar, a sow, yearlings, and (in spring and summer) cubs emerge staggered at dusk, forage the night away on the Burrow Engine's earthworm field — wearing real paths cell by cell and grazing pasture down until it recovers — and file home at dawn. Winter nights are slept through half the time; rainy nights are worm feasts and the whole clan grazes twice as fast.
+- **Territory is written in musk**: the boar patrols the latrine ring first each night and refreshes the boundary; musk fades unless renewed, so the ring the snake reads is the ring the clan still claims.
+- **The verbs**: quiet company in the dusk watch ring witnesses the emergence, quiet company while cubs play pays again, following a worn run pays by span, and visiting every latrine in one night completes the ring. Sprinting at the clan, a closing fox or owl, or flame near the sett bolts everyone underground. **< toggles the clan marks** (terminal glyphs, sett-earth wash on web/screenshot); the clan is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm badger` stages seed 42 held at spring dusk while the clan emerges, and the playtest example stages the clan (ASCII sett map, witness/feast/tour/bolt verbs, dawn return) plus a per-run badger line. Covered by `tests/test_badger.rs` (19 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

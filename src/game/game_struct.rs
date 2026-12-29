@@ -224,6 +224,9 @@ pub struct Game {
     /// Aurora Engine: Kp forecast, curtain, charge
     /// (see `aurora.rs`).
     pub aurora: crate::game::AuroraEngine,
+    /// Badger Engine: clan, sett, territory
+    /// (see `badger.rs`).
+    pub badger: crate::game::BadgerEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1818,6 +1821,7 @@ impl Game {
             frost: crate::game::FrostEngine::default(),
             beaver: crate::game::BeaverEngine::default(),
             aurora: crate::game::AuroraEngine::default(),
+            badger: crate::game::BadgerEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3096,6 +3100,7 @@ impl Game {
             frost: self.frost.clone(),
             beaver: self.beaver.clone(),
             aurora: self.aurora.clone(),
+            badger: self.badger.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4262,6 +4267,7 @@ impl Game {
             self.frost = state.frost;
             self.beaver = state.beaver;
             self.aurora = state.aurora;
+            self.badger = state.badger;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39205,6 +39211,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.aurora
             .reset(self.run_seed, self.width, self.height);
+        self.badger
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40901,6 +40909,7 @@ impl Game {
             self.frost = state.frost;
             self.beaver = state.beaver;
             self.aurora = state.aurora;
+            self.badger = state.badger;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -42039,6 +42048,7 @@ impl Game {
             frost: self.frost.clone(),
             beaver: self.beaver.clone(),
             aurora: self.aurora.clone(),
+            badger: self.badger.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43614,6 +43624,10 @@ impl Game {
         // final sun, flame, and water of the tick,
         // before the Chronicle distils it.
         self.update_aurora();
+        // Badger after aurora: the clan reads
+        // the final worms and flame of the tick,
+        // before the Chronicle distils it.
+        self.update_badger();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();
