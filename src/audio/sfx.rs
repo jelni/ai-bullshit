@@ -261,6 +261,12 @@ pub enum AudioEvent {
     /// shown). Morning sounds: glassy droplets, one
     /// cold crackle.
     Dew { moment: u8, detail: u8 },
+    /// Firefly moment (see `firefly.rs`); `moment` 0
+    /// emergence / synchrony (`detail` 15 = wave), 1
+    /// caught / lantern lit, 2 scatter / lights out,
+    /// 3 overlay toggled (`detail` 1 = shown). Dusk
+    /// sounds: soft chimes rising together.
+    Firefly { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -333,6 +339,7 @@ impl AudioEvent {
             Self::Aviary { .. } => "aviary",
             Self::Burrow { .. } => "burrow",
             Self::Dew { .. } => "dew",
+            Self::Firefly { .. } => "firefly",
         }
     }
 
@@ -551,6 +558,9 @@ impl AudioEvent {
             },
             Self::Dew { moment, detail } => {
                 dew_notes(moment, detail)
+            },
+            Self::Firefly { moment, detail } => {
+                firefly_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2484,6 +2494,75 @@ fn dew_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.22, 100.0, Waveform::Sine)
                     .gliding_to(88.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08)]
+            }
+        },
+    }
+}
+
+fn firefly_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Emergence / synchrony: soft chimes rising
+        // together; the wave (detail 15) rings in
+        // unison.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.16, 88.0 + tier / 2.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.07),
+                Note::new(0.1, 0.16, 95.0 + tier / 2.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.06),
+            ];
+            if detail >= 15 {
+                notes.push(
+                    Note::new(0.2, 0.34, 100.0, Waveform::Sine)
+                        .gliding_to(105.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.09),
+                );
+                notes.push(
+                    Note::new(0.2, 0.34, 107.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.07),
+                );
+            }
+            notes
+        },
+        // Caught / lantern lit: one warm blink of
+        // sound, held.
+        1 => vec![
+            Note::new(0.0, 0.12, 93.0 + tier, Waveform::Sine)
+                .gliding_to(100.0 + tier)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.09),
+            Note::new(0.12, 0.3, 100.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.07),
+        ],
+        // Scatter / lights out: the chimes fall away.
+        2 => vec![
+            Note::new(0.0, 0.2, 96.0 - tier / 2.0, Waveform::Sine)
+                .gliding_to(84.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.14, 0.24, 88.0, Waveform::Sine)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Overlay toggled: glow, or dark.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.22, 92.0, Waveform::Sine)
+                    .gliding_to(104.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08)]
+            } else {
+                vec![Note::new(0.0, 0.22, 104.0, Waveform::Sine)
+                    .gliding_to(92.0)
                     .with_envelope(Envelope::BLIP)
                     .with_gain(0.08)]
             }

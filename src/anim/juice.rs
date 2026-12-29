@@ -1082,6 +1082,42 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Firefly { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        if detail >= 15 {
+                            "✨ SYNCHRONY".to_string()
+                        } else {
+                            "✨ FIREFLIES".to_string()
+                        },
+                        Rgb::new(215, 255, 150),
+                    )),
+                    1 => Some((
+                        if detail >= 15 {
+                            "✨ LANTERN LIT".to_string()
+                        } else {
+                            "✨ CAUGHT".to_string()
+                        },
+                        Rgb::new(230, 255, 170),
+                    )),
+                    2 => Some((
+                        "🌑 LIGHTS OUT".to_string(),
+                        Rgb::new(150, 170, 190),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "✨ GLOW VIEW ON".to_string()
+                        } else {
+                            "✨ GLOW VIEW OFF".to_string()
+                        },
+                        Rgb::new(200, 245, 160),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

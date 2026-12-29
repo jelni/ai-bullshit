@@ -178,6 +178,9 @@ pub struct Game {
     /// Dew Engine: condensation, hoarfrost, fog, gossamer
     /// (see `dew.rs`).
     pub dew: crate::game::DewEngine,
+    /// Firefly Engine: habitat, display, synchrony, lantern
+    /// (see `firefly.rs`).
+    pub firefly: crate::game::FireflyEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1705,6 +1708,7 @@ impl Game {
             aviary: crate::game::AviaryEngine::default(),
             burrow: crate::game::BurrowEngine::default(),
             dew: crate::game::DewEngine::default(),
+            firefly: crate::game::FireflyEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3002,6 +3006,7 @@ impl Game {
             aviary: self.aviary.clone(),
             burrow: self.burrow.clone(),
             dew: self.dew.clone(),
+            firefly: self.firefly.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4153,6 +4158,7 @@ impl Game {
             self.aviary = state.aviary;
             self.burrow = state.burrow;
             self.dew = state.dew;
+            self.firefly = state.firefly;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39107,6 +39113,7 @@ impl Game {
         self.aviary.reset(self.run_seed, self.width, self.height);
         self.burrow.reset(self.run_seed, self.width, self.height);
         self.dew.reset(self.run_seed, self.width, self.height);
+        self.firefly.reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40787,6 +40794,7 @@ impl Game {
             self.aviary = state.aviary;
             self.burrow = state.burrow;
             self.dew = state.dew;
+            self.firefly = state.firefly;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41909,6 +41917,7 @@ impl Game {
             aviary: self.aviary.clone(),
             burrow: self.burrow.clone(),
             dew: self.dew.clone(),
+            firefly: self.firefly.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43418,6 +43427,10 @@ impl Game {
         // the tenants, and its washing/damping lands
         // before the Chronicle distils the tick.
         self.update_dew();
+        // Firefly after dew: the display reads the
+        // morning's moisture and fog, and its glow
+        // lands before the Chronicle distils the tick.
+        self.update_firefly();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

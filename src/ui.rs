@@ -1719,6 +1719,25 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let dew_strong = game.dew.pearl_at(turf_point)
                     || game.dew.fog_at(turf_point) >= 7;
+                // Firefly (see firefly.rs): flashing
+                // flies and glowworms read through
+                // thin flora; dark drifters show on
+                // bare ground.
+                let firefly_mark = if game.firefly.view
+                    && game.firefly.is_generated()
+                {
+                    game.firefly.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let firefly_strong = game
+                    .firefly
+                    .fly_at(turf_point)
+                    .is_some_and(|fly| fly.flashing())
+                    || (game.firefly.glowworm_at(turf_point)
+                        && crate::game::glow_active(
+                            game.firefly.phase,
+                        ));
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -1761,6 +1780,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    firefly_mark.filter(|_| firefly_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     pollinator_mark.filter(|_| pollinator_strong)
                 {
                     (mark, 1.0)
@@ -1784,6 +1807,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = burrow_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = dew_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = firefly_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
@@ -1890,6 +1915,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .dew
                             .color_at(turf_point)
                             .unwrap_or((140, 200, 240));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && fire_mark.is_none()
+                        && firefly_mark.is_some()
+                        && (firefly_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .firefly
+                            .color_at(turf_point)
+                            .unwrap_or((215, 255, 140));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

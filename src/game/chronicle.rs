@@ -100,6 +100,7 @@ pub enum BeatKind {
     Aviary,
     Burrow,
     Dew,
+    Firefly,
 }
 
 impl BeatKind {
@@ -143,6 +144,7 @@ impl BeatKind {
             Self::Aviary => "🐦",
             Self::Burrow => "🦡",
             Self::Dew => "💧",
+            Self::Firefly => "✨",
         }
     }
 
@@ -186,6 +188,7 @@ impl BeatKind {
             Self::Aviary => "aviary",
             Self::Burrow => "burrow",
             Self::Dew => "dew",
+            Self::Firefly => "firefly",
         }
     }
 }
@@ -443,6 +446,9 @@ pub struct ChronicleSignals {
     pub dew_pearls: u32,
     pub dew_drinks: u32,
     pub dew_fog_banks: u32,
+    pub firefly_caught: u32,
+    pub firefly_synchronies: u32,
+    pub firefly_lantern_ticks: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1319,6 +1325,34 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.firefly_synchronies > prev.firefly_synchronies {
+            self.record(
+                signals,
+                BeatKind::Firefly,
+                "The meadow pulsed as one".to_string(),
+                format!(
+                    "{} synchrony wave(s) · {} firefly(ies) caught · {} lantern tick(s) carried",
+                    signals.firefly_synchronies,
+                    signals.firefly_caught,
+                    signals.firefly_lantern_ticks
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.firefly_caught >= prev.firefly_caught + 4 {
+            self.record(
+                signals,
+                BeatKind::Firefly,
+                "Carried the light".to_string(),
+                format!(
+                    "{} firefly(ies) caught so far · {} lantern tick(s) carried",
+                    signals.firefly_caught,
+                    signals.firefly_lantern_ticks
+                ),
+                42,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -1975,6 +2009,9 @@ impl Game {
             dew_pearls: self.dew.pearls,
             dew_drinks: self.dew.drinks,
             dew_fog_banks: self.dew.fog_banks,
+            firefly_caught: self.firefly.caught,
+            firefly_synchronies: self.firefly.synchronies,
+            firefly_lantern_ticks: self.firefly.lantern_ticks_total,
         }
     }
 
@@ -2018,6 +2055,7 @@ impl Game {
         lines.extend(self.aviary.summary_lines());
         lines.extend(self.burrow.summary_lines());
         lines.extend(self.dew.summary_lines());
+        lines.extend(self.firefly.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

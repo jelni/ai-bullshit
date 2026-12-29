@@ -51,6 +51,7 @@ pub mod pollinator;
 pub mod aviary;
 pub mod burrow;
 pub mod dew;
+pub mod firefly;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -346,6 +347,15 @@ pub use dew::{
     FOG_HEAD_MIN, FOG_MAX, FREEZE_MILLI, FROST_BITE_MIN,
     FROST_MAX, MELT_MILLI, PEARL_DEW_MIN, PEARL_POINTS,
     PEARL_STAMINA, dew_gathers, dew_target, front_humidity,
+};
+pub use firefly::{
+    CATCH_POINTS, CATCH_STAMINA, EMERGE_FULL_MILLI,
+    EMERGE_MIN_MILLI, FLASH_LIT_TICKS, FLASH_PERIOD, FLY_CAP,
+    Firefly, FireflyEngine, FireflyEvent, FireflyFields,
+    GLOW_MAX, GLOW_STRONG_MIN, HABITAT_MIN,
+    LANTERN_MAX_TICKS, LANTERN_TICKS_PER_CATCH,
+    SYNC_MIN_FLYING, SYNC_WAVE_PERMILLE, emergence_permille,
+    front_glow, glow_active, habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

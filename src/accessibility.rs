@@ -494,6 +494,7 @@ pub enum AnnouncementKind {
     Aviary,
     Burrow,
     Dew,
+    Firefly,
     Death,
     System,
 }

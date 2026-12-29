@@ -1150,6 +1150,69 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("firefly_display", |b| {
+        b.iter_batched(
+            || {
+                let density = vec![6u8; 40 * 20];
+                let moisture = vec![7u8; 40 * 20];
+                let depth = vec![0u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let shelter = vec![7u8; 40 * 20];
+                let dew = vec![6u8; 40 * 20];
+                let fog = vec![0u8; 40 * 20];
+                let ambient = vec![16_000i32; 40 * 20];
+                let mut engine =
+                    snake_game::game::FireflyEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (
+                    engine, density, moisture, depth, flame,
+                    shelter, dew, fog, ambient,
+                )
+            },
+            |(
+                mut engine,
+                density,
+                moisture,
+                depth,
+                flame,
+                shelter,
+                dew,
+                fog,
+                ambient,
+            )| {
+                // 960 dusk ticks: emergence, drift,
+                // flash synchrony, glow spill over a
+                // damp meadow.
+                let fields = snake_game::game::FireflyFields {
+                    density: &density,
+                    moisture: &moisture,
+                    depth: &depth,
+                    flame: &flame,
+                    shelter: &shelter,
+                    dew: &dew,
+                    fog: &fog,
+                    ambient_milli: &ambient,
+                };
+                let mut events = 0usize;
+                for _ in 0..960 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 39, y: 19 },
+                            false,
+                            false,
+                            snake_game::game::SunPhase::Night,
+                            snake_game::game::Front::Clear,
+                            None,
+                            &fields,
+                        )
+                        .len();
+                }
+                events + engine.flying as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

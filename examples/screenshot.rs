@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -2105,6 +2105,88 @@ if mode == "scent" {
             game.dew.fog_banks,
             game.dew.morning_state(),
             game.dew.hud_label(),
+        );
+    }
+    if mode == "firefly" {
+        // Stage the Firefly Engine: seed 42's real
+        // flora and drainage under a warm dusk, the
+        // display risen and flashing over it.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.wind.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels.clone(),
+            &game.flora.density.clone(),
+        );
+        game.firefly.reset(42, game.width, game.height);
+        game.firefly.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let depth = game.water.depth.clone();
+        let flame = vec![0u8; cells];
+        let shelter = game.wind.shelter.clone();
+        let dew = vec![6u8; cells];
+        let fog = vec![0u8; cells];
+        let ambient = vec![16_000i32; cells];
+        let fields = snake_game::game::FireflyFields {
+            density: &density,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            shelter: &shelter,
+            dew: &dew,
+            fog: &fog,
+            ambient_milli: &ambient,
+        };
+        let head = game.snake.head();
+        for _ in 0..900 {
+            game.firefly.on_tick(
+                head,
+                false,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Clear,
+                None,
+                &fields,
+            );
+        }
+        eprintln!(
+            "firefly frame: flying={} peak={} flashing={} sync={}% glow_cells={} habitat={} emergences={} synchronies={} state={} hud={:?}",
+            game.firefly.flying,
+            game.firefly.peak_flying,
+            game.firefly.flashing,
+            game.firefly.synchrony_permille / 10,
+            game.firefly.glow_cells,
+            game.firefly.habitat_cells,
+            game.firefly.emergences,
+            game.firefly.synchronies,
+            game.firefly.display_state(),
+            game.firefly.hud_label(),
         );
     }
     if mode == "frame" {

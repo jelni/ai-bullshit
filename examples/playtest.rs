@@ -780,6 +780,28 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.dew.hud_label(),
     );
     println!(
+        "  firefly: state={} flying={} peak_flying={} flashing={} sync={}% peak_sync={}% glow_cells={} habitat={} emergences={} synchronies={} caught={} lantern={} lantern_total={} scatters={} lights_outs={} glow_ticks={} fog_lit={} rank={} hud={:?}",
+        game.firefly.display_state(),
+        game.firefly.flying,
+        game.firefly.peak_flying,
+        game.firefly.flashing,
+        game.firefly.synchrony_permille / 10,
+        game.firefly.peak_synchrony / 10,
+        game.firefly.glow_cells,
+        game.firefly.habitat_cells,
+        game.firefly.emergences,
+        game.firefly.synchronies,
+        game.firefly.caught,
+        game.firefly.lantern_ticks,
+        game.firefly.lantern_ticks_total,
+        game.firefly.scatters,
+        game.firefly.lights_outs,
+        game.firefly.glow_ticks,
+        game.firefly.fog_lit_ticks,
+        game.firefly.rank(),
+        game.firefly.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -2111,6 +2133,161 @@ fn pollen_fields<'a>(
     clippy::too_many_lines,
     reason = "staged flock: forage, alarm, chorus, owl, murmuration, rain"
 )]
+fn firefly_playtest() {
+    use snake_game::game::{
+        FireflyEngine, FireflyFields, Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged display: damp flora in still air
+    // launching a dusk emergence, flashes organising
+    // into synchrony, a patient head catching its
+    // lantern, a sprint scattering the rest dark,
+    // and dawn calling everyone home. Before the
+    // Firefly Engine the night was busy and
+    // completely dark.
+    let density: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(3 + ((i % 40) * 3 + (i / 40) * 5) % 6)
+                .unwrap_or(3)
+        })
+        .collect();
+    let moisture: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(4 + ((i % 40) * 7 + (i / 40) * 13) % 6)
+                .unwrap_or(4)
+        })
+        .collect();
+    let depth = vec![0u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let shelter: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(4 + ((i % 40) * 5 + (i / 40) * 3) % 6)
+                .unwrap_or(4)
+        })
+        .collect();
+    let dew = vec![6u8; 40 * 20];
+    let fog = vec![0u8; 40 * 20];
+    let ambient = vec![16_000i32; 40 * 20];
+    let far = Point { x: 39, y: 19 };
+    let mut firefly = FireflyEngine::default();
+    firefly.reset(42, 40, 20);
+    firefly.ensure(42, 40, 20);
+    let fields = FireflyFields {
+        density: &density,
+        moisture: &moisture,
+        depth: &depth,
+        flame: &flame,
+        shelter: &shelter,
+        dew: &dew,
+        fog: &fog,
+        ambient_milli: &ambient,
+    };
+    for _ in 0..900 {
+        firefly.on_tick(
+            far,
+            false,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            None,
+            &fields,
+        );
+    }
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| firefly.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("firefly map | {row}");
+    }
+    println!(
+        "firefly staged night: flying={} peak={} flashing={} sync={}% peak_sync={}% glow_cells={} habitat={} emergences={} synchronies={} state={} hud={:?}",
+        firefly.flying,
+        firefly.peak_flying,
+        firefly.flashing,
+        firefly.synchrony_permille / 10,
+        firefly.peak_synchrony / 10,
+        firefly.glow_cells,
+        firefly.habitat_cells,
+        firefly.emergences,
+        firefly.synchronies,
+        firefly.display_state(),
+        firefly.hud_label(),
+    );
+    assert!(firefly.flying >= 6);
+    assert!(firefly.emergences >= 1);
+    // Patient head: step onto a flashing fly.
+    for _ in 0..200 {
+        let target = firefly
+            .flies
+            .iter()
+            .find(|fly| fly.flashing())
+            .map(|fly| fly.pos);
+        let Some(point) = target else { break };
+        firefly.on_tick(
+            point,
+            false,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            None,
+            &fields,
+        );
+        if firefly.caught >= 1 {
+            break;
+        }
+    }
+    println!(
+        "firefly staged catch: caught={} lantern={} lantern_lits={} state={}",
+        firefly.caught,
+        firefly.lantern_ticks,
+        firefly.lantern_lits,
+        firefly.display_state(),
+    );
+    assert!(firefly.caught >= 1);
+    assert!(firefly.lantern_ticks > 0);
+    // Sprint through the display: lights out.
+    if let Some(point) = firefly.flies.first().map(|fly| fly.pos) {
+        for _ in 0..5 {
+            firefly.on_tick(
+                point,
+                true,
+                false,
+                SunPhase::Night,
+                Front::Clear,
+                None,
+                &fields,
+            );
+        }
+    }
+    println!(
+        "firefly staged scatter: scatters={} scattered={} flashing={}",
+        firefly.scatters,
+        firefly.scattered_flies,
+        firefly.flashing,
+    );
+    // Dawn: everyone home, lantern still carried.
+    for _ in 0..300 {
+        firefly.on_tick(
+            far,
+            false,
+            false,
+            SunPhase::Dawn,
+            Front::Clear,
+            None,
+            &fields,
+        );
+    }
+    println!(
+        "firefly staged dawn: flying={} lights_outs={} lantern={} rank={} state={}",
+        firefly.flying,
+        firefly.lights_outs,
+        firefly.lantern_ticks,
+        firefly.rank(),
+        firefly.display_state(),
+    );
+    assert_eq!(firefly.flying, 0);
+}
+
 fn dew_playtest() {
     use snake_game::game::{DewEngine, DewFields, Front, SunPhase};
     use snake_game::snake::Point;
@@ -3538,6 +3715,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    firefly_playtest();
     dew_playtest();
     burrow_playtest();
     aviary_playtest();

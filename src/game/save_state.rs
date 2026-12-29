@@ -120,6 +120,8 @@ pub struct SaveState {
     #[serde(default)]
     pub dew: super::DewEngine,
     #[serde(default)]
+    pub firefly: super::FireflyEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

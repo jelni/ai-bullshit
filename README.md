@@ -836,6 +836,16 @@ Playtesting (headless autopilot seed 1, 997 ticks to death at dusk) found a boar
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm dew` stages seed 42's real flora under a night of condensation with dawn fog holding, and the playtest example opens with the staged dew (ASCII morning map, dewfall, pearl, hoarfrost, melt, burn-off) plus a per-run dew line. Covered by `tests/test_dew.rs` (20 tests).
 
+## ✨ Firefly Engine (the meadow finally glows)
+
+Playtesting (headless autopilot 1,500 ticks, seed 1) found a night board that is busy and completely dark: hoarfrost whitening 282 cells, fog pooling, the owl hunting, the snake torpid at -2 degrees — and `firefly`/`glowworm` in zero source files. Dew beaded pearls nobody could see, fog muffled a head with no lantern to carry through it, and the night belonged to the owl alone. The Firefly Engine (`src/game/firefly.rs`) puts the missing living light in:
+
+- **Habitat is ground truth**: larval ground seeds deterministically where damp flora stands in still air, and glowworm females anchor in the best of it, shining steadily from the grass. **Emergence is weather**: at dusk and night the males rise in numbers the habitat, the front, and the temperature agree on — fog and bloom call them up, rain, storm, gale, snowfall, and frost keep them down, flame and open water hold none, and dawn calls everyone home.
+- **Flashes synchronize**: each fly is an oscillator and a neighbour's flash pulls its phase forward, so scattered blinking organises into travelling waves of light, measured live as a synchrony share and announced when the meadow pulses as one. Flashing flies and steady glowworms spill a **glow field** cell by cell; a head in strong glow breathes easier, and glow inside dew-fog lights the bank from within.
+- **The lantern is a verb**: running a flashing fly catches it — points, stamina, and a carried lantern that lights the head through fog and frost until it fades. Sprinting scatters the display dark, and so does the hunting owl passing over it; a concealed, patient head catches what a charging one never sees. **\* toggles the glow marks** (flashing flies and glowworms in the terminal, living-light wash on web/screenshot); the HUD segment reports the display live, and fireflies are saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm firefly` stages seed 42's real flora under a warm dusk with the display risen, and the playtest example opens with the staged fireflies (ASCII glow map, emergence, synchrony, catch, scatter, dawn) plus a per-run firefly line. Covered by `tests/test_firefly.rs` (23 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

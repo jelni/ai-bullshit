@@ -964,6 +964,20 @@ impl Game {
             };
             push("dew", self.dew.hud_label(), priority);
         }
+        if crate::game::FireflyEngine::mode_supported(self.mode) {
+            // Living light: a synchrony wave or a lit
+            // lantern raises the segment; a grounded
+            // display is ambient.
+            let priority = if self.firefly.display_state()
+                == "synchrony wave"
+                || self.firefly.lantern_ticks > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("firefly", self.firefly.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }
