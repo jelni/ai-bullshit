@@ -335,6 +335,13 @@ pub enum AudioEvent {
     /// overlay toggled (`detail` 1 = shown). Colony
     /// sounds: soft thumps under a high patter.
     Rabbit { moment: u8, detail: u8 },
+    /// Trophic moment (see `trophic.rs`); `moment`
+    /// 0 harmony held (`detail` = balance tier), 1
+    /// recovery / keystone shift / diversity peak,
+    /// 2 fragile web / scattered hotspot, 3 overlay
+    /// toggled (`detail` 1 = shown). Web sounds: a
+    /// five-level chord, producers low to apex high.
+    Trophic { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -419,6 +426,7 @@ impl AudioEvent {
             Self::Deer { .. } => "deer",
             Self::Fox { .. } => "fox",
             Self::Rabbit { .. } => "rabbit",
+            Self::Trophic { .. } => "trophic",
         }
     }
 
@@ -673,6 +681,9 @@ impl AudioEvent {
             },
             Self::Rabbit { moment, detail } => {
                 rabbit_notes(moment, detail)
+            },
+            Self::Trophic { moment, detail } => {
+                trophic_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3442,6 +3453,67 @@ fn rabbit_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_gain(0.035)]
             } else {
                 vec![Note::new(0.0, 0.1, 57.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
+            }
+        },
+    }
+}
+
+fn trophic_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Harmony: the whole pyramid as one chord —
+        // producers low, herbivores, mesopredators,
+        // apex, and the decomposers closing under
+        // it all, brighter as the balance climbs.
+        0 => vec![
+            Note::new(0.0, 0.5, 48.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.08, 0.45, 55.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.16, 0.4, 62.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.24, 0.35, 67.0 + tier / 3.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.32, 0.5, 43.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+        ],
+        // Recovery / keystone / diversity peak: two
+        // strands retied, the second higher.
+        1 => vec![
+            Note::new(0.0, 0.16, 57.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.18, 0.24, 64.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Fragile / scattered: the chord with its
+        // middle missing, falling away.
+        2 => vec![
+            Note::new(0.0, 0.2, 62.0, Waveform::Sine)
+                .gliding_to(55.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.22, 0.3, 48.0, Waveform::Sine)
+                .gliding_to(41.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+        ],
+        // Overlay toggled: one short strand, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.1, 65.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
+            } else {
+                vec![Note::new(0.0, 0.1, 58.0, Waveform::Sine)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.035)]
             }

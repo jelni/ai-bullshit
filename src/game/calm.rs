@@ -566,6 +566,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Trophic: harmony and recovery matter;
+        // the rest is web calm.
+        AudioEvent::Trophic { moment, .. } => {
+            if moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -694,6 +703,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Rabbit { moment, .. } => {
             (76, u16::from(moment.min(7)))
         },
+        AudioEvent::Trophic { moment, .. } => {
+            (77, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -750,7 +762,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Owl
         | AnnouncementKind::Deer
         | AnnouncementKind::Fox
-        | AnnouncementKind::Rabbit => Low,
+        | AnnouncementKind::Rabbit
+        | AnnouncementKind::Trophic => Low,
         _ => Normal,
     }
 }
@@ -814,6 +827,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Deer => 54,
         AnnouncementKind::Fox => 55,
         AnnouncementKind::Rabbit => 56,
+        AnnouncementKind::Trophic => 57,
     }
 }
 

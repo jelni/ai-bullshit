@@ -1434,6 +1434,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Trophic { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🕸 HARMONY".to_string(),
+                        Rgb::new(240, 210, 110),
+                    )),
+                    1 => Some((
+                        "🕸 WEB SHIFTED".to_string(),
+                        Rgb::new(150, 220, 160),
+                    )),
+                    2 => Some((
+                        "🕸 WEB STRAINED".to_string(),
+                        Rgb::new(200, 140, 120),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🕸 TROPHIC VIEW ON".to_string()
+                        } else {
+                            "🕸 TROPHIC VIEW OFF".to_string()
+                        },
+                        Rgb::new(120, 200, 170),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

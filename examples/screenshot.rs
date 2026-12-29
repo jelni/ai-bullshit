@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3060,6 +3060,77 @@ if mode == "scent" {
             ),
             game.rabbit.max_ears,
             game.rabbit.hud_label(),
+        );
+    }
+    if mode == "trophic" {
+        // Stage the Trophic Engine: a real seeded
+        // autopilot run, so the census, balance,
+        // keystone, and hotspot wash are the living
+        // meadow's own, not a posed diagram.
+        game = Game::new(
+            40,
+            20,
+            false,
+            'o',
+            theme,
+            Difficulty::Normal,
+        );
+        game.set_run_seed(42);
+        game.reset();
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        game.lives = 99;
+        game.state = GameState::Playing;
+        for _ in 0..900 {
+            if game.state == GameState::LevelUp {
+                game.state = GameState::Playing;
+            }
+            if game.state != GameState::Playing {
+                game.state = GameState::Playing;
+            }
+            game.is_sprinting = false;
+            game.update();
+        }
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.cricket.view = false;
+        game.owl.view = false;
+        game.deer.view = false;
+        game.fox.view = false;
+        game.rabbit.view = false;
+        game.pollinator.view = false;
+        game.trophic.view = true;
+        eprintln!(
+            "trophic frame: state={} balance={} mean={} trend={:+} diversity={}/16 active={} levels={:?} keystone={:?} drop={} hotspots={} peak_hotspots={} harmonies={} harmony_pts={} disturbances={} rank={} hud={:?}",
+            game.trophic.state.name(),
+            game.trophic.balance,
+            game.trophic.mean_balance(),
+            game.trophic.trend,
+            game.trophic.diversity,
+            game.trophic.active_groups,
+            game.trophic.levels,
+            game.trophic.keystone.map_or("none", |g| g.name()),
+            game.trophic.keystone_drop,
+            game.trophic.hotspot_cells,
+            game.trophic.peak_hotspot_cells,
+            game.trophic.harmonies,
+            game.trophic.harmony_points,
+            game.trophic.disturbances,
+            game.trophic.rank(),
+            game.trophic.hud_label(),
         );
     }
     if mode == "frame" {

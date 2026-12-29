@@ -212,6 +212,9 @@ pub struct Game {
     /// Rabbit Engine: lifecycle, colony, stillness
     /// (see `rabbit.rs`).
     pub rabbit: crate::game::RabbitEngine,
+    /// Trophic Engine: census, balance, keystone,
+    /// hotspots (see `trophic.rs`).
+    pub trophic: crate::game::TrophicEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1802,6 +1805,7 @@ impl Game {
             deer: crate::game::DeerEngine::default(),
             fox: crate::game::FoxEngine::default(),
             rabbit: crate::game::RabbitEngine::default(),
+            trophic: crate::game::TrophicEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3076,6 +3080,7 @@ impl Game {
             deer: self.deer.clone(),
             fox: self.fox.clone(),
             rabbit: self.rabbit.clone(),
+            trophic: self.trophic.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4238,6 +4243,7 @@ impl Game {
             self.deer = state.deer;
             self.fox = state.fox;
             self.rabbit = state.rabbit;
+            self.trophic = state.trophic;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39173,6 +39179,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.rabbit
             .reset(self.run_seed, self.width, self.height);
+        self.trophic
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40865,6 +40873,7 @@ impl Game {
             self.deer = state.deer;
             self.fox = state.fox;
             self.rabbit = state.rabbit;
+            self.trophic = state.trophic;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41999,6 +42008,7 @@ impl Game {
             deer: self.deer.clone(),
             fox: self.fox.clone(),
             rabbit: self.rabbit.clone(),
+            trophic: self.trophic.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43556,6 +43566,11 @@ impl Game {
         // the hunting count the skulk just made,
         // before the Chronicle distils the tick.
         self.update_rabbit();
+        // Trophic after rabbit: the census reads
+        // every living subsystem's final counts
+        // for the tick, before the Chronicle
+        // distils it.
+        self.update_trophic();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

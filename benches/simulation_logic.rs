@@ -1768,6 +1768,63 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("trophic_census", |b| {
+        b.iter_batched(
+            || {
+                let mut census =
+                    snake_game::game::TrophicCensus::default();
+                for (i, group) in
+                    snake_game::game::TrophicGroup::ALL
+                        .into_iter()
+                        .enumerate()
+                {
+                    census.abundance[group.index()] =
+                        4 + i as u32;
+                    census.activity[group.index()] =
+                        i as u32 % 5;
+                }
+                census.abundance[0] = 80;
+                let sightings: Vec<_> =
+                    snake_game::game::TrophicLevel::ALL
+                        .into_iter()
+                        .flat_map(|level| {
+                            (0..20u16).map(move |i| {
+                                snake_game::game::TrophicSighting {
+                                    pos: Point {
+                                        x: 2 + i,
+                                        y: 2 + i % 16,
+                                    },
+                                    level,
+                                }
+                            })
+                        })
+                        .collect();
+                let mut engine =
+                    snake_game::game::TrophicEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, census, sightings)
+            },
+            |(mut engine, census, sightings)| {
+                // 1,200 census ticks: balance,
+                // keystone search over sixteen
+                // groups, hotspot splat.
+                let mut events = 0usize;
+                for _ in 0..1_200 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 39, y: 19 },
+                            false,
+                            census,
+                            &sightings,
+                        )
+                        .len();
+                }
+                events + engine.balance as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

@@ -112,6 +112,7 @@ pub enum BeatKind {
     Deer,
     Fox,
     Rabbit,
+    Trophic,
 }
 
 impl BeatKind {
@@ -167,6 +168,7 @@ impl BeatKind {
             Self::Deer => "🦌",
             Self::Fox => "🦊",
             Self::Rabbit => "🐰",
+            Self::Trophic => "🕸",
         }
     }
 
@@ -222,6 +224,7 @@ impl BeatKind {
             Self::Deer => "deer",
             Self::Fox => "fox",
             Self::Rabbit => "rabbit",
+            Self::Trophic => "trophic",
         }
     }
 }
@@ -515,6 +518,9 @@ pub struct ChronicleSignals {
     pub rabbit_colonies: u32,
     pub rabbit_stillnesses: u32,
     pub rabbit_matured: u32,
+    pub trophic_harmonies: u32,
+    pub trophic_recoveries: u32,
+    pub trophic_diversity_peak: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1739,6 +1745,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.trophic_harmonies > prev.trophic_harmonies {
+            self.record(
+                signals,
+                BeatKind::Trophic,
+                "The whole web held its balance".to_string(),
+                format!(
+                    "{} harmony(ies) · {} recovery(ies) · diversity peak {}",
+                    signals.trophic_harmonies,
+                    signals.trophic_recoveries,
+                    signals.trophic_diversity_peak
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.trophic_recoveries
+            > prev.trophic_recoveries
+        {
+            self.record(
+                signals,
+                BeatKind::Trophic,
+                "The food web recovered".to_string(),
+                format!(
+                    "{} recovery(ies) · diversity peak {}",
+                    signals.trophic_recoveries,
+                    signals.trophic_diversity_peak
+                ),
+                48,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2433,6 +2469,9 @@ impl Game {
             rabbit_colonies: self.rabbit.colonies,
             rabbit_stillnesses: self.rabbit.stillnesses,
             rabbit_matured: self.rabbit.matured,
+            trophic_harmonies: self.trophic.harmonies,
+            trophic_recoveries: self.trophic.recoveries,
+            trophic_diversity_peak: self.trophic.diversity_peak,
         }
     }
 
@@ -2488,6 +2527,7 @@ impl Game {
         lines.extend(self.deer.summary_lines());
         lines.extend(self.fox.summary_lines());
         lines.extend(self.rabbit.summary_lines());
+        lines.extend(self.trophic.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

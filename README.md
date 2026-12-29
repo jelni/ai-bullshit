@@ -962,6 +962,17 @@ Playtesting (headless autopilot run) found the skulk hunting the flora edge (8 h
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm rabbit` stages seed 42's real flora on a clear dawn, and the playtest example opens with the staged rabbits (ASCII colony map, colony, witnessed joining, stillness, fox alarm, bolt, underground) plus a per-run rabbit line. Covered by `tests/test_rabbit.rs` (20 tests).
 
+## 🕸 Trophic Engine (the meadow finally adds up)
+
+Playtesting (headless autopilot runs, seeds 1–2) found a meadow that was full and unreadable: seed 1 ended at tick 167 and seed 2 at tick 525 with owls hunting 0, foxes hunting 0, deer grazing 0, crickets singing 0 — while rabbits grazed 6, bees worked 42 bloom cells, butterflies nectared, birds flew, and flora covered 63% of the board. Sixteen living subsystems each reported their own HUD segment and nothing said whether the whole web was thriving or one missing level from collapse. The Trophic Engine (`src/game/trophic.rs`) is the food web those engines form:
+
+- **A census of sixteen groups in five levels**, read live every tick: flora and bloom produce; bees, butterflies, crickets, snails, rabbits, and deer graze; frogs, dragonflies, hedgehogs, birds, and fireflies hunt the small; foxes and owls are the apex; mycelium and decay close the loop. Abundance and current activity count separately, so a sleeping level still counts toward diversity but not toward the working web.
+- **Balance, diversity, and the pyramid**: one permille score folds level presence, group diversity, the share of groups actually active, and four pyramid ratios against the shape a meadow wants. The state reads dormant, fragile, strained, balanced, thriving — or **inverted**, when the hunters outnumber everything they could hunt. A slow average tracks trend and volatility, so a wobbling web reads differently from a steady one.
+- **The keystone**: every tick the engine asks what the balance would be with each group removed and names the group whose absence costs most; when the keystone changes hands, it is announced. **Hotspots** mark where three or more levels actually meet on the board (✦ where all five do); sprinting through a strong one scatters the meeting and breaks a building harmony.
+- **Harmony is a verb**: hold a balanced, diverse web without sprinting and the meadow pays points scaled by balance and diversity. A web fragile for a sustained stretch warns once (naming the missing level), and climbing back is a **recovery**. **$ toggles the hotspot marks** (terminal glyphs, green-to-gold wash on web/screenshot); the HUD segment reports state, balance, diversity, the five levels, keystone, and hotspots, and the web is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm trophic` stages a real seeded autopilot run's census and hotspot wash, and the playtest example opens with the staged web (ASCII hotspot map, harmony, disturbance, felled-flora keystone shift, fragile/recovery) plus a per-run trophic line. Covered by `tests/test_trophic.rs` (20 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

@@ -1126,6 +1126,30 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.rabbit.hud_label(),
     );
     println!(
+        "  trophic: state={} balance={} mean={} trend={:+} volatility={} diversity={}/16 active={} levels={:?} keystone={:?} keystone_drop={} hotspots={} peak_hotspots={} harmonies={} harmony_pts={} recoveries={} fragile={} disturbances={} keystone_shifts={} diversity_peak={} rank={} hud={:?}",
+        game.trophic.state.name(),
+        game.trophic.balance,
+        game.trophic.mean_balance(),
+        game.trophic.trend,
+        game.trophic.volatility,
+        game.trophic.diversity,
+        game.trophic.active_groups,
+        game.trophic.levels,
+        game.trophic.keystone.map_or("none", |g| g.name()),
+        game.trophic.keystone_drop,
+        game.trophic.hotspot_cells,
+        game.trophic.peak_hotspot_cells,
+        game.trophic.harmonies,
+        game.trophic.harmony_points,
+        game.trophic.recoveries,
+        game.trophic.fragile_episodes,
+        game.trophic.disturbances,
+        game.trophic.keystone_shifts,
+        game.trophic.diversity_peak,
+        game.trophic.rank(),
+        game.trophic.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -5181,6 +5205,146 @@ fn cricket_playtest() {
 }
 
 
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged trophic scenario, printed in full"
+)]
+fn trophic_playtest() {
+    use snake_game::game::{
+        TrophicCensus, TrophicEngine, TrophicGroup,
+        TrophicLevel, TrophicSighting,
+    };
+    use snake_game::snake::Point;
+    // Staged web: a whole meadow census (every
+    // group present, pyramid near its ideals) with
+    // every level meeting at one hotspot, then a
+    // felled flora, a thin fragile web, and the
+    // recovery. Before the Trophic Engine the
+    // sixteen living subsystems each reported
+    // alone and the web they form was invisible.
+    let meadow = |flora: u32| {
+        let mut census = TrophicCensus::default();
+        let rows = [
+            (TrophicGroup::Flora, flora, flora / 2),
+            (TrophicGroup::Pollinator, 6, 6),
+            (TrophicGroup::Butterfly, 5, 4),
+            (TrophicGroup::Cricket, 6, 3),
+            (TrophicGroup::Snail, 6, 2),
+            (TrophicGroup::Rabbit, 6, 5),
+            (TrophicGroup::Deer, 5, 2),
+            (TrophicGroup::Frog, 5, 2),
+            (TrophicGroup::Dragonfly, 6, 2),
+            (TrophicGroup::Hedgehog, 5, 1),
+            (TrophicGroup::Aviary, 6, 3),
+            (TrophicGroup::Firefly, 4, 0),
+            (TrophicGroup::Fox, 4, 1),
+            (TrophicGroup::Owl, 4, 0),
+            (TrophicGroup::Mycelium, 12, 3),
+            (TrophicGroup::Decay, 8, 2),
+        ];
+        for (group, abundance, activity) in rows {
+            census.abundance[group.index()] = abundance;
+            census.activity[group.index()] = activity;
+        }
+        census
+    };
+    let meeting: Vec<TrophicSighting> = TrophicLevel::ALL
+        .into_iter()
+        .flat_map(|level| {
+            (0..6u16).map(move |i| TrophicSighting {
+                pos: Point {
+                    x: 14 + i * 2,
+                    y: 8 + (i % 3),
+                },
+                level,
+            })
+        })
+        .collect();
+    let far = Point { x: 39, y: 19 };
+    let mut engine = TrophicEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..400 {
+        engine.on_tick(far, false, meadow(80), &meeting);
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("trophic map | {row}");
+    }
+    println!(
+        "trophic staged web: state={} balance={} mean={} trend={:+} diversity={}/16 active={} levels={:?} keystone={:?} drop={} hotspots={} harmonies={} harmony_pts={} hud={:?}",
+        engine.state.name(),
+        engine.balance,
+        engine.mean_balance(),
+        engine.trend,
+        engine.diversity,
+        engine.active_groups,
+        engine.levels,
+        engine.keystone.map_or("none", |g| g.name()),
+        engine.keystone_drop,
+        engine.hotspot_cells,
+        engine.harmonies,
+        engine.harmony_points,
+        engine.hud_label(),
+    );
+    assert_eq!(engine.state.name(), "thriving");
+    assert!(engine.harmonies >= 1);
+    assert!(engine.hotspot_cells > 0);
+    assert_eq!(engine.keystone, Some(TrophicGroup::Flora));
+    // Sprinting through the meeting scatters it.
+    let hotspot = Point { x: 16, y: 9 };
+    for _ in 0..5 {
+        engine.on_tick(hotspot, true, meadow(80), &meeting);
+    }
+    println!(
+        "trophic staged disturbance: disturbances={} head_hotspot={}",
+        engine.disturbances, engine.head_hotspot,
+    );
+    assert!(engine.disturbances >= 1);
+    // Fell the flora: the keystone changes hands.
+    for _ in 0..5 {
+        engine.on_tick(far, false, meadow(0), &meeting);
+    }
+    println!(
+        "trophic staged felled: state={} balance={} keystone={:?} shifts={}",
+        engine.state.name(),
+        engine.balance,
+        engine.keystone.map_or("none", |g| g.name()),
+        engine.keystone_shifts,
+    );
+    assert_ne!(engine.keystone, Some(TrophicGroup::Flora));
+    assert!(engine.keystone_shifts >= 1);
+    // A thin web warns fragile, then recovers.
+    let mut thin = TrophicCensus::default();
+    thin.abundance[TrophicGroup::Flora.index()] = 80;
+    thin.activity[TrophicGroup::Flora.index()] = 10;
+    thin.abundance[TrophicGroup::Rabbit.index()] = 6;
+    thin.abundance[TrophicGroup::Deer.index()] = 5;
+    thin.abundance[TrophicGroup::Cricket.index()] = 6;
+    thin.abundance[TrophicGroup::Snail.index()] = 6;
+    for _ in 0..400 {
+        engine.on_tick(far, false, thin, &[]);
+    }
+    for _ in 0..10 {
+        engine.on_tick(far, false, meadow(80), &meeting);
+    }
+    println!(
+        "trophic staged fragile/recovery: fragile={} recoveries={} state={} balance={} rank={}",
+        engine.fragile_episodes,
+        engine.recoveries,
+        engine.state.name(),
+        engine.balance,
+        engine.rank(),
+    );
+    assert_eq!(engine.fragile_episodes, 1);
+    assert_eq!(engine.recoveries, 1);
+}
+
 fn rabbit_playtest() {
     use snake_game::game::{
         Front, RabbitEngine, RabbitFields, RabbitSpecies,
@@ -5939,6 +6103,7 @@ fn owl_playtest() {
 
 
 fn main() {
+    trophic_playtest();
     rabbit_playtest();
     fox_playtest();
     deer_playtest();

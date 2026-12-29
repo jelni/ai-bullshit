@@ -1953,6 +1953,20 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         s.stage
                             == crate::game::RabbitStage::Adult
                     });
+                // Trophic (see trophic.rs): strong
+                // hotspots read through flora; weak
+                // meetings show on bare ground.
+                let trophic_mark = if game.trophic.view
+                    && game.trophic.is_generated()
+                {
+                    game.trophic.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let trophic_strong = game
+                    .trophic
+                    .hotspot_at(turf_point)
+                    >= crate::game::TROPHIC_DISTURB_MIN;
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2002,6 +2016,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     rabbit_mark.filter(|_| rabbit_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    trophic_mark.filter(|_| trophic_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(depth) = water {
@@ -2090,6 +2108,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = fox_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = rabbit_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = trophic_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
@@ -2401,6 +2421,27 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .rabbit
                             .color_at(turf_point)
                             .unwrap_or((185, 155, 120));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && cricket_mark.is_none()
+                        && owl_mark.is_none()
+                        && deer_mark.is_none()
+                        && fox_mark.is_none()
+                        && rabbit_mark.is_none()
+                        && trophic_mark.is_some()
+                        && (trophic_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .trophic
+                            .color_at(turf_point)
+                            .unwrap_or((150, 220, 160));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

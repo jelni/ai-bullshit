@@ -57,6 +57,7 @@ pub mod owl;
 pub mod deer;
 pub mod fox;
 pub mod rabbit;
+pub mod trophic;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -488,6 +489,19 @@ pub use rabbit::{
     rabbit_activity_permille, rabbit_alarm_permille,
     rabbit_ear_span, rabbit_danger_foxes,
     rabbit_habitat_strength,
+};
+pub use trophic::{
+    TROPHIC_DISTURB_COOLDOWN, TROPHIC_DISTURB_MIN,
+    TROPHIC_FRAGILE_BALANCE, TROPHIC_FRAGILE_TICKS,
+    TROPHIC_GROUPS, TROPHIC_HARMONY_BALANCE,
+    TROPHIC_HARMONY_DIVERSITY, TROPHIC_HARMONY_TICKS,
+    TROPHIC_HOTSPOT_MIN, TROPHIC_KEYSTONE_COOLDOWN,
+    TROPHIC_LEVELS, TROPHIC_RECOVERY_BALANCE,
+    TROPHIC_SPLAT_RADIUS, TrophicCensus, TrophicEngine,
+    TrophicEvent, TrophicGroup, TrophicLevel,
+    TrophicSighting, TrophicState,
+    trophic_balance_permille, trophic_harmony_points,
+    trophic_keystone, trophic_ratio_score, trophic_state,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

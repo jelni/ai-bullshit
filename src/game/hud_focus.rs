@@ -1136,6 +1136,21 @@ impl Game {
             };
             push("rabbit", self.rabbit.hud_label(), priority);
         }
+        if crate::game::TrophicEngine::mode_supported(self.mode) {
+            // Web: a building harmony or a fragile
+            // web raises the segment; balance is
+            // ambient otherwise.
+            let priority = if self.trophic.keeping_harmony
+                || self.trophic.was_fragile
+                || self.trophic.state
+                    == crate::game::TrophicState::Inverted
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("trophic", self.trophic.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }
