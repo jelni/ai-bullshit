@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -1933,6 +1933,93 @@ if mode == "scent" {
             game.aviary.seeds_dropped,
             game.aviary.flock_state(),
             game.aviary.hud_label(),
+        );
+    }
+    if mode == "burrow" {
+        // Stage the Burrow Engine: seed 42's real
+        // flora and drainage, tenants mid-dig under
+        // it, rain bringing the worm feast up.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.burrow.reset(42, game.width, game.height);
+        game.burrow.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let density = game.flora.density.clone();
+        let kind = game.flora.kind.clone();
+        let moisture = game.flora.moisture.clone();
+        let depth = game.water.depth.clone();
+        let flame = vec![0u8; cells];
+        let fertility = vec![5u8; cells];
+        let hyphae = vec![4u8; cells];
+        let level = game.terrain.levels.clone();
+        let fields = snake_game::game::BurrowFields {
+            density: &density,
+            kind: &kind,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            fertility: &fertility,
+            hyphae: &hyphae,
+            level: &level,
+        };
+        let head = game.snake.head();
+        for _ in 0..3000 {
+            game.burrow.on_tick(
+                head,
+                false,
+                false,
+                snake_game::game::SunPhase::Dusk,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        for _ in 0..30 {
+            game.burrow.on_tick(
+                head,
+                false,
+                false,
+                snake_game::game::SunPhase::Day,
+                snake_game::game::Front::Rain,
+                &fields,
+            );
+        }
+        eprintln!(
+            "burrow frame: systems={} moles={} tunnels={} dug={} mounds={} mole_meals={} fled={} surface_worms={} state={} pos={:?} hud={:?}",
+            game.burrow.system_count(),
+            game.burrow.moles.len(),
+            game.burrow.tunnel_cells(),
+            game.burrow.tunnels_dug,
+            game.burrow.mounds_raised,
+            game.burrow.mole_meals,
+            game.burrow.fled,
+            game.burrow.surface_worms,
+            game.burrow.colony_state(),
+            game.burrow
+                .moles
+                .iter()
+                .map(|mole| (mole.pos, mole.home, mole.state))
+                .collect::<Vec<_>>(),
+            game.burrow.hud_label(),
         );
     }
     if mode == "frame" {

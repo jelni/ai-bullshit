@@ -1028,6 +1028,70 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("burrow_tenants", |b| {
+        b.iter_batched(
+            || {
+                let density = vec![4u8; 40 * 20];
+                let kind = vec![1u8; 40 * 20];
+                let moisture = vec![5u8; 40 * 20];
+                let depth = vec![0u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let fertility = vec![5u8; 40 * 20];
+                let hyphae = vec![4u8; 40 * 20];
+                let level = vec![4u8; 40 * 20];
+                let mut engine =
+                    snake_game::game::BurrowEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (
+                    engine, density, kind, moisture, depth,
+                    flame, fertility, hyphae, level,
+                )
+            },
+            |(
+                mut engine,
+                density,
+                kind,
+                moisture,
+                depth,
+                flame,
+                fertility,
+                hyphae,
+                level,
+            )| {
+                // 960 tenant ticks: founder seeding,
+                // worm field, digging routes, mound
+                // raising over a damp meadow.
+                let fields = snake_game::game::BurrowFields {
+                    density: &density,
+                    kind: &kind,
+                    moisture: &moisture,
+                    depth: &depth,
+                    flame: &flame,
+                    fertility: &fertility,
+                    hyphae: &hyphae,
+                    level: &level,
+                };
+                let mut events = 0usize;
+                for _ in 0..960 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 39, y: 19 },
+                            false,
+                            false,
+                            snake_game::game::SunPhase::Dusk,
+                            snake_game::game::Front::Clear,
+                            &fields,
+                        )
+                        .len();
+                }
+                events
+                    + engine.tunnels_dug as usize
+                    + engine.mounds_raised as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

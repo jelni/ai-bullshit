@@ -98,6 +98,7 @@ pub enum BeatKind {
     Mycelium,
     Pollinator,
     Aviary,
+    Burrow,
 }
 
 impl BeatKind {
@@ -139,6 +140,7 @@ impl BeatKind {
             Self::Mycelium => "🍄",
             Self::Pollinator => "🐝",
             Self::Aviary => "🐦",
+            Self::Burrow => "🦡",
         }
     }
 
@@ -180,6 +182,7 @@ impl BeatKind {
             Self::Mycelium => "mycelium",
             Self::Pollinator => "pollinator",
             Self::Aviary => "aviary",
+            Self::Burrow => "burrow",
         }
     }
 }
@@ -431,6 +434,9 @@ pub struct ChronicleSignals {
     pub aviary_choruses: u32,
     pub aviary_seeds_dropped: u32,
     pub aviary_caught: u32,
+    pub burrow_caught: u32,
+    pub burrow_worms_eaten: u32,
+    pub burrow_mounds: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1250,6 +1256,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.burrow_caught > prev.burrow_caught {
+            self.record(
+                signals,
+                BeatKind::Burrow,
+                "Took a mole from its own tunnels".to_string(),
+                format!(
+                    "{} mole(s) caught · {} worm(s) eaten · {} molehill(s) raised",
+                    signals.burrow_caught,
+                    signals.burrow_worms_eaten,
+                    signals.burrow_mounds
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.burrow_worms_eaten
+            >= prev.burrow_worms_eaten + 10
+        {
+            self.record(
+                signals,
+                BeatKind::Burrow,
+                "The worm feast".to_string(),
+                format!(
+                    "{} worm(s) eaten · {} molehill(s) raised so far",
+                    signals.burrow_worms_eaten,
+                    signals.burrow_mounds
+                ),
+                42,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -1900,6 +1936,9 @@ impl Game {
             aviary_choruses: self.aviary.choruses,
             aviary_seeds_dropped: self.aviary.seeds_dropped,
             aviary_caught: self.aviary.caught,
+            burrow_caught: self.burrow.caught,
+            burrow_worms_eaten: self.burrow.worms_eaten,
+            burrow_mounds: self.burrow.mounds_raised,
         }
     }
 
@@ -1941,6 +1980,7 @@ impl Game {
         lines.extend(self.mycelium.summary_lines());
         lines.extend(self.pollinator.summary_lines());
         lines.extend(self.aviary.summary_lines());
+        lines.extend(self.burrow.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

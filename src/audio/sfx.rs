@@ -246,6 +246,14 @@ pub enum AudioEvent {
     /// toggled (`detail` 1 = shown). Real birdsong
     /// shapes: chirps, trills, one honest alarm.
     Aviary { moment: u8, detail: u8 },
+    /// Burrow moment (see `burrow.rs`); `moment` 0
+    /// worm feast / worm eaten / mole caught
+    /// (`detail` 15 = mole), 1 mole fled / prey dove
+    /// / flood collapse, 2 molehill / shelter /
+    /// relocation / recolonization, 3 overlay
+    /// toggled (`detail` 1 = shown). Earth sounds:
+    /// soft thuds, wet pops, one honest scrabble.
+    Burrow { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -316,6 +324,7 @@ impl AudioEvent {
             Self::Mycelium { .. } => "mycelium",
             Self::Pollinator { .. } => "pollinator",
             Self::Aviary { .. } => "aviary",
+            Self::Burrow { .. } => "burrow",
         }
     }
 
@@ -528,6 +537,9 @@ impl AudioEvent {
             },
             Self::Aviary { moment, detail } => {
                 aviary_notes(moment, detail)
+            },
+            Self::Burrow { moment, detail } => {
+                burrow_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2323,6 +2335,76 @@ fn aviary_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.25, 88.0, Waveform::Sine)
                     .gliding_to(76.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.1)]
+            }
+        },
+    }
+}
+
+fn burrow_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Worm feast / eaten / mole caught: wet pops
+        // climbing; the mole (detail 15) gets a fat
+        // low thud under them.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.09, 66.0 + tier, Waveform::Sine)
+                    .gliding_to(78.0 + tier)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.1),
+                Note::new(0.08, 0.09, 74.0 + tier, Waveform::Sine)
+                    .gliding_to(86.0 + tier)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.09),
+            ];
+            if detail >= 15 {
+                notes.push(
+                    Note::new(0.0, 0.35, 45.0, Waveform::Triangle)
+                        .gliding_to(38.0)
+                        .with_envelope(Envelope::BASS)
+                        .with_gain(0.18),
+                );
+            }
+            notes
+        },
+        // Fled / dove / flood: a quick scrabble away
+        // and down.
+        1 => (0..4u8)
+            .map(|chip| {
+                Note::new(
+                    f32::from(chip) * 0.06,
+                    0.06,
+                    88.0 - f32::from(chip) * 6.0,
+                    Waveform::Noise,
+                )
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.07)
+            })
+            .collect(),
+        // Molehill / shelter / relocation: one soft
+        // earth thud settling.
+        2 => vec![
+            Note::new(0.0, 0.22, 52.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(44.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.12),
+            Note::new(0.1, 0.18, 64.0, Waveform::Sine)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.07),
+        ],
+        // Overlay toggled: down the hole, or back up.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.25, 72.0, Waveform::Sine)
+                    .gliding_to(52.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.1)]
+            } else {
+                vec![Note::new(0.0, 0.25, 52.0, Waveform::Sine)
+                    .gliding_to(72.0)
                     .with_envelope(Envelope::BLIP)
                     .with_gain(0.1)]
             }

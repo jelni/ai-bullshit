@@ -731,6 +731,30 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.aviary.hud_label(),
     );
     println!(
+        "  burrow: state={} systems={} moles={} tunnels={} dug={} mounds={} mole_meals={} worms_up={} surface={} peak_surface={} worms_eaten={} caught={} fled={} flooded={} relocated={} recolonized={} shelter_ticks={} prey_escapes={} aeration={} rank={} hud={:?}",
+        game.burrow.colony_state(),
+        game.burrow.system_count(),
+        game.burrow.moles.len(),
+        game.burrow.tunnel_cells(),
+        game.burrow.tunnels_dug,
+        game.burrow.mounds_raised,
+        game.burrow.mole_meals,
+        game.burrow.worms_up,
+        game.burrow.surface_worms,
+        game.burrow.peak_surface_worms,
+        game.burrow.worms_eaten,
+        game.burrow.caught,
+        game.burrow.fled,
+        game.burrow.flooded,
+        game.burrow.relocated,
+        game.burrow.recolonized,
+        game.burrow.shelter_ticks,
+        game.burrow.prey_escapes,
+        game.burrow.aeration_boosts,
+        game.burrow.rank(),
+        game.burrow.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -2062,6 +2086,204 @@ fn pollen_fields<'a>(
     clippy::too_many_lines,
     reason = "staged flock: forage, alarm, chorus, owl, murmuration, rain"
 )]
+fn burrow_playtest() {
+    use snake_game::game::{
+        BurrowEngine, BurrowFields, Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged tenants: damp grass/brush soil with
+    // fertility and web standing, moles digging a
+    // tunnel network and raising molehills, rain
+    // bringing the worm feast up, a sprinting head
+    // drumming a mole home, shelter in the tunnels,
+    // and floodwater collapsing the low system.
+    // Before the Burrow Engine the soil was inert
+    // and a torpid snake had no refuge.
+    let density: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(2 + ((i % 40) * 3 + (i / 40) * 5) % 7)
+                .unwrap_or(2)
+        })
+        .collect();
+    let kind: Vec<u8> = (0..40 * 20)
+        .map(|i| match (i % 40 + i / 40) % 4 {
+            0 => 1,
+            1 => 3,
+            2 => 1,
+            _ => 4,
+        })
+        .collect();
+    let moisture: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(3 + ((i % 40) * 7 + (i / 40) * 13) % 5)
+                .unwrap_or(3)
+        })
+        .collect();
+    let mut depth = vec![0u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fertility = vec![5u8; 40 * 20];
+    let hyphae = vec![4u8; 40 * 20];
+    let level: Vec<u8> = (0..40 * 20)
+        .map(|i| u8::try_from((i % 40) / 6).unwrap_or(0))
+        .collect();
+    let far = Point { x: 39, y: 19 };
+    let mut burrow = BurrowEngine::default();
+    burrow.reset(42, 40, 20);
+    burrow.ensure(42, 40, 20);
+    {
+        let fields = BurrowFields {
+            density: &density,
+            kind: &kind,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            fertility: &fertility,
+            hyphae: &hyphae,
+            level: &level,
+        };
+        for _ in 0..4000 {
+            burrow.on_tick(
+                far,
+                false,
+                false,
+                SunPhase::Dusk,
+                Front::Clear,
+                &fields,
+            );
+        }
+    }
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| {
+                burrow.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("burrow map | {row}");
+    }
+    println!(
+        "burrow staged dig: systems={} moles={} tunnels={} dug={} mounds={} mole_meals={} state={} hud={:?}",
+        burrow.system_count(),
+        burrow.moles.len(),
+        burrow.tunnel_cells(),
+        burrow.tunnels_dug,
+        burrow.mounds_raised,
+        burrow.mole_meals,
+        burrow.colony_state(),
+        burrow.hud_label(),
+    );
+    assert!(burrow.system_count() >= 1);
+    assert!(burrow.tunnels_dug > 0);
+    assert!(burrow.mounds_raised > 0);
+    let fields = BurrowFields {
+        density: &density,
+        kind: &kind,
+        moisture: &moisture,
+        depth: &depth,
+        flame: &flame,
+        fertility: &fertility,
+        hyphae: &hyphae,
+        level: &level,
+    };
+    // Rain: the worm feast surfaces and the head eats.
+    let feast = Point { x: 20, y: 10 };
+    for _ in 0..60 {
+        burrow.on_tick(
+            feast,
+            false,
+            false,
+            SunPhase::Day,
+            Front::Rain,
+            &fields,
+        );
+    }
+    println!(
+        "burrow staged rain: worms_up={} surface={} peak={} eaten={} state={}",
+        burrow.worms_up,
+        burrow.surface_worms,
+        burrow.peak_surface_worms,
+        burrow.worms_eaten,
+        burrow.colony_state(),
+    );
+    assert!(burrow.worms_up);
+    assert!(burrow.surface_worms >= 8);
+    // Sprint near a mole: vibration drums it home.
+    let mole_pos = burrow.moles[0].pos;
+    let drum = Point {
+        x: mole_pos.x.saturating_add(6).min(38),
+        y: mole_pos.y,
+    };
+    for _ in 0..30 {
+        burrow.on_tick(
+            drum,
+            false,
+            true,
+            SunPhase::Dusk,
+            Front::Clear,
+            &fields,
+        );
+    }
+    println!(
+        "burrow staged drum: fled={} state={}",
+        burrow.fled,
+        burrow.colony_state(),
+    );
+    assert!(burrow.fled > 0);
+    // Shelter: park the head on an entrance.
+    let home = burrow.moles[0].home;
+    for _ in 0..60 {
+        burrow.on_tick(
+            home,
+            false,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            &fields,
+        );
+    }
+    println!(
+        "burrow staged shelter: sheltered={} ticks={} entries={}",
+        burrow.head_sheltered,
+        burrow.shelter_ticks,
+        burrow.shelter_entries,
+    );
+    assert!(burrow.head_sheltered);
+    assert!(burrow.shelter_ticks >= 60);
+    // Flood the low ground: tunnels collapse.
+    for (idx, cell) in depth.iter_mut().enumerate() {
+        if idx % 40 < 30 {
+            *cell = 5;
+        }
+    }
+    let fields = BurrowFields {
+        density: &density,
+        kind: &kind,
+        moisture: &moisture,
+        depth: &depth,
+        flame: &flame,
+        fertility: &fertility,
+        hyphae: &hyphae,
+        level: &level,
+    };
+    for _ in 0..400 {
+        burrow.on_tick(
+            far,
+            false,
+            false,
+            SunPhase::Dusk,
+            Front::Storm,
+            &fields,
+        );
+    }
+    println!(
+        "burrow staged flood: flooded={} relocated={} systems={} moles={} rank={}",
+        burrow.flooded,
+        burrow.relocated,
+        burrow.system_count(),
+        burrow.moles.len(),
+        burrow.rank(),
+    );
+}
+
 fn aviary_playtest() {
     use snake_game::game::{
         AviaryEngine, AviaryFields, Front, SunPhase,
@@ -3129,6 +3351,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    burrow_playtest();
     aviary_playtest();
     pollinator_playtest();
     mycelium_playtest();

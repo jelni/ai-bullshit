@@ -1008,6 +1008,42 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Burrow { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        if detail >= 15 {
+                            "🦡 MOLE CAUGHT".to_string()
+                        } else {
+                            "🪱 WORM FEAST".to_string()
+                        },
+                        Rgb::new(232, 170, 180),
+                    )),
+                    1 => Some((
+                        if detail >= 14 {
+                            "🦡 PREY DOVE".to_string()
+                        } else {
+                            "🦡 MOLE FLED".to_string()
+                        },
+                        Rgb::new(200, 170, 130),
+                    )),
+                    2 => Some((
+                        "🦡 MOLEHILL".to_string(),
+                        Rgb::new(170, 140, 100),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🦡 BURROW VIEW ON".to_string()
+                        } else {
+                            "🦡 BURROW VIEW OFF".to_string()
+                        },
+                        Rgb::new(190, 160, 120),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

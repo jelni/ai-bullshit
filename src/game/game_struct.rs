@@ -172,6 +172,9 @@ pub struct Game {
     /// Aviary Engine: flock, roosts, chorus, alarm
     /// (see `aviary.rs`).
     pub aviary: crate::game::AviaryEngine,
+    /// Burrow Engine: moles, worms, tunnels, shelter
+    /// (see `burrow.rs`).
+    pub burrow: crate::game::BurrowEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1697,6 +1700,7 @@ impl Game {
             mycelium: crate::game::MyceliumEngine::default(),
             pollinator: crate::game::PollinatorEngine::default(),
             aviary: crate::game::AviaryEngine::default(),
+            burrow: crate::game::BurrowEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2992,6 +2996,7 @@ impl Game {
             mycelium: self.mycelium.clone(),
             pollinator: self.pollinator.clone(),
             aviary: self.aviary.clone(),
+            burrow: self.burrow.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4141,6 +4146,7 @@ impl Game {
             self.mycelium = state.mycelium;
             self.pollinator = state.pollinator;
             self.aviary = state.aviary;
+            self.burrow = state.burrow;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39093,6 +39099,7 @@ impl Game {
         self.mycelium.reset(self.run_seed, self.width, self.height);
         self.pollinator.reset(self.run_seed, self.width, self.height);
         self.aviary.reset(self.run_seed, self.width, self.height);
+        self.burrow.reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40771,6 +40778,7 @@ impl Game {
             self.mycelium = state.mycelium;
             self.pollinator = state.pollinator;
             self.aviary = state.aviary;
+            self.burrow = state.burrow;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41891,6 +41899,7 @@ impl Game {
             mycelium: self.mycelium.clone(),
             pollinator: self.pollinator.clone(),
             aviary: self.aviary.clone(),
+            burrow: self.burrow.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43392,6 +43401,10 @@ impl Game {
         // fruit the bees just set, and its alarm bolts
         // prey on the next hunt tick.
         self.update_aviary();
+        // Burrow after aviary: the tenants dig under
+        // the flock, and prey dives settle before the
+        // Chronicle distils the tick.
+        self.update_burrow();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

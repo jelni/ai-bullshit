@@ -934,6 +934,24 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::BurrowEngine::mode_supported(self.mode) {
+            // Tenant state: a worm feast or an alarmed
+            // colony raises the segment; digging is
+            // ambient.
+            let priority = if self.burrow.worms_up
+                && self.burrow.surface_worms >= 8
+                || self.burrow.colony_state() == "alarmed"
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "burrow",
+                self.burrow.hud_label(),
+                priority,
+            );
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

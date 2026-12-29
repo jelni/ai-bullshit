@@ -49,6 +49,7 @@ pub mod fire;
 pub mod mycelium;
 pub mod pollinator;
 pub mod aviary;
+pub mod burrow;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -327,6 +328,16 @@ pub use aviary::{
     BirdState, CHORUS_STAMINA, FLEDGE_NEST_MIN, FLOCK_CAP,
     FLUSH_TICKS, NEST_MAX, OWL_STRIKE_COOLDOWN, SEED_HEAD_MIN,
     birds_fly,
+};
+pub use burrow::{
+    BurrowEngine, BurrowEvent, BurrowFields, DIGS_PER_MOUND,
+    FLEE_COOLDOWN_TICKS, MOLE_CAP, MOLE_CATCH_POINTS,
+    MOLE_CATCH_STAMINA, MOLE_DRUM_RADIUS, MOLE_FEEL_RADIUS,
+    MOLE_STEP_TICKS, MOUND_MAX, Mole, MoleState,
+    PREY_ESCAPE_COOLDOWN, RECOLONIZE_TICKS,
+    SHELTER_TUNNEL_MIN, TUNNEL_MAX, WORM_MAX, WORM_POINTS,
+    WORM_STAMINA, WORM_SURFACE_MIN, burrow_manhattan,
+    worms_surface,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

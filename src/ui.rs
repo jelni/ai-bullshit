@@ -1694,6 +1694,19 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let aviary_strong =
                     game.aviary.bird_at(turf_point).is_some();
+                // Burrow (see burrow.rs): moles and
+                // entrances read through thin flora;
+                // tunnel traces show on bare ground.
+                let burrow_mark = if game.burrow.view
+                    && game.burrow.is_generated()
+                {
+                    game.burrow.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let burrow_strong =
+                    game.burrow.mole_at(turf_point).is_some()
+                        || game.burrow.entrance_at(turf_point) > 0;
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -1728,6 +1741,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    burrow_mark.filter(|_| burrow_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     pollinator_mark.filter(|_| pollinator_strong)
                 {
                     (mark, 1.0)
@@ -1747,6 +1764,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         1.0,
                     )
                 } else if let Some(mark) = aviary_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = burrow_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
@@ -1819,6 +1838,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .aviary
                             .color_at(turf_point)
                             .unwrap_or((110, 180, 240));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && fire_mark.is_none()
+                        && burrow_mark.is_some()
+                        && (burrow_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .burrow
+                            .color_at(turf_point)
+                            .unwrap_or((160, 116, 72));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

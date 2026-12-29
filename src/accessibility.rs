@@ -492,6 +492,7 @@ pub enum AnnouncementKind {
     Mycelium,
     Pollinator,
     Aviary,
+    Burrow,
     Death,
     System,
 }
