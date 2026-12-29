@@ -329,6 +329,12 @@ pub enum AudioEvent {
     /// (`detail` 1 = shown). Skulk sounds: sharp
     /// barks and a scream over them.
     Fox { moment: u8, detail: u8 },
+    /// Rabbit moment (see `rabbit.rs`); `moment` 0
+    /// colony out (`detail` = grazing), 1 stillness /
+    /// witnessed joining, 2 bolt / underground, 3
+    /// overlay toggled (`detail` 1 = shown). Colony
+    /// sounds: soft thumps under a high patter.
+    Rabbit { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -412,6 +418,7 @@ impl AudioEvent {
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
             Self::Fox { .. } => "fox",
+            Self::Rabbit { .. } => "rabbit",
         }
     }
 
@@ -663,6 +670,9 @@ impl AudioEvent {
             },
             Self::Fox { moment, detail } => {
                 fox_notes(moment, detail)
+            },
+            Self::Rabbit { moment, detail } => {
+                rabbit_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3362,6 +3372,76 @@ fn fox_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_gain(0.035)]
             } else {
                 vec![Note::new(0.0, 0.1, 64.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
+            }
+        },
+    }
+}
+
+fn rabbit_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Colony out: low thumps under a soft
+        // patter, more of them as the colony grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.12, 55.0, Waveform::Sine)
+                    .gliding_to(48.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.18, 0.1, 58.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.36, 0.1, 62.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.54, 0.14, 70.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035),
+            ];
+            if detail >= 8 {
+                notes.push(
+                    Note::new(0.72, 0.14, 76.0, Waveform::Sine)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.03),
+                );
+            }
+            notes
+        },
+        // Stillness / joining: one soft thump,
+        // answered a little higher; climbs with
+        // the tally.
+        1 => vec![
+            Note::new(0.0, 0.1, 60.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.16, 0.1, 64.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.32, 0.16, 67.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+        ],
+        // Bolt / underground: a thump cut off, paws
+        // fading toward the warren.
+        2 => vec![
+            Note::new(0.0, 0.07, 66.0 - tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.2, 0.22, 52.0, Waveform::Sine)
+                .gliding_to(45.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.025),
+        ],
+        // Overlay toggled: one short thump, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.1, 64.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
+            } else {
+                vec![Note::new(0.0, 0.1, 57.0, Waveform::Sine)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.035)]
             }

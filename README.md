@@ -951,6 +951,17 @@ Playtesting (headless autopilot run) found the herd grazing the flora edge (7 ad
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm fox` stages seed 42's real flora on a clear night, and the playtest example opens with the staged foxes (ASCII skulk map, skulk, witnessed joining, shadowing, deer stalk, bolt, denning) plus a per-run fox line. Covered by `tests/test_fox.rs` (19 tests).
 
+## 🐰 Rabbit Engine (the meadow finally has prey worth hunting)
+
+Playtesting (headless autopilot run) found the skulk hunting the flora edge (8 hunting, 43 pounces), owls hunting overhead, the herd grazing — and rabbit in no engine at all. The Rabbit Engine (`src/game/rabbit.rs`) brings the colony:
+
+- **A whole lifecycle in the warren**: kits are born underground in the nest and stay in the warren while the adults graze, then emerge to nibble at the mouth, disperse as youngsters, and join the colony as adults — five species from the common cottontail to the rare volcano rabbit, each with its own coat and thump, the marsh rabbit's low drum and the pygmy's patter among them. Ears grow with adult age to the species' span; the HUD reports the longest ears. Witness a youngster join the colony up close and it pays.
+- **Crepuscular grazing**: rabbits graze the short turf at dawn and dusk, rest in their forms through midday and storm, and graze warily at night; five or more grazing together are a **colony out**. Bloom and clear skies bring everyone out, rain and heatwave keep everyone in, and sprinting past **bolts** nearby rabbits for the warren.
+- **Thump, freeze, bolt**: danger is counted live from the Fox Engine's hunting count — the more foxes hunting the edge, the keener the alarm and the oftener a grazing adult **thumps** the warning, and every thump **freezes** the neighbours where they sit. When no fox hunts and the hour is kind, grazing rabbits **binky** for joy. Grazing crops the turf into a **lawn** that lingers (running over a fresh lawn gives a little stamina back), and the HUD reports the foxes hunting and thumps.
+- **Stillness is a verb**: linger quietly near a grazing adult while the colony is out and it grazes on beside you, paying points scaled by how many rabbits are grazing, with a bonus when foxes are hunting and you stayed still anyway. **& toggles the colony marks** (adults, youngsters, kits, warren kits, and lawns in the terminal, coat/lawn wash on web/screenshot); the HUD segment reports the population by stage and how many are grazing, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm rabbit` stages seed 42's real flora on a clear dawn, and the playtest example opens with the staged rabbits (ASCII colony map, colony, witnessed joining, stillness, fox alarm, bolt, underground) plus a per-run rabbit line. Covered by `tests/test_rabbit.rs` (20 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

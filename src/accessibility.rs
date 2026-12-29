@@ -505,6 +505,7 @@ pub enum AnnouncementKind {
     Owl,
     Deer,
     Fox,
+    Rabbit,
     Death,
     System,
 }

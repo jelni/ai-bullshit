@@ -1092,6 +1092,40 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.fox.hud_label(),
     );
     println!(
+        "  rabbit: state={} adults={} grazing={} frozen={} youngster={} kit={} warren={} matured={} witnessed={} emerged={} dispersed={} litters={} nibbles={} thumps={} freezes={} binkies={} steps={} colonies={} stillnesses={} stillness_pts={} bolts={} undergrounds={} lawn_ticks={} peak_adults={} peak_grazing={} foxes_hunting={} ears={} rank={} hud={:?}",
+        game.rabbit.display_state(),
+        game.rabbit.adults,
+        game.rabbit.grazing,
+        game.rabbit.frozen_count,
+        game.rabbit.youngsters,
+        game.rabbit.kits,
+        game.rabbit.warren_kits,
+        game.rabbit.matured,
+        game.rabbit.witnessed,
+        game.rabbit.emerged,
+        game.rabbit.dispersed,
+        game.rabbit.litters,
+        game.rabbit.nibbles,
+        game.rabbit.thumps,
+        game.rabbit.freezes,
+        game.rabbit.binkies,
+        game.rabbit.steps,
+        game.rabbit.colonies,
+        game.rabbit.stillnesses,
+        game.rabbit.stillness_points,
+        game.rabbit.bolts,
+        game.rabbit.undergrounds,
+        game.rabbit.lawn_ticks,
+        game.rabbit.peak_adults,
+        game.rabbit.peak_grazing,
+        snake_game::game::rabbit_danger_foxes(
+            game.rabbit.foxes_hunting
+        ),
+        game.rabbit.max_ears,
+        game.rabbit.rank(),
+        game.rabbit.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -5147,6 +5181,207 @@ fn cricket_playtest() {
 }
 
 
+fn rabbit_playtest() {
+    use snake_game::game::{
+        Front, RabbitEngine, RabbitFields, RabbitSpecies,
+        RabbitStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged grazing turf: a pond in the west,
+    // flora beyond, no foxes at first. Founders
+    // of every stage seed from the turf, the
+    // clear-dawn colony grazes and binkies, quiet
+    // stillness is allowed, a full skulk hunting
+    // brings thumps and freezes, sprinting bolts
+    // the colony, and a storm sends everyone
+    // underground. Before the Rabbit Engine the
+    // foxes hunted nothing.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = if x < 8 { 3 } else { 0 };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![4u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = RabbitFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = RabbitEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Dawn,
+            Front::Clear,
+            0,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| engine.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("rabbit map | {row}");
+    }
+    println!(
+        "rabbit staged colony: state={} adults={} grazing={} frozen={} youngster={} kit={} warren={} nibbles={} thumps={} binkies={} steps={} colonies={} peak_grazing={} lawn_cells={} habitat={} alarm={} ears={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.grazing,
+        engine.frozen_count,
+        engine.youngsters,
+        engine.kits,
+        engine.warren_kits,
+        engine.nibbles,
+        engine.thumps,
+        engine.binkies,
+        engine.steps,
+        engine.colonies,
+        engine.peak_grazing,
+        engine.lawn_cells,
+        engine.habitat_cells,
+        engine.alarm_permille,
+        engine.max_ears,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.grazing > 0);
+    assert!(engine.colonies > 0);
+    assert!(engine.binkies > 0);
+    assert!(engine.lawn_cells > 0);
+    // Witnessed joining beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        RabbitSpecies::Volcano,
+        RabbitStage::Youngster,
+    );
+    for _ in 0..9_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| {
+                s.species == RabbitSpecies::Volcano
+                    && s.stage == RabbitStage::Youngster
+            })
+            .map(|s| s.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Dawn,
+            Front::Clear,
+            0,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "rabbit staged maturation: matured={} witnessed={} emerged={} dispersed={} ears={}",
+        engine.matured, engine.witnessed, engine.emerged,
+        engine.dispersed, engine.max_ears,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet stillness is allowed.
+    let stillnesses_before = engine.stillnesses;
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.stage == RabbitStage::Adult)
+            .map(|s| s.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Dawn,
+            Front::Clear,
+            0,
+            &fields,
+        );
+        if engine.stillnesses > stillnesses_before {
+            break;
+        }
+    }
+    println!(
+        "rabbit staged stillness: stillnesses={} points={} colonies={} rank={}",
+        engine.stillnesses,
+        engine.stillness_points,
+        engine.colonies,
+        engine.rank(),
+    );
+    assert!(engine.stillnesses > 0);
+    // A full skulk hunting brings thumps and
+    // freezes.
+    let thumps_before = engine.thumps;
+    for _ in 0..300 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::Clear,
+            6,
+            &fields,
+        );
+    }
+    println!(
+        "rabbit staged alarm: alarm={} thumps={} freezes={} grazing={}",
+        engine.alarm_permille, engine.thumps, engine.freezes,
+        engine.grazing,
+    );
+    assert_eq!(engine.alarm_permille, 960);
+    assert!(engine.thumps > thumps_before);
+    assert!(engine.freezes > 0);
+    // Sprinting bolts; storm sends everyone
+    // underground.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|s| s.stage == RabbitStage::Adult)
+        .map(|s| s.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Dawn,
+            Front::Clear,
+            0,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Storm,
+            0,
+            &fields,
+        );
+    }
+    println!(
+        "rabbit staged bolt/underground: bolts={} bolted_up={} undergrounds={} state={} grazing={} rank={}",
+        engine.bolts,
+        engine.bolted_up,
+        engine.undergrounds,
+        engine.display_state(),
+        engine.grazing,
+        engine.rank(),
+    );
+    assert!(engine.bolts > 0);
+    assert_eq!(engine.display_state(), "underground");
+}
+
 fn fox_playtest() {
     use snake_game::game::{
         FoxEngine, FoxFields, FoxSpecies, FoxStage,
@@ -5704,6 +5939,7 @@ fn owl_playtest() {
 
 
 fn main() {
+    rabbit_playtest();
     fox_playtest();
     deer_playtest();
     owl_playtest();

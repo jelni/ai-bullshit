@@ -1122,6 +1122,20 @@ impl Game {
             };
             push("fox", self.fox.hud_label(), priority);
         }
+        if crate::game::RabbitEngine::mode_supported(self.mode) {
+            // Colony: a colony out or building a
+            // stillness raises the segment;
+            // underground is ambient.
+            let priority = if self.rabbit.grazing
+                >= crate::game::RABBIT_COLONY_MIN
+                || self.rabbit.keeping_stillness
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("rabbit", self.rabbit.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

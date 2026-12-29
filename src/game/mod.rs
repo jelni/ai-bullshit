@@ -56,6 +56,7 @@ pub mod cricket;
 pub mod owl;
 pub mod deer;
 pub mod fox;
+pub mod rabbit;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -472,6 +473,21 @@ pub use fox::{
     fox_activity_permille, fox_stalk_permille,
     fox_brush_plume, fox_prey_deer,
     fox_habitat_strength,
+};
+pub use rabbit::{
+    RABBIT_ADULT_CAP, RABBIT_ADULT_TICKS,
+    RABBIT_WARREN_TICKS, RABBIT_COVER_DENSITY_MIN,
+    RABBIT_KIT_TICKS, RABBIT_YOUNGSTER_TICKS,
+    RABBIT_MAX, RABBIT_STILLNESS_TICKS,
+    RABBIT_POPULATION_CAP, RABBIT_COLONY_COOLDOWN,
+    RABBIT_COLONY_MIN, RABBIT_BOLT_TICKS,
+    RABBIT_FREEZE_TICKS, RABBIT_STEP_TICKS,
+    RABBIT_LAWN_MIN, RABBIT_FOX_FULL, Rabbit,
+    RabbitEngine, RabbitEvent, RabbitFields,
+    RabbitSpecies, RabbitStage,
+    rabbit_activity_permille, rabbit_alarm_permille,
+    rabbit_ear_span, rabbit_danger_foxes,
+    rabbit_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

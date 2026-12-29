@@ -111,6 +111,7 @@ pub enum BeatKind {
     Owl,
     Deer,
     Fox,
+    Rabbit,
 }
 
 impl BeatKind {
@@ -165,6 +166,7 @@ impl BeatKind {
             Self::Owl => "🦉",
             Self::Deer => "🦌",
             Self::Fox => "🦊",
+            Self::Rabbit => "🐰",
         }
     }
 
@@ -219,6 +221,7 @@ impl BeatKind {
             Self::Owl => "owl",
             Self::Deer => "deer",
             Self::Fox => "fox",
+            Self::Rabbit => "rabbit",
         }
     }
 }
@@ -509,6 +512,9 @@ pub struct ChronicleSignals {
     pub fox_skulks: u32,
     pub fox_shadows: u32,
     pub fox_matured: u32,
+    pub rabbit_colonies: u32,
+    pub rabbit_stillnesses: u32,
+    pub rabbit_matured: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1703,6 +1709,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.rabbit_colonies > prev.rabbit_colonies {
+            self.record(
+                signals,
+                BeatKind::Rabbit,
+                "A colony grazed the short turf".to_string(),
+                format!(
+                    "{} colony(ies) out · {} stillness(es) · {} rabbits matured",
+                    signals.rabbit_colonies,
+                    signals.rabbit_stillnesses,
+                    signals.rabbit_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.rabbit_stillnesses
+            > prev.rabbit_stillnesses
+        {
+            self.record(
+                signals,
+                BeatKind::Rabbit,
+                "Kept stillness with a rabbit".to_string(),
+                format!(
+                    "{} stillness(es) · {} colony(ies) out",
+                    signals.rabbit_stillnesses,
+                    signals.rabbit_colonies
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2394,6 +2430,9 @@ impl Game {
             fox_skulks: self.fox.skulks,
             fox_shadows: self.fox.shadows,
             fox_matured: self.fox.matured,
+            rabbit_colonies: self.rabbit.colonies,
+            rabbit_stillnesses: self.rabbit.stillnesses,
+            rabbit_matured: self.rabbit.matured,
         }
     }
 
@@ -2448,6 +2487,7 @@ impl Game {
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());
         lines.extend(self.fox.summary_lines());
+        lines.extend(self.rabbit.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

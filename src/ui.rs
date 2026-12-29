@@ -1935,6 +1935,24 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         s.stage
                             == crate::game::FoxStage::Adult
                     });
+                // Rabbit (see rabbit.rs): grazing
+                // adults read through flora;
+                // youngsters, kits, warren kits, and
+                // lawns show on bare ground.
+                let rabbit_mark = if game.rabbit.view
+                    && game.rabbit.is_generated()
+                {
+                    game.rabbit.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let rabbit_strong = game
+                    .rabbit
+                    .at(turf_point)
+                    .is_some_and(|s| {
+                        s.stage
+                            == crate::game::RabbitStage::Adult
+                    });
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -1980,6 +1998,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     fox_mark.filter(|_| fox_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    rabbit_mark.filter(|_| rabbit_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(depth) = water {
@@ -2066,6 +2088,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = deer_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = fox_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = rabbit_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
@@ -2357,6 +2381,26 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .fox
                             .color_at(turf_point)
                             .unwrap_or((215, 125, 60));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && cricket_mark.is_none()
+                        && owl_mark.is_none()
+                        && deer_mark.is_none()
+                        && fox_mark.is_none()
+                        && rabbit_mark.is_some()
+                        && (rabbit_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .rabbit
+                            .color_at(turf_point)
+                            .unwrap_or((185, 155, 120));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
