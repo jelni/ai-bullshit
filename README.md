@@ -826,6 +826,16 @@ Playtesting (headless autopilot, 1,500 ticks x seeds) found a board that grows f
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm burrow` stages seed 42's real flora with the tenants mid-dig and rain bringing the worm feast up, and the playtest example opens with the staged burrow (ASCII tunnel map, rain feast, sprint-drum alarm, shelter, flood collapse) plus a per-run burrow line. Covered by `tests/test_burrow.rs` (20 tests).
 
+## 💧 Dew Engine (the meadow finally glistens)
+
+Playtesting (headless autopilot seed 1, 997 ticks to death at dusk) found a board that grows flora, runs rivers, burns, fruits, flowers, flies a flock, and digs tenants under all of it — and the air itself still doing nothing overnight (`dew`, `gossamer`, `hoarfrost`, and `condens*` appeared in zero source files). Flora moisture was a generation-time constant that never came back, scent confused the autopilot for 81 steps with nothing washing a trail clean, and dawn arrived with no reason to be anywhere in particular. The Dew Engine (`src/game/dew.rs`) puts the missing morning in:
+
+- **Condensation is physics**: every cell has a dew target from its humidity (flora moisture, the front), its catch (flora density), its stillness (wind shelter), and its cold pooling (low terrain), gated by sun phase — dew gathers through dusk and night, holds at dawn, burns off through the day. Gale and heatwave strip it; fog and rain saturate it; flame and open water hold none.
+- **Frost is dew that froze**: below freezing the same target grows hoarfrost, white on the grass; it bites a lingering head, and a warm morning melts it back into drinkable dew and soil moisture. Where heavy dew, still air, and low ground meet, **fog banks pool** — a head inside is muffled, stamina returns, and scent washes out.
+- **Gossamer catches pearls**: deterministic webs in standing flora bead with dew; running a beaded web collects the pearl for points and stamina. The head also **drinks** heavy dew, glides on a wet sprint, heavy dew damps flame and fattens worm ground, and burn-off returns moisture to the flora. **{ toggles the morning marks** (dew/frost/fog/pearl glyphs in the terminal, morning wash on web/screenshot); the HUD segment reports the morning live, and dew is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm dew` stages seed 42's real flora under a night of condensation with dawn fog holding, and the playtest example opens with the staged dew (ASCII morning map, dewfall, pearl, hoarfrost, melt, burn-off) plus a per-run dew line. Covered by `tests/test_dew.rs` (20 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

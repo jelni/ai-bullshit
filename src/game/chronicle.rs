@@ -99,6 +99,7 @@ pub enum BeatKind {
     Pollinator,
     Aviary,
     Burrow,
+    Dew,
 }
 
 impl BeatKind {
@@ -141,6 +142,7 @@ impl BeatKind {
             Self::Pollinator => "🐝",
             Self::Aviary => "🐦",
             Self::Burrow => "🦡",
+            Self::Dew => "💧",
         }
     }
 
@@ -183,6 +185,7 @@ impl BeatKind {
             Self::Pollinator => "pollinator",
             Self::Aviary => "aviary",
             Self::Burrow => "burrow",
+            Self::Dew => "dew",
         }
     }
 }
@@ -437,6 +440,9 @@ pub struct ChronicleSignals {
     pub burrow_caught: u32,
     pub burrow_worms_eaten: u32,
     pub burrow_mounds: u32,
+    pub dew_pearls: u32,
+    pub dew_drinks: u32,
+    pub dew_fog_banks: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1286,6 +1292,33 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.dew_pearls > prev.dew_pearls {
+            self.record(
+                signals,
+                BeatKind::Dew,
+                "Took the pearl off the web".to_string(),
+                format!(
+                    "{} pearl(s) collected · {} drink(s) of dew · {} fog bank(s) pooled",
+                    signals.dew_pearls,
+                    signals.dew_drinks,
+                    signals.dew_fog_banks
+                ),
+                48,
+                &mut events,
+            );
+        } else if signals.dew_drinks >= prev.dew_drinks + 6 {
+            self.record(
+                signals,
+                BeatKind::Dew,
+                "Drank the morning".to_string(),
+                format!(
+                    "{} drink(s) of dew so far · {} fog bank(s) pooled",
+                    signals.dew_drinks, signals.dew_fog_banks
+                ),
+                40,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -1939,6 +1972,9 @@ impl Game {
             burrow_caught: self.burrow.caught,
             burrow_worms_eaten: self.burrow.worms_eaten,
             burrow_mounds: self.burrow.mounds_raised,
+            dew_pearls: self.dew.pearls,
+            dew_drinks: self.dew.drinks,
+            dew_fog_banks: self.dew.fog_banks,
         }
     }
 
@@ -1981,6 +2017,7 @@ impl Game {
         lines.extend(self.pollinator.summary_lines());
         lines.extend(self.aviary.summary_lines());
         lines.extend(self.burrow.summary_lines());
+        lines.extend(self.dew.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

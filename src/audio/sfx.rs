@@ -254,6 +254,13 @@ pub enum AudioEvent {
     /// toggled (`detail` 1 = shown). Earth sounds:
     /// soft thuds, wet pops, one honest scrabble.
     Burrow { moment: u8, detail: u8 },
+    /// Dew moment (see `dew.rs`); `moment` 0 dewfall
+    /// / drink / pearl (`detail` 15 = pearl), 1
+    /// hoarfrost / fog bank / frostbite, 2 burn-off
+    /// / melt, 3 overlay toggled (`detail` 1 =
+    /// shown). Morning sounds: glassy droplets, one
+    /// cold crackle.
+    Dew { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -325,6 +332,7 @@ impl AudioEvent {
             Self::Pollinator { .. } => "pollinator",
             Self::Aviary { .. } => "aviary",
             Self::Burrow { .. } => "burrow",
+            Self::Dew { .. } => "dew",
         }
     }
 
@@ -540,6 +548,9 @@ impl AudioEvent {
             },
             Self::Burrow { moment, detail } => {
                 burrow_notes(moment, detail)
+            },
+            Self::Dew { moment, detail } => {
+                dew_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2407,6 +2418,74 @@ fn burrow_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(72.0)
                     .with_envelope(Envelope::BLIP)
                     .with_gain(0.1)]
+            }
+        },
+    }
+}
+
+fn dew_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Dewfall / drink / pearl: glassy droplets
+        // falling upward; the pearl (detail 15) rings.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.12, 84.0 + tier, Waveform::Sine)
+                    .gliding_to(96.0 + tier)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.09),
+                Note::new(0.09, 0.12, 91.0 + tier, Waveform::Sine)
+                    .gliding_to(103.0 + tier)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08),
+            ];
+            if detail >= 15 {
+                notes.push(
+                    Note::new(0.18, 0.3, 108.0, Waveform::Sine)
+                        .gliding_to(112.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.1),
+                );
+            }
+            notes
+        },
+        // Hoarfrost / fog / frostbite: a cold crackle
+        // settling, lower as it thickens.
+        1 => (0..4u8)
+            .map(|chip| {
+                Note::new(
+                    f32::from(chip) * 0.07,
+                    0.07,
+                    96.0 - f32::from(chip) * 5.0 - tier / 2.0,
+                    Waveform::Triangle,
+                )
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.06)
+            })
+            .collect(),
+        // Burn-off / melt: one warm sigh upward.
+        2 => vec![
+            Note::new(0.0, 0.28, 62.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(79.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.09),
+            Note::new(0.12, 0.2, 74.0, Waveform::Sine)
+                .gliding_to(86.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+        ],
+        // Overlay toggled: bead, or dry.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.22, 88.0, Waveform::Sine)
+                    .gliding_to(100.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08)]
+            } else {
+                vec![Note::new(0.0, 0.22, 100.0, Waveform::Sine)
+                    .gliding_to(88.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08)]
             }
         },
     }

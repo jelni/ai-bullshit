@@ -1707,6 +1707,18 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 let burrow_strong =
                     game.burrow.mole_at(turf_point).is_some()
                         || game.burrow.entrance_at(turf_point) > 0;
+                // Dew (see dew.rs): pearls and fog read
+                // through thin flora; dew and frost
+                // show on bare ground.
+                let dew_mark = if game.dew.view
+                    && game.dew.is_generated()
+                {
+                    game.dew.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let dew_strong = game.dew.pearl_at(turf_point)
+                    || game.dew.fog_at(turf_point) >= 7;
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -1745,6 +1757,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    dew_mark.filter(|_| dew_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     pollinator_mark.filter(|_| pollinator_strong)
                 {
                     (mark, 1.0)
@@ -1766,6 +1782,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = aviary_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = burrow_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = dew_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
@@ -1855,6 +1873,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .burrow
                             .color_at(turf_point)
                             .unwrap_or((160, 116, 72));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && fire_mark.is_none()
+                        && dew_mark.is_some()
+                        && (dew_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .dew
+                            .color_at(turf_point)
+                            .unwrap_or((140, 200, 240));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

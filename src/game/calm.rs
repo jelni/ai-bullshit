@@ -449,6 +449,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Dew: pearl and frostbite matter; the rest
+        // is morning calm.
+        AudioEvent::Dew { moment, detail } => {
+            if detail >= 15 && moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -538,6 +547,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Burrow { moment, .. } => {
             (63, u16::from(moment.min(7)))
         },
+        AudioEvent::Dew { moment, .. } => {
+            (64, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -581,7 +593,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Mycelium
         | AnnouncementKind::Pollinator
         | AnnouncementKind::Aviary
-        | AnnouncementKind::Burrow => Low,
+        | AnnouncementKind::Burrow
+        | AnnouncementKind::Dew => Low,
         _ => Normal,
     }
 }
@@ -632,6 +645,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Pollinator => 41,
         AnnouncementKind::Aviary => 42,
         AnnouncementKind::Burrow => 43,
+        AnnouncementKind::Dew => 44,
     }
 }
 

@@ -755,6 +755,31 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.burrow.hud_label(),
     );
     println!(
+        "  dew: state={} heavy={} peak_heavy={} frost={} fog={} peak_fog={} pearls_ready={} dewfalls={} hoarfrosts={} burn_offs={} melts={} fog_banks={} drinks={} pearls={} frostbites={} fog_ticks={} glide={} scent_washed={} flame_damped={} moisture_returned={} rank={} hud={:?}",
+        game.dew.morning_state(),
+        game.dew.heavy_cells,
+        game.dew.peak_heavy,
+        game.dew.frost_cells,
+        game.dew.fog_cells,
+        game.dew.peak_fog,
+        game.dew.pearls_ready,
+        game.dew.dewfalls,
+        game.dew.hoarfrosts,
+        game.dew.burn_offs,
+        game.dew.melts,
+        game.dew.fog_banks,
+        game.dew.drinks,
+        game.dew.pearls,
+        game.dew.frostbites,
+        game.dew.fog_ticks,
+        game.dew.glide_ticks,
+        game.dew.scent_washed,
+        game.dew.flame_damped,
+        game.dew.moisture_returned,
+        game.dew.rank(),
+        game.dew.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -2086,6 +2111,168 @@ fn pollen_fields<'a>(
     clippy::too_many_lines,
     reason = "staged flock: forage, alarm, chorus, owl, murmuration, rain"
 )]
+fn dew_playtest() {
+    use snake_game::game::{DewEngine, DewFields, Front, SunPhase};
+    use snake_game::snake::Point;
+    // Staged morning: damp grass in still hollows
+    // beading dew overnight, fog pooling, a pearl on
+    // the web, frost whitening a cold snap and
+    // melting back, and the sun burning it all off.
+    // Before the Dew Engine the air did nothing
+    // overnight and dawn had no address.
+    let density: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(2 + ((i % 40) * 3 + (i / 40) * 5) % 7)
+                .unwrap_or(2)
+        })
+        .collect();
+    let moisture: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(4 + ((i % 40) * 7 + (i / 40) * 13) % 6)
+                .unwrap_or(4)
+        })
+        .collect();
+    let depth = vec![0u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let shelter: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(3 + ((i % 40) * 5 + (i / 40) * 3) % 7)
+                .unwrap_or(3)
+        })
+        .collect();
+    let level: Vec<u8> = (0..40 * 20)
+        .map(|i| u8::try_from((i % 40) / 6).unwrap_or(0))
+        .collect();
+    let mut ambient = vec![10_000i32; 40 * 20];
+    let far = Point { x: 39, y: 19 };
+    let mut dew = DewEngine::default();
+    dew.reset(42, 40, 20);
+    dew.ensure(42, 40, 20);
+    {
+        let fields = DewFields {
+            density: &density,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            shelter: &shelter,
+            level: &level,
+            ambient_milli: &ambient,
+        };
+        for _ in 0..600 {
+            dew.on_tick(far, false, SunPhase::Night, Front::Clear, &fields);
+        }
+    }
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| dew.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("dew map | {row}");
+    }
+    println!(
+        "dew staged night: heavy={} peak={} fog={} pearls_ready={} dewfalls={} state={} hud={:?}",
+        dew.heavy_cells,
+        dew.peak_heavy,
+        dew.fog_cells,
+        dew.pearls_ready,
+        dew.dewfalls,
+        dew.morning_state(),
+        dew.hud_label(),
+    );
+    assert!(dew.heavy_cells >= 24);
+    assert!(dew.dewfalls >= 1);
+    // Dawn: run the head over a beaded web.
+    let pearl = (1..19u16)
+        .flat_map(|y| (1..39u16).map(move |x| Point { x, y }))
+        .find(|&point| dew.pearl_at(point));
+    if let Some(point) = pearl {
+        let fields = DewFields {
+            density: &density,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            shelter: &shelter,
+            level: &level,
+            ambient_milli: &ambient,
+        };
+        dew.on_tick(point, false, SunPhase::Dawn, Front::Clear, &fields);
+    }
+    println!(
+        "dew staged dawn: pearls={} drinks={} state={}",
+        dew.pearls,
+        dew.drinks,
+        dew.morning_state(),
+    );
+    // Cold snap: the same meadow whitens.
+    ambient = vec![-4_000i32; 40 * 20];
+    {
+        let fields = DewFields {
+            density: &density,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            shelter: &shelter,
+            level: &level,
+            ambient_milli: &ambient,
+        };
+        for _ in 0..600 {
+            dew.on_tick(far, false, SunPhase::Night, Front::Frost, &fields);
+        }
+    }
+    println!(
+        "dew staged frost: frost={} hoarfrosts={} state={}",
+        dew.frost_cells,
+        dew.hoarfrosts,
+        dew.morning_state(),
+    );
+    assert!(dew.frost_cells >= 24);
+    // Warm dawn melts it back; day burns the rest off.
+    ambient = vec![9_000i32; 40 * 20];
+    {
+        let fields = DewFields {
+            density: &density,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            shelter: &shelter,
+            level: &level,
+            ambient_milli: &ambient,
+        };
+        for _ in 0..400 {
+            dew.on_tick(far, false, SunPhase::Dawn, Front::Clear, &fields);
+        }
+    }
+    println!(
+        "dew staged melt: melts={} heavy={} frost={} state={}",
+        dew.melts,
+        dew.heavy_cells,
+        dew.frost_cells,
+        dew.morning_state(),
+    );
+    ambient = vec![24_000i32; 40 * 20];
+    {
+        let fields = DewFields {
+            density: &density,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            shelter: &shelter,
+            level: &level,
+            ambient_milli: &ambient,
+        };
+        for _ in 0..600 {
+            dew.on_tick(far, false, SunPhase::Day, Front::Clear, &fields);
+        }
+    }
+    println!(
+        "dew staged burnoff: burn_offs={} heavy={} state={} rank={}",
+        dew.burn_offs,
+        dew.heavy_cells,
+        dew.morning_state(),
+        dew.rank(),
+    );
+    assert!(dew.heavy_cells < 24);
+}
+
 fn burrow_playtest() {
     use snake_game::game::{
         BurrowEngine, BurrowFields, Front, SunPhase,
@@ -3351,6 +3538,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    dew_playtest();
     burrow_playtest();
     aviary_playtest();
     pollinator_playtest();

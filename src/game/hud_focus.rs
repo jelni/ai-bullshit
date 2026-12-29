@@ -952,6 +952,18 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::DewEngine::mode_supported(self.mode) {
+            // Morning state: beaded pearls or a fog
+            // bank raise the segment; damp is ambient.
+            let priority = if self.dew.pearls_ready >= 1
+                || self.dew.morning_state() == "fog bank"
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("dew", self.dew.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

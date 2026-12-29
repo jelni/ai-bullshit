@@ -118,6 +118,8 @@ pub struct SaveState {
     #[serde(default)]
     pub burrow: super::BurrowEngine,
     #[serde(default)]
+    pub dew: super::DewEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

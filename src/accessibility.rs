@@ -493,6 +493,7 @@ pub enum AnnouncementKind {
     Pollinator,
     Aviary,
     Burrow,
+    Dew,
     Death,
     System,
 }

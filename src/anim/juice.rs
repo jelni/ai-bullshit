@@ -1044,6 +1044,44 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Dew { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        if detail >= 15 {
+                            "✦ PEARL".to_string()
+                        } else {
+                            "💧 DEWFALL".to_string()
+                        },
+                        Rgb::new(170, 220, 250),
+                    )),
+                    1 => Some((
+                        if detail >= 15 {
+                            "❄ FROSTBITE".to_string()
+                        } else if detail >= 12 {
+                            "🌫 FOG BANK".to_string()
+                        } else {
+                            "❄ HOARFROST".to_string()
+                        },
+                        Rgb::new(225, 240, 255),
+                    )),
+                    2 => Some((
+                        "☀ BURN-OFF".to_string(),
+                        Rgb::new(250, 225, 170),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "💧 DEW VIEW ON".to_string()
+                        } else {
+                            "💧 DEW VIEW OFF".to_string()
+                        },
+                        Rgb::new(160, 210, 240),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

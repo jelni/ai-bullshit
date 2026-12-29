@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -2020,6 +2020,91 @@ if mode == "scent" {
                 .map(|mole| (mole.pos, mole.home, mole.state))
                 .collect::<Vec<_>>(),
             game.burrow.hud_label(),
+        );
+    }
+    if mode == "dew" {
+        // Stage the Dew Engine: seed 42's real flora
+        // and drainage, a night of condensation over
+        // it, dawn holding the beads and fog.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.wind.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels.clone(),
+            &game.flora.density.clone(),
+        );
+        game.dew.reset(42, game.width, game.height);
+        game.dew.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let depth = game.water.depth.clone();
+        let flame = vec![0u8; cells];
+        let shelter = game.wind.shelter.clone();
+        let level = game.terrain.levels.clone();
+        let ambient = vec![9_000i32; cells];
+        let fields = snake_game::game::DewFields {
+            density: &density,
+            moisture: &moisture,
+            depth: &depth,
+            flame: &flame,
+            shelter: &shelter,
+            level: &level,
+            ambient_milli: &ambient,
+        };
+        let head = game.snake.head();
+        for _ in 0..800 {
+            game.dew.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        for _ in 0..120 {
+            game.dew.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Dawn,
+                snake_game::game::Front::Fog,
+                &fields,
+            );
+        }
+        eprintln!(
+            "dew frame: heavy={} peak={} frost={} fog={} pearls_ready={} dewfalls={} fog_banks={} state={} hud={:?}",
+            game.dew.heavy_cells,
+            game.dew.peak_heavy,
+            game.dew.frost_cells,
+            game.dew.fog_cells,
+            game.dew.pearls_ready,
+            game.dew.dewfalls,
+            game.dew.fog_banks,
+            game.dew.morning_state(),
+            game.dew.hud_label(),
         );
     }
     if mode == "frame" {

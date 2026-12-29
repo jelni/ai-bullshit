@@ -50,6 +50,7 @@ pub mod mycelium;
 pub mod pollinator;
 pub mod aviary;
 pub mod burrow;
+pub mod dew;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -338,6 +339,13 @@ pub use burrow::{
     SHELTER_TUNNEL_MIN, TUNNEL_MAX, WORM_MAX, WORM_POINTS,
     WORM_STAMINA, WORM_SURFACE_MIN, burrow_manhattan,
     worms_surface,
+};
+pub use dew::{
+    DEW_DRINK_MIN, DEW_HEAVY_MIN, DEW_MAX, DRINK_COOLDOWN_TICKS,
+    DRINK_POINTS, DRINK_STAMINA, DewEngine, DewEvent, DewFields,
+    FOG_HEAD_MIN, FOG_MAX, FREEZE_MILLI, FROST_BITE_MIN,
+    FROST_MAX, MELT_MILLI, PEARL_DEW_MIN, PEARL_POINTS,
+    PEARL_STAMINA, dew_gathers, dew_target, front_humidity,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,
