@@ -1682,6 +1682,18 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
+                // Aviary (see aviary.rs): birds fly over
+                // everything on the ground; nests read
+                // where the canopy is thin.
+                let aviary_mark = if game.aviary.view
+                    && game.aviary.is_generated()
+                {
+                    game.aviary.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let aviary_strong =
+                    game.aviary.bird_at(turf_point).is_some();
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -1712,6 +1724,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = fire_mark {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    aviary_mark.filter(|_| aviary_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     pollinator_mark.filter(|_| pollinator_strong)
                 {
                     (mark, 1.0)
@@ -1730,6 +1746,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         ),
                         1.0,
                     )
+                } else if let Some(mark) = aviary_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = mycelium_mark {
@@ -1784,6 +1802,23 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .fire
                             .color_at(turf_point)
                             .unwrap_or((255, 120, 40));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && water.is_none()
+                        && fire_mark.is_none()
+                        && aviary_mark.is_some()
+                        && (aviary_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .aviary
+                            .color_at(turf_point)
+                            .unwrap_or((110, 180, 240));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

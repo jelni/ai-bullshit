@@ -48,6 +48,7 @@ pub mod decay;
 pub mod fire;
 pub mod mycelium;
 pub mod pollinator;
+pub mod aviary;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -317,6 +318,15 @@ pub use pollinator::{
     PollenFields, PollenStage, PollinatorEngine, PollinatorEvent,
     SMOKE_CALM_MIN, STING_STAMINA, SUPERBLOOM_CELLS, bees_fly,
     bloom_capacity, front_pollinator,
+};
+pub use aviary::{
+    ALARM_COOLDOWN_TICKS, ALARM_PREY_RADIUS, AviaryEngine,
+    AviaryEvent, AviaryFields, BIRD_CATCH_POINTS,
+    BIRD_CATCH_STAMINA, BIRD_DRIFT_WIND_MIN, BIRD_FRUIT_MIN,
+    BIRD_STEP_TICKS, BIRDS_PER_ROOST, Bird, BirdKind,
+    BirdState, CHORUS_STAMINA, FLEDGE_NEST_MIN, FLOCK_CAP,
+    FLUSH_TICKS, NEST_MAX, OWL_STRIKE_COOLDOWN, SEED_HEAD_MIN,
+    birds_fly,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

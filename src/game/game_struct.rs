@@ -169,6 +169,9 @@ pub struct Game {
     /// Pollinator Engine: bloom, bees, hives, honey
     /// (see `pollinator.rs`).
     pub pollinator: crate::game::PollinatorEngine,
+    /// Aviary Engine: flock, roosts, chorus, alarm
+    /// (see `aviary.rs`).
+    pub aviary: crate::game::AviaryEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1693,6 +1696,7 @@ impl Game {
             fire: crate::game::FireEngine::default(),
             mycelium: crate::game::MyceliumEngine::default(),
             pollinator: crate::game::PollinatorEngine::default(),
+            aviary: crate::game::AviaryEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -2987,6 +2991,7 @@ impl Game {
             fire: self.fire.clone(),
             mycelium: self.mycelium.clone(),
             pollinator: self.pollinator.clone(),
+            aviary: self.aviary.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4135,6 +4140,7 @@ impl Game {
             self.fire = state.fire;
             self.mycelium = state.mycelium;
             self.pollinator = state.pollinator;
+            self.aviary = state.aviary;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39086,6 +39092,7 @@ impl Game {
         self.fire.reset(self.run_seed, self.width, self.height);
         self.mycelium.reset(self.run_seed, self.width, self.height);
         self.pollinator.reset(self.run_seed, self.width, self.height);
+        self.aviary.reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40763,6 +40770,7 @@ impl Game {
             self.fire = state.fire;
             self.mycelium = state.mycelium;
             self.pollinator = state.pollinator;
+            self.aviary = state.aviary;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -41882,6 +41890,7 @@ impl Game {
             fire: self.fire.clone(),
             mycelium: self.mycelium.clone(),
             pollinator: self.pollinator.clone(),
+            aviary: self.aviary.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43379,6 +43388,10 @@ impl Game {
         // hives read the final flora, water, burn, and
         // wind; prey read fruit and hives next tick.
         self.update_pollinator();
+        // Aviary after pollinator: the flock forages the
+        // fruit the bees just set, and its alarm bolts
+        // prey on the next hunt tick.
+        self.update_aviary();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

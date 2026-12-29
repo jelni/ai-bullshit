@@ -114,6 +114,8 @@ pub struct SaveState {
     #[serde(default)]
     pub pollinator: super::PollinatorEngine,
     #[serde(default)]
+    pub aviary: super::AviaryEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

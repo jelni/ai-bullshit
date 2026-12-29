@@ -57,6 +57,7 @@ pub struct HistoryState {
     pub fire: super::FireEngine,
     pub mycelium: super::MyceliumEngine,
     pub pollinator: super::PollinatorEngine,
+    pub aviary: super::AviaryEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

@@ -491,6 +491,7 @@ pub enum AnnouncementKind {
     Fire,
     Mycelium,
     Pollinator,
+    Aviary,
     Death,
     System,
 }

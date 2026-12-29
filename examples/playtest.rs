@@ -704,6 +704,33 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.pollinator.hud_label(),
     );
     println!(
+        "  aviary: state={} flock={} flying={} peak_flying={} roosts={} burned={} flights={} meals={} fruit_eaten={} seed_meals={} seeds_dropped={} flushes={} alarms={} choruses={} roost_returns={} caught={} owl_strikes={} fledged={} murmurations={} grounded={} wind_blown={} near_head={} rank={} hud={:?}",
+        game.aviary.flock_state(),
+        game.aviary.birds.len(),
+        game.aviary.flying_count(),
+        game.aviary.peak_flying,
+        game.aviary.roost_count(),
+        game.aviary.roosts_burned,
+        game.aviary.flights,
+        game.aviary.meals,
+        game.aviary.fruit_eaten,
+        game.aviary.seed_meals,
+        game.aviary.seeds_dropped,
+        game.aviary.flushes,
+        game.aviary.alarms,
+        game.aviary.choruses,
+        game.aviary.roost_returns,
+        game.aviary.caught,
+        game.aviary.owl_strikes,
+        game.aviary.fledged,
+        game.aviary.murmurations,
+        game.aviary.grounded_steps,
+        game.aviary.wind_blown,
+        game.aviary.birds_near_head,
+        game.aviary.rank(),
+        game.aviary.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -2030,6 +2057,214 @@ fn pollen_fields<'a>(
     clippy::too_many_lines,
     reason = "staged colony: bloom, bees, honey, swarm, rain"
 )]
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged flock: forage, alarm, chorus, owl, murmuration, rain"
+)]
+fn aviary_playtest() {
+    use snake_game::game::{
+        AviaryEngine, AviaryFields, Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged flock: patchy canopy/brush/grass with
+    // ripe fruit standing, a full day of foraging and
+    // seed dispersal, an alarm flush, dawn chorus,
+    // the night owl, a leaf-fall murmuration, and
+    // rain grounding the flock. Before the Aviary
+    // Engine the fruit hung for the snake alone and
+    // dawn broke in silence.
+    let density: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(2 + ((i % 40) * 3 + (i / 40) * 5) % 8)
+                .unwrap_or(2)
+        })
+        .collect();
+    let kind: Vec<u8> = (0..40 * 20)
+        .map(|i| match (i % 40 + i / 40) % 4 {
+            0 => 4,
+            1 => 3,
+            2 => 1,
+            _ => 5,
+        })
+        .collect();
+    let moisture: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            u8::try_from(2 + ((i % 40) * 7 + (i / 40) * 13) % 6)
+                .unwrap_or(2)
+        })
+        .collect();
+    let depth = vec![0u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let smoke = vec![0u8; 40 * 20];
+    let wind_vx = vec![0i8; 40 * 20];
+    let wind_vy = vec![0i8; 40 * 20];
+    let fruit: Vec<u8> = (0..40 * 20)
+        .map(|i| {
+            if (i % 40 * 3 + i / 40) % 5 == 0 {
+                8
+            } else {
+                0
+            }
+        })
+        .collect();
+    let fields = AviaryFields {
+        density: &density,
+        kind: &kind,
+        moisture: &moisture,
+        depth: &depth,
+        flame: &flame,
+        smoke: &smoke,
+        wind_vx: &wind_vx,
+        wind_vy: &wind_vy,
+        fruit: &fruit,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut flock = AviaryEngine::default();
+    flock.reset(42, 40, 20);
+    flock.ensure(42, 40, 20);
+    for _ in 0..4000 {
+        flock.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            None,
+            &fields,
+        );
+    }
+    for y in 0..20u16 {
+        let row: String = (0..40u16)
+            .map(|x| flock.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("aviary map | {row}");
+    }
+    println!(
+        "aviary staged day: roosts={} flock={} flights={} meals={} fruit_eaten={} seed_meals={} seeds_dropped={} peak_flying={} state={} hud={:?}",
+        flock.roost_count(),
+        flock.birds.len(),
+        flock.flights,
+        flock.meals,
+        flock.fruit_eaten,
+        flock.seed_meals,
+        flock.seeds_dropped,
+        flock.peak_flying,
+        flock.flock_state(),
+        flock.hud_label(),
+    );
+    assert!(flock.roost_count() >= 1);
+    assert!(flock.meals > 0);
+    assert!(flock.seeds_dropped > 0);
+    // Walk the head at a perched bird: alarm.
+    let perch = flock
+        .birds
+        .iter()
+        .find(|bird| {
+            bird.state
+                == snake_game::game::BirdState::Perched
+        })
+        .map(|bird| bird.pos)
+        .unwrap_or(flock.birds[0].home);
+    for _ in 0..30 {
+        flock.on_tick(
+            perch,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            None,
+            &fields,
+        );
+    }
+    println!(
+        "aviary staged alarm: flushes={} alarms={} state={}",
+        flock.flushes,
+        flock.alarms,
+        flock.flock_state(),
+    );
+    assert!(flock.alarms > 0);
+    // Dawn chorus, then the owl's night.
+    for _ in 0..4 {
+        flock.on_tick(
+            far,
+            false,
+            SunPhase::Dawn,
+            Front::Bloom,
+            None,
+            &fields,
+        );
+    }
+    println!(
+        "aviary staged dawn: choruses={} fledged={} flock={}",
+        flock.choruses,
+        flock.fledged,
+        flock.birds.len(),
+    );
+    assert!(flock.choruses > 0);
+    for _ in 0..800 {
+        flock.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            Some(Point { x: 30, y: 10 }),
+            &fields,
+        );
+    }
+    println!(
+        "aviary staged night: owl_strikes={} state={} rank={}",
+        flock.owl_strikes,
+        flock.flock_state(),
+        flock.rank(),
+    );
+    assert!(flock.owl_strikes > 0);
+    // Leaf-fall murmuration, then rain grounding.
+    for _ in 0..300 {
+        flock.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::LeafFall,
+            None,
+            &fields,
+        );
+    }
+    println!(
+        "aviary staged murmuration: murmurations={} peak_flying={} state={}",
+        flock.murmurations,
+        flock.peak_flying,
+        flock.flock_state(),
+    );
+    assert!(flock.murmurations > 0);
+    for _ in 0..600 {
+        flock.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Rain,
+            None,
+            &fields,
+        );
+    }
+    let meals = flock.meals;
+    for _ in 0..600 {
+        flock.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Rain,
+            None,
+            &fields,
+        );
+    }
+    println!(
+        "aviary staged rain: meals={} grounded={} state={}",
+        flock.meals,
+        flock.grounded_steps,
+        flock.flock_state(),
+    );
+    assert_eq!(flock.meals, meals);
+}
+
 fn pollinator_playtest() {
     use snake_game::game::{Front, PollinatorEngine};
     use snake_game::snake::Point;
@@ -2894,6 +3129,7 @@ fn wind_playtest() {
 }
 
 fn main() {
+    aviary_playtest();
     pollinator_playtest();
     mycelium_playtest();
     fire_playtest();

@@ -806,6 +806,16 @@ Playtesting (3,000 ticks x seeds headless autopilot) found flora covering 69-74%
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm pollinator` stages seed 42's real flora under a Bloom front with the colony flying, and the playtest example opens with the staged pollinator (ASCII colony map, robbery, swarm stings, smoke-calm robbery, rain grounding) plus a per-run pollinator line. Covered by `tests/test_pollinator.rs` (20 tests).
 
+## 🐦 Aviary Engine (the meadow finally has wings)
+
+Playtesting (headless autopilot plus the staged pollinator frame) found a board that grows flora, opens 700 bloom cells, sets 101 ripe fruit cells, banks honey, and grazes prey through all of it — and not one bird had ever flown over any of it (`bird` appeared in zero source files). Fruit waited for the snake or rotted where it hung, seeds travelled only on the snake's back, dawn broke in silence over a sun that carefully moves, and nothing on the board ever startled. The Aviary Engine (`src/game/aviary.rs`) puts the missing sky on the board:
+
+- **A real flock**: deterministic roosts hang in dense canopy and pine (best-site fallback so a vegetated board always has a flock), each launching finches, songbirds, and a crow, with one owl keeping the first roost. Birds are agents — perched, flying, foraging, flushed, roosting — and flying birds keep separation from flockmates, so the flock reads as a flock, not a queue. Rain, storm, snow, and frost ground them; gales shove them downwind; flame eats a roost and the flock relocates.
+- **Foraging, dispersal, and alarm**: songbirds and crows work ripe pollinator fruit (eating it down, competing with head and prey), finches work mature seed heads, and a meal becomes cargo — after digestion the bird drops the seed over sparse damp ground and the Flora Engine takes it from there, planting places the snake has never been. A close head flushes perched birds contagiously and the alarm call bolts nearby prey, so hunting under a flock costs stealth; a snake concealed in flora gets twice as close, and one that reaches a bird catches it.
+- **The day has a soundtrack**: the flock sings the dawn chorus from its roosts (a strong nest under a Bloom front fledges a new bird), returns at dusk, and sleeps through the night — when the owl wakes and hunts the same prey the snake is stalking, occasionally taking one first. Leaf-fall fronts gather the whole flock into a murmuration that folds over the board. **] toggles the flock marks** (bird/nest glyphs in the terminal, flock wash on web/screenshot); the HUD segment reports the flock live, and birds are saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm aviary` stages seed 42's real flora with pollinator fruit standing and the flock mid-forage, and the playtest example opens with the staged aviary (ASCII flock map, alarm, dawn chorus, owl strike, murmuration, rain grounding) plus a per-run aviary line. Covered by `tests/test_aviary.rs` (19 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

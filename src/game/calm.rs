@@ -431,6 +431,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Aviary: chorus and alarm matter; roosting
+        // and toggles are sky calm.
+        AudioEvent::Aviary { moment, .. } => {
+            if moment == 0 || moment == 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -514,6 +523,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Pollinator { moment, .. } => {
             (61, u16::from(moment.min(7)))
         },
+        AudioEvent::Aviary { moment, .. } => {
+            (62, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -555,7 +567,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Decay
         | AnnouncementKind::Fire
         | AnnouncementKind::Mycelium
-        | AnnouncementKind::Pollinator => Low,
+        | AnnouncementKind::Pollinator
+        | AnnouncementKind::Aviary => Low,
         _ => Normal,
     }
 }
@@ -604,6 +617,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Fire => 39,
         AnnouncementKind::Mycelium => 40,
         AnnouncementKind::Pollinator => 41,
+        AnnouncementKind::Aviary => 42,
     }
 }
 

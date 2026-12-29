@@ -917,6 +917,23 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::AviaryEngine::mode_supported(self.mode) {
+            // Flock state: an alarm or a murmuration
+            // raises the segment; perched birds are
+            // ambient.
+            let priority = if self.aviary.murmuring
+                || self.aviary.birds_near_head >= 3
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "aviary",
+                self.aviary.hud_label(),
+                priority,
+            );
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

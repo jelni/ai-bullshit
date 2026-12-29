@@ -976,6 +976,38 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Aviary { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🐦 DAWN CHORUS".to_string(),
+                        Rgb::new(130, 200, 245),
+                    )),
+                    1 => Some((
+                        if detail >= 15 {
+                            "🦉 OWL STRIKE".to_string()
+                        } else {
+                            "🐦 ALARM".to_string()
+                        },
+                        Rgb::new(245, 210, 110),
+                    )),
+                    2 => Some((
+                        "🪺 ROOST".to_string(),
+                        Rgb::new(200, 170, 120),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🐦 FLOCK VIEW ON".to_string()
+                        } else {
+                            "🐦 FLOCK VIEW OFF".to_string()
+                        },
+                        Rgb::new(150, 210, 240),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

@@ -238,6 +238,14 @@ pub enum AudioEvent {
     /// toggled (`detail` 1 = shown). Bright plucks, one
     /// honest buzz.
     Pollinator { moment: u8, detail: u8 },
+    /// Aviary moment (see `aviary.rs`); `moment` 0
+    /// dawn chorus / murmuration / caught bird
+    /// (`detail` = singers or flock), 1 alarm flush
+    /// or owl strike (`detail` 15 = owl), 2 roost
+    /// return / seed drop / fledging, 3 overlay
+    /// toggled (`detail` 1 = shown). Real birdsong
+    /// shapes: chirps, trills, one honest alarm.
+    Aviary { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -307,6 +315,7 @@ impl AudioEvent {
             Self::Fire { .. } => "fire",
             Self::Mycelium { .. } => "mycelium",
             Self::Pollinator { .. } => "pollinator",
+            Self::Aviary { .. } => "aviary",
         }
     }
 
@@ -516,6 +525,9 @@ impl AudioEvent {
             Self::Mycelium { moment, detail } => mycelium_notes(moment, detail),
             Self::Pollinator { moment, detail } => {
                 pollinator_notes(moment, detail)
+            },
+            Self::Aviary { moment, detail } => {
+                aviary_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -2223,6 +2235,96 @@ fn pollinator_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(67.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.09)]
+            }
+        },
+    }
+}
+
+fn aviary_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Dawn chorus / murmuration: layered chirps
+        // climbing over each other, more singers
+        // higher and denser.
+        0 => {
+            let mut notes = Vec::new();
+            let voices = 3 + detail.min(9) / 3;
+            for voice in 0..voices {
+                let base = 84.0 + f32::from(voice) * 3.0;
+                let start = f32::from(voice) * 0.09;
+                notes.push(
+                    Note::new(start, 0.12, base, Waveform::Sine)
+                        .gliding_to(base + 7.0)
+                        .with_envelope(Envelope::BLIP)
+                        .with_gain(0.1),
+                );
+                notes.push(
+                    Note::new(
+                        start + 0.13,
+                        0.1,
+                        base + 9.0,
+                        Waveform::Sine,
+                    )
+                    .gliding_to(base + 4.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.08),
+                );
+            }
+            notes
+        },
+        // Alarm: short harsh repeated chips; the owl
+        // (detail 15) gets two low hoots instead.
+        1 => {
+            if detail >= 15 {
+                vec![
+                    Note::new(0.0, 0.28, 57.0, Waveform::Sine)
+                        .gliding_to(54.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.16),
+                    Note::new(0.34, 0.4, 55.0, Waveform::Sine)
+                        .gliding_to(52.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.15),
+                ]
+            } else {
+                (0..3u8)
+                    .map(|chip| {
+                        Note::new(
+                            f32::from(chip) * 0.09,
+                            0.07,
+                            92.0 + tier / 2.0,
+                            Waveform::Square,
+                        )
+                        .gliding_to(84.0)
+                        .with_envelope(Envelope::BLIP)
+                        .with_gain(0.09)
+                    })
+                    .collect()
+            }
+        },
+        // Roost return / seed drop / fledging: one
+        // soft descending settle.
+        2 => vec![
+            Note::new(0.0, 0.2, 79.0 + tier / 3.0, Waveform::Sine)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.1),
+            Note::new(0.12, 0.3, 72.0, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.08),
+        ],
+        // Overlay toggled: wings up, or back to roost.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.25, 76.0, Waveform::Sine)
+                    .gliding_to(88.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.1)]
+            } else {
+                vec![Note::new(0.0, 0.25, 88.0, Waveform::Sine)
+                    .gliding_to(76.0)
+                    .with_envelope(Envelope::BLIP)
+                    .with_gain(0.1)]
             }
         },
     }

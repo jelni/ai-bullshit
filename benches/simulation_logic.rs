@@ -961,6 +961,73 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("aviary_flock", |b| {
+        b.iter_batched(
+            || {
+                let density = vec![8u8; 40 * 20];
+                let kind = vec![4u8; 40 * 20];
+                let moisture = vec![5u8; 40 * 20];
+                let depth = vec![0u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let smoke = vec![0u8; 40 * 20];
+                let wind_vx = vec![0i8; 40 * 20];
+                let wind_vy = vec![0i8; 40 * 20];
+                let fruit = vec![8u8; 40 * 20];
+                let mut engine =
+                    snake_game::game::AviaryEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (
+                    engine, density, kind, moisture, depth,
+                    flame, smoke, wind_vx, wind_vy, fruit,
+                )
+            },
+            |(
+                mut engine,
+                density,
+                kind,
+                moisture,
+                depth,
+                flame,
+                smoke,
+                wind_vx,
+                wind_vy,
+                fruit,
+            )| {
+                // 960 flock ticks: roost seeding,
+                // foraging routes, digestion, alarm
+                // checks over a canopy meadow.
+                let fields = snake_game::game::AviaryFields {
+                    density: &density,
+                    kind: &kind,
+                    moisture: &moisture,
+                    depth: &depth,
+                    flame: &flame,
+                    smoke: &smoke,
+                    wind_vx: &wind_vx,
+                    wind_vy: &wind_vy,
+                    fruit: &fruit,
+                };
+                let mut events = 0usize;
+                for _ in 0..960 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 39, y: 19 },
+                            false,
+                            snake_game::game::SunPhase::Day,
+                            snake_game::game::Front::Clear,
+                            None,
+                            &fields,
+                        )
+                        .len();
+                }
+                events
+                    + engine.meals as usize
+                    + engine.seeds_dropped as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

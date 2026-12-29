@@ -97,6 +97,7 @@ pub enum BeatKind {
     Fire,
     Mycelium,
     Pollinator,
+    Aviary,
 }
 
 impl BeatKind {
@@ -137,6 +138,7 @@ impl BeatKind {
             Self::Fire => "🔥",
             Self::Mycelium => "🍄",
             Self::Pollinator => "🐝",
+            Self::Aviary => "🐦",
         }
     }
 
@@ -177,6 +179,7 @@ impl BeatKind {
             Self::Fire => "fire",
             Self::Mycelium => "mycelium",
             Self::Pollinator => "pollinator",
+            Self::Aviary => "aviary",
         }
     }
 }
@@ -425,6 +428,9 @@ pub struct ChronicleSignals {
     pub pollinator_honey_harvests: u32,
     pub pollinator_pollinated: u32,
     pub pollinator_peak_bloom: u32,
+    pub aviary_choruses: u32,
+    pub aviary_seeds_dropped: u32,
+    pub aviary_caught: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1214,6 +1220,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.aviary_caught > prev.aviary_caught {
+            self.record(
+                signals,
+                BeatKind::Aviary,
+                "Took a bird from the grass".to_string(),
+                format!(
+                    "{} bird(s) caught · {} seed(s) the flock planted · {} chorus(es) heard",
+                    signals.aviary_caught,
+                    signals.aviary_seeds_dropped,
+                    signals.aviary_choruses
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.aviary_choruses
+            > prev.aviary_choruses
+        {
+            self.record(
+                signals,
+                BeatKind::Aviary,
+                "The dawn chorus".to_string(),
+                format!(
+                    "chorus {} · {} seed(s) dropped by the flock so far",
+                    signals.aviary_choruses,
+                    signals.aviary_seeds_dropped
+                ),
+                42,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -1861,6 +1897,9 @@ impl Game {
             pollinator_peak_bloom: self
                 .pollinator
                 .peak_bloom_cells,
+            aviary_choruses: self.aviary.choruses,
+            aviary_seeds_dropped: self.aviary.seeds_dropped,
+            aviary_caught: self.aviary.caught,
         }
     }
 
@@ -1901,6 +1940,7 @@ impl Game {
         lines.extend(self.fire.summary_lines());
         lines.extend(self.mycelium.summary_lines());
         lines.extend(self.pollinator.summary_lines());
+        lines.extend(self.aviary.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());
