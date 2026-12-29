@@ -349,6 +349,13 @@ pub enum AudioEvent {
     /// toggled (`detail` 1 = shown). Ice sounds:
     /// glassy ticks, a creak that bends, a splash.
     Frost { moment: u8, detail: u8 },
+    /// Beaver moment (see `beaver.rs`); `moment`
+    /// 0 segment / dam complete / crossing
+    /// (`detail` = span tier), 1 pond rose /
+    /// stillness, 2 breach / alarm, 3 overlay
+    /// toggled (`detail` 1 = shown). Colony
+    /// sounds: wooden knocks, a tail-slap splash.
+    Beaver { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -435,6 +442,7 @@ impl AudioEvent {
             Self::Rabbit { .. } => "rabbit",
             Self::Trophic { .. } => "trophic",
             Self::Frost { .. } => "frost",
+            Self::Beaver { .. } => "beaver",
         }
     }
 
@@ -695,6 +703,9 @@ impl AudioEvent {
             },
             Self::Frost { moment, detail } => {
                 frost_notes(moment, detail)
+            },
+            Self::Beaver { moment, detail } => {
+                beaver_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3585,6 +3596,63 @@ fn frost_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_gain(0.035)]
             } else {
                 vec![Note::new(0.0, 0.1, 76.0, Waveform::Sine)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
+            }
+        },
+    }
+}
+
+
+fn beaver_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Segment / dam / crossing: wooden knocks
+        // climbing as the line grows.
+        0 => vec![
+            Note::new(0.0, 0.08, 52.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.09, 0.08, 57.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.18, 0.16, 64.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+        ],
+        // Pond rose / stillness: slow water over
+        // timber, one low contented note.
+        1 => vec![
+            Note::new(0.0, 0.22, 45.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(50.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.14, 0.18, 62.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+        ],
+        // Breach / alarm: the tail-slap, then the
+        // rush through the gap.
+        2 => vec![
+            Note::new(0.0, 0.07, 70.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.055),
+            Note::new(0.06, 0.3, 42.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.12, 0.32, 36.0, Waveform::Sine)
+                .gliding_to(31.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Overlay toggled: one short knock, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.1, 60.0, Waveform::Triangle)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035)]
+            } else {
+                vec![Note::new(0.0, 0.1, 52.0, Waveform::Triangle)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.035)]
             }

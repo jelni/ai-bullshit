@@ -114,6 +114,7 @@ pub enum BeatKind {
     Rabbit,
     Trophic,
     Frost,
+    Beaver,
 }
 
 impl BeatKind {
@@ -171,6 +172,7 @@ impl BeatKind {
             Self::Rabbit => "🐰",
             Self::Trophic => "🕸",
             Self::Frost => "🧊",
+            Self::Beaver => "🦫",
         }
     }
 
@@ -228,6 +230,7 @@ impl BeatKind {
             Self::Rabbit => "rabbit",
             Self::Trophic => "trophic",
             Self::Frost => "frost",
+            Self::Beaver => "beaver",
         }
     }
 }
@@ -527,6 +530,9 @@ pub struct ChronicleSignals {
     pub frost_crossings: u32,
     pub frost_breakthroughs: u32,
     pub frost_peak_ice: u32,
+    pub beaver_crossings: u32,
+    pub beaver_breaches: u32,
+    pub beaver_peak_pond: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1811,6 +1817,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.beaver_crossings > prev.beaver_crossings {
+            self.record(
+                signals,
+                BeatKind::Beaver,
+                "Crossed the dam dry".to_string(),
+                format!(
+                    "{} dry crossing(s) · {} breach(es) · pond peak {}",
+                    signals.beaver_crossings,
+                    signals.beaver_breaches,
+                    signals.beaver_peak_pond
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.beaver_breaches
+            > prev.beaver_breaches
+        {
+            self.record(
+                signals,
+                BeatKind::Beaver,
+                "The dam breached".to_string(),
+                format!(
+                    "{} breach(es) · pond peak {}",
+                    signals.beaver_breaches,
+                    signals.beaver_peak_pond
+                ),
+                48,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2511,6 +2547,11 @@ impl Game {
             frost_crossings: self.frost.crossings,
             frost_breakthroughs: self.frost.breakthroughs,
             frost_peak_ice: self.frost.peak_ice_cells,
+            beaver_crossings: self.beaver.crossings,
+            beaver_breaches: self.beaver.breaches,
+            beaver_peak_pond: u32::from(
+                self.beaver.peak_pond_level,
+            ),
         }
     }
 
@@ -2568,6 +2609,7 @@ impl Game {
         lines.extend(self.rabbit.summary_lines());
         lines.extend(self.trophic.summary_lines());
         lines.extend(self.frost.summary_lines());
+        lines.extend(self.beaver.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

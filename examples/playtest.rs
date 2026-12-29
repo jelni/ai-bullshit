@@ -1179,6 +1179,31 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.frost.hud_label(),
     );
     println!(
+        "  beaver: state={} colony={}A/{}Y/{}K dam={}/{} completeness={} mean_tenths={} pond={} wetland={} logs={} trees={} segments={} breaches={} repairs={} alarms={} crossings={} crossing_pts={} witnessed={} stillnesses={} rank={} hud={:?}",
+        game.beaver.state.name(),
+        game.beaver.adults,
+        game.beaver.yearlings,
+        game.beaver.kits,
+        game.beaver.complete_segments,
+        game.beaver.planned_segments,
+        game.beaver.completeness_permille(),
+        game.beaver.mean_height_tenths(),
+        game.beaver.pond_level,
+        game.beaver.wetland_cells,
+        game.beaver.logs,
+        game.beaver.trees_gnawed,
+        game.beaver.segments_completed,
+        game.beaver.breaches,
+        game.beaver.repairs,
+        game.beaver.alarms,
+        game.beaver.crossings,
+        game.beaver.crossing_points,
+        game.beaver.witnessed,
+        game.beaver.stillnesses,
+        game.beaver.rank(),
+        game.beaver.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -5237,6 +5262,188 @@ fn cricket_playtest() {
 
 #[expect(
     clippy::too_many_lines,
+    reason = "staged beaver scenario, printed in full"
+)]
+fn beaver_playtest() {
+    use snake_game::game::{
+        BeaverEngine, BeaverFields, Front,
+    };
+    use snake_game::snake::Point;
+    // Staged pond: a 24x8 sheet of depth-2 water
+    // with flora on every bank. The colony founds
+    // a lodge, gnaws, hauls, and raises its dam
+    // segment by segment; the pond rises and the
+    // low banks flood; a storm surge breaches the
+    // line and the colony repairs it; then a dry
+    // bridge crossing and a tail-slap. Before the
+    // Beaver Engine this water was scenery that
+    // nothing on the board could change.
+    let (w, h) = (40usize, 20usize);
+    let mut depth = vec![0u8; w * h];
+    for y in 6..14 {
+        for x in 8..32 {
+            depth[y * w + x] = 2;
+        }
+    }
+    let flora = vec![6u8; w * h];
+    let flame = vec![0u8; w * h];
+    let level = vec![5u8; w * h];
+    let fields = BeaverFields {
+        depth: &depth,
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+    };
+    let mut engine = BeaverEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let shore = Point { x: 2, y: 2 };
+    for _ in 0..900 {
+        engine.on_tick(
+            shore, false, Front::Clear, 1, 0, &[], fields,
+        );
+    }
+    for y in 4..16u16 {
+        let row: String = (5..35u16)
+            .map(|x| {
+                let point = Point { x, y };
+                let dam = engine.dam_at(point);
+                if engine.is_lodge(point) {
+                    'L'
+                } else if dam > 0 {
+                    char::from_digit(u32::from(dam), 10)
+                        .unwrap_or('#')
+                } else if engine.wetland_at(point) >= 2 {
+                    '~'
+                } else if depth[usize::from(y) * w
+                    + usize::from(x)]
+                    > 0
+                {
+                    '.'
+                } else {
+                    ' '
+                }
+            })
+            .collect();
+        println!("beaver map | {row}");
+    }
+    println!(
+        "beaver staged build: state={} lodge={:?} colony={}A/{}Y/{}K dam={}/{} completeness={} mean_tenths={} pond={} wetland={} trees={} logs_hauled={} segments={} dam_completions={} hud={:?}",
+        engine.state.name(),
+        engine.lodge,
+        engine.adults,
+        engine.yearlings,
+        engine.kits,
+        engine.complete_segments,
+        engine.planned_segments,
+        engine.completeness_permille(),
+        engine.mean_height_tenths(),
+        engine.pond_level,
+        engine.wetland_cells,
+        engine.trees_gnawed,
+        engine.logs_hauled,
+        engine.segments_completed,
+        engine.dam_completions,
+        engine.hud_label(),
+    );
+    assert!(engine.founded);
+    assert_eq!(
+        engine.complete_segments, engine.planned_segments
+    );
+    assert!(engine.pond_level >= 4);
+    assert!(engine.wetland_cells > 0);
+    // Storm surge: pressure tears the weakest
+    // complete segment down into a breach.
+    for _ in 0..200 {
+        engine.on_tick(
+            shore, false, Front::Storm, 3, 0, &[], fields,
+        );
+    }
+    println!(
+        "beaver staged breach: pressure={} breaches={} dam={}/{} pond={} state={}",
+        engine.pressure,
+        engine.breaches,
+        engine.complete_segments,
+        engine.planned_segments,
+        engine.pond_level,
+        engine.state.name(),
+    );
+    assert!(engine.breaches >= 1);
+    // Calm weather: repair jumps the queue and
+    // the line stands complete again.
+    for _ in 0..400 {
+        engine.on_tick(
+            shore, false, Front::Clear, 1, 0, &[], fields,
+        );
+    }
+    println!(
+        "beaver staged repair: repairs={} dam={}/{} pond={} wetland={} state={}",
+        engine.repairs,
+        engine.complete_segments,
+        engine.planned_segments,
+        engine.pond_level,
+        engine.wetland_cells,
+        engine.state.name(),
+    );
+    assert!(engine.repairs >= 1);
+    assert_eq!(
+        engine.complete_segments, engine.planned_segments
+    );
+    // Stillness in the ring beyond the alarm.
+    let lodge = engine.lodge;
+    let quiet = if lodge.x < 20 {
+        Point { x: lodge.x + 5, y: lodge.y }
+    } else {
+        Point { x: lodge.x - 5, y: lodge.y }
+    };
+    for _ in 0..60 {
+        engine.on_tick(
+            quiet, false, Front::Clear, 1, 0, &[], fields,
+        );
+    }
+    println!(
+        "beaver staged stillness: stillnesses={} stillness_pts={} alarms={}",
+        engine.stillnesses,
+        engine.stillness_points,
+        engine.alarms,
+    );
+    assert!(engine.stillnesses >= 1);
+    // Dry bridge crossing along the completed dam.
+    let plan = engine.plan.clone();
+    for point in plan {
+        engine.on_tick(
+            point, false, Front::Clear, 1, 0, &[], fields,
+        );
+    }
+    engine.on_tick(
+        shore, false, Front::Clear, 1, 0, &[], fields,
+    );
+    println!(
+        "beaver staged crossing: crossings={} crossing_pts={} witnessed={} witness_pts={}",
+        engine.crossings,
+        engine.crossing_points,
+        engine.witnessed,
+        engine.witness_points,
+    );
+    assert!(engine.crossings >= 1);
+    // Tail-slap: the head at the lodge dives the
+    // colony and building pauses.
+    engine.on_tick(
+        lodge, false, Front::Clear, 1, 0, &[], fields,
+    );
+    println!(
+        "beaver staged alarm: alarms={} hidden={} state={} rank={}",
+        engine.alarms,
+        engine.is_hidden(),
+        engine.state.name(),
+        engine.rank(),
+    );
+    assert!(engine.alarms >= 1);
+    assert!(engine.is_hidden());
+}
+
+#[expect(
+    clippy::too_many_lines,
     reason = "staged frost scenario, printed in full"
 )]
 fn frost_playtest() {
@@ -6336,6 +6543,7 @@ fn owl_playtest() {
 
 
 fn main() {
+    beaver_playtest();
     frost_playtest();
     trophic_playtest();
     rabbit_playtest();

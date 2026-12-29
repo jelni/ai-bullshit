@@ -1875,6 +1875,56 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("beaver_colony", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let mut depth = vec![0u8; cells];
+                for y in 6..14 {
+                    for x in 8..32 {
+                        depth[y * 40 + x] = 2;
+                    }
+                }
+                let flora = vec![6u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![5u8; cells];
+                let mut engine =
+                    snake_game::game::BeaverEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, depth, flora, flame, level)
+            },
+            |(mut engine, depth, flora, flame, level)| {
+                // 1,200 colony ticks: founding,
+                // gnaw/build, pond and wetland arcs.
+                let fields = snake_game::game::BeaverFields {
+                    depth: &depth,
+                    flora: &flora,
+                    flame: &flame,
+                    level: &level,
+                };
+                let mut events = 0usize;
+                for tick in 0..1_200u16 {
+                    events += engine
+                        .on_tick(
+                            Point {
+                                x: 2 + tick % 36,
+                                y: 2,
+                            },
+                            false,
+                            snake_game::game::Front::Clear,
+                            1,
+                            0,
+                            &[],
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.wetland_cells as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

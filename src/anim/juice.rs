@@ -1490,6 +1490,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Beaver { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🦫 DAM BUILDING".to_string(),
+                        Rgb::new(216, 164, 96),
+                    )),
+                    1 => Some((
+                        "🦫 POND RISING".to_string(),
+                        Rgb::new(120, 190, 175),
+                    )),
+                    2 => Some((
+                        "🦫 TAIL-SLAP".to_string(),
+                        Rgb::new(240, 170, 110),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🦫 BEAVER VIEW ON".to_string()
+                        } else {
+                            "🦫 BEAVER VIEW OFF".to_string()
+                        },
+                        Rgb::new(200, 160, 105),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

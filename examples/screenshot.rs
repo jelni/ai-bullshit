@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3211,7 +3211,85 @@ if mode == "frost" {
             game.frost.hud_label(),
         );
     }
-    if mode == "frame" {
+if mode == "beaver" {
+        // Stage the Beaver Engine: a real seeded
+        // autopilot run under a clear front, so
+        // the colony founds its lodge on the game's
+        // own routed water, raises the dam, and the
+        // pond and wetland are the game's own.
+        game = Game::new(
+            40,
+            20,
+            false,
+            'o',
+            theme,
+            Difficulty::Normal,
+        );
+        game.set_run_seed(42);
+        game.reset();
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        game.lives = 99;
+        game.state = GameState::Playing;
+        for _ in 0..900 {
+            if game.state != GameState::Playing {
+                game.state = GameState::Playing;
+            }
+            game.season.front =
+                snake_game::game::Front::Clear;
+            game.season.intensity = 1;
+            game.is_sprinting = false;
+            game.update();
+        }
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.cricket.view = false;
+        game.owl.view = false;
+        game.deer.view = false;
+        game.fox.view = false;
+        game.rabbit.view = false;
+        game.pollinator.view = false;
+        game.trophic.view = false;
+        game.frost.view = false;
+        game.beaver.view = true;
+        eprintln!(
+            "beaver frame: state={} lodge={:?} colony={}A/{}Y/{}K dam={}/{} completeness={} mean_tenths={} pond={} wetland={} trees={} segments={} breaches={} repairs={} alarms={} crossings={} stillnesses={} rank={} hud={:?}",
+            game.beaver.state.name(),
+            game.beaver.lodge,
+            game.beaver.adults,
+            game.beaver.yearlings,
+            game.beaver.kits,
+            game.beaver.complete_segments,
+            game.beaver.planned_segments,
+            game.beaver.completeness_permille(),
+            game.beaver.mean_height_tenths(),
+            game.beaver.pond_level,
+            game.beaver.wetland_cells,
+            game.beaver.trees_gnawed,
+            game.beaver.segments_completed,
+            game.beaver.breaches,
+            game.beaver.repairs,
+            game.beaver.alarms,
+            game.beaver.crossings,
+            game.beaver.stillnesses,
+            game.beaver.rank(),
+            game.beaver.hud_label(),
+        );
+    }
+        if mode == "frame" {
         // Stage the Framebuffer Engine: present 120 autopilot
         // frames through the diff presenter and report what the
         // terminal receives versus the legacy full repaint,

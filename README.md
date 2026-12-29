@@ -984,6 +984,17 @@ Playtesting (headless autopilot runs, seeds 1–2) found water and cold with no 
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm frost` stages seed 42's real routed water held under a winter frost front, and the playtest example opens with the staged pond (ASCII thickness map, freeze-over, lagged-turn crossing, thin-ice breakthrough, refreeze, heatwave thaw) plus a per-run frost line. Covered by `tests/test_frost.rs` (21 tests).
 
+## 🦫 Beaver Engine (the water finally has an engineer)
+
+Playtesting (headless autopilot runs, seeds 1–2) found water covering about 15% of the board as pure scenery: routed, frozen, lived in by fish and frogs, but changed by nothing — rivers never rose, banks never flooded, and `beaver` appeared in zero source files. The Beaver Engine (`src/game/beaver.rs`) settles a colony on the bank and lets it work:
+
+- **A lodge, a family, a plan**: adults, yearlings, and kits found a lodge on the best-flora bank beside the water and survey a dam line across the nearest reach. Workers gnaw shore flora into logs (stumps stay as the receipt), haul them, and raise one segment at a time (height 0–9) until it stands complete; witnessing a segment complete from nearby pays points.
+- **The pond answers**: as completeness and mean height grow, the pond level rises behind the dam and backwater floods low land beside the water into wetland, so the board visibly changes under the colony's work.
+- **Weather argues back**: storm/gale fronts, hard rain, and high tide load the line — leaks open in the weakest segment and a surge can tear it into a breach that drains the pond until the colony repairs it (repair jumps the queue). Flame on the dam or lodge eats timber. A head, fox, or owl too close to the lodge gets a tail-slap: the colony dives, building pauses; quiet stillness in the ring beyond alarm range pays instead.
+- **The dam is a bridge**: crossing on completed timber is a dry crossing over water that used to mean a swim, paying by distance and tallest segment trusted. **: toggles the dam marks** (terminal glyphs, timber/wetland wash on web/screenshot); the HUD segment reports colony, dam completeness, pond, wetland, logs, leaks, stillness, crossings, and breaches, and the colony is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm beaver` stages seed 42's real routed water under a clear front while the colony builds, and the playtest example opens with the staged pond (ASCII dam map, build, pond rise and flooding, storm breach, repair, stillness, dry crossing, tail-slap) plus a per-run beaver line. Covered by `tests/test_beaver.rs` (23 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

@@ -1165,6 +1165,21 @@ impl Game {
             };
             push("frost", self.frost.hud_label(), priority);
         }
+        if crate::game::BeaverEngine::mode_supported(self.mode) {
+            // Pond: a breach, a hidden colony, or a
+            // dry crossing under way raises the
+            // segment; the dam is ambient otherwise.
+            let priority = if self.beaver.state
+                == crate::game::BeaverState::Repairing
+                || self.beaver.is_hidden()
+                || self.beaver.crossing_cells >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("beaver", self.beaver.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

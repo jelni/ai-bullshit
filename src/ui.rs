@@ -1979,6 +1979,19 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let frost_strong =
                     game.frost.strong_at(turf_point);
+                // Beaver (see beaver.rs): lodge and
+                // standing dam read through the water
+                // they cross; wetland shows on bare
+                // ground.
+                let beaver_mark = if game.beaver.view
+                    && game.beaver.is_generated()
+                {
+                    game.beaver.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let beaver_strong =
+                    game.beaver.strong_at(turf_point);
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2032,6 +2045,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     trophic_mark.filter(|_| trophic_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    beaver_mark.filter(|_| beaver_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
@@ -2129,6 +2146,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) = frost_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = beaver_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = pollinator_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = mycelium_mark {
@@ -2163,7 +2182,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     {
                         let depth =
                             water.expect("water glyph chosen above");
-                        let (r, g, b) = if frost_mark.is_some()
+                        let (r, g, b) = if beaver_mark.is_some()
+                            && beaver_strong
+                        {
+                            game.beaver
+                                .color_at(turf_point)
+                                .unwrap_or((150, 110, 70))
+                        } else if frost_mark.is_some()
                             && frost_strong
                         {
                             game.frost
@@ -2466,6 +2491,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .trophic
                             .color_at(turf_point)
                             .unwrap_or((150, 220, 160));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && beaver_mark.is_some()
+                        && (beaver_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .beaver
+                            .color_at(turf_point)
+                            .unwrap_or((90, 170, 160));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

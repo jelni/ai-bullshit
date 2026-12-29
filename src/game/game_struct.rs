@@ -218,6 +218,9 @@ pub struct Game {
     /// Frost Engine: pond ice, cracks, sliding
     /// (see `frost.rs`).
     pub frost: crate::game::FrostEngine,
+    /// Beaver Engine: colony, dam, pond
+    /// (see `beaver.rs`).
+    pub beaver: crate::game::BeaverEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1810,6 +1813,7 @@ impl Game {
             rabbit: crate::game::RabbitEngine::default(),
             trophic: crate::game::TrophicEngine::default(),
             frost: crate::game::FrostEngine::default(),
+            beaver: crate::game::BeaverEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3086,6 +3090,7 @@ impl Game {
             rabbit: self.rabbit.clone(),
             trophic: self.trophic.clone(),
             frost: self.frost.clone(),
+            beaver: self.beaver.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4250,6 +4255,7 @@ impl Game {
             self.rabbit = state.rabbit;
             self.trophic = state.trophic;
             self.frost = state.frost;
+            self.beaver = state.beaver;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39189,6 +39195,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.frost
             .reset(self.run_seed, self.width, self.height);
+        self.beaver
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40883,6 +40891,7 @@ impl Game {
             self.rabbit = state.rabbit;
             self.trophic = state.trophic;
             self.frost = state.frost;
+            self.beaver = state.beaver;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -42019,6 +42028,7 @@ impl Game {
             rabbit: self.rabbit.clone(),
             trophic: self.trophic.clone(),
             frost: self.frost.clone(),
+            beaver: self.beaver.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43586,6 +43596,10 @@ impl Game {
         // flame of the tick, before the Chronicle
         // distils it.
         self.update_frost();
+        // Beaver after frost: the colony reads the
+        // final water, flora, and flame of the
+        // tick, before the Chronicle distils it.
+        self.update_beaver();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

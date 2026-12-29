@@ -59,6 +59,7 @@ pub mod fox;
 pub mod rabbit;
 pub mod trophic;
 pub mod frost;
+pub mod beaver;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -516,6 +517,24 @@ pub use frost::{
     FROST_THIN_MAX, FrostEngine, FrostEvent, FrostFields,
     FrostState, IceClass, frost_crossing_points,
     frost_load_stress, frost_skin_milli,
+};
+pub use beaver::{
+    BEAVER_ALARM_COOLDOWN, BEAVER_ALARM_RADIUS,
+    BEAVER_BURN_TICKS, BEAVER_CROSSING_MIN,
+    BEAVER_DAM_COMPLETE, BEAVER_DAM_MAX,
+    BEAVER_GNAW_WORK, BEAVER_BUILD_WORK,
+    BEAVER_HIDE_TICKS, BEAVER_LEAK_BREAK,
+    BEAVER_LEAK_PRESSURE, BEAVER_LOGS_PER_TREE,
+    BEAVER_PLAN_MAX, BEAVER_POND_MAX,
+    BEAVER_PREDATOR_RADIUS, BEAVER_STILL_COOLDOWN,
+    BEAVER_STILL_MAX, BEAVER_STILL_MIN,
+    BEAVER_STILL_POINTS, BEAVER_STILL_TICKS,
+    BEAVER_SURGE_DAMAGE, BEAVER_SURGE_PRESSURE,
+    BEAVER_SURGE_TICKS, BEAVER_WITNESS_POINTS,
+    BEAVER_WITNESS_RADIUS, BeaverEngine, BeaverEvent,
+    BeaverFields, BeaverState, beaver_crossing_points,
+    beaver_pond_target, beaver_pressure,
+    beaver_workers,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,
