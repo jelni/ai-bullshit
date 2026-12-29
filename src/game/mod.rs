@@ -59,6 +59,7 @@ pub mod dragonfly;
 pub mod snail;
 pub mod hedgehog;
 pub mod cricket;
+pub mod owl;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -437,6 +438,18 @@ pub use cricket::{
     CricketEvent, CricketFields, CricketSpecies, CricketStage,
     cricket_activity_permille, cricket_chirps_per_minute,
     cricket_dolbear_temp_c, cricket_habitat_strength,
+};
+pub use owl::{
+    OWL_ADULT_CAP, OWL_ADULT_TICKS, OWL_EGG_TICKS,
+    OWL_STOOP_DENSITY_MIN, OWL_OWLET_TICKS,
+    OWL_FLEDGLING_TICKS, OWL_MAX, OWL_WATCH_TICKS,
+    OWL_POPULATION_CAP, OWL_PARLIAMENT_COOLDOWN,
+    OWL_PARLIAMENT_MIN, OWL_FLUSH_TICKS,
+    OWL_STEP_TICKS, OWL_SHADOW_MIN,
+    OWL_PREY_NOISE_FULL, Owl, OwlEngine,
+    OwlEvent, OwlFields, OwlSpecies, OwlStage,
+    owl_activity_permille, owl_hearing_permille,
+    owl_prey_noise, owl_habitat_strength,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

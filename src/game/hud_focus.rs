@@ -1082,6 +1082,20 @@ impl Game {
             };
             push("cricket", self.cricket.hud_label(), priority);
         }
+        if crate::game::OwlEngine::mode_supported(self.mode) {
+            // Parliament: a parliament out or a building
+            // watch raises the segment; flushed is
+            // ambient.
+            let priority = if self.owl.hunting
+                >= crate::game::OWL_PARLIAMENT_MIN
+                || self.owl.watching
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("owl", self.owl.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

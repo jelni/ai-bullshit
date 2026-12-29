@@ -530,6 +530,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Owl: the parliament and the watch
+        // matter; the rest is roost calm.
+        AudioEvent::Owl { moment, .. } => {
+            if moment <= 1 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -646,6 +655,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Cricket { moment, .. } => {
             (72, u16::from(moment.min(7)))
         },
+        AudioEvent::Owl { moment, .. } => {
+            (73, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -698,7 +710,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Dragonfly
         | AnnouncementKind::Snail
         | AnnouncementKind::Hedgehog
-        | AnnouncementKind::Cricket => Low,
+        | AnnouncementKind::Cricket
+        | AnnouncementKind::Owl => Low,
         _ => Normal,
     }
 }
@@ -758,6 +771,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Snail => 50,
         AnnouncementKind::Hedgehog => 51,
         AnnouncementKind::Cricket => 52,
+        AnnouncementKind::Owl => 53,
     }
 }
 

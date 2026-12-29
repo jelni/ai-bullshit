@@ -502,6 +502,7 @@ pub enum AnnouncementKind {
     Snail,
     Hedgehog,
     Cricket,
+    Owl,
     Death,
     System,
 }

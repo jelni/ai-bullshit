@@ -108,6 +108,7 @@ pub enum BeatKind {
     Snail,
     Hedgehog,
     Cricket,
+    Owl,
 }
 
 impl BeatKind {
@@ -159,6 +160,7 @@ impl BeatKind {
             Self::Snail => "🐌",
             Self::Hedgehog => "🦔",
             Self::Cricket => "🦗",
+            Self::Owl => "🦉",
         }
     }
 
@@ -210,6 +212,7 @@ impl BeatKind {
             Self::Snail => "snail",
             Self::Hedgehog => "hedgehog",
             Self::Cricket => "cricket",
+            Self::Owl => "owl",
         }
     }
 }
@@ -491,6 +494,9 @@ pub struct ChronicleSignals {
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
+    pub owl_parliaments: u32,
+    pub owl_watches: u32,
+    pub owl_matured: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1601,6 +1607,34 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.owl_parliaments > prev.owl_parliaments {
+            self.record(
+                signals,
+                BeatKind::Owl,
+                "A parliament took the warm grass".to_string(),
+                format!(
+                    "{} parliament(s) · {} watch(es) · {} owl(s) matured",
+                    signals.owl_parliaments,
+                    signals.owl_watches,
+                    signals.owl_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.owl_watches > prev.owl_watches {
+            self.record(
+                signals,
+                BeatKind::Owl,
+                "Watched an owl hunt".to_string(),
+                format!(
+                    "{} watch(es) · {} parliament(s) out",
+                    signals.owl_watches,
+                    signals.owl_parliaments
+                ),
+                44,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2283,6 +2317,9 @@ impl Game {
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
+            owl_parliaments: self.owl.parliaments,
+            owl_watches: self.owl.watches,
+            owl_matured: self.owl.matured,
         }
     }
 
@@ -2334,6 +2371,7 @@ impl Game {
         lines.extend(self.snail.summary_lines());
         lines.extend(self.hedgehog.summary_lines());
         lines.extend(self.cricket.summary_lines());
+        lines.extend(self.owl.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

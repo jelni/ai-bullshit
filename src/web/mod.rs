@@ -414,6 +414,14 @@ pub fn run() -> Result<(), JsValue> {
                         game.toggle_cricket_view();
                     }
                 },
+                "#" => {
+                    if matches!(
+                        game.state,
+                        GameState::Playing | GameState::Paused
+                    ) {
+                        game.toggle_owl_view();
+                    }
+                },
                 "}" => {
                     if matches!(
                         game.state,

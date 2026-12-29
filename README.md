@@ -917,6 +917,18 @@ Playtesting (headless autopilot run) found hedgehogs asleep by day, snails shelt
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm cricket` stages seed 42's real flora on a heatwave night, and the playtest example opens with the staged crickets (ASCII chorus map, chorus, witnessed first song, listen, hush, silence) plus a per-run cricket line. Covered by `tests/test_cricket.rs` (18 tests).
 
+
+## 🦉 Owl Engine (the night finally has a hunter)
+
+Playtesting (headless autopilot run) found hedgehogs asleep by day, crickets quiet until dusk, fireflies waiting for dark — and the aviary logging `owl_strikes=0`, a phantom predator, because no owl existed in any engine. The Owl Engine (`src/game/owl.rs`) makes the hunter real:
+
+- **A whole lifecycle in the roost trees**: eggs in a hollow hatch downy owlets, who branch into fledglings before they hunt as adults — five species from the tawny owl to the rare eagle-owl, each with its own plumage and hoot pitch, the barn owl's screech among them. Witness a first hunt up close and it pays.
+- **Silent flight, loud prey**: adults hunt at dusk and night over the flora edge, and three or more hunting together are a **parliament**. Frost is hunting weather, rain and storm ground the parliament, and sprinting past **flushes** nearby owls from their perches. Hunting lays **wing-shadow trails** that linger after the parliament passes (running a fresh shadow gives a little stamina back).
+- **Hunting by ear**: asymmetric ears locate prey by sound alone — hearing sharpens with the Cricket Engine's live singing count, so the fauna now hunts the fauna, and the HUD reports the prey noise the parliament is hunting by.
+- **Watching is a verb**: linger quietly near a hunting adult while the parliament is out and you watch it work, paying points scaled by how many owls are hunting, with a bonus when prey is loud on a full night. **# toggles the parliament marks** (adults, fledglings, owlets, eggs, and wing-shadows in the terminal, plumage/shadow wash on web/screenshot); the HUD segment reports the population by stage and how many are hunting, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm owl` stages seed 42's real flora on a clear night, and the playtest example opens with the staged owls (ASCII parliament map, parliament, witnessed first hunt, watch, flush, grounding) plus a per-run owl line. Covered by `tests/test_owl.rs` (18 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

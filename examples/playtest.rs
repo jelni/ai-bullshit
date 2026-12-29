@@ -997,6 +997,36 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.cricket.hud_label(),
     );
     println!(
+        "  owl: state={} adults={} hunting={} flushed={} fledgling={} owlet={} egg={} matured={} witnessed={} hatched={} branched={} clutches={} stoops={} hops={} parliaments={} watches={} watch_pts={} flushes={} silences={} shadow_ticks={} peak_adults={} peak_hunting={} prey_noise={} rank={} hud={:?}",
+        game.owl.display_state(),
+        game.owl.adults,
+        game.owl.hunting,
+        game.owl.flushed_count,
+        game.owl.fledglings,
+        game.owl.owlets,
+        game.owl.eggs,
+        game.owl.matured,
+        game.owl.witnessed,
+        game.owl.born,
+        game.owl.branched,
+        game.owl.clutches,
+        game.owl.stoops,
+        game.owl.steps,
+        game.owl.parliaments,
+        game.owl.watches,
+        game.owl.watch_points,
+        game.owl.flushes,
+        game.owl.silences,
+        game.owl.shadow_ticks,
+        game.owl.peak_adults,
+        game.owl.peak_hunting,
+        snake_game::game::owl_prey_noise(
+            game.owl.prey_noise
+        ),
+        game.owl.rank(),
+        game.owl.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -5052,7 +5082,179 @@ fn cricket_playtest() {
 }
 
 
+fn owl_playtest() {
+    use snake_game::game::{
+        OwlEngine, OwlFields, OwlSpecies, OwlStage,
+        Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged warm-grass meadow: a pond in the west,
+    // dry flora beyond. Founders of every stage seed
+    // from the hunting ground, the clear-night
+    // parliament hunts, quiet company watches, sprinting
+    // flushes the shadow, and frost silences what is
+    // left. Before the Owl Engine nothing sang
+    // at dusk and nothing flushed when rushed.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = if x < 8 { 3 } else { 0 };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![4u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = OwlFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = OwlEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            5,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| engine.glyph_at(Point { x, y }).unwrap_or(' '))
+            .collect();
+        println!("owl map | {row}");
+    }
+    println!(
+        "owl staged parliament: state={} adults={} hunting={} flushed={} fledgling={} owlet={} egg={} stoops={} hops={} parliaments={} peak_hunting={} shadow_cells={} habitat={} hearing={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.hunting,
+        engine.flushed_count,
+        engine.fledglings,
+        engine.owlets,
+        engine.eggs,
+        engine.stoops,
+        engine.steps,
+        engine.parliaments,
+        engine.peak_hunting,
+        engine.shadow_cells,
+        engine.habitat_cells,
+        engine.hearing_permille,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.hunting > 0);
+    assert!(engine.parliaments > 0);
+    assert!(engine.shadow_cells > 0);
+    // Witnessed first shadow beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        OwlSpecies::Eagle,
+        OwlStage::Fledgling,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.species == OwlSpecies::Eagle)
+            .map(|s| s.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            5,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "owl staged maturation: matured={} witnessed={} hatched={} branched={}",
+        engine.matured, engine.witnessed, engine.born,
+        engine.branched,
+    );
+    assert!(engine.witnessed > 0);
+    // Quiet company watches.
+    let watches_before = engine.watches;
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.stage == OwlStage::Adult)
+            .map(|s| s.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            5,
+            &fields,
+        );
+        if engine.watches > watches_before {
+            break;
+        }
+    }
+    println!(
+        "owl staged watch: watches={} points={} parliaments={} rank={}",
+        engine.watches,
+        engine.watch_points,
+        engine.parliaments,
+        engine.rank(),
+    );
+    assert!(engine.watches > 0);
+    // Sprinting flushes; frost silences.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|s| s.stage == OwlStage::Adult)
+        .map(|s| s.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Night,
+            Front::Clear,
+            5,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Storm,
+            0,
+            &fields,
+        );
+    }
+    println!(
+        "owl staged flush/silence: flushes={} flushed_up={} silences={} state={} hunting={} rank={}",
+        engine.flushes,
+        engine.flushed_up,
+        engine.silences,
+        engine.display_state(),
+        engine.hunting,
+        engine.rank(),
+    );
+    assert!(engine.flushes > 0);
+    assert_eq!(engine.display_state(), "roosting");
+}
+
+
 fn main() {
+    owl_playtest();
     cricket_playtest();
     hedgehog_playtest();
     snail_playtest();
