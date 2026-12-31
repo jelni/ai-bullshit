@@ -379,6 +379,15 @@ pub enum AudioEvent {
     /// high sonar chirps gliding down, a feeding
     /// buzz, a scatter flutter.
     Bat { moment: u8, detail: u8 },
+    /// Otter moment (see `otter.rs`); `moment`
+    /// 0 founding / romp / slide / weaning /
+    /// lane followed (`detail` = tier), 1 rain
+    /// run / ice / witness / splashed / return,
+    /// 2 alarm / circuit complete, 3 overlay
+    /// toggled (`detail` 1 = shown). Family
+    /// sounds: soft chirps, water plips, a
+    /// splash scatter.
+    Otter { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -469,6 +478,7 @@ impl AudioEvent {
             Self::Aurora { .. } => "aurora",
             Self::Badger { .. } => "badger",
             Self::Bat { .. } => "bat",
+            Self::Otter { .. } => "otter",
         }
     }
 
@@ -741,6 +751,9 @@ impl AudioEvent {
             },
             Self::Bat { moment, detail } => {
                 bat_notes(moment, detail)
+            },
+            Self::Otter { moment, detail } => {
+                otter_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -3877,6 +3890,74 @@ fn bat_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.12, 96.0, Waveform::Sine)
                     .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.028)]
+            }
+        },
+    }
+}
+
+fn otter_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Founding / romp / slide / weaning /
+        // lane: soft chirps over water plips,
+        // brighter with the tier.
+        0 => vec![
+            Note::new(0.0, 0.12, 72.0 + tier, Waveform::Triangle)
+                .gliding_to(79.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.08, 0.1, 84.0 + tier, Waveform::Sine)
+                .gliding_to(76.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+            Note::new(0.16, 0.16, 67.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Rain run / ice / witness / splashed /
+        // return: plips that resolve into one
+        // warm held note, like a head surfacing.
+        1 => vec![
+            Note::new(0.0, 0.09, 88.0 + tier, Waveform::Sine)
+                .gliding_to(80.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.07, 0.09, 92.0 + tier, Waveform::Sine)
+                .gliding_to(84.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.15, 0.3, 69.0 + tier, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+        ],
+        // Alarm / circuit complete: a splash
+        // scatter, or a bright chirp chord when
+        // the circuit closes.
+        2 => vec![
+            Note::new(0.0, 0.18, 58.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::BASS)
+                .with_gain(0.04),
+            Note::new(0.05, 0.24, 76.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(88.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.14, 0.3, 84.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Overlay toggled: one short chirp, up
+        // or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.12, 74.0, Waveform::Triangle)
+                    .gliding_to(86.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.028)]
+            } else {
+                vec![Note::new(0.0, 0.12, 84.0, Waveform::Triangle)
+                    .gliding_to(72.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.028)]
             }

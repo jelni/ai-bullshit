@@ -512,6 +512,7 @@ pub enum AnnouncementKind {
     Aurora,
     Badger,
     Bat,
+    Otter,
     Death,
     System,
 }

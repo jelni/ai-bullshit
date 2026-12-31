@@ -1233,6 +1233,25 @@ impl Game {
             };
             push("bat", self.bat.hud_label(), priority);
         }
+        if crate::game::OtterEngine::mode_supported(self.mode) {
+            // Family: a romp, a scatter, strong
+            // wake on the head, or a nearly complete
+            // fishing circuit raises the segment;
+            // the holt is ambient otherwise.
+            let priority = if self.otter.state
+                == crate::game::OtterState::Romping
+                || self.otter.state
+                    == crate::game::OtterState::Scattered
+                || self.otter.head_wake
+                    >= crate::game::OTTER_WAKE_STRONG
+                || self.otter.tour_mask.count_ones() >= 3
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("otter", self.otter.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

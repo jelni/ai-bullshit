@@ -1264,6 +1264,29 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.bat.hud_label(),
     );
     println!(
+        "  otter: state={} holt=({},{}) holes={} family={} out={} lanes={} wake={} fish={} dives={} slides={} outings={} weanings={} alarms={} witnesses={} splashed={} follows={} tours={} rank={} hud={:?}",
+        game.otter.state.tag(),
+        game.otter.holt.x,
+        game.otter.holt.y,
+        game.otter.holes.len(),
+        game.otter.family.len(),
+        game.otter.out,
+        game.otter.lane_cells(),
+        game.otter.wake_cells(),
+        game.otter.fish_caught,
+        game.otter.dives,
+        game.otter.slides,
+        game.otter.outings,
+        game.otter.weanings,
+        game.otter.alarms,
+        game.otter.witnesses,
+        game.otter.splashed,
+        game.otter.lane_follows,
+        game.otter.tours,
+        game.otter.rank(),
+        game.otter.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6605,6 +6628,7 @@ fn owl_playtest() {
 fn main() {
     beaver_playtest();
     bat_playtest();
+    otter_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -7213,4 +7237,261 @@ fn bat_playtest() {
     assert!(engine.fledges >= 1);
     assert!(engine.moths_eaten > 0);
     assert!(engine.tours >= 1);
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged otter scenario, printed in full"
+)]
+fn otter_playtest() {
+    use snake_game::game::{
+        Front, OtterEngine, OtterFields, Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged family: a fishy pond under a flora
+    // bank. The family founds its holt, romps at
+    // summer dawn in the rain while pups shoot
+    // the mud slide, weans a pup at dusk, is
+    // witnessed from the watch ring, splashes
+    // the head in its wake, tours the fishing
+    // holes, scatters when the head sprints at
+    // the holt, shelters from a storm, fishes
+    // the kept-open hole through winter ice,
+    // and ambles home. Before the Otter Engine
+    // nothing fished the pond.
+    let (w, h) = (40usize, 20usize);
+    let mut depth = vec![0u8; w * h];
+    for y in 14..18usize {
+        for x in 4..36usize {
+            depth[y * w + x] = 3;
+        }
+    }
+    let flow = vec![1i8; w * h];
+    let flora = vec![140u8; w * h];
+    let flame = vec![0u8; w * h];
+    let level = vec![7u8; w * h];
+    let ice = vec![0u8; w * h];
+    let frogs = vec![1u8; w * h];
+    let fields = OtterFields {
+        depth: &depth,
+        flow: &flow,
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        frogs: &frogs,
+    };
+    let mut engine = OtterEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    for _ in 0..700 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Rain,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("otter map | {row}");
+    }
+    let (adults, yearlings, pups) = engine.family_counts();
+    println!(
+        "otter staged holt: state={} holt=({},{}) slide=({},{}) holes={} family={}A/{}Y/{}P out={} lanes={} wake={} fish={} dives={} slides={} hud={:?}",
+        engine.state.tag(),
+        engine.holt.x,
+        engine.holt.y,
+        engine.slide.x,
+        engine.slide.y,
+        engine.holes.len(),
+        adults,
+        yearlings,
+        pups,
+        engine.out,
+        engine.lane_cells(),
+        engine.wake_cells(),
+        engine.fish_caught,
+        engine.dives,
+        engine.slides,
+        engine.hud_label(),
+    );
+    // Dusk: a pup weans while the family fishes.
+    for _ in 0..700 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    // Witness from the watch ring, then stand
+    // in the wake until the family splashes.
+    let mut watch = corner;
+    for y in 1..19u16 {
+        for x in 1..39u16 {
+            let dist = u32::from(x.abs_diff(engine.holt.x))
+                + u32::from(y.abs_diff(engine.holt.y));
+            if dist == 6 {
+                watch = Point { x, y };
+            }
+        }
+    }
+    for _ in 0..200 {
+        engine.on_tick(
+            watch,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..900 {
+        let head = engine
+            .family
+            .iter()
+            .find(|o| o.out)
+            .map(|o| o.pos)
+            .unwrap_or(corner);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "otter staged dusk: witnesses={} witness_pts={} splashed={} splash_pts={} rain_runs={} fish={} dives={} slides={} weanings={} lanes={} out={}",
+        engine.witnesses,
+        engine.witness_points,
+        engine.splashed,
+        engine.splash_points,
+        engine.rain_runs,
+        engine.fish_caught,
+        engine.dives,
+        engine.slides,
+        engine.weanings,
+        engine.lane_cells(),
+        engine.out,
+    );
+    // Tour the fishing holes in one outing.
+    let holes = engine.holes.clone();
+    for hole in holes {
+        engine.on_tick(
+            hole,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    // Sprint at the holt: the family scatters.
+    let holt = engine.holt;
+    engine.on_tick(
+        holt,
+        true,
+        SunPhase::Dusk,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    println!(
+        "otter staged verbs: tours={} tour_pts={} alarms={} out={} state={} rank={}",
+        engine.tours,
+        engine.tour_points,
+        engine.alarms,
+        engine.out,
+        engine.state.tag(),
+        engine.rank(),
+    );
+    // Storm shelters them in the holt.
+    for _ in 0..300 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Storm,
+            2,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "otter staged storm: state={} out={}",
+        engine.state.tag(),
+        engine.out,
+    );
+    // Winter dawn: ice seals all but the
+    // kept-open hole, and the family fishes it.
+    for _ in 0..600 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Winter,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "otter staged ice: state={} locked={} ice_dives={} out={} fish={}",
+        engine.state.tag(),
+        engine.locked_holes,
+        engine.ice_dives,
+        engine.out,
+        engine.fish_caught,
+    );
+    // Midday: everyone ambles home to rest.
+    for _ in 0..600 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Winter,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "otter staged day: outings={} out={} state={} mud={}",
+        engine.outings,
+        engine.out,
+        engine.state.tag(),
+        engine.mud_at(engine.slide),
+    );
+    assert!(engine.founded);
+    assert!(engine.slides >= 1);
+    assert!(engine.fish_caught > 0);
+    assert!(engine.tours >= 1);
+    assert!(engine.ice_dives >= 1);
 }

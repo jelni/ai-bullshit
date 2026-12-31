@@ -2030,6 +2030,19 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     None
                 };
                 let bat_strong = game.bat.strong_at(turf_point);
+                // Otter (see otter.rs): the family
+                // and its holt read through the
+                // ground; wake and lanes show on
+                // bare cells.
+                let otter_mark = if game.otter.view
+                    && game.otter.is_generated()
+                {
+                    game.otter.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let otter_strong =
+                    game.otter.strong_at(turf_point);
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2091,6 +2104,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     bat_mark.filter(|_| bat_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    otter_mark.filter(|_| otter_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
@@ -2200,6 +2217,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) = bat_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = otter_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = badger_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = aurora_mark {
@@ -2238,7 +2257,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     {
                         let depth =
                             water.expect("water glyph chosen above");
-                        let (r, g, b) = if bat_mark.is_some()
+                        let (r, g, b) = if otter_mark.is_some()
+                            && otter_strong
+                        {
+                            game.otter
+                                .color_at(turf_point)
+                                .unwrap_or((215, 160, 105))
+                        } else if bat_mark.is_some()
                             && bat_strong
                         {
                             game.bat
@@ -2597,6 +2622,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .bat
                             .color_at(turf_point)
                             .unwrap_or((200, 170, 255));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && otter_mark.is_some()
+                        && (otter_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .otter
+                            .color_at(turf_point)
+                            .unwrap_or((215, 160, 105));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

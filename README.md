@@ -1028,6 +1028,17 @@ Playtesting (headless autopilot) found the night air belonging to nobody but the
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm bat` stages seed 42 held at summer dusk while the colony streams out, and the playtest example stages the colony (ASCII roost map, witness/echo/tour/scatter verbs, rain grounding, dawn return) plus a per-run bat line. Covered by `tests/test_bat.rs` (18 tests).
 
+## 🦦 Otter Engine (the pond finally has a mammal)
+
+Playtesting (headless autopilot) found the pond alive but unclaimed: water covers a good share of the board, the beaver is building, frogs hide in the shallows, the tide floods — but nothing fishes the pond, plays in it, or slides its banks. The night air just got bats; the water still belonged to nobody with fur. The Otter Engine (`src/game/otter.rs`) gives the water a family:
+
+- **A holt is founded and kept**: the family picks the best dry bank cell at the water's edge under flora cover, marks fishing holes over the deep water, and wears a mud slide down the bank slope into the pond. Generations-old swim lanes already connect holt to fishing holes.
+- **The family romps at dawn and dusk**: adults and yearlings pour out staggered, swim the lanes, dive at the fishing holes (the fish field is read from water depth and current, flora cover, and frog presence), haul out on the bank to eat, and amble home to rest through midday and night. Summer pups queue for the mud slide, polishing it slick, and wean one by one at dusk. Storm and gale send everyone into the holt; rain is a feast — the fish rise and the otters love it.
+- **Ice locks the pond, mostly**: frost or winter seals the fishing holes except one kept-open breathing hole near the holt, which the family keeps clear and fishes through all winter. Wake and dive ripples are real fields, painted on the board and fading unless renewed.
+- **The verbs**: quiet company in the watch ring witnesses the romp, quiet company inside strong wake and ripples gets splashed and played with (+10), following a worn swim lane pays by span, and visiting every fishing hole in one outing completes the circuit. Sprinting at the holt, flame at the bank, or a fox or owl waiting at the holt scatters everyone home. **" toggles the family marks** (terminal glyphs, wake wash on web/screenshot); the family is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm otter` stages seed 42 held at summer dawn in the rain while the family romps, and the playtest example stages the family (ASCII holt map, witness/splash/tour/scatter verbs, storm sheltering, winter ice fishing) plus a per-run otter line. Covered by `tests/test_otter.rs` (20 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

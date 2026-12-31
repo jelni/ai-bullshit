@@ -230,6 +230,9 @@ pub struct Game {
     /// Bat Engine: colony, roost, echolocation
     /// (see `bat.rs`).
     pub bat: crate::game::BatEngine,
+    /// Otter Engine: family, holt, wake
+    /// (see `otter.rs`).
+    pub otter: crate::game::OtterEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1826,6 +1829,7 @@ impl Game {
             aurora: crate::game::AuroraEngine::default(),
             badger: crate::game::BadgerEngine::default(),
             bat: crate::game::BatEngine::default(),
+            otter: crate::game::OtterEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3106,6 +3110,7 @@ impl Game {
             aurora: self.aurora.clone(),
             badger: self.badger.clone(),
             bat: self.bat.clone(),
+            otter: self.otter.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4274,6 +4279,7 @@ impl Game {
             self.aurora = state.aurora;
             self.badger = state.badger;
             self.bat = state.bat;
+            self.otter = state.otter;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39221,6 +39227,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.bat
             .reset(self.run_seed, self.width, self.height);
+        self.otter
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40919,6 +40927,7 @@ impl Game {
             self.aurora = state.aurora;
             self.badger = state.badger;
             self.bat = state.bat;
+            self.otter = state.otter;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -42059,6 +42068,7 @@ impl Game {
             aurora: self.aurora.clone(),
             badger: self.badger.clone(),
             bat: self.bat.clone(),
+            otter: self.otter.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43642,6 +43652,10 @@ impl Game {
         // the final song and glow of the tick,
         // before the Chronicle distils it.
         self.update_bat();
+        // Otter after bat: the family reads
+        // the final water and ice of the tick,
+        // before the Chronicle distils it.
+        self.update_otter();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

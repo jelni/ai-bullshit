@@ -2082,6 +2082,65 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("otter_family", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let mut depth = vec![0u8; cells];
+                for y in 14..18usize {
+                    for x in 4..36usize {
+                        depth[y * 40 + x] = 3;
+                    }
+                }
+                let flow = vec![1i8; cells];
+                let flora = vec![140u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![7u8; cells];
+                let ice = vec![0u8; cells];
+                let frogs = vec![1u8; cells];
+                let mut engine =
+                    snake_game::game::OtterEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, depth, flow, flora, flame, level, ice, frogs)
+            },
+            |(mut engine, depth, flow, flora, flame, level, ice, frogs)| {
+                // 1,200 dawn/dusk ticks: founding,
+                // romp, swimming, diving, sliding.
+                let fields = snake_game::game::OtterFields {
+                    depth: &depth,
+                    flow: &flow,
+                    flora: &flora,
+                    flame: &flame,
+                    level: &level,
+                    ice: &ice,
+                    frogs: &frogs,
+                };
+                let mut events = 0usize;
+                for tick in 0..1_200u16 {
+                    let phase = if tick < 600 {
+                        snake_game::game::SunPhase::Dawn
+                    } else {
+                        snake_game::game::SunPhase::Dusk
+                    };
+                    events += engine
+                        .on_tick(
+                            Point { x: 1, y: 18 },
+                            false,
+                            phase,
+                            snake_game::game::Season::Summer,
+                            snake_game::game::Front::Rain,
+                            1,
+                            &[],
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.out as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

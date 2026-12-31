@@ -63,6 +63,7 @@ pub mod beaver;
 pub mod aurora;
 pub mod badger;
 pub mod bat;
+pub mod otter;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -579,6 +580,20 @@ pub use bat::{
     BAT_WITNESS_POINTS, BAT_WITNESS_TICKS, Bat, BatEngine,
     BatEvent, BatFields, BatRole, BatState, bat_colony,
     bat_comes_out, bat_feast, bat_flies, bat_lane_points,
+};
+pub use otter::{
+    OTTER_ALARM_COOLDOWN, OTTER_ALARM_RADIUS,
+    OTTER_FISHING_HOLES, OTTER_HIDE_TICKS, OTTER_ICE_SEAL,
+    OTTER_LANE_FOLLOW_MIN, OTTER_LANE_MIN,
+    OTTER_PREDATOR_RADIUS, OTTER_ROMP_STAGGER,
+    OTTER_SPLASH_POINTS, OTTER_SPLASH_TICKS,
+    OTTER_TERRITORY_RADIUS, OTTER_TOUR_POINTS,
+    OTTER_WAKE_STRONG, OTTER_WATCH_MAX, OTTER_WATCH_MIN,
+    OTTER_WEAN_TICKS, OTTER_WITNESS_COOLDOWN,
+    OTTER_WITNESS_POINTS, OTTER_WITNESS_TICKS, Otter,
+    OtterEngine, OtterEvent, OtterFields, OtterMood,
+    OtterRole, OtterState, otter_comes_out, otter_family,
+    otter_lane_points, otter_rain_bonus,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

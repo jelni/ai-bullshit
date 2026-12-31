@@ -1602,6 +1602,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Otter { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🦦 OTTERS".to_string(),
+                        Rgb::new(215, 160, 105),
+                    )),
+                    1 => Some((
+                        "🦦 SPLASHED".to_string(),
+                        Rgb::new(170, 230, 255),
+                    )),
+                    2 => Some((
+                        "🦦 SCATTERED".to_string(),
+                        Rgb::new(240, 170, 200),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🦦 OTTER VIEW ON".to_string()
+                        } else {
+                            "🦦 OTTER VIEW OFF".to_string()
+                        },
+                        Rgb::new(200, 175, 140),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

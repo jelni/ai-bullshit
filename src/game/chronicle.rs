@@ -118,6 +118,7 @@ pub enum BeatKind {
     Aurora,
     Badger,
     Bat,
+    Otter,
 }
 
 impl BeatKind {
@@ -179,6 +180,7 @@ impl BeatKind {
             Self::Aurora => "🌌",
             Self::Badger => "🦡",
             Self::Bat => "🦇",
+            Self::Otter => "🦦",
         }
     }
 
@@ -240,6 +242,7 @@ impl BeatKind {
             Self::Aurora => "aurora",
             Self::Badger => "badger",
             Self::Bat => "bat",
+            Self::Otter => "otter",
         }
     }
 }
@@ -551,6 +554,9 @@ pub struct ChronicleSignals {
     pub bat_tours: u32,
     pub bat_fledges: u32,
     pub bat_nights: u32,
+    pub otter_tours: u32,
+    pub otter_weanings: u32,
+    pub otter_outings: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1949,6 +1955,33 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.otter_tours > prev.otter_tours {
+            self.record(
+                signals,
+                BeatKind::Otter,
+                "Completed the fishing circuit".to_string(),
+                format!(
+                    "{} tour(s) · {} weaning(s) · {} outing(s)",
+                    signals.otter_tours,
+                    signals.otter_weanings,
+                    signals.otter_outings
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.otter_weanings > prev.otter_weanings {
+            self.record(
+                signals,
+                BeatKind::Otter,
+                "A young otter weaned".to_string(),
+                format!(
+                    "{} weaning(s) · {} outing(s)",
+                    signals.otter_weanings, signals.otter_outings
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2663,6 +2696,9 @@ impl Game {
             bat_tours: self.bat.tours,
             bat_fledges: self.bat.fledges,
             bat_nights: self.bat.nights_out,
+            otter_tours: self.otter.tours,
+            otter_weanings: self.otter.weanings,
+            otter_outings: self.otter.outings,
         }
     }
 
@@ -2724,6 +2760,7 @@ impl Game {
         lines.extend(self.aurora.summary_lines());
         lines.extend(self.badger.summary_lines());
         lines.extend(self.bat.summary_lines());
+        lines.extend(self.otter.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());
