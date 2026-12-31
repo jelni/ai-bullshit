@@ -436,6 +436,17 @@ pub enum AudioEvent {
     /// (`detail` 1 = shown). Mole sounds: a
     /// soft scrabble, soil patter, a thud.
     Mole { moment: u8, detail: u8 },
+    /// Crane moment (see `crane.rs`); `moment`
+    /// 0 founding / arrival begun / bugle /
+    /// staging / circling / leader / lane
+    /// (`detail` = tier), 1 dance / colts /
+    /// feed / straggler / sign / return, 2
+    /// landed / skein or dance witnessed /
+    /// delay / departed / vigilance / flush /
+    /// tour, 3 overlay toggled (`detail` 1 =
+    /// shown). Crane sounds: a bugle call,
+    /// wingbeats, a unison duet.
+    Crane { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -532,6 +543,7 @@ impl AudioEvent {
             Self::Bear { .. } => "bear",
             Self::Squirrel { .. } => "squirrel",
             Self::Mole { .. } => "mole",
+            Self::Crane { .. } => "crane",
         }
     }
 
@@ -822,6 +834,9 @@ impl AudioEvent {
             },
             Self::Mole { moment, detail } => {
                 mole_notes(moment, detail)
+            },
+            Self::Crane { moment, detail } => {
+                crane_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -4348,6 +4363,69 @@ fn mole_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.16, 70.0, Waveform::Sine)
                     .gliding_to(58.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
+            }
+        },
+    }
+}
+
+fn crane_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Arrival / bugle / staging: a carrying
+        // bugle call, two notes climbing.
+        0 => vec![
+            Note::new(0.0, 0.22, 74.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(79.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+            Note::new(0.24, 0.3, 81.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(76.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+        ],
+        // Dance / feed / colts: a unison duet,
+        // call and answer over soft wingbeats.
+        1 => vec![
+            Note::new(0.0, 0.16, 76.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(83.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.18, 0.16, 71.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(78.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.36, 0.12, 60.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.02),
+        ],
+        // Landed / witnessed / departed / flush:
+        // the full bugle, bright and falling away.
+        2 => vec![
+            Note::new(0.0, 0.2, 79.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(86.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+            Note::new(0.22, 0.24, 84.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(77.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+            Note::new(0.48, 0.34, 72.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(67.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Overlay toggled: one short bugle, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.18, 72.0, Waveform::Triangle)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
+            } else {
+                vec![Note::new(0.0, 0.18, 84.0, Waveform::Triangle)
+                    .gliding_to(72.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.03)]
             }

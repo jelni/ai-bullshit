@@ -674,6 +674,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
+        // Crane: crossings, dances, and tours
+        // matter; bugles are calm.
+        AudioEvent::Crane { moment, .. } => {
+            if moment == 0 {
+                Low
+            } else {
+                Normal
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -838,6 +847,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Mole { moment, .. } => {
             (88, u16::from(moment.min(7)))
         },
+        AudioEvent::Crane { moment, .. } => {
+            (89, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -906,7 +918,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Lynx
         | AnnouncementKind::Bear
         | AnnouncementKind::Squirrel
-        | AnnouncementKind::Mole => Low,
+        | AnnouncementKind::Mole
+        | AnnouncementKind::Crane => Low,
         _ => Normal,
     }
 }
@@ -982,6 +995,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Bear => 66,
         AnnouncementKind::Squirrel => 67,
         AnnouncementKind::Mole => 68,
+        AnnouncementKind::Crane => 69,
     }
 }
 

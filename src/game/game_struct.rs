@@ -248,6 +248,9 @@ pub struct Game {
     /// Mole Engine: resident, nest, larder
     /// (see `mole.rs`).
     pub mole: crate::game::MoleEngine,
+    /// Crane Migration Engine: flock, roost,
+    /// flyway (see `crane.rs`).
+    pub crane: crate::game::CraneEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1850,6 +1853,7 @@ impl Game {
             bear: crate::game::BearEngine::default(),
             squirrel: crate::game::SquirrelEngine::default(),
             mole: crate::game::MoleEngine::default(),
+            crane: crate::game::CraneEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3136,6 +3140,7 @@ impl Game {
             bear: self.bear.clone(),
             squirrel: self.squirrel.clone(),
             mole: self.mole.clone(),
+            crane: self.crane.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4310,6 +4315,7 @@ impl Game {
             self.bear = state.bear;
             self.squirrel = state.squirrel;
             self.mole = state.mole;
+            self.crane = state.crane;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39269,6 +39275,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.mole
             .reset(self.run_seed, self.width, self.height);
+        self.crane
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40973,6 +40981,7 @@ impl Game {
             self.bear = state.bear;
             self.squirrel = state.squirrel;
             self.mole = state.mole;
+            self.crane = state.crane;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -42119,6 +42128,7 @@ impl Game {
             bear: self.bear.clone(),
             squirrel: self.squirrel.clone(),
             mole: self.mole.clone(),
+            crane: self.crane.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43726,6 +43736,10 @@ impl Game {
         // final predator positions and dives
         // deep, before Chronicle distils it.
         self.update_mole();
+        // Crane after mole: the flock reads
+        // final predator positions and wind,
+        // before Chronicle distils it.
+        self.update_crane();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

@@ -1770,6 +1770,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Crane { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🪶 THE SKEIN".to_string(),
+                        Rgb::new(190, 205, 235),
+                    )),
+                    1 => Some((
+                        "🪶 UNISON DANCE".to_string(),
+                        Rgb::new(235, 215, 170),
+                    )),
+                    2 => Some((
+                        "🪶 GONE SOUTH".to_string(),
+                        Rgb::new(215, 190, 235),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🪶 CRANE VIEW ON".to_string()
+                        } else {
+                            "🪶 CRANE VIEW OFF".to_string()
+                        },
+                        Rgb::new(185, 200, 225),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

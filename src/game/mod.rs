@@ -69,6 +69,7 @@ pub mod lynx;
 pub mod bear;
 pub mod squirrel;
 pub mod mole;
+pub mod crane;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -680,6 +681,23 @@ pub use mole::{
     MoleEngineState, MoleMood, MoleRole, Worm, WormState, mole_dig_ticks,
     mole_digs, mole_family, mole_heave_holds, mole_run_points,
     mole_speed, mole_worm_name, mole_worm_rate,
+};
+pub use crane::{
+    CRANE_ALARM_COOLDOWN, CRANE_ALARM_RADIUS, CRANE_BUGLE_GAP,
+    CRANE_CIRCLE_TICKS, CRANE_DANCE_POINTS, CRANE_DANCE_TICKS,
+    CRANE_DEPART_FAT, CRANE_DEPART_TICKS, CRANE_FLUSH_POINTS,
+    CRANE_FLUSH_TICKS, CRANE_GROUNDS, CRANE_GROUND_MARSH,
+    CRANE_GROUND_MEADOW, CRANE_GROUND_STUBBLE,
+    CRANE_LANE_FOLLOW_MIN, CRANE_LANE_MIN, CRANE_LEADER_ROTATE,
+    CRANE_PREDATOR_RADIUS, CRANE_SIGN_FRESH, CRANE_SIGN_POINTS,
+    CRANE_SIGN_TICKS, CRANE_SKEIN_POINTS,
+    CRANE_TERRITORY_RADIUS, CRANE_TOUR_POINTS,
+    CRANE_VIGILANCE_RADIUS, CRANE_WATCH_MAX, CRANE_WATCH_MIN,
+    CRANE_WITNESS_COOLDOWN, CraneBird, CraneEngine,
+    CraneEngineState, CraneEvent, CraneFields, CraneMood,
+    CraneRole, crane_bugle_carries, crane_family, crane_feed_rate,
+    crane_flies, crane_flight_gap, crane_flight_speed,
+    crane_ground_name, crane_lane_points,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

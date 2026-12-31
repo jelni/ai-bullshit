@@ -1361,6 +1361,31 @@ impl Game {
             };
             push("mole", self.mole.hud_label(), priority);
         }
+        if crate::game::CraneEngine::mode_supported(self.mode) {
+            // Crane: a crossing, dance, staging,
+            // flush, fresh feather on the head,
+            // or a nearly complete staging tour
+            // raises the segment; absence and
+            // roosting are ambient.
+            let priority = if matches!(
+                self.crane.state,
+                crate::game::CraneEngineState::Arriving
+                    | crate::game::CraneEngineState::Departing
+                    | crate::game::CraneEngineState::Dancing
+                    | crate::game::CraneEngineState::Staging
+                    | crate::game::CraneEngineState::Circling
+                    | crate::game::CraneEngineState::Scattered
+                    | crate::game::CraneEngineState::Vigilant
+            ) || self.crane.head_feather
+                >= crate::game::CRANE_SIGN_FRESH
+                || self.crane.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("crane", self.crane.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

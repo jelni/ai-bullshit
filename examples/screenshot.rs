@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3805,6 +3805,105 @@ if mode == "frost" {
             game.mole.dives,
             game.mole.rank(),
             game.mole.hud_label(),
+        );
+    }
+    if mode == "crane" {
+        // Stage the Crane Migration Engine: a
+        // real seeded autopilot run held at
+        // spring dawn, stopped mid-crossing so
+        // the skein hangs in its V over the
+        // flyway lanes on its way to the roost.
+        game = Game::new(
+            40,
+            20,
+            false,
+            'o',
+            theme,
+            Difficulty::Normal,
+        );
+        game.set_run_seed(42);
+        game.reset();
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        game.lives = 99;
+        game.state = GameState::Playing;
+        for _ in 0..600 {
+            if game.state != GameState::Playing {
+                game.state = GameState::Playing;
+            }
+            game.season.season =
+                snake_game::game::Season::Spring;
+            game.season.front =
+                snake_game::game::Front::Clear;
+            game.season.intensity = 1;
+            game.season.season_ticks_left = 100_000;
+            game.season.front_ticks_left = 100_000;
+            game.shadow.cycle_tick = 100;
+            game.is_sprinting = false;
+            game.update();
+            // Stop with the skein mid-board.
+            if game.crane.airborne > 0
+                && game.crane.altitude >= 5
+                && game.crane.center.y >= 6
+                && game.crane.center.y <= 13
+            {
+                break;
+            }
+        }
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.cricket.view = false;
+        game.owl.view = false;
+        game.deer.view = false;
+        game.fox.view = false;
+        game.rabbit.view = false;
+        game.pollinator.view = false;
+        game.trophic.view = false;
+        game.frost.view = false;
+        game.beaver.view = false;
+        game.aurora.view = false;
+        game.badger.view = false;
+        game.bat.view = false;
+        game.otter.view = false;
+        game.wolf.view = false;
+        game.lynx.view = false;
+        game.bear.view = false;
+        game.squirrel.view = false;
+        game.mole.view = false;
+        game.crane.view = true;
+        eprintln!(
+            "crane frame: state={} roost=({},{}) nest=({},{}) grounds={} flock={} present={} air={} center=({},{}) altitude={} lanes={} feather={} arrivals={} departures={} rank={} hud={:?}",
+            game.crane.state.tag(),
+            game.crane.roost.x,
+            game.crane.roost.y,
+            game.crane.nest.x,
+            game.crane.nest.y,
+            game.crane.grounds.len(),
+            game.crane.flock.len(),
+            game.crane.present,
+            game.crane.airborne,
+            game.crane.center.x,
+            game.crane.center.y,
+            game.crane.altitude,
+            game.crane.lane_cells(),
+            game.crane.feather_cells(),
+            game.crane.arrivals,
+            game.crane.departures,
+            game.crane.rank(),
+            game.crane.hud_label(),
         );
     }
     if mode == "badger" {

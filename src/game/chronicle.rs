@@ -124,6 +124,7 @@ pub enum BeatKind {
     Bear,
     Squirrel,
     Mole,
+    Crane,
 }
 
 impl BeatKind {
@@ -191,6 +192,7 @@ impl BeatKind {
             Self::Bear => "🐻",
             Self::Squirrel => "🐿",
             Self::Mole => "⛏",
+            Self::Crane => "🪶",
         }
     }
 
@@ -258,6 +260,7 @@ impl BeatKind {
             Self::Bear => "bear",
             Self::Squirrel => "squirrel",
             Self::Mole => "mole",
+            Self::Crane => "crane",
         }
     }
 }
@@ -587,6 +590,9 @@ pub struct ChronicleSignals {
     pub mole_tours: u32,
     pub mole_hills: u32,
     pub mole_shifts: u32,
+    pub crane_tours: u32,
+    pub crane_departures: u32,
+    pub crane_arrivals: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -2157,6 +2163,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.crane_tours > prev.crane_tours {
+            self.record(
+                signals,
+                BeatKind::Crane,
+                "Completed the staging-ground round".to_string(),
+                format!(
+                    "{} tour(s) · {} arrival(s) · {} departure(s)",
+                    signals.crane_tours,
+                    signals.crane_arrivals,
+                    signals.crane_departures
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.crane_departures
+            > prev.crane_departures
+        {
+            self.record(
+                signals,
+                BeatKind::Crane,
+                "The skein left southbound".to_string(),
+                format!(
+                    "{} departure(s) · {} arrival(s)",
+                    signals.crane_departures,
+                    signals.crane_arrivals
+                ),
+                54,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2898,6 +2934,9 @@ impl Game {
             )
             .unwrap_or(u32::MAX),
             mole_shifts: self.mole.shifts,
+            crane_tours: self.crane.tours,
+            crane_departures: self.crane.departures,
+            crane_arrivals: self.crane.arrivals,
         }
     }
 
@@ -2965,6 +3004,7 @@ impl Game {
         lines.extend(self.bear.summary_lines());
         lines.extend(self.squirrel.summary_lines());
         lines.extend(self.mole.summary_lines());
+        lines.extend(self.crane.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

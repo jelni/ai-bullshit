@@ -1449,6 +1449,41 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.mole.hud_label(),
     );
     println!(
+        "  crane: state={} roost=({},{}) nest=({},{}) grounds={} flock={} present={} air={} fat={} vigilance={} altitude={} wind={} lanes={} feather={} echo={} arrivals={} departures={} dances={} feeds={} bugles={} circles={} rotations={} delays={} alarms={} skein_wit={} dance_wit={} sign_reads={} lane_follows={} tours={} rank={} hud={:?}",
+        game.crane.state.tag(),
+        game.crane.roost.x,
+        game.crane.roost.y,
+        game.crane.nest.x,
+        game.crane.nest.y,
+        game.crane.grounds.len(),
+        game.crane.flock.len(),
+        game.crane.present,
+        game.crane.airborne,
+        game.crane.fat,
+        game.crane.vigilance,
+        game.crane.altitude,
+        game.crane.wind_along,
+        game.crane.lane_cells(),
+        game.crane.feather_cells(),
+        game.crane.echo_cells(),
+        game.crane.arrivals,
+        game.crane.departures,
+        game.crane.dances,
+        game.crane.feeds,
+        game.crane.bugles,
+        game.crane.circles,
+        game.crane.rotations,
+        game.crane.delays,
+        game.crane.alarms,
+        game.crane.skein_witnesses,
+        game.crane.dance_witnesses,
+        game.crane.sign_reads,
+        game.crane.lane_follows,
+        game.crane.tours,
+        game.crane.rank(),
+        game.crane.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6796,6 +6831,7 @@ fn main() {
     bear_playtest();
     squirrel_playtest();
     mole_playtest();
+    crane_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -9125,4 +9161,314 @@ fn bear_playtest() {
         engine.fat,
         engine.rank(),
     );
+}
+
+fn crane_playtest() {
+    use snake_game::game::{
+        CRANE_GROUND_MARSH, CRANE_GROUND_MEADOW,
+        CRANE_GROUND_STUBBLE, CraneEngine, CraneFields, Front,
+        Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged crane: rich wetland. The skein
+    // arrives from the south in spring
+    // (witnessed from the ring), dances at
+    // summer dawn with colts imitating, stages
+    // and fattens through autumn, circles on
+    // thermals and departs southbound, and
+    // winter leaves an empty roost of feather
+    // sign. Verbs: feather sign, ground tour,
+    // vigilance, flush. Before the Crane
+    // Migration Engine nothing arrived or left.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![8u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    let mut depth = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] =
+                u8::try_from(10 - y / 3).unwrap_or(0);
+            if x >= 32 {
+                depth[y * w + x] = 1;
+            }
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let wind_x = vec![0i8; w * h];
+    let wind_y = vec![0i8; w * h];
+    let fields = CraneFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+        wind_x: &wind_x,
+        wind_y: &wind_y,
+    };
+    let mut engine = CraneEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    let ring_of = |center: Point| Point {
+        x: if center.x <= 31 {
+            center.x + 7
+        } else {
+            center.x - 7
+        },
+        y: center.y.min(18),
+    };
+    // Spring arrival, ring-followed so the
+    // crossing is witnessed.
+    let mut arrival_ticks = 0u32;
+    for ticks in 1..900u32 {
+        let head = ring_of(engine.center);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dawn,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+        if engine.arrivals >= 1 {
+            arrival_ticks = ticks;
+            break;
+        }
+    }
+    assert!(engine.arrivals >= 1, "spring arrival lands");
+    assert!(engine.skein_witnesses >= 1, "crossing witnessed");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            let point = Point { x, y };
+            row.push(engine.glyph_at(point).unwrap_or('.'));
+        }
+        println!("crane map | {row}");
+    }
+    let kinds = [
+        engine.grounds_of_kind(CRANE_GROUND_STUBBLE),
+        engine.grounds_of_kind(CRANE_GROUND_MARSH),
+        engine.grounds_of_kind(CRANE_GROUND_MEADOW),
+    ];
+    println!(
+        "crane staged spring: state={} roost=({},{}) nest=({},{}) grounds={} kinds={}/{}/{} flock={}A/{}J/{}C present={} arrival_ticks={} skein_wit={} lanes={} feather={} hud={:?}",
+        engine.state.tag(),
+        engine.roost.x,
+        engine.roost.y,
+        engine.nest.x,
+        engine.nest.y,
+        engine.grounds.len(),
+        kinds[0],
+        kinds[1],
+        kinds[2],
+        engine.flock_counts().0,
+        engine.flock_counts().1,
+        engine.flock_counts().2,
+        engine.present,
+        arrival_ticks,
+        engine.skein_witnesses,
+        engine.lane_cells(),
+        engine.feather_cells(),
+        engine.hud_label(),
+    );
+    // Summer: colts, dawn dance witnessed.
+    for _ in 0..10 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..300 {
+        let head = ring_of(engine.center);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "crane staged summer: state={} colts={} dances={} dance_wit={} imitations={} bugles={}",
+        engine.state.tag(),
+        engine.flock_counts().2,
+        engine.dances,
+        engine.dance_witnesses,
+        engine.imitations,
+        engine.bugles,
+    );
+    assert!(engine.dances >= 1, "dawn dance happens");
+    // Autumn: staging, fattening, departure.
+    let fat_before = engine.fat;
+    for _ in 0..4200 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Autumn,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+        if engine.departures >= 1 {
+            break;
+        }
+    }
+    println!(
+        "crane staged autumn: state={} fat={}->{} feeds={} gleaned={} circles={} rotations={} departures={} present={} here={}",
+        engine.state.tag(),
+        fat_before,
+        engine.fat,
+        engine.feeds,
+        engine.gleaned,
+        engine.circles,
+        engine.rotations,
+        engine.departures,
+        engine.present,
+        u8::from(engine.here),
+    );
+    assert_eq!(engine.departures, 1, "autumn departure leaves");
+    assert_eq!(engine.present, 0, "board empty after departure");
+    // Winter: absence, feather sign only.
+    for _ in 0..900 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Winter,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "crane staged winter: state={} present={} adults={} feather={} straggler={}",
+        engine.state.tag(),
+        engine.present,
+        engine.flock_counts().0,
+        engine.feather_cells(),
+        u8::from(engine.straggler),
+    );
+    assert_eq!(engine.flock_counts().0, 0, "no adults in winter");
+    // Verbs on a fresh summer flock: sign,
+    // tour, vigilance, flush.
+    let mut verbs = CraneEngine::default();
+    verbs.reset(42, 40, 20);
+    verbs.ensure(42, 40, 20);
+    verbs.on_tick(
+        corner,
+        false,
+        SunPhase::Day,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    let spot = Point { x: 5, y: 5 };
+    for _ in 0..60 {
+        verbs.set_feather(spot, 9);
+        verbs.on_tick(
+            spot,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    let grounds = verbs.grounds.clone();
+    for ground in &grounds {
+        verbs.on_tick(
+            *ground,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    let fox = Point {
+        x: (verbs.center.x + 5).min(38),
+        y: verbs.center.y.min(18),
+    };
+    verbs.on_tick(
+        corner,
+        false,
+        SunPhase::Night,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[fox],
+        fields,
+    );
+    let vigilance = verbs.vigilance;
+    let head = ring_of(verbs.center);
+    let nest = verbs.nest;
+    verbs.on_tick(
+        head,
+        false,
+        SunPhase::Night,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[nest],
+        fields,
+    );
+    println!(
+        "crane staged verbs: sign_reads={} tours={} vigilance={} alarms={} flush_wit={} state={} rank={}",
+        verbs.sign_reads,
+        verbs.tours,
+        vigilance,
+        verbs.alarms,
+        verbs.flush_witnesses,
+        verbs.state.tag(),
+        verbs.rank(),
+    );
+    assert!(verbs.sign_reads >= 1, "feather sign reads");
+    assert!(verbs.tours >= 1, "ground tour latches");
+    assert!(verbs.alarms >= 1, "nest predator flushes");
+    // Storm holds the departure.
+    let mut storm = CraneEngine::default();
+    storm.reset(42, 40, 20);
+    storm.ensure(42, 40, 20);
+    for _ in 0..2800 {
+        storm.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Autumn,
+            Front::Storm,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "crane staged storm: state={} delays={} departures={} here={}",
+        storm.state.tag(),
+        storm.delays,
+        storm.departures,
+        u8::from(storm.here),
+    );
+    assert!(storm.delays >= 1, "storm delays departure");
+    assert_eq!(storm.departures, 0);
 }

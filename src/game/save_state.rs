@@ -168,6 +168,8 @@ pub struct SaveState {
     #[serde(default)]
     pub mole: super::MoleEngine,
     #[serde(default)]
+    pub crane: super::CraneEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

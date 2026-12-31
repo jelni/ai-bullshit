@@ -2104,6 +2104,18 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let mole_strong =
                     game.mole.strong_at(turf_point);
+                // Crane (see crane.rs): the skein
+                // and its roost read through the
+                // sky; lanes show on bare cells.
+                let crane_mark = if game.crane.view
+                    && game.crane.is_generated()
+                {
+                    game.crane.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let crane_strong =
+                    game.crane.strong_at(turf_point);
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2189,6 +2201,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     mole_mark.filter(|_| mole_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    crane_mark.filter(|_| crane_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
@@ -2310,6 +2326,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) = mole_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = crane_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = badger_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = aurora_mark {
@@ -2348,7 +2366,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     {
                         let depth =
                             water.expect("water glyph chosen above");
-                        let (r, g, b) = if mole_mark.is_some()
+                        let (r, g, b) = if crane_mark.is_some()
+                            && crane_strong
+                        {
+                            game.crane
+                                .color_at(turf_point)
+                                .unwrap_or((210, 215, 225))
+                        } else if mole_mark.is_some()
                             && mole_strong
                         {
                             game.mole
@@ -2823,6 +2847,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .squirrel
                             .color_at(turf_point)
                             .unwrap_or((205, 125, 60));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && crane_mark.is_some()
+                        && (crane_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .crane
+                            .color_at(turf_point)
+                            .unwrap_or((210, 215, 225));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

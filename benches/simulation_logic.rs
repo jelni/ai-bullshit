@@ -2402,6 +2402,61 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("crane_migration", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let flora = vec![8u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![6u8; cells];
+                let ice = vec![0u8; cells];
+                let mut depth = vec![0u8; cells];
+                for y in 0..20usize {
+                    for x in 32..40usize {
+                        depth[y * 40 + x] = 1;
+                    }
+                }
+                let wind_x = vec![0i8; cells];
+                let wind_y = vec![-3i8; cells];
+                let mut engine =
+                    snake_game::game::CraneEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, flora, flame, level, ice, depth, wind_x, wind_y)
+            },
+            |(mut engine, flora, flame, level, ice, depth, wind_x, wind_y)| {
+                // 1,200 autumn day ticks: founding,
+                // staging, feeding circuit, gleaning,
+                // bugles, and the departure circle.
+                let fields = snake_game::game::CraneFields {
+                    flora: &flora,
+                    flame: &flame,
+                    level: &level,
+                    ice: &ice,
+                    depth: &depth,
+                    wind_x: &wind_x,
+                    wind_y: &wind_y,
+                };
+                let mut events = 0usize;
+                for _tick in 0..1_200u16 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 1, y: 18 },
+                            false,
+                            snake_game::game::SunPhase::Day,
+                            snake_game::game::Season::Autumn,
+                            snake_game::game::Front::Clear,
+                            1,
+                            &[],
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.present as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost
