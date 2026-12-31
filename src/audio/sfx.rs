@@ -426,6 +426,16 @@ pub enum AudioEvent {
     /// (`detail` 1 = shown). Squirrel sounds: a
     /// chitter, a digging patter, a sharp bark.
     Squirrel { moment: u8, detail: u8 },
+    /// Mole moment (see `mole.rs`); `moment`
+    /// 0 founding / shift / caught / run
+    /// followed (`detail` = tier), 1 stored /
+    /// hill / larder meal / escaped / pups /
+    /// sign read / return, 2 haul witnessed /
+    /// hill witnessed / deep dive / flood /
+    /// scatter / tour, 3 overlay toggled
+    /// (`detail` 1 = shown). Mole sounds: a
+    /// soft scrabble, soil patter, a thud.
+    Mole { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -521,6 +531,7 @@ impl AudioEvent {
             Self::Lynx { .. } => "lynx",
             Self::Bear { .. } => "bear",
             Self::Squirrel { .. } => "squirrel",
+            Self::Mole { .. } => "mole",
         }
     }
 
@@ -808,6 +819,9 @@ impl AudioEvent {
             },
             Self::Squirrel { moment, detail } => {
                 squirrel_notes(moment, detail)
+            },
+            Self::Mole { moment, detail } => {
+                mole_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -4272,6 +4286,68 @@ fn squirrel_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.16, 96.0, Waveform::Sine)
                     .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
+            }
+        },
+    }
+}
+
+fn mole_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Founding / shift / caught: a soft
+        // scrabble underground, low and quick.
+        0 => vec![
+            Note::new(0.0, 0.08, 52.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.09, 0.08, 57.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.18, 0.14, 64.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(59.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Stored / hill / meal: soil patter
+        // settling over a low warm note.
+        1 => vec![
+            Note::new(0.0, 0.1, 48.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.1, 0.1, 53.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.027),
+            Note::new(0.22, 0.26, 60.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(55.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+        ],
+        // Deep dive / flood / scatter: a dull
+        // thud as the ridge stills, twice.
+        2 => vec![
+            Note::new(0.0, 0.12, 44.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.14, 0.12, 41.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+            Note::new(0.28, 0.2, 52.0, Waveform::Triangle)
+                .gliding_to(46.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Overlay toggled: one short dig, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.16, 58.0, Waveform::Sine)
+                    .gliding_to(70.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
+            } else {
+                vec![Note::new(0.0, 0.16, 70.0, Waveform::Sine)
+                    .gliding_to(58.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.03)]
             }

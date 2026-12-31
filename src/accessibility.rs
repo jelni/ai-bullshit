@@ -517,6 +517,7 @@ pub enum AnnouncementKind {
     Lynx,
     Bear,
     Squirrel,
+    Mole,
     Death,
     System,
 }

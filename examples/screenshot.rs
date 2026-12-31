@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3713,6 +3713,98 @@ if mode == "frost" {
             game.squirrel.alarms,
             game.squirrel.rank(),
             game.squirrel.hud_label(),
+        );
+    }
+    if mode == "mole" {
+        // Stage the Mole Engine: a real seeded
+        // autopilot run held at autumn dawn
+        // in rain, so the resident digs
+        // feeding runs around the game's own
+        // nest while heave, hills, and tunnels
+        // mark the territory.
+        game = Game::new(
+            40,
+            20,
+            false,
+            'o',
+            theme,
+            Difficulty::Normal,
+        );
+        game.set_run_seed(42);
+        game.reset();
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        game.lives = 99;
+        game.state = GameState::Playing;
+        for _ in 0..2400 {
+            if game.state != GameState::Playing {
+                game.state = GameState::Playing;
+            }
+            game.season.season =
+                snake_game::game::Season::Autumn;
+            game.season.front =
+                snake_game::game::Front::Rain;
+            game.season.intensity = 1;
+            game.season.season_ticks_left = 100_000;
+            game.season.front_ticks_left = 100_000;
+            game.shadow.cycle_tick = 100;
+            game.is_sprinting = false;
+            game.update();
+        }
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.cricket.view = false;
+        game.owl.view = false;
+        game.deer.view = false;
+        game.fox.view = false;
+        game.rabbit.view = false;
+        game.pollinator.view = false;
+        game.trophic.view = false;
+        game.frost.view = false;
+        game.beaver.view = false;
+        game.aurora.view = false;
+        game.badger.view = false;
+        game.bat.view = false;
+        game.otter.view = false;
+        game.wolf.view = false;
+        game.lynx.view = false;
+        game.bear.view = false;
+        game.squirrel.view = false;
+        game.mole.view = true;
+        eprintln!(
+            "mole frame: state={} nest=({},{}) larder=({},{}) grounds={} family={} out={} tunnels={} runs={} heave={} hills={} stores={} dug={} raised={} caught={} dives={} rank={} hud={:?}",
+            game.mole.state.tag(),
+            game.mole.nest.x,
+            game.mole.nest.y,
+            game.mole.larder.x,
+            game.mole.larder.y,
+            game.mole.grounds.len(),
+            game.mole.family.len(),
+            game.mole.out,
+            game.mole.tunnel_cells(),
+            game.mole.run_cells(),
+            game.mole.heave_cells(),
+            game.mole.hill_cells(),
+            game.mole.stores(),
+            game.mole.dug_cells,
+            game.mole.hills_raised,
+            game.mole.caught,
+            game.mole.dives,
+            game.mole.rank(),
+            game.mole.hud_label(),
         );
     }
     if mode == "badger" {

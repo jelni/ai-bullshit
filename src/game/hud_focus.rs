@@ -1337,6 +1337,30 @@ impl Game {
             };
             push("squirrel", self.squirrel.hud_label(), priority);
         }
+        if crate::game::MoleEngine::mode_supported(self.mode) {
+            // Mole: digging, heaving, hauling,
+            // a deep dive, flood, fresh heave on
+            // the head, or a nearly complete
+            // feeding-ground tour raises the
+            // segment; resting is ambient.
+            let priority = if matches!(
+                self.mole.state,
+                crate::game::MoleEngineState::Digging
+                    | crate::game::MoleEngineState::Heaving
+                    | crate::game::MoleEngineState::Hauling
+                    | crate::game::MoleEngineState::Deep
+                    | crate::game::MoleEngineState::Flooded
+                    | crate::game::MoleEngineState::Scattered
+            ) || self.mole.head_heave
+                >= crate::game::MOLE_SIGN_FRESH
+                || self.mole.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("mole", self.mole.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

@@ -665,6 +665,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
+        // Mole: dives, floods, and tours
+        // matter; digging rounds are calm.
+        AudioEvent::Mole { moment, .. } => {
+            if moment == 1 {
+                Low
+            } else {
+                Normal
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -826,6 +835,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Squirrel { moment, .. } => {
             (87, u16::from(moment.min(7)))
         },
+        AudioEvent::Mole { moment, .. } => {
+            (88, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -893,7 +905,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Wolf
         | AnnouncementKind::Lynx
         | AnnouncementKind::Bear
-        | AnnouncementKind::Squirrel => Low,
+        | AnnouncementKind::Squirrel
+        | AnnouncementKind::Mole => Low,
         _ => Normal,
     }
 }
@@ -968,6 +981,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Lynx => 65,
         AnnouncementKind::Bear => 66,
         AnnouncementKind::Squirrel => 67,
+        AnnouncementKind::Mole => 68,
     }
 }
 

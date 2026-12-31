@@ -83,6 +83,7 @@ pub struct HistoryState {
     pub lynx: super::LynxEngine,
     pub bear: super::BearEngine,
     pub squirrel: super::SquirrelEngine,
+    pub mole: super::MoleEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

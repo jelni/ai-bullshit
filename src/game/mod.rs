@@ -68,6 +68,7 @@ pub mod wolf;
 pub mod lynx;
 pub mod bear;
 pub mod squirrel;
+pub mod mole;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -663,6 +664,22 @@ pub use squirrel::{
     squirrel_dig_holds, squirrel_family, squirrel_gather_ticks,
     squirrel_mast_name, squirrel_mast_rate, squirrel_route_points,
     squirrel_speed,
+};
+pub use mole::{
+    MOLE_ALARM_COOLDOWN, MOLE_ALARM_RADIUS, MOLE_DEEP_POINTS,
+    MOLE_DEEP_RADIUS, MOLE_DEEP_TICKS, MOLE_EAT_TICKS,
+    MOLE_ESCAPE_PERCENT, MOLE_FLOOD_COLLAPSE, MOLE_GROUNDS,
+    MOLE_HAUL_POINTS, MOLE_HIDE_TICKS, MOLE_HILL_EVERY,
+    MOLE_HILL_POINTS, MOLE_HILL_TICKS, MOLE_LARDER_CAP,
+    MOLE_MEAL_GAP, MOLE_MOIST_MIN, MOLE_PREDATOR_RADIUS,
+    MOLE_RUN_FOLLOW_MIN, MOLE_RUN_MIN, MOLE_SIGN_FRESH,
+    MOLE_SIGN_POINTS, MOLE_SIGN_TICKS, MOLE_TERRITORY_RADIUS,
+    MOLE_TOUR_POINTS, MOLE_WATCH_MAX, MOLE_WATCH_MIN,
+    MOLE_WITNESS_COOLDOWN, MOLE_WORM_BRANDLING, MOLE_WORM_LOB,
+    MOLE_WORM_REDHEAD, MoleAnimal, MoleEngine, MoleEvent, MoleFields,
+    MoleEngineState, MoleMood, MoleRole, Worm, WormState, mole_dig_ticks,
+    mole_digs, mole_family, mole_heave_holds, mole_run_points,
+    mole_speed, mole_worm_name, mole_worm_rate,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

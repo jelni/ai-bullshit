@@ -749,6 +749,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Squirrel Engine marks.
             game.toggle_squirrel_view();
         },
+        Key::Char('9') => {
+            // Toggle the Mole Engine marks.
+            game.toggle_mole_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1274,6 +1278,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('8') => {
             game.toggle_squirrel_view();
+        },
+        Key::Char('9') => {
+            game.toggle_mole_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

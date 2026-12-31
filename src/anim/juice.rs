@@ -1742,6 +1742,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Mole { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "⛏ THE MOLE".to_string(),
+                        Rgb::new(185, 150, 110),
+                    )),
+                    1 => Some((
+                        "⛏ MOLEHILL".to_string(),
+                        Rgb::new(200, 165, 120),
+                    )),
+                    2 => Some((
+                        "⛏ DRIVEN DEEP".to_string(),
+                        Rgb::new(215, 175, 200),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "⛏ MOLE VIEW ON".to_string()
+                        } else {
+                            "⛏ MOLE VIEW OFF".to_string()
+                        },
+                        Rgb::new(190, 160, 125),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

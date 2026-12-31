@@ -123,6 +123,7 @@ pub enum BeatKind {
     Lynx,
     Bear,
     Squirrel,
+    Mole,
 }
 
 impl BeatKind {
@@ -189,6 +190,7 @@ impl BeatKind {
             Self::Lynx => "🐱",
             Self::Bear => "🐻",
             Self::Squirrel => "🐿",
+            Self::Mole => "⛏",
         }
     }
 
@@ -255,6 +257,7 @@ impl BeatKind {
             Self::Lynx => "lynx",
             Self::Bear => "bear",
             Self::Squirrel => "squirrel",
+            Self::Mole => "mole",
         }
     }
 }
@@ -581,6 +584,9 @@ pub struct ChronicleSignals {
     pub squirrel_tours: u32,
     pub squirrel_sprouted: u32,
     pub squirrel_outings: u32,
+    pub mole_tours: u32,
+    pub mole_hills: u32,
+    pub mole_shifts: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -2122,6 +2128,35 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.mole_tours > prev.mole_tours {
+            self.record(
+                signals,
+                BeatKind::Mole,
+                "Completed the feeding-ground round".to_string(),
+                format!(
+                    "{} tour(s) · {} hill(s) · {} shift(s)",
+                    signals.mole_tours,
+                    signals.mole_hills,
+                    signals.mole_shifts
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.mole_hills >= 10
+            && prev.mole_hills < 10
+        {
+            self.record(
+                signals,
+                BeatKind::Mole,
+                "Ten molehills turned the meadow".to_string(),
+                format!(
+                    "{} hill(s) · {} shift(s)",
+                    signals.mole_hills, signals.mole_shifts
+                ),
+                54,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2857,6 +2892,12 @@ impl Game {
             )
             .unwrap_or(u32::MAX),
             squirrel_outings: self.squirrel.outings,
+            mole_tours: self.mole.tours,
+            mole_hills: u32::try_from(
+                self.mole.hills_raised.min(u64::from(u32::MAX)),
+            )
+            .unwrap_or(u32::MAX),
+            mole_shifts: self.mole.shifts,
         }
     }
 
@@ -2923,6 +2964,7 @@ impl Game {
         lines.extend(self.lynx.summary_lines());
         lines.extend(self.bear.summary_lines());
         lines.extend(self.squirrel.summary_lines());
+        lines.extend(self.mole.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

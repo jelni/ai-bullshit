@@ -1413,6 +1413,42 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.squirrel.hud_label(),
     );
     println!(
+        "  mole: state={} nest=({},{}) larder=({},{}) grounds={} family={} out={} tunnels={} runs={} heave={} hills={} flooded={} stores={} escaped={} drowned={} dug={} raised={} caught={} stored={} meals={} eaten={} dives={} alarms={} hill_wit={} haul_wit={} deep_wit={} sign_reads={} run_follows={} tours={} rank={} hud={:?}",
+        game.mole.state.tag(),
+        game.mole.nest.x,
+        game.mole.nest.y,
+        game.mole.larder.x,
+        game.mole.larder.y,
+        game.mole.grounds.len(),
+        game.mole.family.len(),
+        game.mole.out,
+        game.mole.tunnel_cells(),
+        game.mole.run_cells(),
+        game.mole.heave_cells(),
+        game.mole.hill_cells(),
+        game.mole.flooded_cells(),
+        game.mole.stores(),
+        game.mole
+            .worms_in(snake_game::game::WormState::Escaped),
+        game.mole.drowned,
+        game.mole.dug_cells,
+        game.mole.hills_raised,
+        game.mole.caught,
+        game.mole.stored,
+        game.mole.larder_meals,
+        game.mole.eaten,
+        game.mole.dives,
+        game.mole.alarms,
+        game.mole.hill_witnesses,
+        game.mole.haul_witnesses,
+        game.mole.deep_witnesses,
+        game.mole.sign_reads,
+        game.mole.run_follows,
+        game.mole.tours,
+        game.mole.rank(),
+        game.mole.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6759,6 +6795,7 @@ fn main() {
     lynx_playtest();
     bear_playtest();
     squirrel_playtest();
+    mole_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -8456,6 +8493,299 @@ fn squirrel_playtest() {
         storm.state.tag(),
         storm.out,
         storm.buried,
+    );
+}
+
+fn mole_playtest() {
+    use snake_game::game::{
+        Front, MOLE_WORM_BRANDLING, MOLE_WORM_LOB,
+        MOLE_WORM_REDHEAD, MoleEngine, MoleFields, Season,
+        SunPhase, WormState,
+    };
+    use snake_game::snake::Point;
+    // Staged mole: rich moist pasture. The
+    // resident founds its nest and main runs,
+    // digs feeding runs through autumn dawns
+    // (hill witness from the ring), eats the
+    // larder through winter, raises pups in
+    // spring, reads heave, tours the grounds,
+    // dives deep from a fox, scatters when the
+    // head sprints at the nest, and floods in
+    // storm rain on low ground. Before the
+    // Mole Engine nothing dug.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![8u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    let mut depth = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] =
+                u8::try_from(12 - y / 2).unwrap_or(0);
+            if x >= 36 {
+                depth[y * w + x] = 1;
+            }
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let fields = MoleFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+    };
+    let mut engine = MoleEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    let ring_of = |center: Point| Point {
+        x: if center.x <= 31 {
+            center.x + 7
+        } else {
+            center.x - 7
+        },
+        y: center.y.min(18),
+    };
+    // Autumn digging and hauling, ring-followed
+    // so a hill or haul is witnessed.
+    for _ in 0..3600 {
+        let head = ring_of(engine.resident_pos());
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dawn,
+            Season::Autumn,
+            Front::Rain,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            let point = Point { x, y };
+            row.push(engine.glyph_at(point).unwrap_or('.'));
+        }
+        println!("mole map | {row}");
+    }
+    let kinds = [
+        engine.grounds_of_kind(MOLE_WORM_LOB),
+        engine.grounds_of_kind(MOLE_WORM_BRANDLING),
+        engine.grounds_of_kind(MOLE_WORM_REDHEAD),
+    ];
+    println!(
+        "mole staged autumn: state={} nest=({},{}) larder=({},{}) grounds={} kinds={}/{}/{} family={}R/{}M/{}P/{}J out={} tunnels={} runs={} heave={} hills={} dug={} raised={} caught={} stored={} stores={} escaped={} condition={} hill_wit={} haul_wit={} hud={:?}",
+        engine.state.tag(),
+        engine.nest.x,
+        engine.nest.y,
+        engine.larder.x,
+        engine.larder.y,
+        engine.grounds.len(),
+        kinds[0],
+        kinds[1],
+        kinds[2],
+        engine.family_counts().0,
+        engine.family_counts().1,
+        engine.family_counts().2,
+        engine.family_counts().3,
+        engine.out,
+        engine.tunnel_cells(),
+        engine.run_cells(),
+        engine.heave_cells(),
+        engine.hill_cells(),
+        engine.dug_cells,
+        engine.hills_raised,
+        engine.caught,
+        engine.stored,
+        engine.stores(),
+        engine.worms_in(WormState::Escaped),
+        engine.condition,
+        engine.hill_witnesses,
+        engine.haul_witnesses,
+        engine.hud_label(),
+    );
+    // Winter: deep work and larder meals.
+    for _ in 0..2400 {
+        let head = ring_of(engine.resident_pos());
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dawn,
+            Season::Winter,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "mole staged winter: state={} meals={} eaten={} stores={} escaped={} deep={} condition={}",
+        engine.state.tag(),
+        engine.larder_meals,
+        engine.eaten,
+        engine.stores(),
+        engine.worms_in(WormState::Escaped),
+        u8::from(engine.working_deep),
+        engine.condition,
+    );
+    // Spring: mate and pups in the nest.
+    for _ in 0..900 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "mole staged spring: state={} mate={} pups={} pup_plays={} litters={} dispersals={}",
+        engine.state.tag(),
+        engine.family_counts().1,
+        engine.family_counts().2,
+        engine.pup_plays,
+        engine.litters,
+        engine.dispersals,
+    );
+    // Verbs: heave sign, ground tour, deep
+    // dive, scatter.
+    let spot = Point { x: 20, y: 10 };
+    for _ in 0..60 {
+        engine.set_heave(spot, 9);
+        engine.on_tick(
+            spot,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    let grounds = engine.grounds.clone();
+    for ground in &grounds {
+        engine.on_tick(
+            *ground,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..120 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..60 {
+        if engine.dives > 0 {
+            break;
+        }
+        let resident = engine.resident_pos();
+        let fox = Point {
+            x: (resident.x + 4).min(38),
+            y: resident.y.min(18),
+        };
+        let head = ring_of(resident);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[fox],
+            fields,
+        );
+    }
+    let dive_state = engine.state.tag();
+    for _ in 0..400 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    let nest = engine.nest;
+    engine.on_tick(
+        nest,
+        true,
+        SunPhase::Dusk,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    println!(
+        "mole staged verbs: sign_reads={} sign_pts={} tours={} tour_pts={} dives={} deep_wit={} dive_state={} alarms={} out={} state={} rank={}",
+        engine.sign_reads,
+        engine.sign_points,
+        engine.tours,
+        engine.tour_points,
+        engine.dives,
+        engine.deep_witnesses,
+        dive_state,
+        engine.alarms,
+        engine.out,
+        engine.state.tag(),
+        engine.rank(),
+    );
+    // Flood: low ground, storm rain, shallow
+    // runs slump and the larder is threatened.
+    let low_level = vec![2u8; w * h];
+    let wet_depth = vec![2u8; w * h];
+    let flood_fields = MoleFields {
+        flora: &flora,
+        flame: &flame,
+        level: &low_level,
+        ice: &ice,
+        depth: &wet_depth,
+    };
+    let mut flood = MoleEngine::default();
+    flood.reset(42, 40, 20);
+    flood.ensure(42, 40, 20);
+    for _ in 0..1800 {
+        flood.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Autumn,
+            Front::Rain,
+            3,
+            &[],
+            flood_fields,
+        );
+    }
+    println!(
+        "mole staged flood: state={} flooded={} collapsed={} drowned={} stores={} tunnels={}",
+        flood.state.tag(),
+        flood.flooded_cells(),
+        flood.collapsed,
+        flood.drowned,
+        flood.stores(),
+        flood.tunnel_cells(),
     );
 }
 
