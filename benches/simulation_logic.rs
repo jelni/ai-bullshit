@@ -2250,6 +2250,66 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("bear_year", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let flora = vec![160u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![8u8; cells];
+                let ice = vec![0u8; cells];
+                let mut depth = vec![0u8; cells];
+                for y in 0..20 {
+                    for x in 34..40 {
+                        depth[y * 40 + x] = 1;
+                    }
+                }
+                let forage_animals = vec![1u8; cells];
+                let mut engine =
+                    snake_game::game::BearEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                engine.hunger = 90;
+                (engine, flora, flame, level, ice, depth, forage_animals)
+            },
+            |(mut engine, flora, flame, level, ice, depth, forage_animals)| {
+                // 1,200 autumn ticks: founding,
+                // rub-tree round, hyperphagia
+                // feeding bouts, fat packing.
+                let fields = snake_game::game::BearFields {
+                    flora: &flora,
+                    flame: &flame,
+                    level: &level,
+                    ice: &ice,
+                    depth: &depth,
+                    forage_animals: &forage_animals,
+                };
+                let mut events = 0usize;
+                for tick in 0..1_200u16 {
+                    let phase = if tick < 600 {
+                        snake_game::game::SunPhase::Dusk
+                    } else {
+                        snake_game::game::SunPhase::Night
+                    };
+                    events += engine
+                        .on_tick(
+                            Point { x: 1, y: 18 },
+                            false,
+                            phase,
+                            snake_game::game::Season::Autumn,
+                            snake_game::game::Front::Clear,
+                            1,
+                            &[],
+                            &[],
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.out as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

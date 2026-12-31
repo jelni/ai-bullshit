@@ -66,6 +66,7 @@ pub mod bat;
 pub mod otter;
 pub mod wolf;
 pub mod lynx;
+pub mod bear;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -623,6 +624,24 @@ pub use lynx::{
     Lynx, LynxEngine, LynxEvent, LynxFields, LynxMood, LynxRole,
     LynxState, lynx_circuit_points, lynx_comes_out,
     lynx_household, lynx_scrape_holds, lynx_snow_speed,
+};
+pub use bear::{
+    BEAR_ALARM_COOLDOWN, BEAR_ALARM_RADIUS, BEAR_EMERGENCE_POINTS,
+    BEAR_EMERGENCE_TICKS, BEAR_EMERGENCE_WINDOW, BEAR_FEED_TICKS,
+    BEAR_FISHING_POINTS, BEAR_GROUNDS, BEAR_GROUND_BERRY,
+    BEAR_GROUND_DIGGING, BEAR_GROUND_FISHING, BEAR_HIDE_TICKS,
+    BEAR_HUNGER_FEED, BEAR_HUNGER_FORAGE, BEAR_PACK_YIELD,
+    BEAR_PATH_FOLLOW_MIN, BEAR_PATH_MIN, BEAR_PLAY_POINTS,
+    BEAR_PLAY_TICKS, BEAR_PREDATOR_RADIUS, BEAR_RIVAL_RADIUS,
+    BEAR_RUB_TREES, BEAR_SETTLE_TICKS, BEAR_SIGN_FRESH,
+    BEAR_SIGN_POINTS, BEAR_SIGN_TICKS, BEAR_SNOW_MIN,
+    BEAR_STIR_COOLDOWN, BEAR_STIR_TICKS, BEAR_TERRITORY_RADIUS,
+    BEAR_TOUR_POINTS, BEAR_WATCH_MAX, BEAR_WATCH_MIN,
+    BEAR_WITNESS_COOLDOWN, Bear, BearEngine, BearEvent,
+    BearFields, BearMood, BearRole, BearState, bear_comes_out,
+    bear_family, bear_fat_gain, bear_feed_ticks, bear_mild,
+    bear_path_points, bear_sign_holds, bear_snow_speed,
+    bear_starting_fat,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

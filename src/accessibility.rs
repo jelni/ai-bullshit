@@ -515,6 +515,7 @@ pub enum AnnouncementKind {
     Otter,
     Wolf,
     Lynx,
+    Bear,
     Death,
     System,
 }

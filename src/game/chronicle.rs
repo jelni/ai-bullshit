@@ -121,6 +121,7 @@ pub enum BeatKind {
     Otter,
     Wolf,
     Lynx,
+    Bear,
 }
 
 impl BeatKind {
@@ -185,6 +186,7 @@ impl BeatKind {
             Self::Otter => "🦦",
             Self::Wolf => "🐺",
             Self::Lynx => "🐱",
+            Self::Bear => "🐻",
         }
     }
 
@@ -249,6 +251,7 @@ impl BeatKind {
             Self::Otter => "otter",
             Self::Wolf => "wolf",
             Self::Lynx => "lynx",
+            Self::Bear => "bear",
         }
     }
 }
@@ -569,6 +572,9 @@ pub struct ChronicleSignals {
     pub lynx_tours: u32,
     pub lynx_kills: u32,
     pub lynx_outings: u32,
+    pub bear_tours: u32,
+    pub bear_emergences: u32,
+    pub bear_outings: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -2048,6 +2054,37 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.bear_tours > prev.bear_tours {
+            self.record(
+                signals,
+                BeatKind::Bear,
+                "Completed the rub-tree round".to_string(),
+                format!(
+                    "{} tour(s) · {} emergence(s) · {} outing(s)",
+                    signals.bear_tours,
+                    signals.bear_emergences,
+                    signals.bear_outings
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.bear_emergences
+            > prev.bear_emergences
+        {
+            self.record(
+                signals,
+                BeatKind::Bear,
+                "The bear emerged from winter sleep"
+                    .to_string(),
+                format!(
+                    "{} emergence(s) · {} outing(s)",
+                    signals.bear_emergences,
+                    signals.bear_outings
+                ),
+                54,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2774,6 +2811,9 @@ impl Game {
             )
             .unwrap_or(u32::MAX),
             lynx_outings: self.lynx.outings,
+            bear_tours: self.bear.tours,
+            bear_emergences: self.bear.emergences,
+            bear_outings: self.bear.outings,
         }
     }
 
@@ -2838,6 +2878,7 @@ impl Game {
         lines.extend(self.otter.summary_lines());
         lines.extend(self.wolf.summary_lines());
         lines.extend(self.lynx.summary_lines());
+        lines.extend(self.bear.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

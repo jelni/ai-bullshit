@@ -1060,6 +1060,16 @@ Playtesting (headless autopilot) found the board crowded with prey and pack hunt
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm lynx` stages seed 42 held at summer dusk while the resident patrols its circuit, and the playtest example stages the cat (ASCII circuit map, patrol/pounce/cache/play/scrape/tour/scatter verbs, storm sheltering, winter snowshoe hunts and courtship) plus a per-run lynx line. Covered by `tests/test_lynx.rs` (24 tests).
 
+## 🐻 Bear Engine (the meadow finally has a seasonal apex)
+
+Playtesting (headless autopilot) found the board full of year-round predators — wolf, lynx, otter, badger, and bat all resting or dormant in daytime, trophic diversity 15/16, flora 60%, water 15% — but nothing fattens in autumn, sleeps through winter in a den, emerges lean in spring with cubs, or is the board's apex omnivore. The Bear Engine (`src/game/bear.rs`) gives the land that seasonal arc:
+
+- **One resident, a den, rub trees**: a single adult founds a den on dry, covered, raised ground, claims a shaded daybed, rubs and claw-marks a ring of rub trees, and picks feeding grounds — berry patches where flora runs thick, fishing spots in the shallows, digging grounds where roots turn up — scored from flora, water, terrain, and the rabbit and deer engines' own animals. Worn foraging paths connect them all.
+- **Fat is the year**: a condition meter (0..=100) couples feeding to survival. Spring emergence is lean, with cubs born in the winter dark at the den mouth; summer foraging rebuilds (and a mate courts); autumn hyperphagia lengthens feeding bouts and packs fat on fast; winter hibernation drains it slowly while the bear is mostly absent — stirring on mild days, waking in alarm if disturbed, and a thin bear wakes hungry and forages in snow. At a feeding ground the bear displaces smaller predators by presence alone; only a whole pack close by makes it yield. Storm and gale shelter the den; rain is fine foraging weather and holds claw sign fresh.
+- **The verbs**: quiet company in the watch ring witnesses the spring emergence (+14), cub play (+10), or a fishing catch (+14); standing at fresh claw sign reads the rub tree (+8); running the worn foraging paths pays by span; and touring every rub tree in one outing completes the round (+12). Sprinting at the den, flame there, or a predator near the cubs scatters the family in — and wakes a hibernating bear. **7 toggles the den marks** (terminal glyphs with the broad Ω resident, sign/track wash on web/screenshot); the family is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm bear` stages seed 42 held at autumn day while the resident fattens on its round, and the playtest example stages the bear (ASCII den map, emergence/play/fishing/sign/tour/scatter verbs, autumn fat arc, winter hibernation and wake) plus a per-run bear line. Covered by `tests/test_bear.rs` (30 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

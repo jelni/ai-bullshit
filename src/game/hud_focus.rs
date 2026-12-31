@@ -1293,6 +1293,28 @@ impl Game {
             };
             push("lynx", self.lynx.hud_label(), priority);
         }
+        if crate::game::BearEngine::mode_supported(self.mode) {
+            // Bear: emergence, fishing, a scatter
+            // or stir, fresh claw sign on the
+            // head, or a nearly complete rub-tree
+            // tour raises the segment; the den
+            // (and hibernation) is ambient.
+            let priority = if matches!(
+                self.bear.state,
+                crate::game::BearState::Emerging
+                    | crate::game::BearState::Fishing
+                    | crate::game::BearState::Scattered
+                    | crate::game::BearState::Stirring
+            ) || self.bear.head_sign
+                >= crate::game::BEAR_SIGN_FRESH
+                || self.bear.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("bear", self.bear.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

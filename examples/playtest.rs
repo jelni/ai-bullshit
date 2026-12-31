@@ -1342,6 +1342,43 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.lynx.hud_label(),
     );
     println!(
+        "  bear: state={} den=({},{}) daybed=({},{}) trees={} grounds={} family={} out={} paths={} sign={} fat={} hunger={} patch={} rounds={} strikes={} catches={} fish={} bouts={} displaced={} yields={} emergences={} hibernations={} stirs={} wakes={} alarms={} emergence_wit={} fishing_wit={} play_wit={} sign_reads={} path_runs={} tours={} rank={} hud={:?}",
+        game.bear.state.tag(),
+        game.bear.den.x,
+        game.bear.den.y,
+        game.bear.daybed.x,
+        game.bear.daybed.y,
+        game.bear.rub_trees.len(),
+        game.bear.grounds.len(),
+        game.bear.family.len(),
+        game.bear.out,
+        game.bear.path_cells(),
+        game.bear.sign_cells(),
+        game.bear.fat,
+        game.bear.hunger,
+        game.bear.patch_amount,
+        game.bear.rounds,
+        game.bear.strikes,
+        game.bear.catches,
+        game.bear.fishing_catches,
+        game.bear.feedings,
+        game.bear.displacements,
+        game.bear.pack_yields,
+        game.bear.emergences,
+        game.bear.hibernations,
+        game.bear.stirs,
+        game.bear.wake_alarms,
+        game.bear.alarms,
+        game.bear.emergence_witnesses,
+        game.bear.fishing_witnesses,
+        game.bear.play_witnesses,
+        game.bear.sign_reads,
+        game.bear.path_runs,
+        game.bear.tours,
+        game.bear.rank(),
+        game.bear.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6686,6 +6723,7 @@ fn main() {
     otter_playtest();
     wolf_playtest();
     lynx_playtest();
+    bear_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -8102,5 +8140,347 @@ fn lynx_playtest() {
         engine.state.tag(),
         (engine.resident_pos().x, engine.resident_pos().y),
         (engine.lookout.x, engine.lookout.y),
+    );
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged bear scenario, printed in full"
+)]
+fn bear_playtest() {
+    use snake_game::game::{
+        BEAR_GROUND_FISHING, BearEngine, BearFields, BearMood,
+        BearRole, Front, Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged bear: a rich meadow with a shallow
+    // fishing strip. The resident founds its
+    // den, emerges in spring with cubs (witness
+    // verb), plays witness at summer dawn,
+    // fishes the shallows, reads claw sign,
+    // tours the rub trees, scatters when the
+    // head sprints at the den, fattens through
+    // autumn hyperphagia, sleeps through
+    // winter, stirs on a mild day, and wakes
+    // in alarm when disturbed. Before the Bear
+    // Engine nothing had a seasonal absence.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![160u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    let mut depth = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] =
+                u8::try_from(12 - y / 2).unwrap_or(0);
+            if x >= 34 {
+                depth[y * w + x] = 1;
+            }
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let forage_animals = vec![1u8; w * h];
+    let fields = BearFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+        forage_animals: &forage_animals,
+    };
+    let mut engine = BearEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    // Spring emergence, witnessed from the ring.
+    engine.on_tick(
+        corner,
+        false,
+        SunPhase::Day,
+        Season::Spring,
+        Front::Clear,
+        1,
+        &[],
+        &[],
+        fields,
+    );
+    let ring = Point {
+        x: (engine.den.x + 6).min(38),
+        y: engine.den.y.min(18),
+    };
+    for _ in 0..80 {
+        engine.on_tick(
+            ring,
+            false,
+            SunPhase::Day,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    // ASCII den map.
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            let point = Point { x, y };
+            row.push(engine.glyph_at(point).unwrap_or('.'));
+        }
+        println!("bear map | {row}");
+    }
+    println!(
+        "bear staged emergence: state={} den=({},{}) daybed=({},{}) trees={} grounds={} fishing={} family={}R/{}M/{}C/{}Y out={} paths={} sign={} fat={} emergence_wit={} hud={:?}",
+        engine.state.tag(),
+        engine.den.x,
+        engine.den.y,
+        engine.daybed.x,
+        engine.daybed.y,
+        engine.rub_trees.len(),
+        engine.grounds.len(),
+        engine.grounds_of_kind(BEAR_GROUND_FISHING),
+        engine.family_counts().0,
+        engine.family_counts().1,
+        engine.family_counts().2,
+        engine.family_counts().3,
+        engine.out,
+        engine.path_cells(),
+        engine.sign_cells(),
+        engine.fat,
+        engine.emergence_witnesses,
+        engine.hud_label(),
+    );
+    // Summer dawn: cub play witnessed, then a
+    // fishing strike staged at the shallows.
+    for _ in 0..120 {
+        engine.on_tick(
+            ring,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    let fishing = engine
+        .grounds
+        .iter()
+        .zip(&engine.ground_kinds)
+        .find(|(_, kind)| **kind == BEAR_GROUND_FISHING)
+        .map(|(ground, _)| *ground)
+        .unwrap_or(engine.den);
+    let fish_head = Point {
+        x: fishing.x.saturating_sub(6).max(1),
+        y: fishing.y,
+    };
+    for _ in 0..60 {
+        if engine.fishing_witnesses > 0 {
+            break;
+        }
+        for bear in &mut engine.family {
+            if bear.role == BearRole::Resident {
+                bear.out = true;
+                bear.pos = fishing;
+                bear.target = fishing;
+                bear.mood = BearMood::Waiting;
+                bear.busy_ticks = 1;
+            }
+        }
+        engine.hunger = 90;
+        engine.on_tick(
+            fish_head,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "bear staged summer: play_wit={} fishing_catches={} fishing_wit={} strikes={} misses={} bouts={} fat={}",
+        engine.play_witnesses,
+        engine.fishing_catches,
+        engine.fishing_witnesses,
+        engine.strikes,
+        engine.misses,
+        engine.feedings,
+        engine.fat,
+    );
+    // Sign read + rub-tree tour + scatter.
+    let tree = engine.rub_trees[0];
+    for _ in 0..60 {
+        engine.on_tick(
+            tree,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    let trees = engine.rub_trees.clone();
+    for tree in &trees {
+        engine.on_tick(
+            *tree,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "bear staged verbs: sign_reads={} sign_pts={} tours={} tour_pts={} path_runs={} rank={}",
+        engine.sign_reads,
+        engine.sign_points,
+        engine.tours,
+        engine.tour_points,
+        engine.path_runs,
+        engine.rank(),
+    );
+    for _ in 0..200 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    let den = engine.den;
+    engine.on_tick(
+        den,
+        true,
+        SunPhase::Dusk,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        &[],
+        fields,
+    );
+    println!(
+        "bear staged scatter: alarms={} out={} state={}",
+        engine.alarms,
+        engine.out,
+        engine.state.tag(),
+    );
+    // Autumn hyperphagia: one season of days.
+    let fat_before = engine.fat;
+    for _ in 0..720 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Autumn,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "bear staged autumn: fat {} -> {} bouts={} berry={} digging={} rounds={} rubs={} state={}",
+        fat_before,
+        engine.fat,
+        engine.feedings,
+        engine.berry_bouts,
+        engine.digging_bouts,
+        engine.rounds,
+        engine.rubs,
+        engine.state.tag(),
+    );
+    // Winter: denning, hibernation drain, a
+    // mild stir, and a wake in alarm.
+    for _ in 0..360 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Winter,
+            Front::Snowfall,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "bear staged winter: state={} out={} fat={} hibernation_ticks={}",
+        engine.state.tag(),
+        engine.out,
+        engine.fat,
+        engine.hibernation_ticks,
+    );
+    engine.stir_cooldown = 0;
+    for _ in 0..10 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Winter,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "bear staged stir: state={} out={} stirs={} fat={}",
+        engine.state.tag(),
+        engine.out,
+        engine.stirs,
+        engine.fat,
+    );
+    for _ in 0..400 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Winter,
+            Front::Snowfall,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    engine.on_tick(
+        den,
+        true,
+        SunPhase::Day,
+        Season::Winter,
+        Front::Snowfall,
+        1,
+        &[],
+        &[],
+        fields,
+    );
+    println!(
+        "bear staged wake: state={} out={} wake_alarms={} fat={} rank={}",
+        engine.state.tag(),
+        engine.out,
+        engine.wake_alarms,
+        engine.fat,
+        engine.rank(),
     );
 }
