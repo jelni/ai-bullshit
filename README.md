@@ -1039,6 +1039,17 @@ Playtesting (headless autopilot) found the pond alive but unclaimed: water cover
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm otter` stages seed 42 held at summer dawn in the rain while the family romps, and the playtest example stages the family (ASCII holt map, witness/splash/tour/scatter verbs, storm sheltering, winter ice fishing) plus a per-run otter line. Covered by `tests/test_otter.rs` (20 tests).
 
+## 🐺 Wolf Pack Engine (the meadow finally has an apex)
+
+Playtesting (headless autopilot) found the board full of prey — deer graze, rabbits scatter, foxes hunt small things, owls strike from above — but nothing hunts as a pack, nothing owns a territory, and the dusk is silent. The Wolf Pack Engine (`src/game/wolf.rs`) gives the land a pack:
+
+- **A den and a rendezvous are founded**: the pack picks the best dry, covered, raised ground for the den, a rendezvous clearing where pups wait and play, hunting grounds where prey density (flora, terrain, and the deer and rabbit engines' own animals) runs thick, and scent posts around a territory ring, already marked. Generations-old game trails connect den to grounds and post to post.
+- **The pack hunts at dusk and night**: hunger drives the hunt — a fed pack rests and sings, a hungry pack gathers, scouts fan out, hunters encircle and stalk, then the chase (stamina against prey) ends in a takedown (the prey scatters; nothing gory is shown) or an empty return. Hunters carry food home and feed the pups. Dawn brings everyone home; storm and gale shelter the den; winter nights the pack huddles tight between hunts.
+- **Howling carries**: at dusk and through the night the chorus is a field propagating ring by ring across the board, and a rival pack answers from the board's edge, marking its own scent there.
+- **The verbs**: quiet company in the watch ring witnesses a howl chorus (+10), standing inside the marked scent ring gets you marked tolerated (+8), running the worn game trails with the pack pays by span, witnessing a takedown pays (+14), and touring every scent post in one outing completes the boundary (+12). Sprinting at the den, flame there, or a predator waiting at the den scatters the pups in. **/ toggles the pack marks** (terminal glyphs, howl/scent wash on web/screenshot); the pack is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm wolf` stages seed 42 held at summer dusk while the pack gathers, and the playtest example stages the pack (ASCII den map, chorus/hunt/marked/tour/scatter verbs, storm sheltering, winter huddle) plus a per-run wolf line. Covered by `tests/test_wolf.rs` (22 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

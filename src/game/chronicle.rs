@@ -119,6 +119,7 @@ pub enum BeatKind {
     Badger,
     Bat,
     Otter,
+    Wolf,
 }
 
 impl BeatKind {
@@ -181,6 +182,7 @@ impl BeatKind {
             Self::Badger => "🦡",
             Self::Bat => "🦇",
             Self::Otter => "🦦",
+            Self::Wolf => "🐺",
         }
     }
 
@@ -243,6 +245,7 @@ impl BeatKind {
             Self::Badger => "badger",
             Self::Bat => "bat",
             Self::Otter => "otter",
+            Self::Wolf => "wolf",
         }
     }
 }
@@ -557,6 +560,9 @@ pub struct ChronicleSignals {
     pub otter_tours: u32,
     pub otter_weanings: u32,
     pub otter_outings: u32,
+    pub wolf_tours: u32,
+    pub wolf_choruses: u32,
+    pub wolf_outings: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -1982,6 +1988,33 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.wolf_tours > prev.wolf_tours {
+            self.record(
+                signals,
+                BeatKind::Wolf,
+                "Completed the boundary circuit".to_string(),
+                format!(
+                    "{} tour(s) · {} chorus(es) · {} outing(s)",
+                    signals.wolf_tours,
+                    signals.wolf_choruses,
+                    signals.wolf_outings
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.wolf_choruses > prev.wolf_choruses {
+            self.record(
+                signals,
+                BeatKind::Wolf,
+                "The pack howled in chorus".to_string(),
+                format!(
+                    "{} chorus(es) · {} outing(s)",
+                    signals.wolf_choruses, signals.wolf_outings
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2699,6 +2732,9 @@ impl Game {
             otter_tours: self.otter.tours,
             otter_weanings: self.otter.weanings,
             otter_outings: self.otter.outings,
+            wolf_tours: self.wolf.tours,
+            wolf_choruses: self.wolf.choruses,
+            wolf_outings: self.wolf.outings,
         }
     }
 
@@ -2761,6 +2797,7 @@ impl Game {
         lines.extend(self.badger.summary_lines());
         lines.extend(self.bat.summary_lines());
         lines.extend(self.otter.summary_lines());
+        lines.extend(self.wolf.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

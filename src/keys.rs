@@ -733,6 +733,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Otter Engine family marks.
             game.toggle_otter_view();
         },
+        Key::Char('/') => {
+            // Toggle the Wolf Pack Engine marks.
+            game.toggle_wolf_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1246,6 +1250,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('"') => {
             game.toggle_otter_view();
+        },
+        Key::Char('/') => {
+            game.toggle_wolf_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

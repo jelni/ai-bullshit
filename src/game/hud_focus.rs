@@ -1252,6 +1252,25 @@ impl Game {
             };
             push("otter", self.otter.hud_label(), priority);
         }
+        if crate::game::WolfEngine::mode_supported(self.mode) {
+            // Pack: a chorus, a scatter, strong
+            // scent on the head, or a nearly
+            // complete boundary tour raises the
+            // segment; the den is ambient otherwise.
+            let priority = if self.wolf.state
+                == crate::game::WolfState::Howling
+                || self.wolf.state
+                    == crate::game::WolfState::Scattered
+                || self.wolf.head_scent
+                    >= crate::game::WOLF_SCENT_STRONG
+                || self.wolf.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("wolf", self.wolf.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

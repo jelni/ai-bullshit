@@ -79,6 +79,7 @@ pub struct HistoryState {
     pub badger: super::BadgerEngine,
     pub bat: super::BatEngine,
     pub otter: super::OtterEngine,
+    pub wolf: super::WolfEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,

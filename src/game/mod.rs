@@ -64,6 +64,7 @@ pub mod aurora;
 pub mod badger;
 pub mod bat;
 pub mod otter;
+pub mod wolf;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -594,6 +595,19 @@ pub use otter::{
     OtterEngine, OtterEvent, OtterFields, OtterMood,
     OtterRole, OtterState, otter_comes_out, otter_family,
     otter_lane_points, otter_rain_bonus,
+};
+pub use wolf::{
+    WOLF_ALARM_COOLDOWN, WOLF_ALARM_RADIUS, WOLF_CHORUS_POINTS,
+    WOLF_CHORUS_TICKS, WOLF_GATHER_STAGGER, WOLF_HIDE_TICKS,
+    WOLF_HOWL_TICKS, WOLF_HUNGER_FEED, WOLF_HUNGER_HUNT,
+    WOLF_HUNTING_GROUNDS, WOLF_MARKED_POINTS, WOLF_MARKED_TICKS,
+    WOLF_PREDATOR_RADIUS, WOLF_SCENT_POSTS, WOLF_SCENT_STRONG,
+    WOLF_STAMINA_MAX, WOLF_TAKEDOWN_POINTS, WOLF_TERRITORY_RADIUS,
+    WOLF_TOUR_POINTS, WOLF_TRAIL_FOLLOW_MIN, WOLF_TRAIL_MIN,
+    WOLF_WATCH_MAX, WOLF_WATCH_MIN, WOLF_WEAN_TICKS,
+    WOLF_WITNESS_COOLDOWN, Wolf, WolfEngine, WolfEvent,
+    WolfFields, WolfMood, WolfRole, WolfState, wolf_comes_out,
+    wolf_pack, wolf_scent_carries, wolf_trail_points,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

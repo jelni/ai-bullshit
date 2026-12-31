@@ -1287,6 +1287,31 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.otter.hud_label(),
     );
     println!(
+        "  wolf: state={} den=({},{}) posts={} grounds={} pack={} out={} trails={} sign={} hunger={} takedowns={} chases={} choruses={} rival={} outings={} alarms={} chorus_wit={} marked={} trail_runs={} tours={} rank={} hud={:?}",
+        game.wolf.state.tag(),
+        game.wolf.den.x,
+        game.wolf.den.y,
+        game.wolf.posts.len(),
+        game.wolf.grounds.len(),
+        game.wolf.pack.len(),
+        game.wolf.out,
+        game.wolf.trail_cells(),
+        game.wolf.sign_cells(),
+        game.wolf.hunger,
+        game.wolf.takedowns,
+        game.wolf.chases,
+        game.wolf.choruses,
+        game.wolf.rival_answers,
+        game.wolf.outings,
+        game.wolf.alarms,
+        game.wolf.chorus_witnesses,
+        game.wolf.marked,
+        game.wolf.trail_runs,
+        game.wolf.tours,
+        game.wolf.rank(),
+        game.wolf.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6629,6 +6654,7 @@ fn main() {
     beaver_playtest();
     bat_playtest();
     otter_playtest();
+    wolf_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -7494,4 +7520,260 @@ fn otter_playtest() {
     assert!(engine.fish_caught > 0);
     assert!(engine.tours >= 1);
     assert!(engine.ice_dives >= 1);
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged wolf scenario, printed in full"
+)]
+fn wolf_playtest() {
+    use snake_game::game::{
+        Front, Season, SunPhase, WolfEngine, WolfFields,
+    };
+    use snake_game::snake::Point;
+    // Staged pack: a prey-rich meadow. The pack
+    // founds its den, gathers and choruses at
+    // summer dusk (rival answering), hunts with
+    // stamina chases to takedowns, feeds pups,
+    // is witnessed from the watch ring, marks
+    // the head standing in the scent ring,
+    // tours the boundary posts, scatters when
+    // the head sprints at the den, shelters
+    // from a storm, huddles on a fed winter
+    // night, and trots home. Before the Wolf
+    // Pack Engine nothing hunted as a pack.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![160u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] = u8::try_from(12 - y / 2).unwrap_or(0);
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let depth = vec![0u8; w * h];
+    let prey_animals = vec![1u8; w * h];
+    let fields = WolfFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+        prey_animals: &prey_animals,
+    };
+    let mut engine = WolfEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    engine.hunger = 90;
+    let corner = Point { x: 1, y: 18 };
+    // Day tick to found, then watch-ring head
+    // for the dusk chorus.
+    engine.on_tick(
+        corner,
+        false,
+        SunPhase::Day,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    let watch = Point {
+        x: (engine.den.x + 6).min(38),
+        y: engine.den.y,
+    };
+    for _ in 0..80 {
+        engine.on_tick(
+            watch,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..900 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("wolf map | {row}");
+    }
+    let (alphas, hunters, yearlings, pups) = engine.pack_counts();
+    println!(
+        "wolf staged den: state={} den=({},{}) rendezvous=({},{}) posts={} grounds={} pack={}A/{}H/{}Y/{}P out={} trails={} sign={} hunger={} hud={:?}",
+        engine.state.tag(),
+        engine.den.x,
+        engine.den.y,
+        engine.rendezvous.x,
+        engine.rendezvous.y,
+        engine.posts.len(),
+        engine.grounds.len(),
+        alphas,
+        hunters,
+        yearlings,
+        pups,
+        engine.out,
+        engine.trail_cells(),
+        engine.sign_cells(),
+        engine.hunger,
+        engine.hud_label(),
+    );
+    println!(
+        "wolf staged hunt: choruses={} rival={} chorus_wit={} chorus_pts={} chases={} takedowns={} escapes={} pup_feeds={} pup_plays={} weanings={}",
+        engine.choruses,
+        engine.rival_answers,
+        engine.chorus_witnesses,
+        engine.chorus_points,
+        engine.chases,
+        engine.takedowns,
+        engine.escapes,
+        engine.pup_feedings,
+        engine.pup_plays,
+        engine.weanings,
+    );
+    assert!(engine.founded);
+    assert!(engine.choruses >= 1);
+    assert!(engine.rival_answers >= 1);
+    assert!(engine.chorus_witnesses >= 1);
+    assert!(engine.takedowns > 0);
+    assert!(engine.pup_feedings > 0);
+    // Marked: stand on a scent post.
+    let post = engine.posts[0];
+    for _ in 0..80 {
+        engine.on_tick(
+            post,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    // Boundary tour: visit every post.
+    let posts = engine.posts.clone();
+    for post in &posts {
+        for _ in 0..3 {
+            engine.on_tick(
+                *post,
+                false,
+                SunPhase::Night,
+                Season::Summer,
+                Front::Clear,
+                1,
+                &[],
+                fields,
+            );
+        }
+    }
+    println!(
+        "wolf staged verbs: marked={} marked_pts={} tours={} tour_pts={} trail_runs={} rank={}",
+        engine.marked,
+        engine.marked_points,
+        engine.tours,
+        engine.tour_points,
+        engine.trail_runs,
+        engine.rank(),
+    );
+    assert!(engine.marked >= 1);
+    assert!(engine.tours >= 1);
+    // Scatter: sprint at the den.
+    let den = engine.den;
+    engine.on_tick(
+        den,
+        true,
+        SunPhase::Night,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    println!(
+        "wolf staged scatter: alarms={} out={} state={}",
+        engine.alarms,
+        engine.out,
+        engine.state.tag(),
+    );
+    assert!(engine.alarms >= 1);
+    assert_eq!(engine.out, 0);
+    // Storm shelters; winter night huddles fed.
+    for _ in 0..200 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Storm,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "wolf staged storm: state={} out={}",
+        engine.state.tag(),
+        engine.out,
+    );
+    assert_eq!(engine.state.tag(), "sheltering");
+    engine.hunger = 5;
+    let mut saw_huddle = false;
+    for _ in 0..300 {
+        engine.hunger = engine.hunger.min(10);
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Night,
+            Season::Winter,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+        saw_huddle |= engine.state.tag() == "huddling";
+    }
+    println!(
+        "wolf staged winter: huddled={} state={} out={}",
+        saw_huddle,
+        engine.state.tag(),
+        engine.out,
+    );
+    assert!(saw_huddle);
+    for _ in 0..400 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "wolf staged day: outings={} out={} state={} earth={}",
+        engine.outings,
+        engine.out,
+        engine.state.tag(),
+        engine.earth_at(engine.den),
+    );
 }

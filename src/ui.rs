@@ -2043,6 +2043,18 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let otter_strong =
                     game.otter.strong_at(turf_point);
+                // Wolf (see wolf.rs): the pack and
+                // its den read through the ground;
+                // scent and trails show on bare cells.
+                let wolf_mark = if game.wolf.view
+                    && game.wolf.is_generated()
+                {
+                    game.wolf.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let wolf_strong =
+                    game.wolf.strong_at(turf_point);
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2108,6 +2120,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     otter_mark.filter(|_| otter_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    wolf_mark.filter(|_| wolf_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
@@ -2219,6 +2235,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) = otter_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = wolf_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = badger_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = aurora_mark {
@@ -2257,7 +2275,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     {
                         let depth =
                             water.expect("water glyph chosen above");
-                        let (r, g, b) = if otter_mark.is_some()
+                        let (r, g, b) = if wolf_mark.is_some()
+                            && wolf_strong
+                        {
+                            game.wolf
+                                .color_at(turf_point)
+                                .unwrap_or((190, 198, 215))
+                        } else if otter_mark.is_some()
                             && otter_strong
                         {
                             game.otter
@@ -2638,6 +2662,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .otter
                             .color_at(turf_point)
                             .unwrap_or((215, 160, 105));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && wolf_mark.is_some()
+                        && (wolf_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .wolf
+                            .color_at(turf_point)
+                            .unwrap_or((190, 198, 215));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
