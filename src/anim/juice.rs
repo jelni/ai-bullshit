@@ -1882,6 +1882,27 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Heron { moment, detail } => {
+                // Only the toggle banners: the
+                // heronry's routine moments are
+                // narrated and sounded, and a
+                // banner per strike would crowd
+                // the popup budget.
+                let banner = match moment {
+                    3 => Some((
+                        if detail > 0 {
+                            "🪶 HERON VIEW ON".to_string()
+                        } else {
+                            "🪶 HERON VIEW OFF".to_string()
+                        },
+                        Rgb::new(160, 175, 195),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

@@ -2152,6 +2152,18 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let colony_strong =
                     game.ant.strong_at(turf_point);
+                // Heron (see heron.rs): the birds
+                // and nest read through the cover;
+                // lanes show on bare cells.
+                let heronry_mark = if game.heron.view
+                    && game.heron.is_generated()
+                {
+                    game.heron.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let heronry_strong =
+                    game.heron.strong_at(turf_point);
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2253,6 +2265,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     colony_mark.filter(|_| colony_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    heronry_mark.filter(|_| heronry_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
@@ -2382,6 +2398,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) = colony_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = heronry_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = badger_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = aurora_mark {
@@ -2420,7 +2438,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     {
                         let depth =
                             water.expect("water glyph chosen above");
-                        let (r, g, b) = if colony_mark.is_some()
+                        let (r, g, b) = if heronry_mark.is_some()
+                            && heronry_strong
+                        {
+                            game.heron
+                                .color_at(turf_point)
+                                .unwrap_or((165, 175, 190))
+                        } else if colony_mark.is_some()
                             && colony_strong
                         {
                             game.ant
@@ -2951,6 +2975,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .weasel
                             .color_at(turf_point)
                             .unwrap_or((150, 95, 55));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && heronry_mark.is_some()
+                        && (heronry_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .heron
+                            .color_at(turf_point)
+                            .unwrap_or((165, 175, 190));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

@@ -176,6 +176,8 @@ pub struct SaveState {
     #[serde(default)]
     pub ant: super::AntEngine,
     #[serde(default)]
+    pub heron: super::HeronEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

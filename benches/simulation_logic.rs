@@ -2683,6 +2683,88 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("heron_year", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let flora = vec![8u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![6u8; cells];
+                let ice = vec![0u8; cells];
+                let mut depth = vec![0u8; cells];
+                let mut fish = vec![0u8; cells];
+                let mut frogs = vec![0u8; cells];
+                for y in 0..20usize {
+                    for x in 0..40usize {
+                        if x >= 30 {
+                            depth[y * 40 + x] = 1;
+                            fish[y * 40 + x] = 180;
+                        }
+                        if x >= 36 {
+                            depth[y * 40 + x] = 2;
+                        }
+                        if (20..=25).contains(&x)
+                            && (10..=14).contains(&y)
+                        {
+                            depth[y * 40 + x] = 1;
+                            frogs[y * 40 + x] = 9;
+                        }
+                    }
+                }
+                let moisture = vec![6u8; cells];
+                let mut engine =
+                    snake_game::game::HeronEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (
+                    engine, flora, flame, level, ice, depth,
+                    fish, frogs, moisture,
+                )
+            },
+            |(
+                mut engine,
+                flora,
+                flame,
+                level,
+                ice,
+                depth,
+                fish,
+                frogs,
+                moisture,
+            )| {
+                // 1,200 summer dawn ticks:
+                // founding, flight lanes, statue
+                // stalks, strikes, chick feedings.
+                let fields = snake_game::game::HeronFields {
+                    flora: &flora,
+                    flame: &flame,
+                    level: &level,
+                    ice: &ice,
+                    depth: &depth,
+                    fish: &fish,
+                    frogs: &frogs,
+                    moisture: &moisture,
+                };
+                let mut events = 0usize;
+                for _tick in 0..1_200u16 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 1, y: 18 },
+                            false,
+                            snake_game::game::SunPhase::Dawn,
+                            snake_game::game::Season::Summer,
+                            snake_game::game::Front::Clear,
+                            1,
+                            &[],
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.present as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

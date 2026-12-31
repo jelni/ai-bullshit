@@ -128,6 +128,7 @@ pub enum BeatKind {
     Weasel,
     Boar,
     Ant,
+    Heron,
 }
 
 impl BeatKind {
@@ -199,6 +200,7 @@ impl BeatKind {
             Self::Weasel => "🐾",
             Self::Boar => "🐗",
             Self::Ant => "🐜",
+            Self::Heron => "🪶",
         }
     }
 
@@ -270,6 +272,7 @@ impl BeatKind {
             Self::Weasel => "weasel",
             Self::Boar => "boar",
             Self::Ant => "ant",
+            Self::Heron => "heron",
         }
     }
 }
@@ -611,6 +614,9 @@ pub struct ChronicleSignals {
     pub ant_tours: u32,
     pub ant_alarms: u32,
     pub ant_flights: u32,
+    pub heron_tours: u32,
+    pub heron_alarms: u32,
+    pub heron_catches: u64,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -2305,6 +2311,48 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.heron_tours > prev.heron_tours {
+            self.record(
+                signals,
+                BeatKind::Heron,
+                "Completed the feeding-stations round".to_string(),
+                format!(
+                    "{} tour(s) · {} alarm(s) · {} catch(es)",
+                    signals.heron_tours,
+                    signals.heron_alarms,
+                    signals.heron_catches
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.heron_catches > prev.heron_catches
+            && signals.heron_catches >= 10
+            && prev.heron_catches < 10
+        {
+            self.record(
+                signals,
+                BeatKind::Heron,
+                "The statue struck true".to_string(),
+                format!(
+                    "{} catch(es) · {} alarm(s)",
+                    signals.heron_catches, signals.heron_alarms
+                ),
+                51,
+                &mut events,
+            );
+        } else if signals.heron_alarms > prev.heron_alarms {
+            self.record(
+                signals,
+                BeatKind::Heron,
+                "The heron flushed".to_string(),
+                format!(
+                    "{} alarm(s) · {} tour(s)",
+                    signals.heron_alarms, signals.heron_tours
+                ),
+                50,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -3058,6 +3106,9 @@ impl Game {
             ant_tours: self.ant.tours,
             ant_alarms: self.ant.alarms,
             ant_flights: self.ant.nuptial_flights,
+            heron_tours: self.heron.tours,
+            heron_alarms: self.heron.alarms,
+            heron_catches: self.heron.catches,
         }
     }
 
@@ -3129,6 +3180,7 @@ impl Game {
         lines.extend(self.weasel.summary_lines());
         lines.extend(self.boar.summary_lines());
         lines.extend(self.ant.summary_lines());
+        lines.extend(self.heron.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

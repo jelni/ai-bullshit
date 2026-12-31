@@ -1586,6 +1586,35 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.ant.hud_label(),
     );
     println!(
+        "  heron: state={} nest=({},{}) stations={} chicks={} open={} stalks={} strikes={} catches={} fish={} frog={} misses={} feedings={} courtships={} dispersals={} alarms={} shelters={} ice={} strike_wit={} courtship_wit={} feeding_wit={} sign_reads={} lane_follows={} tours={} rank={} hud={:?}",
+        game.heron.state.tag(),
+        game.heron.nest.x,
+        game.heron.nest.y,
+        game.heron.stations.len(),
+        game.heron.chicks,
+        game.heron.open_stations,
+        game.heron.stalks,
+        game.heron.strikes,
+        game.heron.catches,
+        game.heron.fish_catches,
+        game.heron.frog_catches,
+        game.heron.misses,
+        game.heron.feedings,
+        game.heron.courtships,
+        game.heron.dispersals,
+        game.heron.alarms,
+        game.heron.shelters,
+        game.heron.ice_closures,
+        game.heron.strike_witnesses,
+        game.heron.courtship_witnesses,
+        game.heron.feeding_witnesses,
+        game.heron.sign_reads,
+        game.heron.lane_follows,
+        game.heron.tours,
+        game.heron.rank(),
+        game.heron.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6937,6 +6966,7 @@ fn main() {
     weasel_playtest();
     boar_playtest();
     ant_playtest();
+    heron_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -10549,5 +10579,310 @@ fn ant_playtest() {
     assert!(
         engine.mound_integrity > torn,
         "colony repaired the mound"
+    );
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged heron: spring, summer, autumn, winter, verbs, storm"
+)]
+fn heron_playtest() {
+    use snake_game::game::{
+        Front, HeronEngine, HeronFields, Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged heron: rich shallows with a fish
+    // strip east and a frog block. Spring
+    // courtship and stick-carrying, summer
+    // strikes and chick feeding, autumn
+    // dispersal, winter ice and lean, and the
+    // sign/tour/alarm verbs. Before the Heron
+    // Engine nothing stood statue-still.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![8u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    let mut depth = vec![0u8; w * h];
+    let mut fish = vec![0u8; w * h];
+    let mut frogs = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] =
+                u8::try_from(10 - y / 3).unwrap_or(0);
+            if x >= 30 {
+                depth[y * w + x] = 1;
+                fish[y * w + x] = 180;
+            }
+            if x >= 36 {
+                depth[y * w + x] = 2;
+            }
+            if (20..=25).contains(&x) && (10..=14).contains(&y) {
+                depth[y * w + x] = 1;
+                frogs[y * w + x] = 9;
+            }
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let moisture = vec![6u8; w * h];
+    let fields = HeronFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+        fish: &fish,
+        frogs: &frogs,
+        moisture: &moisture,
+    };
+    let mut engine = HeronEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    // Spring dawn: founding, courtship
+    // stretch, stick-carrying, first stalks.
+    // Head waits in the nest watch ring.
+    for _ in 0..900 {
+        let nest = engine.nest;
+        let head = if engine.founded {
+            Point {
+                x: if nest.x <= 31 {
+                    nest.x + 7
+                } else {
+                    nest.x - 7
+                },
+                y: nest.y,
+            }
+        } else {
+            corner
+        };
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dawn,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    assert!(engine.founded, "heronry founded");
+    assert_eq!(engine.stations.len(), 6, "six stations");
+    assert!(engine.courtships >= 1, "courtship stretch");
+    assert!(engine.stick_trips >= 1, "sticks carried home");
+    // ASCII heronry map.
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            let point = Point { x, y };
+            row.push(engine.glyph_at(point).unwrap_or('.'));
+        }
+        println!("heron map | {row}");
+    }
+    println!(
+        "heron staged spring: state={} nest=({},{}) roost=({},{}) stations={} courtships={} courtship_wit={} stick_trips={} nest_integrity={} stalks={} strikes={} catches={} hud={:?}",
+        engine.state.tag(),
+        engine.nest.x,
+        engine.nest.y,
+        engine.roost.x,
+        engine.roost.y,
+        engine.stations.len(),
+        engine.courtships,
+        engine.courtship_witnesses,
+        engine.stick_trips,
+        engine.nest_integrity,
+        engine.stalks,
+        engine.strikes,
+        engine.catches,
+        engine.hud_label(),
+    );
+    // Summer dawn: chicks hatch, strikes land,
+    // feeding flights home. Head shadows the
+    // resident in its watch ring.
+    for _ in 0..2400 {
+        let pos = engine.resident_pos();
+        let head = Point {
+            x: if pos.x <= 31 { pos.x + 7 } else { pos.x - 7 },
+            y: pos.y,
+        };
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    assert!(engine.chicks >= 2, "chicks in the nest");
+    assert!(engine.catches >= 3, "strikes catch");
+    assert!(engine.feedings >= 1, "chicks fed");
+    assert!(engine.strike_witnesses >= 1, "strike witnessed");
+    println!(
+        "heron staged summer: state={} chicks={} stalks={} strikes={} catches={} fish={} frog={} misses={} feedings={} strike_wit={} feeding_wit={} lane_cells={} patience_cells={}",
+        engine.state.tag(),
+        engine.chicks,
+        engine.stalks,
+        engine.strikes,
+        engine.catches,
+        engine.fish_catches,
+        engine.frog_catches,
+        engine.misses,
+        engine.feedings,
+        engine.strike_witnesses,
+        engine.feeding_witnesses,
+        engine.lane_cells(),
+        engine.patience_cells(),
+    );
+    // Autumn: fledglings disperse, mate gone.
+    for _ in 0..600 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Autumn,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    assert!(engine.dispersals >= 2, "fledglings dispersed");
+    assert_eq!(engine.bird_counts().1, 0, "mate left");
+    println!(
+        "heron staged autumn: state={} dispersals={} birds={:?} catches={}",
+        engine.state.tag(),
+        engine.dispersals,
+        engine.bird_counts(),
+        engine.catches,
+    );
+    // Winter with thick ice everywhere: every
+    // station closes, the bird leans.
+    let thick_ice = vec![6u8; w * h];
+    let frozen = HeronFields { ice: &thick_ice, ..fields };
+    for _ in 0..300 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Winter,
+            Front::Frost,
+            1,
+            &[],
+            frozen,
+        );
+    }
+    assert_eq!(engine.open_stations, 0, "ice closes all");
+    assert!(engine.ice_closures >= 1, "ice closure noted");
+    println!(
+        "heron staged winter: state={} open={} ice_closures={} condition={}",
+        engine.state.tag(),
+        engine.open_stations,
+        engine.ice_closures,
+        engine.condition,
+    );
+    // Verbs: sign read, station tour, alarm
+    // flush from a fox at the nest.
+    let mut verbs = HeronEngine::default();
+    verbs.reset(7, 40, 20);
+    verbs.ensure(7, 40, 20);
+    verbs.on_tick(
+        corner,
+        false,
+        SunPhase::Dawn,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    let nest = verbs.nest;
+    verbs.set_sign(nest, 9);
+    for _ in 0..40 {
+        verbs.set_sign(nest, 9);
+        verbs.on_tick(
+            nest,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    assert!(verbs.sign_reads >= 1, "sign read");
+    for station in verbs.stations.clone() {
+        verbs.on_tick(
+            station,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    assert!(verbs.tours >= 1, "station tour");
+    verbs.on_tick(
+        corner,
+        false,
+        SunPhase::Dawn,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[nest],
+        fields,
+    );
+    assert!(verbs.alarms >= 1, "fox at nest flushes");
+    println!(
+        "heron staged verbs: sign_reads={} tours={} alarms={} state={} rank={}",
+        verbs.sign_reads,
+        verbs.tours,
+        verbs.alarms,
+        verbs.state.tag(),
+        verbs.rank(),
+    );
+    // Storm: shelter at the roost, nest torn.
+    let mut storm = HeronEngine::default();
+    storm.reset(9, 40, 20);
+    storm.ensure(9, 40, 20);
+    storm.on_tick(
+        corner,
+        false,
+        SunPhase::Dawn,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    let before = storm.nest_integrity;
+    for _ in 0..200 {
+        storm.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Storm,
+            3,
+            &[],
+            fields,
+        );
+    }
+    assert!(storm.shelters >= 1, "storm shelters");
+    assert!(
+        storm.nest_integrity < before,
+        "storm tears the nest"
+    );
+    println!(
+        "heron staged storm: shelters={} integrity {} -> {} state={}",
+        storm.shelters,
+        before,
+        storm.nest_integrity,
+        storm.state.tag(),
     );
 }

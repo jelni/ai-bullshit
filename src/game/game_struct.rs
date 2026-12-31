@@ -260,6 +260,9 @@ pub struct Game {
     /// Ant Engine: colony, mound, stations
     /// (see `ant.rs`).
     pub ant: crate::game::AntEngine,
+    /// Heron Engine: heronry, nest, stations
+    /// (see `heron.rs`).
+    pub heron: crate::game::HeronEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1866,6 +1869,7 @@ impl Game {
             weasel: crate::game::WeaselEngine::default(),
             boar: crate::game::BoarEngine::default(),
             ant: crate::game::AntEngine::default(),
+            heron: crate::game::HeronEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3156,6 +3160,7 @@ impl Game {
             weasel: self.weasel.clone(),
             boar: self.boar.clone(),
             ant: self.ant.clone(),
+            heron: self.heron.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4334,6 +4339,7 @@ impl Game {
             self.weasel = state.weasel;
             self.boar = state.boar;
             self.ant = state.ant;
+            self.heron = state.heron;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39301,6 +39307,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.ant
             .reset(self.run_seed, self.width, self.height);
+        self.heron
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -41009,6 +41017,7 @@ impl Game {
             self.weasel = state.weasel;
             self.boar = state.boar;
             self.ant = state.ant;
+            self.heron = state.heron;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -42159,6 +42168,7 @@ impl Game {
             weasel: self.weasel.clone(),
             boar: self.boar.clone(),
             ant: self.ant.clone(),
+            heron: self.heron.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43782,6 +43792,10 @@ impl Game {
         // final bear and fox positions, before
         // Chronicle distils it.
         self.update_ant();
+        // Heron after ant: the heronry reads
+        // final fox and wolf positions, before
+        // Chronicle distils it.
+        self.update_heron();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

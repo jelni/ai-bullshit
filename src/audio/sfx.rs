@@ -475,6 +475,14 @@ pub enum AudioEvent {
     /// sounds: stridulation clicks, a laden
     /// column's patter, the swarm's hiss.
     Ant { moment: u8, detail: u8 },
+    /// Heron moment (see `heron.rs`); `moment`
+    /// 0 founding / miss / ice / shelter,
+    /// 1 mate / courtship / nest / feeding /
+    /// dispersal, 2 strike / hatch / alarm /
+    /// witnessed / tour, 3 overlay toggled
+    /// (`detail` 1 = shown). Heron sounds: a
+    /// harsh croak, wing whoosh, bill clatter.
+    Heron { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -575,6 +583,7 @@ impl AudioEvent {
             Self::Weasel { .. } => "weasel",
             Self::Boar { .. } => "boar",
             Self::Ant { .. } => "ant",
+            Self::Heron { .. } => "heron",
         }
     }
 
@@ -877,6 +886,9 @@ impl AudioEvent {
             },
             Self::Ant { moment, detail } => {
                 ant_notes(moment, detail)
+            },
+            Self::Heron { moment, detail } => {
+                heron_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -4662,6 +4674,68 @@ fn ant_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.07, 100.0, Waveform::Triangle)
                     .gliding_to(93.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.022)]
+            }
+        },
+    }
+}
+
+fn heron_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Founding / miss / ice: a low croak
+        // over still water.
+        0 => vec![
+            Note::new(0.0, 0.16, 45.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(41.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.18, 0.12, 43.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(40.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.02),
+        ],
+        // Mate / courtship / feeding: bill
+        // clatter and a soft rising croak.
+        1 => vec![
+            Note::new(0.0, 0.05, 82.0 + tier / 2.0, Waveform::Square)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.018),
+            Note::new(0.07, 0.05, 86.0 + tier / 2.0, Waveform::Square)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.018),
+            Note::new(0.15, 0.14, 52.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(58.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+        ],
+        // Strike / alarm: wing whoosh and the
+        // harsh flushed croak.
+        2 => vec![
+            Note::new(0.0, 0.22, 55.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.04, 0.18, 50.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(44.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.26, 0.14, 48.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(42.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.022),
+        ],
+        // Overlay toggled: one short clack,
+        // up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.07, 76.0, Waveform::Triangle)
+                    .gliding_to(83.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.022)]
+            } else {
+                vec![Note::new(0.0, 0.07, 83.0, Waveform::Triangle)
+                    .gliding_to(76.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.022)]
             }

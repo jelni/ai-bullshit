@@ -1453,6 +1453,25 @@ impl Game {
             };
             push("ant", self.ant.hud_label(), priority);
         }
+        if crate::game::HeronEngine::mode_supported(self.mode) {
+            // Heron: a flush, courtship, fresh
+            // sign on the head, or a nearly
+            // complete tour raises the segment;
+            // the statue is ambient.
+            let priority = if matches!(
+                self.heron.state,
+                crate::game::HeronEngineState::Alarmed
+                    | crate::game::HeronEngineState::Courting
+            ) || self.heron.head_sign
+                >= crate::game::HERON_SIGN_FRESH
+                || self.heron.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("heron", self.heron.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

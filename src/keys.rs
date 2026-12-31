@@ -769,6 +769,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Ant Engine marks.
             game.toggle_ant_view();
         },
+        Key::F(6) => {
+            // Toggle the Heron Engine marks.
+            game.toggle_heron_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1309,6 +1313,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(5) => {
             game.toggle_ant_view();
+        },
+        Key::F(6) => {
+            game.toggle_heron_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

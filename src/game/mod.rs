@@ -73,6 +73,7 @@ pub mod crane;
 pub mod weasel;
 pub mod boar;
 pub mod ant;
+pub mod heron;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -753,6 +754,22 @@ pub use ant::{
     ant_activity, ant_colony, ant_food_name, ant_forages,
     ant_harvest_chance, ant_station_name, ant_trail_points,
     ant_warmth_rate,
+};
+pub use heron::{
+    HERON_ALARM_COOLDOWN, HERON_ALARM_RADIUS, HERON_ALARM_TICKS,
+    HERON_COURTSHIP_POINTS, HERON_FEEDING_POINTS, HERON_FLIGHT_EVERY,
+    HERON_ICE_CLOSES, HERON_LANE_FOLLOW_MIN, HERON_LANE_MIN,
+    HERON_NEST_SOUND, HERON_SIGN_FRESH, HERON_SIGN_POINTS,
+    HERON_SIGN_TICKS, HERON_STALK_TICKS, HERON_STATIONS,
+    HERON_STATION_FROG, HERON_STATION_MARSH, HERON_STATION_MEADOW,
+    HERON_STATION_POND, HERON_STATION_REED, HERON_STATION_RIFFLE,
+    HERON_STEP_EVERY, HERON_STRIKE_POINTS, HERON_TERRITORY_RADIUS,
+    HERON_TOUR_POINTS, HERON_WATCH_MAX, HERON_WATCH_MIN,
+    HERON_WITNESS_COOLDOWN, Heron, HeronEngine, HeronEngineState,
+    HeronEvent, HeronFields, HeronMood, HeronRole, heron_activity,
+    heron_family, heron_feeds, heron_lane_points,
+    heron_patience_rate, heron_prey_name, heron_station_name,
+    heron_strike_chance,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

@@ -88,6 +88,7 @@ pub struct HistoryState {
     pub weasel: super::WeaselEngine,
     pub boar: super::BoarEngine,
     pub ant: super::AntEngine,
+    pub heron: super::HeronEngine,
     /// Ghost-rival tick at snapshot time; rewind truncates to it
     /// instead of cloning the whole recording every tick.
     pub ghost_tick: u32,
