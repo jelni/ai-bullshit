@@ -683,6 +683,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
+        // Weasel: kills, dances, and tours
+        // matter; circuit rounds are calm.
+        AudioEvent::Weasel { moment, .. } => {
+            if moment == 0 {
+                Low
+            } else {
+                Normal
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -850,6 +859,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Crane { moment, .. } => {
             (89, u16::from(moment.min(7)))
         },
+        AudioEvent::Weasel { moment, .. } => {
+            (90, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -919,7 +931,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Bear
         | AnnouncementKind::Squirrel
         | AnnouncementKind::Mole
-        | AnnouncementKind::Crane => Low,
+        | AnnouncementKind::Crane
+        | AnnouncementKind::Weasel => Low,
         _ => Normal,
     }
 }
@@ -996,6 +1009,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Squirrel => 67,
         AnnouncementKind::Mole => 68,
         AnnouncementKind::Crane => 69,
+        AnnouncementKind::Weasel => 70,
     }
 }
 

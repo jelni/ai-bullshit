@@ -447,6 +447,16 @@ pub enum AudioEvent {
     /// shown). Crane sounds: a bugle call,
     /// wingbeats, a unison duet.
     Crane { moment: u8, detail: u8 },
+    /// Weasel moment (see `weasel.rs`);
+    /// `moment` 0 founding / hunt / dive /
+    /// mark / run followed (`detail` = tier),
+    /// 1 dance / courtship / kits / cache /
+    /// sign / return, 2 kill / witnessed /
+    /// ermine / scatter / tour, 3 overlay
+    /// toggled (`detail` 1 = shown). Weasel
+    /// sounds: a sharp chitter, bounding
+    /// patter, a war-dance trill.
+    Weasel { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -544,6 +554,7 @@ impl AudioEvent {
             Self::Squirrel { .. } => "squirrel",
             Self::Mole { .. } => "mole",
             Self::Crane { .. } => "crane",
+            Self::Weasel { .. } => "weasel",
         }
     }
 
@@ -837,6 +848,9 @@ impl AudioEvent {
             },
             Self::Crane { moment, detail } => {
                 crane_notes(moment, detail)
+            },
+            Self::Weasel { moment, detail } => {
+                weasel_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -4428,6 +4442,75 @@ fn crane_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(72.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.03)]
+            }
+        },
+    }
+}
+
+fn weasel_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Founding / hunt / dive: a sharp
+        // chitter, two quick notes.
+        0 => vec![
+            Note::new(0.0, 0.07, 88.0 + tier / 2.0, Waveform::Square)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.02),
+            Note::new(0.09, 0.07, 93.0 + tier / 2.0, Waveform::Square)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.018),
+            Note::new(0.18, 0.1, 64.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.016),
+        ],
+        // Dance / courtship / cache: a trilling
+        // war-dance figure over bounding patter.
+        1 => vec![
+            Note::new(0.0, 0.08, 91.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(98.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.1, 0.08, 86.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(93.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+            Note::new(0.2, 0.08, 91.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(100.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.3, 0.12, 58.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.018),
+        ],
+        // Kill / witnessed / ermine: the bright
+        // chitter, falling away satisfied.
+        2 => vec![
+            Note::new(0.0, 0.09, 95.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(102.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+            Note::new(0.11, 0.09, 90.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(97.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.22, 0.16, 79.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(72.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+        ],
+        // Overlay toggled: one short chitter,
+        // up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.12, 84.0, Waveform::Square)
+                    .gliding_to(96.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.024)]
+            } else {
+                vec![Note::new(0.0, 0.12, 96.0, Waveform::Square)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.024)]
             }
         },
     }

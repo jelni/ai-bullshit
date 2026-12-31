@@ -2457,6 +2457,67 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("weasel_circuit", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let flora = vec![8u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![6u8; cells];
+                let ice = vec![0u8; cells];
+                let mut depth = vec![0u8; cells];
+                let mut rabbits = vec![0u8; cells];
+                for y in 0..20usize {
+                    for x in 0..40usize {
+                        if x >= 34 {
+                            depth[y * 40 + x] = 1;
+                        }
+                        if (8..=12).contains(&x)
+                            && (3..=7).contains(&y)
+                        {
+                            rabbits[y * 40 + x] = 6;
+                        }
+                    }
+                }
+                let mut engine =
+                    snake_game::game::WeaselEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, flora, flame, level, ice, depth, rabbits)
+            },
+            |(mut engine, flora, flame, level, ice, depth, rabbits)| {
+                // 1,200 summer dawn ticks: founding,
+                // bounding circuit, hunts, burrow
+                // dives, war-dance, caching.
+                let fields = snake_game::game::WeaselFields {
+                    flora: &flora,
+                    flame: &flame,
+                    level: &level,
+                    ice: &ice,
+                    depth: &depth,
+                    rabbits: &rabbits,
+                };
+                let mut events = 0usize;
+                for _tick in 0..1_200u16 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 1, y: 18 },
+                            false,
+                            snake_game::game::SunPhase::Dawn,
+                            snake_game::game::Season::Summer,
+                            snake_game::game::Front::Clear,
+                            1,
+                            &[],
+                            0,
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.present as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

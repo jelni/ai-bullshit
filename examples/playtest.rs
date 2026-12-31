@@ -1484,6 +1484,41 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.crane.hud_label(),
     );
     println!(
+        "  weasel: state={} den=({},{}) grounds={} household={}R/{}M/{}K coat={} {}% snow={}% camo={} hunger={} larder={} hunts={} dives={} kills={} escapes={} dances={} marks={} caches={} meals={} shelters={} freezes={} alarms={} dive_wit={} dance_wit={} ermine_wit={} sign_reads={} run_follows={} tours={} rank={} hud={:?}",
+        game.weasel.state.tag(),
+        game.weasel.den.x,
+        game.weasel.den.y,
+        game.weasel.grounds.len(),
+        game.weasel.household_counts().0,
+        game.weasel.household_counts().1,
+        game.weasel.household_counts().2,
+        game.weasel.coat().name(),
+        game.weasel.coat_white,
+        game.weasel.snow_cover,
+        game.weasel.camo,
+        game.weasel.hunger,
+        game.weasel.larder,
+        game.weasel.hunts,
+        game.weasel.dives,
+        game.weasel.kills,
+        game.weasel.escapes,
+        game.weasel.dances,
+        game.weasel.marks,
+        game.weasel.caches,
+        game.weasel.larder_meals,
+        game.weasel.shelters,
+        game.weasel.freezes,
+        game.weasel.alarms,
+        game.weasel.dive_witnesses,
+        game.weasel.dance_witnesses,
+        game.weasel.ermine_witnesses,
+        game.weasel.sign_reads,
+        game.weasel.run_follows,
+        game.weasel.tours,
+        game.weasel.rank(),
+        game.weasel.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6832,6 +6867,7 @@ fn main() {
     squirrel_playtest();
     mole_playtest();
     crane_playtest();
+    weasel_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -9471,4 +9507,282 @@ fn crane_playtest() {
     );
     assert!(storm.delays >= 1, "storm delays departure");
     assert_eq!(storm.departures, 0);
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged weasel: summer, autumn, winter, verbs, storm"
+)]
+fn weasel_playtest() {
+    use snake_game::game::{
+        Front, Season, SunPhase, WEASEL_GROUND_WARREN,
+        WeaselEngine, WeaselFields,
+    };
+    use snake_game::snake::Point;
+    // Staged weasel: rich circuit land with a
+    // rabbit colony. Summer kits and burrow
+    // dives, the war-dance, autumn moult and
+    // caching, winter ermine in snow, and the
+    // scent/run/tour/scatter verbs. Before the
+    // Weasel Engine nothing hunted inside the
+    // warren and no coat turned white.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![8u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    let mut depth = vec![0u8; w * h];
+    let mut rabbits = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] =
+                u8::try_from(10 - y / 3).unwrap_or(0);
+            if x >= 34 {
+                depth[y * w + x] = 1;
+            }
+            if (8..=12).contains(&x) && (3..=7).contains(&y) {
+                rabbits[y * w + x] = 6;
+            }
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let fields = WeaselFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+        rabbits: &rabbits,
+    };
+    let mut engine = WeaselEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    let ring_of = |center: Point| Point {
+        x: if center.x <= 31 {
+            center.x + 7
+        } else {
+            center.x - 7
+        },
+        y: center.y.min(18),
+    };
+    // Summer: kits, circuit, dives, dance —
+    // ring-followed so witnesses can land.
+    for _ in 0..12000 {
+        let head = ring_of(engine.center);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            0,
+            fields,
+        );
+        if engine.dives >= 1
+            && engine.kills >= 1
+            && engine.dances >= 1
+        {
+            break;
+        }
+    }
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            let point = Point { x, y };
+            row.push(engine.glyph_at(point).unwrap_or('.'));
+        }
+        println!("weasel map | {row}");
+    }
+    println!(
+        "weasel staged summer: state={} den=({},{}) grounds={} household={}R/{}M/{}K coat={} {}% hunts={} dives={} kills={} escapes={} dances={} marks={} caches={} larder={} dive_wit={} dance_wit={} runs={} scent={} hud={:?}",
+        engine.state.tag(),
+        engine.den.x,
+        engine.den.y,
+        engine.grounds.len(),
+        engine.household_counts().0,
+        engine.household_counts().1,
+        engine.household_counts().2,
+        engine.coat().name(),
+        engine.coat_white,
+        engine.hunts,
+        engine.dives,
+        engine.kills,
+        engine.escapes,
+        engine.dances,
+        engine.marks,
+        engine.caches,
+        engine.larder,
+        engine.dive_witnesses,
+        engine.dance_witnesses,
+        engine.run_cells(),
+        engine.scent_cells(),
+        engine.hud_label(),
+    );
+    assert_eq!(engine.grounds.len(), 6);
+    assert!(engine.household_counts().2 >= 3, "summer kits");
+    assert!(engine.hunts >= 1, "circuit hunted");
+    // Autumn: moult toward ermine, mate gone.
+    for _ in 0..1500 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Autumn,
+            Front::Clear,
+            1,
+            &[],
+            0,
+            fields,
+        );
+    }
+    println!(
+        "weasel staged autumn: state={} coat={} {}% mates={} dispersals={} caches={} larder={}",
+        engine.state.tag(),
+        engine.coat().name(),
+        engine.coat_white,
+        engine.household_counts().1,
+        engine.dispersals,
+        engine.caches,
+        engine.larder,
+    );
+    assert!(engine.coat_white > 20, "moulting to ermine");
+    assert_eq!(engine.household_counts().1, 0);
+    // Winter: ermine complete, resident alone,
+    // witnessed in snow on an icy board.
+    let ice = vec![3u8; w * h];
+    let snowy = WeaselFields { ice: &ice, ..fields };
+    for _ in 0..4000 {
+        let head = ring_of(engine.center);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dawn,
+            Season::Winter,
+            Front::Snowfall,
+            1,
+            &[],
+            0,
+            snowy,
+        );
+        if engine.ermine_witnesses >= 1 {
+            break;
+        }
+    }
+    println!(
+        "weasel staged winter: state={} coat={} {}% snow={}% camo={} household={}R/{}M/{}K ermine_wit={} tracks={} meals={}",
+        engine.state.tag(),
+        engine.coat().name(),
+        engine.coat_white,
+        engine.snow_cover,
+        engine.camo,
+        engine.household_counts().0,
+        engine.household_counts().1,
+        engine.household_counts().2,
+        engine.ermine_witnesses,
+        engine.snow_track_cells(),
+        engine.larder_meals,
+    );
+    assert_eq!(engine.coat().name(), "ermine");
+    assert_eq!(engine.household_counts(), (1, 0, 0));
+    assert!(engine.ermine_witnesses >= 1, "ermine witnessed");
+    // Verbs on a fresh summer resident: scent,
+    // tour, scatter; storm shelter.
+    let mut verbs = WeaselEngine::default();
+    verbs.reset(42, 40, 20);
+    verbs.ensure(42, 40, 20);
+    verbs.on_tick(
+        corner,
+        false,
+        SunPhase::Dawn,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        0,
+        fields,
+    );
+    let spot = Point { x: 5, y: 5 };
+    for _ in 0..60 {
+        verbs.set_scent(spot, 9);
+        verbs.on_tick(
+            spot,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            0,
+            fields,
+        );
+    }
+    let grounds = verbs.grounds.clone();
+    for ground in &grounds {
+        verbs.on_tick(
+            *ground,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            0,
+            fields,
+        );
+    }
+    for _ in 0..400 {
+        let center = verbs.center;
+        verbs.on_tick(
+            center,
+            true,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            0,
+            fields,
+        );
+        if verbs.alarms >= 1 {
+            break;
+        }
+    }
+    println!(
+        "weasel staged verbs: sign_reads={} tours={} alarms={} state={} warren_grounds={} rank={}",
+        verbs.sign_reads,
+        verbs.tours,
+        verbs.alarms,
+        verbs.state.tag(),
+        verbs.grounds_of_kind(WEASEL_GROUND_WARREN),
+        verbs.rank(),
+    );
+    assert!(verbs.sign_reads >= 1, "scent sign reads");
+    assert!(verbs.tours >= 1, "circuit tour latches");
+    assert!(verbs.alarms >= 1, "sprint at den scatters");
+    let mut storm = WeaselEngine::default();
+    storm.reset(42, 40, 20);
+    storm.ensure(42, 40, 20);
+    for _ in 0..600 {
+        storm.on_tick(
+            corner,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Storm,
+            1,
+            &[],
+            0,
+            fields,
+        );
+    }
+    println!(
+        "weasel staged storm: state={} shelters={} hunts={}",
+        storm.state.tag(),
+        storm.shelters,
+        storm.hunts,
+    );
+    assert!(storm.shelters >= 1, "storm shelters");
+    assert_eq!(storm.hunts, 0);
 }

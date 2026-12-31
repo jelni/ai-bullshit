@@ -125,6 +125,7 @@ pub enum BeatKind {
     Squirrel,
     Mole,
     Crane,
+    Weasel,
 }
 
 impl BeatKind {
@@ -193,6 +194,7 @@ impl BeatKind {
             Self::Squirrel => "🐿",
             Self::Mole => "⛏",
             Self::Crane => "🪶",
+            Self::Weasel => "🐾",
         }
     }
 
@@ -261,6 +263,7 @@ impl BeatKind {
             Self::Squirrel => "squirrel",
             Self::Mole => "mole",
             Self::Crane => "crane",
+            Self::Weasel => "weasel",
         }
     }
 }
@@ -593,6 +596,9 @@ pub struct ChronicleSignals {
     pub crane_tours: u32,
     pub crane_departures: u32,
     pub crane_arrivals: u32,
+    pub weasel_tours: u32,
+    pub weasel_kills: u64,
+    pub weasel_dances: u64,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -2193,6 +2199,33 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.weasel_tours > prev.weasel_tours {
+            self.record(
+                signals,
+                BeatKind::Weasel,
+                "Completed the hunting-circuit round".to_string(),
+                format!(
+                    "{} tour(s) · {} kill(s) · {} war-dance(s)",
+                    signals.weasel_tours,
+                    signals.weasel_kills,
+                    signals.weasel_dances
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.weasel_dances > prev.weasel_dances {
+            self.record(
+                signals,
+                BeatKind::Weasel,
+                "The war-dance on the circuit".to_string(),
+                format!(
+                    "{} dance(s) · {} kill(s)",
+                    signals.weasel_dances, signals.weasel_kills
+                ),
+                50,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2937,6 +2970,9 @@ impl Game {
             crane_tours: self.crane.tours,
             crane_departures: self.crane.departures,
             crane_arrivals: self.crane.arrivals,
+            weasel_tours: self.weasel.tours,
+            weasel_kills: self.weasel.kills,
+            weasel_dances: self.weasel.dances,
         }
     }
 
@@ -3005,6 +3041,7 @@ impl Game {
         lines.extend(self.squirrel.summary_lines());
         lines.extend(self.mole.summary_lines());
         lines.extend(self.crane.summary_lines());
+        lines.extend(self.weasel.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

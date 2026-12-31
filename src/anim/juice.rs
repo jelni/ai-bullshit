@@ -1798,6 +1798,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Weasel { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🐾 THE CIRCUIT".to_string(),
+                        Rgb::new(190, 160, 115),
+                    )),
+                    1 => Some((
+                        "🐾 WAR-DANCE".to_string(),
+                        Rgb::new(235, 200, 150),
+                    )),
+                    2 => Some((
+                        "🐾 ERMINE".to_string(),
+                        Rgb::new(240, 240, 245),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🐾 WEASEL VIEW ON".to_string()
+                        } else {
+                            "🐾 WEASEL VIEW OFF".to_string()
+                        },
+                        Rgb::new(200, 170, 130),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

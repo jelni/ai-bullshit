@@ -70,6 +70,7 @@ pub mod bear;
 pub mod squirrel;
 pub mod mole;
 pub mod crane;
+pub mod weasel;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -698,6 +699,25 @@ pub use crane::{
     CraneRole, crane_bugle_carries, crane_family, crane_feed_rate,
     crane_flies, crane_flight_gap, crane_flight_speed,
     crane_ground_name, crane_lane_points,
+};
+pub use weasel::{
+    WEASEL_ALARM_COOLDOWN, WEASEL_ALARM_RADIUS,
+    WEASEL_DANCE_POINTS, WEASEL_DANCE_TICKS, WEASEL_DIVE_POINTS,
+    WEASEL_DIVE_TICKS, WEASEL_ERMINE_POINTS, WEASEL_ERMINE_WHITE,
+    WEASEL_GROUNDS, WEASEL_GROUND_HEDGEROW, WEASEL_GROUND_MARSH,
+    WEASEL_GROUND_MEADOW, WEASEL_GROUND_WALL,
+    WEASEL_GROUND_WARREN, WEASEL_GROUND_WOODPILE,
+    WEASEL_HIDE_TICKS, WEASEL_LARDER_MAX,
+    WEASEL_PREDATOR_RADIUS, WEASEL_RUN_FOLLOW_MIN, WEASEL_RUN_MIN,
+    WEASEL_SIGN_FRESH, WEASEL_SIGN_POINTS, WEASEL_SIGN_TICKS,
+    WEASEL_TERRITORY_RADIUS, WEASEL_TOUR_POINTS,
+    WEASEL_VIGILANCE_RADIUS, WEASEL_WATCH_MAX, WEASEL_WATCH_MIN,
+    WEASEL_WITNESS_COOLDOWN, Weasel, WeaselCoat, WeaselEngine,
+    WeaselEngineState, WeaselEvent, WeaselFields, WeaselMood,
+    WeaselRole, weasel_activity, weasel_bound_gap, weasel_camo,
+    weasel_coat_target, weasel_family, weasel_ground_name,
+    weasel_hunt_chance, weasel_hunts, weasel_prey_name,
+    weasel_run_points,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

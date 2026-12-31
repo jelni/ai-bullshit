@@ -1386,6 +1386,30 @@ impl Game {
             };
             push("crane", self.crane.hud_label(), priority);
         }
+        if crate::game::WeaselEngine::mode_supported(self.mode) {
+            // Weasel: a burrow dive, war-dance,
+            // courtship, scatter, freeze, fresh
+            // scent on the head, or a nearly
+            // complete circuit tour raises the
+            // segment; denning is ambient.
+            let priority = if matches!(
+                self.weasel.state,
+                crate::game::WeaselEngineState::BurrowDiving
+                    | crate::game::WeaselEngineState::WarDancing
+                    | crate::game::WeaselEngineState::Courting
+                    | crate::game::WeaselEngineState::Scattered
+                    | crate::game::WeaselEngineState::Frozen
+                    | crate::game::WeaselEngineState::Pouncing
+            ) || self.weasel.head_scent
+                >= crate::game::WEASEL_SIGN_FRESH
+                || self.weasel.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("weasel", self.weasel.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }
