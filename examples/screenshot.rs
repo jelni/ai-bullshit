@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3623,6 +3623,96 @@ if mode == "frost" {
             game.bear.alarms,
             game.bear.rank(),
             game.bear.hud_label(),
+        );
+    }
+    if mode == "squirrel" {
+        // Stage the Squirrel Engine: a real
+        // seeded autopilot run held at autumn
+        // day, so the resident hyper-hoards
+        // around the game's own drey while
+        // caches, dig sign, and canopy routes
+        // mark the territory.
+        game = Game::new(
+            40,
+            20,
+            false,
+            'o',
+            theme,
+            Difficulty::Normal,
+        );
+        game.set_run_seed(42);
+        game.reset();
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        game.lives = 99;
+        game.state = GameState::Playing;
+        for _ in 0..2400 {
+            if game.state != GameState::Playing {
+                game.state = GameState::Playing;
+            }
+            game.season.season =
+                snake_game::game::Season::Autumn;
+            game.season.front =
+                snake_game::game::Front::Clear;
+            game.season.intensity = 1;
+            game.season.season_ticks_left = 100_000;
+            game.season.front_ticks_left = 100_000;
+            game.shadow.cycle_tick = 1_300;
+            game.is_sprinting = false;
+            game.update();
+        }
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.cricket.view = false;
+        game.owl.view = false;
+        game.deer.view = false;
+        game.fox.view = false;
+        game.rabbit.view = false;
+        game.pollinator.view = false;
+        game.trophic.view = false;
+        game.frost.view = false;
+        game.beaver.view = false;
+        game.aurora.view = false;
+        game.badger.view = false;
+        game.bat.view = false;
+        game.otter.view = false;
+        game.wolf.view = false;
+        game.lynx.view = false;
+        game.bear.view = false;
+        game.squirrel.view = true;
+        eprintln!(
+            "squirrel frame: state={} drey=({},{}) perch=({},{}) trees={} family={} out={} routes={} dig={} caches={} stores={} gathered={} buried={} barks={} alarms={} rank={} hud={:?}",
+            game.squirrel.state.tag(),
+            game.squirrel.drey.x,
+            game.squirrel.drey.y,
+            game.squirrel.perch.x,
+            game.squirrel.perch.y,
+            game.squirrel.trees.len(),
+            game.squirrel.family.len(),
+            game.squirrel.out,
+            game.squirrel.route_cells(),
+            game.squirrel.dig_cells(),
+            game.squirrel.caches.len(),
+            game.squirrel.stores(),
+            game.squirrel.gathered,
+            game.squirrel.buried,
+            game.squirrel.barks,
+            game.squirrel.alarms,
+            game.squirrel.rank(),
+            game.squirrel.hud_label(),
         );
     }
     if mode == "badger" {

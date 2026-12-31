@@ -656,6 +656,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
+        // Squirrel: barks, scatters, and tours
+        // matter; burying rounds are calm.
+        AudioEvent::Squirrel { moment, .. } => {
+            if moment == 1 {
+                Low
+            } else {
+                Normal
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -814,6 +823,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Bear { moment, .. } => {
             (86, u16::from(moment.min(7)))
         },
+        AudioEvent::Squirrel { moment, .. } => {
+            (87, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -880,7 +892,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Otter
         | AnnouncementKind::Wolf
         | AnnouncementKind::Lynx
-        | AnnouncementKind::Bear => Low,
+        | AnnouncementKind::Bear
+        | AnnouncementKind::Squirrel => Low,
         _ => Normal,
     }
 }
@@ -954,6 +967,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Wolf => 64,
         AnnouncementKind::Lynx => 65,
         AnnouncementKind::Bear => 66,
+        AnnouncementKind::Squirrel => 67,
     }
 }
 

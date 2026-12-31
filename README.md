@@ -1070,6 +1070,16 @@ Playtesting (headless autopilot) found the board full of year-round predators �
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm bear` stages seed 42 held at autumn day while the resident fattens on its round, and the playtest example stages the bear (ASCII den map, emergence/play/fishing/sign/tour/scatter verbs, autumn fat arc, winter hibernation and wake) plus a per-run bear line. Covered by `tests/test_bear.rs` (30 tests).
 
+## 🐿 Squirrel Engine (the canopy finally has a hoarder)
+
+Playtesting (headless autopilot) found the board full of working predators — otter, wolf, lynx, and bear all on their grounds — but nothing gathers mast in autumn, buries it in a hundred single holes, digs it up from memory under snow, or plants next year's trees by forgetting where dinner went. The Squirrel Engine (`src/game/squirrel.rs`) gives the land that scatter-hoard:
+
+- **One resident, a drey, canopy trees**: a single adult founds a drey in thick cover on raised dry ground, claims a lookout perch, and works a circuit of eight mast trees — oak, hazel, and pine in rotation, so the crop is never one kind — scored from flora, terrain, and water, connected by worn canopy routes.
+- **Scatter-hoarding is the year**: autumn hyper-hoarding gathers nut after nut and buries each one alone in its own hole, scattered across the board in rotating sectors (a real cache field with per-cache state: buried, forgotten, retrieved, stolen, sprouted). Winter is spent mostly in the drey, venturing out to dig caches up by memory and smell — but some are forgotten, some are robbed by jays and rodents, and in spring the forgotten ones sprout as saplings that feed back into the flora itself. Spring brings kits in the drey; summer is foraging, kit play, and every third nut buried; storms and gales shelter the drey, and night is always the drey. A fox, owl, or lynx near the resident stops the world: alarm bark, tail flagging, freeze — then a dash for the trees, foraging interrupted.
+- **The verbs**: quiet company in the watch ring witnesses a bury (+10), a winter dig-up (+12), or the alarm bark itself (+8); standing at fresh dig sign reads where a cache went in — or was robbed (+8); running a canopy route pays by span; and touring every mast tree in one outing completes the circuit (+12). Sprinting at the drey, flame there, or a predator at the kits scatters the family in. **8 toggles the drey marks** (terminal glyphs with the tail-curve ʃ resident, dig-sign/cache/sapling wash on web/screenshot); the family and its hoard are saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm squirrel` stages seed 42 held at autumn day while the resident hyper-hoards around its drey, and the playtest example stages the squirrel (ASCII canopy map, autumn burying, winter dig-ups/theft/forgetting, spring sprouting and kits, sign/tour/bark/scatter verbs, storm sheltering) plus a per-run squirrel line. Covered by `tests/test_squirrel.rs` (31 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

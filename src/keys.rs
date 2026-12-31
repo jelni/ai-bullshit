@@ -745,6 +745,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Bear Engine marks.
             game.toggle_bear_view();
         },
+        Key::Char('8') => {
+            // Toggle the Squirrel Engine marks.
+            game.toggle_squirrel_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1267,6 +1271,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('7') => {
             game.toggle_bear_view();
+        },
+        Key::Char('8') => {
+            game.toggle_squirrel_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

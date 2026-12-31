@@ -1379,6 +1379,40 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.bear.hud_label(),
     );
     println!(
+        "  squirrel: state={} drey=({},{}) perch=({},{}) trees={} family={} out={} routes={} dig={} caches={} stores={} forgotten={} stolen={} sprouted={} saplings={} gathered={} buried={} retrieved={} eaten={} barks={} alarms={} bury_wit={} retrieval_wit={} bark_wit={} sign_reads={} route_runs={} tours={} rank={} hud={:?}",
+        game.squirrel.state.tag(),
+        game.squirrel.drey.x,
+        game.squirrel.drey.y,
+        game.squirrel.perch.x,
+        game.squirrel.perch.y,
+        game.squirrel.trees.len(),
+        game.squirrel.family.len(),
+        game.squirrel.out,
+        game.squirrel.route_cells(),
+        game.squirrel.dig_cells(),
+        game.squirrel.caches.len(),
+        game.squirrel.stores(),
+        game.squirrel
+            .caches_in(snake_game::game::CacheState::Forgotten),
+        game.squirrel.stolen,
+        game.squirrel.sprouted,
+        game.squirrel.sapling_cells(),
+        game.squirrel.gathered,
+        game.squirrel.buried,
+        game.squirrel.retrieved,
+        game.squirrel.eaten,
+        game.squirrel.barks,
+        game.squirrel.alarms,
+        game.squirrel.bury_witnesses,
+        game.squirrel.retrieval_witnesses,
+        game.squirrel.bark_witnesses,
+        game.squirrel.sign_reads,
+        game.squirrel.route_runs,
+        game.squirrel.tours,
+        game.squirrel.rank(),
+        game.squirrel.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6724,6 +6758,7 @@ fn main() {
     wolf_playtest();
     lynx_playtest();
     bear_playtest();
+    squirrel_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -8147,6 +8182,283 @@ fn lynx_playtest() {
     clippy::too_many_lines,
     reason = "staged bear scenario, printed in full"
 )]
+fn squirrel_playtest() {
+    use snake_game::game::{
+        CacheState, Front, SQUIRREL_MAST_ACORN,
+        SQUIRREL_MAST_HAZEL, SQUIRREL_MAST_PINECONE, Season,
+        SquirrelEngine, SquirrelFields, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged squirrel: a rich wood. The resident
+    // founds its drey and mast-tree circuit,
+    // hyper-hoards through autumn (bury witness
+    // from the ring), digs stores up through
+    // winter while thieves rob and memory
+    // leaks, sprouts the forgotten caches in
+    // spring with kits in the drey, reads dig
+    // sign, tours the trees, barks at a fox,
+    // and scatters when the head sprints at
+    // the drey. Before the Squirrel Engine
+    // nothing scatter-hoarded.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![8u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    let mut depth = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] =
+                u8::try_from(12 - y / 2).unwrap_or(0);
+            if x >= 36 {
+                depth[y * w + x] = 1;
+            }
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let fields = SquirrelFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+    };
+    let mut engine = SquirrelEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    let ring_of = |center: Point| Point {
+        x: if center.x <= 31 {
+            center.x + 7
+        } else {
+            center.x - 7
+        },
+        y: center.y.min(18),
+    };
+    // Autumn hyper-hoarding, ring-followed so a
+    // bury is witnessed.
+    for _ in 0..2400 {
+        let head = ring_of(engine.resident_pos());
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Day,
+            Season::Autumn,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            let point = Point { x, y };
+            row.push(engine.glyph_at(point).unwrap_or('.'));
+        }
+        println!("squirrel map | {row}");
+    }
+    let kinds = [
+        engine.trees_of_kind(SQUIRREL_MAST_ACORN),
+        engine.trees_of_kind(SQUIRREL_MAST_HAZEL),
+        engine.trees_of_kind(SQUIRREL_MAST_PINECONE),
+    ];
+    println!(
+        "squirrel staged autumn: state={} drey=({},{}) perch=({},{}) trees={} kinds={}/{}/{} family={}R/{}K/{}J out={} routes={} dig={} gathered={} buried={} stores={} forgotten={} stolen={} condition={} bury_wit={} hud={:?}",
+        engine.state.tag(),
+        engine.drey.x,
+        engine.drey.y,
+        engine.perch.x,
+        engine.perch.y,
+        engine.trees.len(),
+        kinds[0],
+        kinds[1],
+        kinds[2],
+        engine.family_counts().0,
+        engine.family_counts().1,
+        engine.family_counts().2,
+        engine.out,
+        engine.route_cells(),
+        engine.dig_cells(),
+        engine.gathered,
+        engine.buried,
+        engine.stores(),
+        engine.caches_in(CacheState::Forgotten),
+        engine.stolen,
+        engine.condition,
+        engine.bury_witnesses,
+        engine.hud_label(),
+    );
+    // Winter: dig-ups by memory, theft, forgetting.
+    for _ in 0..2400 {
+        let head = ring_of(engine.resident_pos());
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Day,
+            Season::Winter,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "squirrel staged winter: state={} retrieved={} eaten={} stores={} forgotten={} stolen={} retrieval_wit={} condition={}",
+        engine.state.tag(),
+        engine.retrieved,
+        engine.eaten,
+        engine.stores(),
+        engine.caches_in(CacheState::Forgotten),
+        engine.stolen,
+        engine.retrieval_witnesses,
+        engine.condition,
+    );
+    // Spring: forgotten caches sprout, kits play.
+    for _ in 0..900 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "squirrel staged spring: state={} sprouted={} saplings={} pending={} kits={} kit_plays={} dispersals={}",
+        engine.state.tag(),
+        engine.sprouted,
+        engine.sapling_cells(),
+        engine.pending_sprouts.len(),
+        engine.family_counts().1,
+        engine.kit_plays,
+        engine.dispersals,
+    );
+    // Verbs: dig sign, tree tour, bark, scatter.
+    let spot = Point { x: 20, y: 10 };
+    for _ in 0..60 {
+        engine.set_dig(spot, 9);
+        engine.on_tick(
+            spot,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    let trees = engine.trees.clone();
+    for tree in &trees {
+        engine.on_tick(
+            *tree,
+            false,
+            SunPhase::Dawn,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..120 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..30 {
+        if engine.barks > 0 {
+            break;
+        }
+        let resident = engine.resident_pos();
+        let fox = Point {
+            x: (resident.x + 4).min(38),
+            y: resident.y.min(18),
+        };
+        let head = ring_of(resident);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[fox],
+            fields,
+        );
+    }
+    let bark_state = engine.state.tag();
+    for _ in 0..400 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    let drey = engine.drey;
+    engine.on_tick(
+        drey,
+        true,
+        SunPhase::Day,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        fields,
+    );
+    println!(
+        "squirrel staged verbs: sign_reads={} sign_pts={} tours={} tour_pts={} barks={} bark_wit={} bark_state={} alarms={} out={} state={} rank={}",
+        engine.sign_reads,
+        engine.sign_points,
+        engine.tours,
+        engine.tour_points,
+        engine.barks,
+        engine.bark_witnesses,
+        bark_state,
+        engine.alarms,
+        engine.out,
+        engine.state.tag(),
+        engine.rank(),
+    );
+    // Storm shelters the drey.
+    let mut storm = SquirrelEngine::default();
+    storm.reset(42, 40, 20);
+    storm.ensure(42, 40, 20);
+    for _ in 0..300 {
+        storm.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Autumn,
+            Front::Storm,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "squirrel staged storm: state={} out={} buried={}",
+        storm.state.tag(),
+        storm.out,
+        storm.buried,
+    );
+}
+
 fn bear_playtest() {
     use snake_game::game::{
         BEAR_GROUND_FISHING, BearEngine, BearFields, BearMood,

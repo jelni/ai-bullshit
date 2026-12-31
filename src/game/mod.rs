@@ -67,6 +67,7 @@ pub mod otter;
 pub mod wolf;
 pub mod lynx;
 pub mod bear;
+pub mod squirrel;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -642,6 +643,26 @@ pub use bear::{
     bear_family, bear_fat_gain, bear_feed_ticks, bear_mild,
     bear_path_points, bear_sign_holds, bear_snow_speed,
     bear_starting_fat,
+};
+pub use squirrel::{
+    Cache, CacheState, SQUIRREL_ALARM_COOLDOWN,
+    SQUIRREL_ALARM_RADIUS, SQUIRREL_BARK_POINTS,
+    SQUIRREL_BARK_RADIUS, SQUIRREL_BURY_POINTS,
+    SQUIRREL_BURY_TICKS, SQUIRREL_CACHE_CAP, SQUIRREL_DIG_TICKS,
+    SQUIRREL_FORGET_PERCENT, SQUIRREL_FREEZE_TICKS,
+    SQUIRREL_HIDE_TICKS, SQUIRREL_MAST_ACORN, SQUIRREL_MAST_HAZEL,
+    SQUIRREL_MAST_PINECONE, SQUIRREL_PREDATOR_RADIUS,
+    SQUIRREL_RETRIEVAL_GAP, SQUIRREL_RETRIEVAL_POINTS,
+    SQUIRREL_ROUTE_FOLLOW_MIN, SQUIRREL_ROUTE_MIN,
+    SQUIRREL_SIGN_FRESH, SQUIRREL_SIGN_POINTS, SQUIRREL_SIGN_TICKS,
+    SQUIRREL_SNOW_MIN, SQUIRREL_TERRITORY_RADIUS,
+    SQUIRREL_TOUR_POINTS, SQUIRREL_TREES, SQUIRREL_WATCH_MAX,
+    SQUIRREL_WATCH_MIN, SQUIRREL_WITNESS_COOLDOWN, Squirrel,
+    SquirrelEngine, SquirrelEvent, SquirrelFields, SquirrelMood,
+    SquirrelRole, SquirrelState, squirrel_comes_out,
+    squirrel_dig_holds, squirrel_family, squirrel_gather_ticks,
+    squirrel_mast_name, squirrel_mast_rate, squirrel_route_points,
+    squirrel_speed,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

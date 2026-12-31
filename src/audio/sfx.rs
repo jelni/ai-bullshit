@@ -417,6 +417,15 @@ pub enum AudioEvent {
     /// (`detail` 1 = shown). Bear sounds: a
     /// low huff, a deep grumble, a scatter woof.
     Bear { moment: u8, detail: u8 },
+    /// Squirrel moment (see `squirrel.rs`);
+    /// `moment` 0 founding / outing / gathered /
+    /// route run (`detail` = tier), 1 buried /
+    /// retrieved / sprouted / kits / sign read /
+    /// return, 2 alarm bark / scatter / theft /
+    /// tour / bury witnessed, 3 overlay toggled
+    /// (`detail` 1 = shown). Squirrel sounds: a
+    /// chitter, a digging patter, a sharp bark.
+    Squirrel { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -511,6 +520,7 @@ impl AudioEvent {
             Self::Wolf { .. } => "wolf",
             Self::Lynx { .. } => "lynx",
             Self::Bear { .. } => "bear",
+            Self::Squirrel { .. } => "squirrel",
         }
     }
 
@@ -795,6 +805,9 @@ impl AudioEvent {
             },
             Self::Bear { moment, detail } => {
                 bear_notes(moment, detail)
+            },
+            Self::Squirrel { moment, detail } => {
+                squirrel_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -4197,6 +4210,68 @@ fn bear_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.22, 64.0, Waveform::Sine)
                     .gliding_to(52.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
+            }
+        },
+    }
+}
+
+fn squirrel_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Founding / outing / gathered: a quick
+        // chitter, three short bright notes.
+        0 => vec![
+            Note::new(0.0, 0.07, 88.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.08, 0.07, 93.0 + tier, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+            Note::new(0.16, 0.09, 86.0 + tier, Waveform::Sine)
+                .gliding_to(79.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+        ],
+        // Buried / retrieved / sprouted: a soft
+        // digging patter under a settling note.
+        1 => vec![
+            Note::new(0.0, 0.1, 70.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.1, 0.1, 74.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+            Note::new(0.22, 0.24, 81.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(76.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+        ],
+        // Alarm bark / scatter / theft: the sharp
+        // bark itself, twice, tail flagging.
+        2 => vec![
+            Note::new(0.0, 0.09, 96.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.042),
+            Note::new(0.12, 0.09, 98.0 + tier / 2.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.24, 0.16, 89.0, Waveform::Triangle)
+                .gliding_to(82.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Overlay toggled: one short chitter, up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.16, 84.0, Waveform::Sine)
+                    .gliding_to(96.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03)]
+            } else {
+                vec![Note::new(0.0, 0.16, 96.0, Waveform::Sine)
+                    .gliding_to(84.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.03)]
             }

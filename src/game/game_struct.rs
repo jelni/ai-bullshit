@@ -242,6 +242,9 @@ pub struct Game {
     /// Bear Engine: resident, den, fat, year
     /// (see `bear.rs`).
     pub bear: crate::game::BearEngine,
+    /// Squirrel Engine: resident, drey, hoard
+    /// (see `squirrel.rs`).
+    pub squirrel: crate::game::SquirrelEngine,
     /// Between-tick animation & juice state (see `crate::anim`).
     pub anim: crate::anim::AnimState,
     pub last_food_tick: Option<u64>,
@@ -1842,6 +1845,7 @@ impl Game {
             wolf: crate::game::WolfEngine::default(),
             lynx: crate::game::LynxEngine::default(),
             bear: crate::game::BearEngine::default(),
+            squirrel: crate::game::SquirrelEngine::default(),
             anim: crate::anim::AnimState::default(),
             last_food_tick: None,
             chat_log: std::collections::VecDeque::new(),
@@ -3126,6 +3130,7 @@ impl Game {
             wolf: self.wolf.clone(),
             lynx: self.lynx.clone(),
             bear: self.bear.clone(),
+            squirrel: self.squirrel.clone(),
             ghost: self.ghost.clone(),
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -4298,6 +4303,7 @@ impl Game {
             self.wolf = state.wolf;
             self.lynx = state.lynx;
             self.bear = state.bear;
+            self.squirrel = state.squirrel;
             self.ghost = state.ghost;
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -39253,6 +39259,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.bear
             .reset(self.run_seed, self.width, self.height);
+        self.squirrel
+            .reset(self.run_seed, self.width, self.height);
         self.anim.juice.reset_calm_stats();
         self.sync_calm_budgets();
         self.contracts.reset();
@@ -40955,6 +40963,7 @@ impl Game {
             self.wolf = state.wolf;
             self.lynx = state.lynx;
             self.bear = state.bear;
+            self.squirrel = state.squirrel;
             self.ghost.truncate_to(state.ghost_tick);
             self.contracts = state.contracts;
             self.rivals = state.rivals;
@@ -42099,6 +42108,7 @@ impl Game {
             wolf: self.wolf.clone(),
             lynx: self.lynx.clone(),
             bear: self.bear.clone(),
+            squirrel: self.squirrel.clone(),
             ghost_tick: self.ghost.tick,
             contracts: self.contracts.clone(),
             rivals: self.rivals.clone(),
@@ -43698,6 +43708,10 @@ impl Game {
         // pack's and cat's final positions and
         // displaces or yields, before Chronicle.
         self.update_bear();
+        // Squirrel after bear: the hoarder reads
+        // final predator positions and barks,
+        // before Chronicle distils it.
+        self.update_squirrel();
         // Chronicle last: it distils every subsystem above into
         // beats, and finalizes the debrief on the death tick.
         self.update_chronicle();

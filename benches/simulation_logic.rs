@@ -2310,6 +2310,52 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("squirrel_year", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let flora = vec![8u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![8u8; cells];
+                let ice = vec![0u8; cells];
+                let depth = vec![0u8; cells];
+                let mut engine =
+                    snake_game::game::SquirrelEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, flora, flame, level, ice, depth)
+            },
+            |(mut engine, flora, flame, level, ice, depth)| {
+                // 1,200 autumn ticks: founding,
+                // mast circuit, hyper-hoarding
+                // bury trips, cache field growth.
+                let fields = snake_game::game::SquirrelFields {
+                    flora: &flora,
+                    flame: &flame,
+                    level: &level,
+                    ice: &ice,
+                    depth: &depth,
+                };
+                let mut events = 0usize;
+                for _tick in 0..1_200u16 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 1, y: 18 },
+                            false,
+                            snake_game::game::SunPhase::Day,
+                            snake_game::game::Season::Autumn,
+                            snake_game::game::Front::Clear,
+                            1,
+                            &[],
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.stores() as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost

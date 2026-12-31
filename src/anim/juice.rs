@@ -1714,6 +1714,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Squirrel { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🐿 THE SQUIRREL".to_string(),
+                        Rgb::new(215, 150, 90),
+                    )),
+                    1 => Some((
+                        "🐿 HOARDING".to_string(),
+                        Rgb::new(225, 175, 110),
+                    )),
+                    2 => Some((
+                        "🐿 ALARM BARK".to_string(),
+                        Rgb::new(240, 170, 200),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🐿 SQUIRREL VIEW ON".to_string()
+                        } else {
+                            "🐿 SQUIRREL VIEW OFF".to_string()
+                        },
+                        Rgb::new(215, 165, 115),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

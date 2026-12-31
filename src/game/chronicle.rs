@@ -122,6 +122,7 @@ pub enum BeatKind {
     Wolf,
     Lynx,
     Bear,
+    Squirrel,
 }
 
 impl BeatKind {
@@ -187,6 +188,7 @@ impl BeatKind {
             Self::Wolf => "🐺",
             Self::Lynx => "🐱",
             Self::Bear => "🐻",
+            Self::Squirrel => "🐿",
         }
     }
 
@@ -252,6 +254,7 @@ impl BeatKind {
             Self::Wolf => "wolf",
             Self::Lynx => "lynx",
             Self::Bear => "bear",
+            Self::Squirrel => "squirrel",
         }
     }
 }
@@ -575,6 +578,9 @@ pub struct ChronicleSignals {
     pub bear_tours: u32,
     pub bear_emergences: u32,
     pub bear_outings: u32,
+    pub squirrel_tours: u32,
+    pub squirrel_sprouted: u32,
+    pub squirrel_outings: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -2085,6 +2091,37 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.squirrel_tours > prev.squirrel_tours {
+            self.record(
+                signals,
+                BeatKind::Squirrel,
+                "Completed the mast-tree circuit".to_string(),
+                format!(
+                    "{} tour(s) · {} sprouted · {} outing(s)",
+                    signals.squirrel_tours,
+                    signals.squirrel_sprouted,
+                    signals.squirrel_outings
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.squirrel_sprouted
+            > prev.squirrel_sprouted
+        {
+            self.record(
+                signals,
+                BeatKind::Squirrel,
+                "Forgotten caches sprouted saplings"
+                    .to_string(),
+                format!(
+                    "{} sprouted · {} outing(s)",
+                    signals.squirrel_sprouted,
+                    signals.squirrel_outings
+                ),
+                54,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2814,6 +2851,12 @@ impl Game {
             bear_tours: self.bear.tours,
             bear_emergences: self.bear.emergences,
             bear_outings: self.bear.outings,
+            squirrel_tours: self.squirrel.tours,
+            squirrel_sprouted: u32::try_from(
+                self.squirrel.sprouted.min(u64::from(u32::MAX)),
+            )
+            .unwrap_or(u32::MAX),
+            squirrel_outings: self.squirrel.outings,
         }
     }
 
@@ -2879,6 +2922,7 @@ impl Game {
         lines.extend(self.wolf.summary_lines());
         lines.extend(self.lynx.summary_lines());
         lines.extend(self.bear.summary_lines());
+        lines.extend(self.squirrel.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

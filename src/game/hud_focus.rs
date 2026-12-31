@@ -1315,6 +1315,28 @@ impl Game {
             };
             push("bear", self.bear.hud_label(), priority);
         }
+        if crate::game::SquirrelEngine::mode_supported(self.mode) {
+            // Squirrel: hoarding, digging, alarm,
+            // a scatter, fresh dig sign on the
+            // head, or a nearly complete mast-tree
+            // tour raises the segment; wintering
+            // in the drey is ambient.
+            let priority = if matches!(
+                self.squirrel.state,
+                crate::game::SquirrelState::Hoarding
+                    | crate::game::SquirrelState::Digging
+                    | crate::game::SquirrelState::Alarmed
+                    | crate::game::SquirrelState::Scattered
+            ) || self.squirrel.head_dig
+                >= crate::game::SQUIRREL_SIGN_FRESH
+                || self.squirrel.tour_mask.count_ones() >= 6
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("squirrel", self.squirrel.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

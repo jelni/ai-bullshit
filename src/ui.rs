@@ -2079,6 +2079,19 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let bear_strong =
                     game.bear.strong_at(turf_point);
+                // Squirrel (see squirrel.rs): the
+                // squirrel and its drey read through
+                // the ground; dig sign and routes
+                // show on bare cells.
+                let squirrel_mark = if game.squirrel.view
+                    && game.squirrel.is_generated()
+                {
+                    game.squirrel.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let squirrel_strong =
+                    game.squirrel.strong_at(turf_point);
                 let pollinator_strong =
                     game.pollinator.hive_at(turf_point) > 0
                         || game.pollinator.fruit_at(turf_point)
@@ -2156,6 +2169,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) =
                     bear_mark.filter(|_| bear_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
+                    squirrel_mark.filter(|_| squirrel_strong)
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
@@ -2273,6 +2290,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     (mark, 1.0)
                 } else if let Some(mark) = bear_mark {
                     (mark, 1.0)
+                } else if let Some(mark) = squirrel_mark {
+                    (mark, 1.0)
                 } else if let Some(mark) = badger_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = aurora_mark {
@@ -2311,7 +2330,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     {
                         let depth =
                             water.expect("water glyph chosen above");
-                        let (r, g, b) = if bear_mark.is_some()
+                        let (r, g, b) = if squirrel_mark.is_some()
+                            && squirrel_strong
+                        {
+                            game.squirrel
+                                .color_at(turf_point)
+                                .unwrap_or((205, 125, 60))
+                        } else if bear_mark.is_some()
                             && bear_strong
                         {
                             game.bear
@@ -2758,6 +2783,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .bear
                             .color_at(turf_point)
                             .unwrap_or((165, 115, 75));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && squirrel_mark.is_some()
+                        && (squirrel_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .squirrel
+                            .color_at(turf_point)
+                            .unwrap_or((205, 125, 60));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
