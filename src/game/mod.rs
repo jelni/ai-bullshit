@@ -71,6 +71,7 @@ pub mod squirrel;
 pub mod mole;
 pub mod crane;
 pub mod weasel;
+pub mod boar;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -718,6 +719,23 @@ pub use weasel::{
     weasel_coat_target, weasel_family, weasel_ground_name,
     weasel_hunt_chance, weasel_hunts, weasel_prey_name,
     weasel_run_points,
+};
+pub use boar::{
+    BOAR_ALARM_RADIUS, BOAR_CHARGE_COOLDOWN, BOAR_CHARGE_POINTS,
+    BOAR_CHARGE_RADIUS, BOAR_FARROW_TICKS, BOAR_GROUNDS,
+    BOAR_GROUND_BEECH, BOAR_GROUND_OAK, BOAR_GROUND_ORCHARD,
+    BOAR_GROUND_REED, BOAR_GROUND_ROOT_MEADOW, BOAR_GROUND_WORM,
+    BOAR_HIDE_TICKS, BOAR_MUD_CAKED, BOAR_PIGLET_POINTS,
+    BOAR_REGROWTH_TICKS, BOAR_RUB_TICKS, BOAR_SIGN_FRESH,
+    BOAR_SIGN_POINTS, BOAR_SIGN_TICKS, BOAR_STAND_RADIUS,
+    BOAR_TELEGRAPH_TICKS, BOAR_TERRITORY_RADIUS,
+    BOAR_TOUR_POINTS, BOAR_TRAIL_FOLLOW_MIN, BOAR_TRAIL_MIN,
+    BOAR_WALLOW_POINTS, BOAR_WALLOW_TICKS, BOAR_WATCH_MAX,
+    BOAR_WATCH_MIN, BOAR_WITNESS_COOLDOWN, Boar, BoarEngine,
+    BoarEngineState, BoarEvent, BoarFields, BoarMood, BoarRole,
+    boar_activity, boar_food_name, boar_forages,
+    boar_ground_name, boar_heat_rate, boar_root_chance,
+    boar_sounder, boar_trail_points,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

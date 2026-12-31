@@ -126,6 +126,7 @@ pub enum BeatKind {
     Mole,
     Crane,
     Weasel,
+    Boar,
 }
 
 impl BeatKind {
@@ -195,6 +196,7 @@ impl BeatKind {
             Self::Mole => "⛏",
             Self::Crane => "🪶",
             Self::Weasel => "🐾",
+            Self::Boar => "🐗",
         }
     }
 
@@ -264,6 +266,7 @@ impl BeatKind {
             Self::Mole => "mole",
             Self::Crane => "crane",
             Self::Weasel => "weasel",
+            Self::Boar => "boar",
         }
     }
 }
@@ -599,6 +602,9 @@ pub struct ChronicleSignals {
     pub weasel_tours: u32,
     pub weasel_kills: u64,
     pub weasel_dances: u64,
+    pub boar_tours: u32,
+    pub boar_charges: u64,
+    pub boar_piglet_witnesses: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -2226,6 +2232,34 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.boar_tours > prev.boar_tours {
+            self.record(
+                signals,
+                BeatKind::Boar,
+                "Completed the feeding-grounds round".to_string(),
+                format!(
+                    "{} tour(s) · {} charge(s) · {} piglet-file witnessing(s)",
+                    signals.boar_tours,
+                    signals.boar_charges,
+                    signals.boar_piglet_witnesses
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.boar_charges > prev.boar_charges {
+            self.record(
+                signals,
+                BeatKind::Boar,
+                "The sounder charged".to_string(),
+                format!(
+                    "{} charge(s) · {} piglet-file witnessing(s)",
+                    signals.boar_charges,
+                    signals.boar_piglet_witnesses
+                ),
+                50,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2973,6 +3007,9 @@ impl Game {
             weasel_tours: self.weasel.tours,
             weasel_kills: self.weasel.kills,
             weasel_dances: self.weasel.dances,
+            boar_tours: self.boar.tours,
+            boar_charges: self.boar.charges,
+            boar_piglet_witnesses: self.boar.piglet_witnesses,
         }
     }
 
@@ -3042,6 +3079,7 @@ impl Game {
         lines.extend(self.mole.summary_lines());
         lines.extend(self.crane.summary_lines());
         lines.extend(self.weasel.summary_lines());
+        lines.extend(self.boar.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

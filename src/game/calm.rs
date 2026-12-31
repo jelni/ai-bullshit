@@ -674,18 +674,12 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
-        // Crane: crossings, dances, and tours
-        // matter; bugles are calm.
-        AudioEvent::Crane { moment, .. } => {
-            if moment == 0 {
-                Low
-            } else {
-                Normal
-            }
-        },
-        // Weasel: kills, dances, and tours
-        // matter; circuit rounds are calm.
-        AudioEvent::Weasel { moment, .. } => {
+        // Crane, weasel, boar: crossings,
+        // kills, charges, and tours matter;
+        // rounds are calm.
+        AudioEvent::Crane { moment, .. }
+        | AudioEvent::Weasel { moment, .. }
+        | AudioEvent::Boar { moment, .. } => {
             if moment == 0 {
                 Low
             } else {
@@ -862,6 +856,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Weasel { moment, .. } => {
             (90, u16::from(moment.min(7)))
         },
+        AudioEvent::Boar { moment, .. } => {
+            (91, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -932,7 +929,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Squirrel
         | AnnouncementKind::Mole
         | AnnouncementKind::Crane
-        | AnnouncementKind::Weasel => Low,
+        | AnnouncementKind::Weasel
+        | AnnouncementKind::Boar => Low,
         _ => Normal,
     }
 }
@@ -1010,6 +1008,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Mole => 68,
         AnnouncementKind::Crane => 69,
         AnnouncementKind::Weasel => 70,
+        AnnouncementKind::Boar => 71,
     }
 }
 

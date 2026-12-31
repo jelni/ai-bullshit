@@ -1410,6 +1410,30 @@ impl Game {
             };
             push("weasel", self.weasel.hud_label(), priority);
         }
+        if crate::game::BoarEngine::mode_supported(self.mode) {
+            // Boar: a charge telegraph, charge,
+            // stand, rut, farrowing, scatter,
+            // fresh rooting on the head, or a
+            // nearly complete tour raises the
+            // segment; resting is ambient.
+            let priority = if matches!(
+                self.boar.state,
+                crate::game::BoarEngineState::Telegraphing
+                    | crate::game::BoarEngineState::Charging
+                    | crate::game::BoarEngineState::Standing
+                    | crate::game::BoarEngineState::Rutting
+                    | crate::game::BoarEngineState::Farrowing
+                    | crate::game::BoarEngineState::Scattered
+            ) || self.boar.head_rooting
+                >= crate::game::BOAR_SIGN_FRESH
+                || self.boar.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("boar", self.boar.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

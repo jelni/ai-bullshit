@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -4011,6 +4011,117 @@ if mode == "frost" {
             game.weasel.snow_track_cells(),
             game.weasel.rank(),
             game.weasel.hud_label(),
+        );
+    }
+    if mode == "boar" {
+        // Stage the Boar Engine: a real seeded
+        // autopilot run held at summer dusk,
+        // stopped with the sounder out rooting
+        // a feeding ground, humbugs in file.
+        game = Game::new(
+            40,
+            20,
+            false,
+            'o',
+            theme,
+            Difficulty::Normal,
+        );
+        game.set_run_seed(42);
+        game.reset();
+        game.auto_pilot = true;
+        game.used_bot_this_session = true;
+        game.lives = 99;
+        game.state = GameState::Playing;
+        for _ in 0..900 {
+            if game.state != GameState::Playing {
+                game.state = GameState::Playing;
+            }
+            game.season.season =
+                snake_game::game::Season::Summer;
+            game.season.front =
+                snake_game::game::Front::Clear;
+            game.season.intensity = 1;
+            game.season.season_ticks_left = 100_000;
+            game.season.front_ticks_left = 100_000;
+            game.shadow.cycle_tick = 1250;
+            game.is_sprinting = false;
+            game.update();
+            // Stop with the sounder out on the
+            // round, rooting, piglets following.
+            if game.boar.founded
+                && !game.boar.hidden
+                && game.boar.root_bouts >= 1
+                && game.boar.rooted_cells >= 3
+                && game.boar.piglets_following
+                && game.boar.center != game.boar.thicket
+            {
+                break;
+            }
+        }
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.cricket.view = false;
+        game.owl.view = false;
+        game.deer.view = false;
+        game.fox.view = false;
+        game.rabbit.view = false;
+        game.pollinator.view = false;
+        game.trophic.view = false;
+        game.frost.view = false;
+        game.beaver.view = false;
+        game.aurora.view = false;
+        game.badger.view = false;
+        game.bat.view = false;
+        game.otter.view = false;
+        game.wolf.view = false;
+        game.lynx.view = false;
+        game.bear.view = false;
+        game.squirrel.view = false;
+        game.mole.view = false;
+        game.crane.view = false;
+        game.weasel.view = false;
+        game.boar.view = true;
+        eprintln!(
+            "boar frame: state={} nest=({},{}) thicket=({},{}) wallow=({},{}) grounds={} sounder={}S/{}Y/{}P/{}B following={} center=({},{}) bouts={} rooted={} feeds={} wallows={} rubs={} charges={} rooting={} mud={} trails={} rank={} hud={:?}",
+            game.boar.state.tag(),
+            game.boar.nest.x,
+            game.boar.nest.y,
+            game.boar.thicket.x,
+            game.boar.thicket.y,
+            game.boar.wallow.x,
+            game.boar.wallow.y,
+            game.boar.grounds.len(),
+            game.boar.sounder_counts().0,
+            game.boar.sounder_counts().1,
+            game.boar.sounder_counts().2,
+            game.boar.sounder_counts().3,
+            u8::from(game.boar.piglets_following),
+            game.boar.center.x,
+            game.boar.center.y,
+            game.boar.root_bouts,
+            game.boar.rooted_cells,
+            game.boar.feeds,
+            game.boar.wallows,
+            game.boar.rubs,
+            game.boar.charges,
+            game.boar.rooting_cells(),
+            game.boar.mud_cells(),
+            game.boar.trail_cells(),
+            game.boar.rank(),
+            game.boar.hud_label(),
         );
     }
     if mode == "badger" {

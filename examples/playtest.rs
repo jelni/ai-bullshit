@@ -1519,6 +1519,43 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.weasel.hud_label(),
     );
     println!(
+        "  boar: state={} nest=({},{}) thicket=({},{}) wallow=({},{}) grounds={} sounder={}S/{}Y/{}P/{}B following={} hunger={} mud_coat={} heat={} bouts={} rooted={} feeds={} wallows={} rubs={} rut={} stands={} charges={} shelters={} alarms={} piglet_wit={} wallow_wit={} charge_wit={} sign_reads={} trail_follows={} tours={} rank={} hud={:?}",
+        game.boar.state.tag(),
+        game.boar.nest.x,
+        game.boar.nest.y,
+        game.boar.thicket.x,
+        game.boar.thicket.y,
+        game.boar.wallow.x,
+        game.boar.wallow.y,
+        game.boar.grounds.len(),
+        game.boar.sounder_counts().0,
+        game.boar.sounder_counts().1,
+        game.boar.sounder_counts().2,
+        game.boar.sounder_counts().3,
+        u8::from(game.boar.piglets_following),
+        game.boar.hunger,
+        game.boar.mud_coat,
+        game.boar.heat,
+        game.boar.root_bouts,
+        game.boar.rooted_cells,
+        game.boar.feeds,
+        game.boar.wallows,
+        game.boar.rubs,
+        game.boar.rut_displays,
+        game.boar.stands,
+        game.boar.charges,
+        game.boar.shelters,
+        game.boar.alarms,
+        game.boar.piglet_witnesses,
+        game.boar.wallow_witnesses,
+        game.boar.charge_witnesses,
+        game.boar.sign_reads,
+        game.boar.trail_follows,
+        game.boar.tours,
+        game.boar.rank(),
+        game.boar.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6868,6 +6905,7 @@ fn main() {
     mole_playtest();
     crane_playtest();
     weasel_playtest();
+    boar_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -9785,4 +9823,379 @@ fn weasel_playtest() {
     );
     assert!(storm.shelters >= 1, "storm shelters");
     assert_eq!(storm.hunts, 0);
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged boar: spring, summer, autumn, winter, verbs, storm"
+)]
+fn boar_playtest() {
+    use snake_game::game::{
+        BoarEngine, BoarFields, Front, Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged boar: rich sounder land with mast
+    // and worm blocks. Spring farrowing and the
+    // humbug file, summer wallow-and-rub in
+    // heat, autumn weaning, winter rut with the
+    // old boar, and the sign/tour/charge/stand
+    // verbs. Before the Boar Engine nothing
+    // rooted the soil or charged.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![8u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    let mut depth = vec![0u8; w * h];
+    let mut mast = vec![0u8; w * h];
+    let mut worms = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] =
+                u8::try_from(10 - y / 3).unwrap_or(0);
+            if x >= 34 {
+                depth[y * w + x] = 1;
+            }
+            if (8..=12).contains(&x) && (3..=7).contains(&y) {
+                mast[y * w + x] = 7;
+            }
+            if (20..=25).contains(&x) && (10..=14).contains(&y) {
+                worms[y * w + x] = 7;
+            }
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let moisture = vec![6u8; w * h];
+    let fields = BoarFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+        mast: &mast,
+        worms: &worms,
+        moisture: &moisture,
+    };
+    let mut engine = BoarEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    let ring_of = |center: Point| Point {
+        x: if center.x <= 31 {
+            center.x + 7
+        } else {
+            center.x - 7
+        },
+        y: center.y.min(18),
+    };
+    // Spring: farrowing, then the file follows
+    // and roots — ring-followed so the piglet
+    // witness can land.
+    for _ in 0..12000 {
+        let head = ring_of(engine.center);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dusk,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+        if engine.piglets_following
+            && engine.piglet_witnesses >= 1
+            && engine.root_bouts >= 1
+            && engine.feeds >= 1
+        {
+            break;
+        }
+    }
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            let point = Point { x, y };
+            row.push(engine.glyph_at(point).unwrap_or('.'));
+        }
+        println!("boar map | {row}");
+    }
+    println!(
+        "boar staged spring: state={} nest=({},{}) thicket=({},{}) wallow=({},{}) grounds={} sounder={}S/{}Y/{}P/{}B following={} bouts={} rooted={} feeds={} rooting_cells={} flora_dips={} piglet_wit={} trails={} hud={:?}",
+        engine.state.tag(),
+        engine.nest.x,
+        engine.nest.y,
+        engine.thicket.x,
+        engine.thicket.y,
+        engine.wallow.x,
+        engine.wallow.y,
+        engine.grounds.len(),
+        engine.sounder_counts().0,
+        engine.sounder_counts().1,
+        engine.sounder_counts().2,
+        engine.sounder_counts().3,
+        u8::from(engine.piglets_following),
+        engine.root_bouts,
+        engine.rooted_cells,
+        engine.feeds,
+        engine.rooting_cells(),
+        engine.flora_dips,
+        engine.piglet_witnesses,
+        engine.trail_cells(),
+        engine.hud_label(),
+    );
+    assert_eq!(engine.grounds.len(), 6);
+    assert!(engine.sounder_counts().2 >= 4, "spring humbugs");
+    assert!(engine.piglets_following, "piglets follow in file");
+    assert!(engine.root_bouts >= 1, "grounds rooted");
+    assert!(engine.flora_dips >= 1, "rooting dips flora");
+    assert!(
+        engine.rooting_cells() < 400,
+        "rooting does not cover the board"
+    );
+    // Summer heat: wallow, then rub, witnessed.
+    for _ in 0..12000 {
+        let head = ring_of(engine.center);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Heatwave,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+        if engine.wallow_witnesses >= 1 {
+            break;
+        }
+    }
+    println!(
+        "boar staged summer: state={} wallows={} rubs={} mud_coat={} heat={} flies={} mud_cells={} rub_cells={} wallow_wit={}",
+        engine.state.tag(),
+        engine.wallows,
+        engine.rubs,
+        engine.mud_coat,
+        engine.heat,
+        engine.flies,
+        engine.mud_cells(),
+        engine.rub_sign_cells(),
+        engine.wallow_witnesses,
+    );
+    assert!(engine.wallows >= 1, "summer wallow");
+    assert!(engine.rubs >= 1, "rub after wallow");
+    assert!(engine.wallow_witnesses >= 1, "wallow-rub witnessed");
+    // Autumn: weaning onto the mast.
+    let feeds_before = engine.feeds;
+    for _ in 0..3000 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Autumn,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "boar staged autumn: state={} weaned={} weanings={} feeds={} bouts={} condition={}",
+        engine.state.tag(),
+        u8::from(engine.weaned),
+        engine.weanings,
+        engine.feeds,
+        engine.root_bouts,
+        engine.condition,
+    );
+    assert!(engine.weaned, "autumn weaning");
+    assert!(engine.feeds > feeds_before, "autumn mast feeds");
+    // Winter: young males dispersed, old boar
+    // in for the rut.
+    for _ in 0..12000 {
+        let head = ring_of(engine.center);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Dusk,
+            Season::Winter,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+        if engine.rut_displays >= 1 {
+            break;
+        }
+    }
+    println!(
+        "boar staged winter: state={} sounder={}S/{}Y/{}P/{}B dispersals={} rut={} mock={} charges={} flora_boosts={}",
+        engine.state.tag(),
+        engine.sounder_counts().0,
+        engine.sounder_counts().1,
+        engine.sounder_counts().2,
+        engine.sounder_counts().3,
+        engine.dispersals,
+        engine.rut_displays,
+        engine.mock_charges,
+        engine.charges,
+        engine.flora_boosts,
+    );
+    assert_eq!(engine.sounder_counts().2, 0, "no winter piglets");
+    assert_eq!(engine.sounder_counts().3, 1, "old boar joined");
+    assert!(engine.dispersals >= 1, "young males dispersed");
+    assert!(engine.rut_displays >= 1, "winter rut display");
+    assert!(
+        engine.charges <= 2,
+        "charges are not constant: {}",
+        engine.charges
+    );
+    // Verbs on a fresh summer sounder: sign,
+    // tour, charge at a lone predator, stand
+    // before the pack; storm shelter.
+    let mut verbs = BoarEngine::default();
+    verbs.reset(42, 40, 20);
+    verbs.ensure(42, 40, 20);
+    verbs.on_tick(
+        corner,
+        false,
+        SunPhase::Dusk,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        &[],
+        fields,
+    );
+    let spot = Point { x: 5, y: 5 };
+    for _ in 0..60 {
+        verbs.set_rooting(spot, 9);
+        verbs.on_tick(
+            spot,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    let grounds = verbs.grounds.clone();
+    for ground in &grounds {
+        verbs.on_tick(
+            *ground,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..6000 {
+        let center = verbs.center;
+        let head = ring_of(center);
+        let fox = Point {
+            x: if center.x <= 36 {
+                center.x + 2
+            } else {
+                center.x - 2
+            },
+            y: center.y,
+        };
+        verbs.on_tick(
+            head,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[fox],
+            fields,
+        );
+        if verbs.charges >= 1 && verbs.charge_witnesses >= 1 {
+            break;
+        }
+    }
+    for _ in 0..6000 {
+        let center = verbs.center;
+        let wolves = [
+            Point {
+                x: if center.x <= 32 {
+                    center.x + 5
+                } else {
+                    center.x - 5
+                },
+                y: center.y,
+            },
+            Point {
+                x: if center.x <= 32 {
+                    center.x + 6
+                } else {
+                    center.x - 6
+                },
+                y: center.y.min(18),
+            },
+        ];
+        verbs.on_tick(
+            corner,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &wolves,
+            &[],
+            fields,
+        );
+        if verbs.stands >= 1 {
+            break;
+        }
+    }
+    println!(
+        "boar staged verbs: sign_reads={} tours={} charges={} charge_wit={} stands={} state={} rank={}",
+        verbs.sign_reads,
+        verbs.tours,
+        verbs.charges,
+        verbs.charge_witnesses,
+        verbs.stands,
+        verbs.state.tag(),
+        verbs.rank(),
+    );
+    assert!(verbs.sign_reads >= 1, "rooting sign reads");
+    assert!(verbs.tours >= 1, "grounds tour latches");
+    assert!(verbs.charges >= 1, "lone predator charged");
+    assert!(verbs.charge_witnesses >= 1, "charge witnessed");
+    assert!(verbs.stands >= 1, "pack answered by stand");
+    let mut storm = BoarEngine::default();
+    storm.reset(42, 40, 20);
+    storm.ensure(42, 40, 20);
+    for _ in 0..600 {
+        storm.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Storm,
+            1,
+            &[],
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "boar staged storm: state={} shelters={} bouts={}",
+        storm.state.tag(),
+        storm.shelters,
+        storm.root_bouts,
+    );
+    assert!(storm.shelters >= 1, "storm shelters");
+    assert_eq!(storm.root_bouts, 0);
 }

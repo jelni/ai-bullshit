@@ -457,6 +457,15 @@ pub enum AudioEvent {
     /// sounds: a sharp chitter, bounding
     /// patter, a war-dance trill.
     Weasel { moment: u8, detail: u8 },
+    /// Boar moment (see `boar.rs`); `moment`
+    /// 0 founding / rooting / trail followed
+    /// (`detail` = tier), 1 wallow / rub /
+    /// piglets / weaning / sign / return, 2
+    /// charge / stand / rut / witnessed /
+    /// tour, 3 overlay toggled (`detail` 1 =
+    /// shown). Boar sounds: a low grunt,
+    /// rooting snuffles, a charge squeal.
+    Boar { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -555,6 +564,7 @@ impl AudioEvent {
             Self::Mole { .. } => "mole",
             Self::Crane { .. } => "crane",
             Self::Weasel { .. } => "weasel",
+            Self::Boar { .. } => "boar",
         }
     }
 
@@ -851,6 +861,9 @@ impl AudioEvent {
             },
             Self::Weasel { moment, detail } => {
                 weasel_notes(moment, detail)
+            },
+            Self::Boar { moment, detail } => {
+                boar_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -4511,6 +4524,72 @@ fn weasel_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(84.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.024)]
+            }
+        },
+    }
+}
+
+fn boar_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Founding / rooting: a low grunt and
+        // rooting snuffles in the soil.
+        0 => vec![
+            Note::new(0.0, 0.14, 45.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(41.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.16, 0.1, 52.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.02),
+            Note::new(0.28, 0.12, 48.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.018),
+        ],
+        // Wallow / rub / piglets: a contented
+        // grunt, piglet squeaks above it.
+        1 => vec![
+            Note::new(0.0, 0.16, 43.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(47.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+            Note::new(0.18, 0.08, 88.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(95.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.02),
+            Note::new(0.28, 0.08, 91.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(84.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.018),
+        ],
+        // Charge / stand / rut: the squeal and
+        // the rush of hooves.
+        2 => vec![
+            Note::new(0.0, 0.12, 74.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(86.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.036),
+            Note::new(0.13, 0.18, 82.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(63.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+            Note::new(0.2, 0.22, 40.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Overlay toggled: one short grunt,
+        // up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.12, 47.0, Waveform::Triangle)
+                    .gliding_to(54.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.026)]
+            } else {
+                vec![Note::new(0.0, 0.12, 54.0, Waveform::Triangle)
+                    .gliding_to(47.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.026)]
             }
         },
     }

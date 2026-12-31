@@ -761,6 +761,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Weasel Engine marks.
             game.toggle_weasel_view();
         },
+        Key::F(4) => {
+            // Toggle the Boar Engine marks.
+            game.toggle_boar_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1295,6 +1299,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(3) => {
             game.toggle_weasel_view();
+        },
+        Key::F(4) => {
+            game.toggle_boar_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

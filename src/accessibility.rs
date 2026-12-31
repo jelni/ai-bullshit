@@ -520,6 +520,7 @@ pub enum AnnouncementKind {
     Mole,
     Crane,
     Weasel,
+    Boar,
     Death,
     System,
 }
