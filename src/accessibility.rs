@@ -521,6 +521,7 @@ pub enum AnnouncementKind {
     Crane,
     Weasel,
     Boar,
+    Ant,
     Death,
     System,
 }

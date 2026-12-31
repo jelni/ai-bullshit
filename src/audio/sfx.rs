@@ -466,6 +466,15 @@ pub enum AudioEvent {
     /// shown). Boar sounds: a low grunt,
     /// rooting snuffles, a charge squeal.
     Boar { moment: u8, detail: u8 },
+    /// Ant moment (see `ant.rs`); `moment`
+    /// 0 founding / column / shelter /
+    /// cluster, 1 honeydew / seed sown /
+    /// eclosed / woke / repaired, 2 alarm /
+    /// flight / witnessed / tour, 3 overlay
+    /// toggled (`detail` 1 = shown). Ant
+    /// sounds: stridulation clicks, a laden
+    /// column's patter, the swarm's hiss.
+    Ant { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -565,6 +574,7 @@ impl AudioEvent {
             Self::Crane { .. } => "crane",
             Self::Weasel { .. } => "weasel",
             Self::Boar { .. } => "boar",
+            Self::Ant { .. } => "ant",
         }
     }
 
@@ -864,6 +874,9 @@ impl AudioEvent {
             },
             Self::Boar { moment, detail } => {
                 boar_notes(moment, detail)
+            },
+            Self::Ant { moment, detail } => {
+                ant_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -4590,6 +4603,67 @@ fn boar_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(47.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.026)]
+            }
+        },
+    }
+}
+
+fn ant_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Founding / column: stridulation
+        // clicks over a soft patter of feet.
+        0 => vec![
+            Note::new(0.0, 0.05, 96.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.02),
+            Note::new(0.07, 0.05, 101.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.018),
+            Note::new(0.14, 0.09, 58.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.014),
+        ],
+        // Honeydew / seed sown / eclosed: a
+        // contented rising chirp, twice.
+        1 => vec![
+            Note::new(0.0, 0.09, 88.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(96.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+            Note::new(0.12, 0.09, 92.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(100.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.022),
+        ],
+        // Alarm / flight: the swarm's hiss and
+        // a high stridulated trill.
+        2 => vec![
+            Note::new(0.0, 0.2, 70.0, Waveform::Noise)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.03, 0.07, 104.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(98.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+            Note::new(0.13, 0.07, 108.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(101.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.022),
+        ],
+        // Overlay toggled: one short click,
+        // up or down.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.07, 93.0, Waveform::Triangle)
+                    .gliding_to(100.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.022)]
+            } else {
+                vec![Note::new(0.0, 0.07, 100.0, Waveform::Triangle)
+                    .gliding_to(93.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.022)]
             }
         },
     }

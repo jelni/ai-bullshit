@@ -1556,6 +1556,36 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.boar.hud_label(),
     );
     println!(
+        "  ant: state={} mound=({},{}) stations={} pop={} brood={} out={} laden={} trips={} harvests={} honeydew={} seed_store={} protein={} drops={} flights={} alarms={} shelters={} repairs={} column_wit={} aphid_wit={} nuptial_wit={} swarm_wit={} sign_reads={} trail_follows={} tours={} rank={} hud={:?}",
+        game.ant.state.tag(),
+        game.ant.mound.x,
+        game.ant.mound.y,
+        game.ant.stations.len(),
+        game.ant.population,
+        game.ant.brood,
+        game.ant.present,
+        game.ant.laden_count(),
+        game.ant.trips,
+        game.ant.harvests,
+        game.ant.honeydew,
+        game.ant.seed_store,
+        game.ant.protein,
+        game.ant.seed_drops,
+        game.ant.nuptial_flights,
+        game.ant.alarms,
+        game.ant.shelters,
+        game.ant.repairs,
+        game.ant.column_witnesses,
+        game.ant.aphid_witnesses,
+        game.ant.nuptial_witnesses,
+        game.ant.swarm_witnesses,
+        game.ant.sign_reads,
+        game.ant.trail_follows,
+        game.ant.tours,
+        game.ant.rank(),
+        game.ant.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6906,6 +6936,7 @@ fn main() {
     crane_playtest();
     weasel_playtest();
     boar_playtest();
+    ant_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -10198,4 +10229,325 @@ fn boar_playtest() {
     );
     assert!(storm.shelters >= 1, "storm shelters");
     assert_eq!(storm.root_bouts, 0);
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged ant: spring, summer, autumn, winter, verbs, storm"
+)]
+fn ant_playtest() {
+    use snake_game::game::{
+        AntEngine, AntFields, Front, Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged ant: rich colony land with mast
+    // and worm blocks. Spring wake and the
+    // first columns, summer milking and the
+    // nuptial flight, autumn seed harvest and
+    // sowing, winter cluster, and the
+    // sign/tour/alarm verbs. Before the Ant
+    // Engine nothing ran a pheromone road.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![8u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    let mut depth = vec![0u8; w * h];
+    let mut mast = vec![0u8; w * h];
+    let mut worms = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] =
+                u8::try_from(10 - y / 3).unwrap_or(0);
+            if x >= 34 {
+                depth[y * w + x] = 1;
+            }
+            if (8..=12).contains(&x) && (3..=7).contains(&y) {
+                mast[y * w + x] = 7;
+            }
+            if (20..=25).contains(&x) && (10..=14).contains(&y) {
+                worms[y * w + x] = 7;
+            }
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let moisture = vec![6u8; w * h];
+    let fields = AntFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+        mast: &mast,
+        worms: &worms,
+        moisture: &moisture,
+    };
+    let mut engine = AntEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    let corner = Point { x: 1, y: 18 };
+    let ring_of = |center: Point| Point {
+        x: if center.x <= 31 {
+            center.x + 7
+        } else {
+            center.x - 7
+        },
+        y: center.y.min(18),
+    };
+    // Spring: the colony wakes and columns
+    // stream — ring-watched so a witness can
+    // land.
+    for _ in 0..6000 {
+        let head = if engine.founded {
+            ring_of(engine.mound)
+        } else {
+            corner
+        };
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Day,
+            Season::Spring,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+        if engine.laden_returns >= 3 && engine.harvests >= 5 {
+            break;
+        }
+    }
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            let point = Point { x, y };
+            row.push(engine.glyph_at(point).unwrap_or('.'));
+        }
+        println!("ant map | {row}");
+    }
+    println!(
+        "ant staged spring: state={} mound=({},{}) stations={} pop={} brood={} out={} laden={} trips={} harvests={} pheromone={} trails={} column_wit={} aphid_wit={} hud={:?}",
+        engine.state.tag(),
+        engine.mound.x,
+        engine.mound.y,
+        engine.stations.len(),
+        engine.population,
+        engine.brood,
+        engine.present,
+        engine.laden_count(),
+        engine.trips,
+        engine.harvests,
+        engine.pheromone_cells(),
+        engine.trail_cells(),
+        engine.column_witnesses,
+        engine.aphid_witnesses,
+        engine.hud_label(),
+    );
+    assert!(engine.founded, "colony founded");
+    assert_eq!(engine.stations.len(), 6);
+    assert!(engine.laden_returns >= 1, "loads came home");
+    // Summer: milking, eclosion, and the
+    // nuptial flight on a warm calm midday.
+    for _ in 0..6000 {
+        let head = ring_of(engine.mound);
+        engine.on_tick(
+            head,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+        if engine.nuptial_flights >= 1
+            && engine.honeydew_harvests >= 1
+            && !engine.flying
+        {
+            break;
+        }
+    }
+    println!(
+        "ant staged summer: state={} pop={} brood={} eclosions={} flights={} alates={} honeydew={} honeydew_harvests={} warmth={} nuptial_wit={}",
+        engine.state.tag(),
+        engine.population,
+        engine.brood,
+        engine.eclosions,
+        engine.nuptial_flights,
+        engine.alates_launched,
+        engine.honeydew,
+        engine.honeydew_harvests,
+        engine.mound_warmth,
+        engine.nuptial_witnesses,
+    );
+    assert!(engine.nuptial_flights >= 1, "alates flew");
+    assert!(engine.honeydew_harvests >= 1, "aphids milked");
+    // Autumn: the seed harvest, mast drawn
+    // down, seeds dropped sowing flora.
+    for _ in 0..9000 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Autumn,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+        if engine.seed_harvests >= 3 && engine.seed_drops >= 1 {
+            break;
+        }
+    }
+    println!(
+        "ant staged autumn: state={} seed_harvests={} mast_dips={} seed_drops={} flora_boosts={} seed_store={} seed_cells={}",
+        engine.state.tag(),
+        engine.seed_harvests,
+        engine.mast_dips,
+        engine.seed_drops,
+        engine.flora_boosts,
+        engine.seed_store,
+        engine.seed_cells(),
+    );
+    assert!(engine.seed_harvests >= 1, "seeds harvested");
+    assert!(engine.mast_dips >= 1, "mast drawn");
+    // Winter: the colony clusters deep and
+    // the roads go quiet.
+    for _ in 0..600 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Winter,
+            Front::Snowfall,
+            1,
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "ant staged winter: state={} pop={} out={} foragers={} hidden={} clusterings={}",
+        engine.state.tag(),
+        engine.population,
+        engine.present,
+        engine.colony_counts().1,
+        u8::from(engine.hidden),
+        engine.clusterings,
+    );
+    assert_eq!(engine.colony_counts().1, 0, "no winter column");
+    // Verbs: sign, tour, and the alarm swarm,
+    // back in summer.
+    for _ in 0..900 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+        if engine.laden_count() >= 2 {
+            break;
+        }
+    }
+    let spot = Point { x: 20, y: 10 };
+    for _ in 0..80 {
+        engine.set_pheromone(spot, 9);
+        engine.on_tick(
+            spot,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+        if engine.sign_reads >= 1 {
+            break;
+        }
+    }
+    for station in engine.stations.clone() {
+        engine.on_tick(
+            station,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+    }
+    let threat = Point {
+        x: engine.mound.x + 2,
+        y: engine.mound.y,
+    };
+    engine.on_tick(
+        ring_of(engine.mound),
+        false,
+        SunPhase::Day,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[threat],
+        fields,
+    );
+    println!(
+        "ant staged verbs: sign_reads={} tours={} alarms={} state={} alarm_cells={} rank={}",
+        engine.sign_reads,
+        engine.tours,
+        engine.alarms,
+        engine.state.tag(),
+        engine.alarm_cells(),
+        engine.rank(),
+    );
+    assert!(engine.sign_reads >= 1, "sign read");
+    assert!(engine.tours >= 1, "tour latched");
+    assert!(engine.alarms >= 1, "alarm raised");
+    // Storm: columns shelter, thatch tears,
+    // then fair weather repairs it.
+    let integrity_before = engine.mound_integrity;
+    for _ in 0..900 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Storm,
+            2,
+            &[],
+            fields,
+        );
+    }
+    let torn = engine.mound_integrity;
+    for _ in 0..3600 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            fields,
+        );
+        if engine.mound_integrity >= 85 {
+            break;
+        }
+    }
+    println!(
+        "ant staged storm: shelters={} integrity {} -> {} -> {} repairs={}",
+        engine.shelters,
+        integrity_before,
+        torn,
+        engine.mound_integrity,
+        engine.repairs,
+    );
+    assert!(torn < integrity_before, "storm tore the thatch");
+    assert!(
+        engine.mound_integrity > torn,
+        "colony repaired the mound"
+    );
 }

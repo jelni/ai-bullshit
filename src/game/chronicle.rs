@@ -127,6 +127,7 @@ pub enum BeatKind {
     Crane,
     Weasel,
     Boar,
+    Ant,
 }
 
 impl BeatKind {
@@ -197,6 +198,7 @@ impl BeatKind {
             Self::Crane => "🪶",
             Self::Weasel => "🐾",
             Self::Boar => "🐗",
+            Self::Ant => "🐜",
         }
     }
 
@@ -267,6 +269,7 @@ impl BeatKind {
             Self::Crane => "crane",
             Self::Weasel => "weasel",
             Self::Boar => "boar",
+            Self::Ant => "ant",
         }
     }
 }
@@ -605,6 +608,9 @@ pub struct ChronicleSignals {
     pub boar_tours: u32,
     pub boar_charges: u64,
     pub boar_piglet_witnesses: u32,
+    pub ant_tours: u32,
+    pub ant_alarms: u32,
+    pub ant_flights: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -2260,6 +2266,45 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.ant_tours > prev.ant_tours {
+            self.record(
+                signals,
+                BeatKind::Ant,
+                "Completed the foraging-stations round".to_string(),
+                format!(
+                    "{} tour(s) · {} alarm(s) · {} nuptial flight(s)",
+                    signals.ant_tours,
+                    signals.ant_alarms,
+                    signals.ant_flights
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.ant_flights > prev.ant_flights {
+            self.record(
+                signals,
+                BeatKind::Ant,
+                "The alates flew".to_string(),
+                format!(
+                    "{} nuptial flight(s) · {} alarm(s)",
+                    signals.ant_flights, signals.ant_alarms
+                ),
+                51,
+                &mut events,
+            );
+        } else if signals.ant_alarms > prev.ant_alarms {
+            self.record(
+                signals,
+                BeatKind::Ant,
+                "The mound swarmed".to_string(),
+                format!(
+                    "{} alarm(s) · {} tour(s)",
+                    signals.ant_alarms, signals.ant_tours
+                ),
+                50,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -3010,6 +3055,9 @@ impl Game {
             boar_tours: self.boar.tours,
             boar_charges: self.boar.charges,
             boar_piglet_witnesses: self.boar.piglet_witnesses,
+            ant_tours: self.ant.tours,
+            ant_alarms: self.ant.alarms,
+            ant_flights: self.ant.nuptial_flights,
         }
     }
 
@@ -3080,6 +3128,7 @@ impl Game {
         lines.extend(self.crane.summary_lines());
         lines.extend(self.weasel.summary_lines());
         lines.extend(self.boar.summary_lines());
+        lines.extend(self.ant.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

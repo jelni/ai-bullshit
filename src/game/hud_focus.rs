@@ -1434,6 +1434,25 @@ impl Game {
             };
             push("boar", self.boar.hud_label(), priority);
         }
+        if crate::game::AntEngine::mode_supported(self.mode) {
+            // Ant: a swarm, nuptial flight, fresh
+            // pheromone on the head, or a nearly
+            // complete tour raises the segment;
+            // the working column is ambient.
+            let priority = if matches!(
+                self.ant.state,
+                crate::game::AntEngineState::Swarming
+                    | crate::game::AntEngineState::Flying
+            ) || self.ant.head_pheromone
+                >= crate::game::ANT_SIGN_FRESH
+                || self.ant.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("ant", self.ant.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

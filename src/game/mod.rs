@@ -72,6 +72,7 @@ pub mod mole;
 pub mod crane;
 pub mod weasel;
 pub mod boar;
+pub mod ant;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -736,6 +737,22 @@ pub use boar::{
     boar_activity, boar_food_name, boar_forages,
     boar_ground_name, boar_heat_rate, boar_root_chance,
     boar_sounder, boar_trail_points,
+};
+pub use ant::{
+    ANT_ALARM_COOLDOWN, ANT_ALARM_RADIUS, ANT_ALARM_TICKS,
+    ANT_APHID_POINTS, ANT_COLUMN_POINTS, ANT_FLIGHT_COOLDOWN,
+    ANT_FLIGHT_TICKS, ANT_HARVEST_TICKS, ANT_MOUND_SOUND,
+    ANT_MOVE_EVERY, ANT_NUPTIAL_POINTS, ANT_SIGN_FRESH,
+    ANT_SIGN_POINTS, ANT_SIGN_TICKS, ANT_STATIONS,
+    ANT_STATION_APHID, ANT_STATION_FRUIT, ANT_STATION_HONEYDEW,
+    ANT_STATION_PREY, ANT_STATION_RESIN, ANT_STATION_SEED,
+    ANT_SWARM_POINTS, ANT_TERRITORY_RADIUS, ANT_TOUR_POINTS,
+    ANT_TRAIL_FOLLOW_MIN, ANT_TRAIL_MIN, ANT_WATCH_MAX,
+    ANT_WATCH_MIN, ANT_WITNESS_COOLDOWN, Ant, AntEngine,
+    AntEngineState, AntEvent, AntFields, AntMood, AntRole,
+    ant_activity, ant_colony, ant_food_name, ant_forages,
+    ant_harvest_chance, ant_station_name, ant_trail_points,
+    ant_warmth_rate,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

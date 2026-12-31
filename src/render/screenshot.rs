@@ -1021,6 +1021,29 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
             }
         }
     }
+    // Ant (see ant.rs): colony, mound,
+    // stations, alarm, herds, seed litter,
+    // and worn trails over the board. Same
+    // model as web.
+    if game.ant.view && game.ant.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                let Some(((r, g, b), alpha)) =
+                    game.ant.wash_at(point)
+                else {
+                    continue;
+                };
+                let color =
+                    scene.vision.adapt_rgb(Rgb::new(r, g, b));
+                for py in usize::from(y) * cell..(usize::from(y) + 1) * cell {
+                    for px in usize::from(x) * cell..(usize::from(x) + 1) * cell {
+                        canvas.blend(px, py, color, alpha);
+                    }
+                }
+            }
+        }
+    }
     // Badger (see badger.rs): sett earth and
     // worn runs over the board. Same model as web.
     if game.badger.view && game.badger.is_generated() {

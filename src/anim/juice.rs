@@ -1854,6 +1854,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Ant { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🐜 THE COLONY".to_string(),
+                        Rgb::new(195, 140, 85),
+                    )),
+                    1 => Some((
+                        "🐜 HONEYDEW".to_string(),
+                        Rgb::new(160, 190, 95),
+                    )),
+                    2 => Some((
+                        "🐜 THE SWARM".to_string(),
+                        Rgb::new(225, 115, 80),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🐜 ANT VIEW ON".to_string()
+                        } else {
+                            "🐜 ANT VIEW OFF".to_string()
+                        },
+                        Rgb::new(205, 155, 100),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((
