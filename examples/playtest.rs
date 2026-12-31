@@ -1312,6 +1312,36 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.wolf.hud_label(),
     );
     println!(
+        "  lynx: state={} den=({},{}) lookout=({},{}) posts={} coverts={} home={} out={} circuit={} scrapes={} hunger={} cache={} patrols={} pounces={} kills={} cache_feeds={} raids={} outings={} alarms={} pounce_wit={} play_wit={} scrape_reads={} circuit_runs={} tours={} rank={} hud={:?}",
+        game.lynx.state.tag(),
+        game.lynx.den.x,
+        game.lynx.den.y,
+        game.lynx.lookout.x,
+        game.lynx.lookout.y,
+        game.lynx.posts.len(),
+        game.lynx.coverts.len(),
+        game.lynx.household.len(),
+        game.lynx.out,
+        game.lynx.circuit_cells(),
+        game.lynx.scrape_cells(),
+        game.lynx.hunger,
+        game.lynx.cache_amount,
+        game.lynx.patrols,
+        game.lynx.pounces,
+        game.lynx.kills,
+        game.lynx.cache_feedings,
+        game.lynx.cache_raids,
+        game.lynx.outings,
+        game.lynx.alarms,
+        game.lynx.pounce_witnesses,
+        game.lynx.play_witnesses,
+        game.lynx.scrape_reads,
+        game.lynx.circuit_runs,
+        game.lynx.tours,
+        game.lynx.rank(),
+        game.lynx.hud_label(),
+    );
+    println!(
         "  chronicle: beats={} merged={} pruned={} samples={} headline={:?} turning={:?} next={:?} pages={} front_lines={} front_max_width={} rank={}",
         game.chronicle.beats.len(),
         game.chronicle.beats_merged,
@@ -6655,6 +6685,7 @@ fn main() {
     bat_playtest();
     otter_playtest();
     wolf_playtest();
+    lynx_playtest();
     badger_playtest();
     aurora_playtest();
     frost_playtest();
@@ -7775,5 +7806,301 @@ fn wolf_playtest() {
         engine.out,
         engine.state.tag(),
         engine.earth_at(engine.den),
+    );
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged lynx scenario, printed in full"
+)]
+fn lynx_playtest() {
+    use snake_game::game::{
+        Front, LynxEngine, LynxFields, Season, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged cat: a prey-rich meadow. The
+    // resident founds its rocky den, patrols
+    // the scrape circuit at summer dusk,
+    // stalks a covert and pounces, feeds from
+    // the kill cache over bouts, is witnessed
+    // at kitten play and a fresh scrape, tours
+    // the posts, scatters when the head sprints
+    // at the den, shelters from a storm, hunts
+    // hares on snowshoes in winter while the
+    // mate courts, and rests at midday. Before
+    // the Lynx Engine nothing hunted alone.
+    let (w, h) = (40usize, 20usize);
+    let flora = vec![160u8; w * h];
+    let flame = vec![0u8; w * h];
+    let mut level = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            level[y * w + x] = u8::try_from(12 - y / 2).unwrap_or(0);
+        }
+    }
+    let ice = vec![0u8; w * h];
+    let depth = vec![0u8; w * h];
+    let prey_animals = vec![1u8; w * h];
+    let fields = LynxFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &ice,
+        depth: &depth,
+        prey_animals: &prey_animals,
+    };
+    let mut engine = LynxEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    engine.hunger = 90;
+    let corner = Point { x: 1, y: 18 };
+    engine.on_tick(
+        corner,
+        false,
+        SunPhase::Day,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        &[],
+        &[],
+        fields,
+    );
+    // Kitten play witnessed from the watch ring
+    // while the resident rests at midday.
+    let watch = Point {
+        x: (engine.den.x + 6).min(38),
+        y: engine.den.y,
+    };
+    for _ in 0..300 {
+        engine.on_tick(
+            watch,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            &[],
+            fields,
+        );
+    }
+    for _ in 0..3_600 {
+        engine.hunger = engine.hunger.max(70);
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            &[],
+            fields,
+        );
+        if engine.kills >= 1
+            && engine.cache_feedings >= 1
+            && engine.patrols >= 1
+        {
+            break;
+        }
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("lynx map | {row}");
+    }
+    let (resident, mate, kittens, dispersers) =
+        engine.household_counts();
+    println!(
+        "lynx staged den: state={} den=({},{}) lookout=({},{}) posts={} coverts={} home={}R/{}M/{}K/{}D out={} circuit={} scrapes={} hunger={} cache={} hud={:?}",
+        engine.state.tag(),
+        engine.den.x,
+        engine.den.y,
+        engine.lookout.x,
+        engine.lookout.y,
+        engine.posts.len(),
+        engine.coverts.len(),
+        resident,
+        mate,
+        kittens,
+        dispersers,
+        engine.out,
+        engine.circuit_cells(),
+        engine.scrape_cells(),
+        engine.hunger,
+        engine.cache_amount,
+        engine.hud_label(),
+    );
+    println!(
+        "lynx staged hunt: patrols={} scrapes={} stalks={} pounces={} kills={} escapes={} cache_feeds={} kitten_feeds={} kitten_plays={} play_wit={}",
+        engine.patrols,
+        engine.scrapes,
+        engine.stalks,
+        engine.pounces,
+        engine.kills,
+        engine.escapes,
+        engine.cache_feedings,
+        engine.kitten_feedings,
+        engine.kitten_plays,
+        engine.play_witnesses,
+    );
+    assert!(engine.founded);
+    assert!(engine.patrols >= 1);
+    assert!(engine.kills >= 1);
+    assert!(engine.cache_feedings >= 1);
+    assert!(engine.play_witnesses >= 1);
+    // Fresh scrape + post tour.
+    let post = engine.posts[0];
+    for _ in 0..80 {
+        engine.on_tick(
+            post,
+            false,
+            SunPhase::Night,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            &[],
+            fields,
+        );
+    }
+    let posts = engine.posts.clone();
+    for post in &posts {
+        for _ in 0..3 {
+            engine.on_tick(
+                *post,
+                false,
+                SunPhase::Night,
+                Season::Summer,
+                Front::Clear,
+                1,
+                &[],
+                &[],
+                &[],
+                fields,
+            );
+        }
+    }
+    println!(
+        "lynx staged verbs: scrape_reads={} scrape_pts={} tours={} tour_pts={} circuit_runs={} rank={}",
+        engine.scrape_reads,
+        engine.scrape_points,
+        engine.tours,
+        engine.tour_points,
+        engine.circuit_runs,
+        engine.rank(),
+    );
+    assert!(engine.scrape_reads >= 1);
+    assert!(engine.tours >= 1);
+    // Scatter: sprint at the den.
+    let den = engine.den;
+    engine.on_tick(
+        den,
+        true,
+        SunPhase::Night,
+        Season::Summer,
+        Front::Clear,
+        1,
+        &[],
+        &[],
+        &[],
+        fields,
+    );
+    println!(
+        "lynx staged scatter: alarms={} out={} state={}",
+        engine.alarms,
+        engine.out,
+        engine.state.tag(),
+    );
+    assert!(engine.alarms >= 1);
+    assert_eq!(engine.out, 0);
+    // Storm shelters.
+    for _ in 0..200 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Summer,
+            Front::Storm,
+            1,
+            &[],
+            &[],
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "lynx staged storm: state={} out={}",
+        engine.state.tag(),
+        engine.out,
+    );
+    assert_eq!(engine.state.tag(), "sheltering");
+    // Winter: mate courts, snowshoe hare hunts.
+    let snowy_ice = vec![9u8; w * h];
+    let snowy = LynxFields {
+        flora: &flora,
+        flame: &flame,
+        level: &level,
+        ice: &snowy_ice,
+        depth: &depth,
+        prey_animals: &prey_animals,
+    };
+    for _ in 0..1_800 {
+        engine.hunger = engine.hunger.max(80);
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Dusk,
+            Season::Winter,
+            Front::Snowfall,
+            1,
+            &[],
+            &[],
+            &[],
+            snowy,
+        );
+        if engine.snow_pounces >= 1 && engine.courtships >= 1 {
+            break;
+        }
+    }
+    println!(
+        "lynx staged winter: mate={} courtships={} snow_pounces={} snowshoe={} state={}",
+        engine.household_counts().1,
+        engine.courtships,
+        engine.snow_pounces,
+        engine.snowshoe,
+        engine.state.tag(),
+    );
+    assert_eq!(engine.household_counts().1, 1);
+    assert!(engine.courtships >= 1);
+    assert!(engine.snow_pounces >= 1);
+    for _ in 0..400 {
+        engine.on_tick(
+            corner,
+            false,
+            SunPhase::Day,
+            Season::Summer,
+            Front::Clear,
+            1,
+            &[],
+            &[],
+            &[],
+            fields,
+        );
+    }
+    println!(
+        "lynx staged day: outings={} out={} state={} resident={:?} lookout={:?}",
+        engine.outings,
+        engine.out,
+        engine.state.tag(),
+        (engine.resident_pos().x, engine.resident_pos().y),
+        (engine.lookout.x, engine.lookout.y),
     );
 }

@@ -1658,6 +1658,34 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Lynx { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🐱 THE LYNX".to_string(),
+                        Rgb::new(215, 185, 140),
+                    )),
+                    1 => Some((
+                        "🐱 ON THE CIRCUIT".to_string(),
+                        Rgb::new(235, 205, 160),
+                    )),
+                    2 => Some((
+                        "🐱 SCATTERED".to_string(),
+                        Rgb::new(240, 170, 200),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🐱 LYNX VIEW ON".to_string()
+                        } else {
+                            "🐱 LYNX VIEW OFF".to_string()
+                        },
+                        Rgb::new(205, 190, 165),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

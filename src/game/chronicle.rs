@@ -120,6 +120,7 @@ pub enum BeatKind {
     Bat,
     Otter,
     Wolf,
+    Lynx,
 }
 
 impl BeatKind {
@@ -183,6 +184,7 @@ impl BeatKind {
             Self::Bat => "🦇",
             Self::Otter => "🦦",
             Self::Wolf => "🐺",
+            Self::Lynx => "🐱",
         }
     }
 
@@ -246,6 +248,7 @@ impl BeatKind {
             Self::Bat => "bat",
             Self::Otter => "otter",
             Self::Wolf => "wolf",
+            Self::Lynx => "lynx",
         }
     }
 }
@@ -563,6 +566,9 @@ pub struct ChronicleSignals {
     pub wolf_tours: u32,
     pub wolf_choruses: u32,
     pub wolf_outings: u32,
+    pub lynx_tours: u32,
+    pub lynx_kills: u32,
+    pub lynx_outings: u32,
 }
 
 /// Something the chronicle wants the frontend to announce.
@@ -2015,6 +2021,33 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.lynx_tours > prev.lynx_tours {
+            self.record(
+                signals,
+                BeatKind::Lynx,
+                "Completed the scrape circuit".to_string(),
+                format!(
+                    "{} tour(s) · {} kill(s) · {} outing(s)",
+                    signals.lynx_tours,
+                    signals.lynx_kills,
+                    signals.lynx_outings
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.lynx_kills > prev.lynx_kills {
+            self.record(
+                signals,
+                BeatKind::Lynx,
+                "The lynx pounced from cover".to_string(),
+                format!(
+                    "{} kill(s) · {} outing(s)",
+                    signals.lynx_kills, signals.lynx_outings
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.rival_knockouts > prev.rival_knockouts {
             self.record(
                 signals,
@@ -2735,6 +2768,12 @@ impl Game {
             wolf_tours: self.wolf.tours,
             wolf_choruses: self.wolf.choruses,
             wolf_outings: self.wolf.outings,
+            lynx_tours: self.lynx.tours,
+            lynx_kills: u32::try_from(
+                self.lynx.kills.min(u64::from(u32::MAX)),
+            )
+            .unwrap_or(u32::MAX),
+            lynx_outings: self.lynx.outings,
         }
     }
 
@@ -2798,6 +2837,7 @@ impl Game {
         lines.extend(self.bat.summary_lines());
         lines.extend(self.otter.summary_lines());
         lines.extend(self.wolf.summary_lines());
+        lines.extend(self.lynx.summary_lines());
         lines.extend(self.chronicle.summary_lines());
         lines.extend(self.stats.expedition.summary_lines());
         lines.extend(self.replay.summary_lines());

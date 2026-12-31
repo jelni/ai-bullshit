@@ -160,6 +160,8 @@ pub struct SaveState {
     #[serde(default)]
     pub wolf: super::WolfEngine,
     #[serde(default)]
+    pub lynx: super::LynxEngine,
+    #[serde(default)]
     pub ghost: super::GhostRival,
     #[serde(default)]
     pub contracts: super::ContractDirector,

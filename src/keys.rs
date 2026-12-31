@@ -737,6 +737,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Wolf Pack Engine marks.
             game.toggle_wolf_view();
         },
+        Key::Char('6') => {
+            // Toggle the Lynx Engine marks.
+            game.toggle_lynx_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1253,6 +1257,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('/') => {
             game.toggle_wolf_view();
+        },
+        Key::Char('6') => {
+            game.toggle_lynx_view();
         },
         Key::Char('s' | 'S') => {
             // 's' / 'S' is overloaded: moving Down vs Saving Game.

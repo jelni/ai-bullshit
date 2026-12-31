@@ -1271,6 +1271,28 @@ impl Game {
             };
             push("wolf", self.wolf.hud_label(), priority);
         }
+        if crate::game::LynxEngine::mode_supported(self.mode) {
+            // Cat: a stalk, a cache feeding, a
+            // scatter, fresh scrape on the head,
+            // or a nearly complete post tour
+            // raises the segment; the den is
+            // ambient otherwise.
+            let priority = if self.lynx.state
+                == crate::game::LynxState::Stalking
+                || self.lynx.state
+                    == crate::game::LynxState::Feeding
+                || self.lynx.state
+                    == crate::game::LynxState::Scattered
+                || self.lynx.head_scrape
+                    >= crate::game::LYNX_SCRAPE_FRESH
+                || self.lynx.tour_mask.count_ones() >= 4
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("lynx", self.lynx.hud_label(), priority);
+        }
         if let Some(rivals) = self.rivals.hud_label(self.food_eaten_session) {
             push("rivals", rivals, HudPriority::Normal);
         }

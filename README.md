@@ -1050,6 +1050,16 @@ Playtesting (headless autopilot) found the board full of prey — deer graze, ra
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm wolf` stages seed 42 held at summer dusk while the pack gathers, and the playtest example stages the pack (ASCII den map, chorus/hunt/marked/tour/scatter verbs, storm sheltering, winter huddle) plus a per-run wolf line. Covered by `tests/test_wolf.rs` (22 tests).
 
+## 🐱 Lynx Engine (the meadow finally has a solitary cat)
+
+Playtesting (headless autopilot) found the board crowded with prey and pack hunters — rabbits bolted from hunting foxes, deer grazed in herds, the wolf pack chased and scattered — but nothing hunts alone, nothing ambushes from cover, nothing caches a kill and returns to it night after night, and deep winter snow slows every hunter alike. The Lynx Engine (`src/game/lynx.rs`) gives the land its cat:
+
+- **One resident, a rocky den, a circuit**: a single adult founds a den in the best rocky, covered, raised ground, claims a lookout rock for midday rest, marks a circuit of scrape posts it patrols on a crepuscular (dawn/dusk) schedule, and picks ambush coverts where flora cover and the rabbit and deer engines' own animals run thick. Worn circuit paths connect den, lookout, posts, and coverts.
+- **Ambush, not pursuit**: the lynx stalks slowly through flora to a covert, waits in cover, and pounces once — success leaves a kill cache it returns to feed from over several nights (foxes and badgers raid an unattended cache; the cat drives them off by being there), failure sends it padding on. Snowshoe paws move it fast over frost and snow where other hunters flounder, winter hare hunts in deep snow are its best odds, and it avoids the wolf pack's ground entirely: a wolf near a covert closes that covert, a wolf near the cat sends it home. A mate visits and courts in winter, kittens are denned in the rocks through spring and summer, and the young disperse in autumn; storm and gale shelter the den.
+- **The verbs**: quiet company in the watch ring witnesses a pounce (+14), kitten play (+10), or a cache feeding (+10); standing at a fresh scrape reads the circuit's news (+8); running the worn circuit paths pays by span; and touring every scrape post in one outing completes the circuit (+12). Sprinting at the den, flame there, or a predator waiting there scatters the kittens in and drives the cat off its cache. **6 toggles the circuit marks** (terminal glyphs with the ear-tufted Ψ resident, scrape/track wash on web/screenshot); the household is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm lynx` stages seed 42 held at summer dusk while the resident patrols its circuit, and the playtest example stages the cat (ASCII circuit map, patrol/pounce/cache/play/scrape/tour/scatter verbs, storm sheltering, winter snowshoe hunts and courtship) plus a per-run lynx line. Covered by `tests/test_lynx.rs` (24 tests).
+
 ## 🚀 Ambitious Vision
 We envision a future where this terminal Snake game evolves into the ultimate e-sports platform. We are building the foundational engine for a massively multiplayer, AI-assisted universe where billions of players compete globally in real-time. This is not just a game; it is the genesis of a new digital ecosystem.
 

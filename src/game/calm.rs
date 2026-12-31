@@ -638,6 +638,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
+        // Lynx: scatters and tours matter; the
+        // circuit's quiet moments are calm.
+        AudioEvent::Lynx { moment, .. } => {
+            if moment == 1 {
+                Low
+            } else {
+                Normal
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -790,6 +799,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Wolf { moment, .. } => {
             (84, u16::from(moment.min(7)))
         },
+        AudioEvent::Lynx { moment, .. } => {
+            (85, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -854,7 +866,8 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Badger
         | AnnouncementKind::Bat
         | AnnouncementKind::Otter
-        | AnnouncementKind::Wolf => Low,
+        | AnnouncementKind::Wolf
+        | AnnouncementKind::Lynx => Low,
         _ => Normal,
     }
 }
@@ -926,6 +939,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Bat => 62,
         AnnouncementKind::Otter => 63,
         AnnouncementKind::Wolf => 64,
+        AnnouncementKind::Lynx => 65,
     }
 }
 

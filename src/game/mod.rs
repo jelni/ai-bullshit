@@ -65,6 +65,7 @@ pub mod badger;
 pub mod bat;
 pub mod otter;
 pub mod wolf;
+pub mod lynx;
 pub mod expedition;
 pub mod achievement;
 pub mod beep;
@@ -608,6 +609,20 @@ pub use wolf::{
     WOLF_WITNESS_COOLDOWN, Wolf, WolfEngine, WolfEvent,
     WolfFields, WolfMood, WolfRole, WolfState, wolf_comes_out,
     wolf_pack, wolf_scent_carries, wolf_trail_points,
+};
+pub use lynx::{
+    LYNX_ALARM_COOLDOWN, LYNX_ALARM_RADIUS, LYNX_CACHE_POINTS,
+    LYNX_CACHE_TICKS, LYNX_CIRCUIT_FOLLOW_MIN, LYNX_CIRCUIT_MIN,
+    LYNX_COVERTS, LYNX_FEED_TICKS, LYNX_HIDE_TICKS,
+    LYNX_HUNGER_FEED, LYNX_HUNGER_HUNT, LYNX_PLAY_POINTS,
+    LYNX_PLAY_TICKS, LYNX_POUNCE_POINTS, LYNX_PREDATOR_RADIUS,
+    LYNX_SCRAPE_FRESH, LYNX_SCRAPE_POINTS, LYNX_SCRAPE_POSTS,
+    LYNX_SCRAPE_TICKS, LYNX_SNOWSHOE_MIN, LYNX_STALK_TICKS,
+    LYNX_TERRITORY_RADIUS, LYNX_TOUR_POINTS, LYNX_WATCH_MAX,
+    LYNX_WATCH_MIN, LYNX_WITNESS_COOLDOWN, LYNX_WOLF_RADIUS,
+    Lynx, LynxEngine, LynxEvent, LynxFields, LynxMood, LynxRole,
+    LynxState, lynx_circuit_points, lynx_comes_out,
+    lynx_household, lynx_scrape_holds, lynx_snow_speed,
 };
 pub use thermal::{
     AMBIENT_MAX_MILLI, AMBIENT_MIN_MILLI, BASK_SUN_MIN,

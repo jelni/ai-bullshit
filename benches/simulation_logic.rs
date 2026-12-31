@@ -2194,6 +2194,62 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("lynx_circuit", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let flora = vec![160u8; cells];
+                let flame = vec![0u8; cells];
+                let level = vec![8u8; cells];
+                let ice = vec![0u8; cells];
+                let depth = vec![0u8; cells];
+                let prey_animals = vec![1u8; cells];
+                let mut engine =
+                    snake_game::game::LynxEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                engine.hunger = 90;
+                (engine, flora, flame, level, ice, depth, prey_animals)
+            },
+            |(mut engine, flora, flame, level, ice, depth, prey_animals)| {
+                // 1,200 dusk/night ticks: founding,
+                // circuit patrol, stalks, pounces,
+                // cache feedings.
+                let fields = snake_game::game::LynxFields {
+                    flora: &flora,
+                    flame: &flame,
+                    level: &level,
+                    ice: &ice,
+                    depth: &depth,
+                    prey_animals: &prey_animals,
+                };
+                let mut events = 0usize;
+                for tick in 0..1_200u16 {
+                    let phase = if tick < 600 {
+                        snake_game::game::SunPhase::Dusk
+                    } else {
+                        snake_game::game::SunPhase::Night
+                    };
+                    events += engine
+                        .on_tick(
+                            Point { x: 1, y: 18 },
+                            false,
+                            phase,
+                            snake_game::game::Season::Summer,
+                            snake_game::game::Front::Clear,
+                            1,
+                            &[],
+                            &[],
+                            &[],
+                            fields,
+                        )
+                        .len();
+                }
+                events + engine.out as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("framebuffer_present", |b| {
         // Present 60 real drawn frames through the diff
         // presenter: parse + diff + emit, the per-frame cost
