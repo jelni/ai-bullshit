@@ -70,6 +70,7 @@ pub mod koala;
 pub mod bilby;
 pub mod quokka;
 pub mod sugar_glider;
+pub mod devil;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -767,6 +768,14 @@ pub use sugar_glider::{
     SugarGliderStage, sugar_glider_activity_permille,
     sugar_glider_alarm, sugar_glider_cooling_rate,
     sugar_glider_habitat_strength, sugar_glider_sap_tree_call,
+};
+pub use devil::{
+    DEVIL_POPULATION_CAP, DEVIL_ADULT_CAP, DEVIL_JOEY_TICKS, DEVIL_JUVENILE_TICKS, DEVIL_ADULT_TICKS, DEVIL_STEP_TICKS, DEVIL_CRUNCH_TICKS, DEVIL_CRUNCH_STEP_TICKS, DEVIL_CIRCLE_TICKS, DEVIL_DISPLAY_TICKS, DEVIL_DEN_TICKS, DEVIL_SCATTER_TICKS, DEVIL_WITNESS_TICKS, DEVIL_GATHERING_MIN, DEVIL_GATHERING_COOLDOWN, DEVIL_ALARM_COOLDOWN, DEVIL_SCENT_MIN, DEVIL_MAX, DEVIL_CARCASS_MIN, DEVIL_CARCASS_RICH, DEVIL_RIPE_AT, DEVIL_CARCASS_CAP, DEVIL_HOME_DEN_CAP, DEVIL_DEN_OPEN, DEVIL_BOUT_POINTS, DEVIL_PAID_COOLDOWN, DEVIL_FROST_RECOVERY, DEVIL_BREEDING_TICKS, DEVIL_BELLY_MAX, DEVIL_CONFIDENCE_MIN, DEVIL_HEAT_MAX, DEVIL_HEAT_FLUSH_AT, DEVIL_HEAT_COOL, DEVIL_HEAT_PER_CRUNCH, DEVIL_FAT_MAX, DEVIL_CARCASS_EVERY, DEVIL_RIPEN_EVERY, DEVIL_ROT_EVERY,
+    Devil, DevilBehavior, DevilCoat, DevilEngine,
+    DevilEvent, DevilFields, DevilStage,
+    devil_activity_permille, devil_alarm,
+    devil_carcass_call, devil_cooling_rate,
+    devil_habitat_strength,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

@@ -861,6 +861,12 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // marks (F1-F23 are all taken).
             game.toggle_sugar_glider_view();
         },
+        Key::Char('m' | 'M') => {
+            // Toggle the Tasmanian Devil Engine
+            // marks (F1-F24 are all taken; 'm'
+            // for the mob was free).
+            game.toggle_devil_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1392,6 +1398,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(24) => {
             game.toggle_sugar_glider_view();
+        },
+        Key::Char('m' | 'M') => {
+            game.toggle_devil_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

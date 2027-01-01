@@ -519,6 +519,7 @@ pub enum AnnouncementKind {
     Bilby,
     Quokka,
     SugarGlider,
+    Devil,
     Cricket,
     Owl,
     Deer,

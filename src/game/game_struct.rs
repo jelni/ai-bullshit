@@ -256,6 +256,10 @@ pub struct Game {
     /// the glide, daily torpor (see
     /// `sugar_glider.rs`).
     pub sugar_glider: crate::game::SugarGliderEngine,
+    /// Tasmanian Devil Engine: carcasses,
+    /// the hierarchy, the screech (see
+    /// `devil.rs`).
+    pub devil: crate::game::DevilEngine,
     /// Cricket Engine: lifecycle, chorus, listen
     /// (see `cricket.rs`).
     pub cricket: crate::game::CricketEngine,
@@ -1925,6 +1929,7 @@ impl Game {
             bilby: crate::game::BilbyEngine::default(),
             quokka: crate::game::QuokkaEngine::default(),
             sugar_glider: crate::game::SugarGliderEngine::default(),
+            devil: crate::game::DevilEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
             deer: crate::game::DeerEngine::default(),
@@ -3234,6 +3239,7 @@ impl Game {
             bilby: self.bilby.clone(),
             quokka: self.quokka.clone(),
             sugar_glider: self.sugar_glider.clone(),
+            devil: self.devil.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -4431,6 +4437,7 @@ impl Game {
             self.bilby = state.bilby;
             self.quokka = state.quokka;
             self.sugar_glider = state.sugar_glider;
+            self.devil = state.devil;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -39414,6 +39421,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.sugar_glider
             .reset(self.run_seed, self.width, self.height);
+        self.devil
+            .reset(self.run_seed, self.width, self.height);
         self.cricket
             .reset(self.run_seed, self.width, self.height);
         self.owl
@@ -41163,6 +41172,7 @@ impl Game {
             self.bilby = state.bilby;
             self.quokka = state.quokka;
             self.sugar_glider = state.sugar_glider;
+            self.devil = state.devil;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -42332,6 +42342,7 @@ impl Game {
             bilby: self.bilby.clone(),
             quokka: self.quokka.clone(),
             sugar_glider: self.sugar_glider.clone(),
+            devil: self.devil.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -43963,6 +43974,11 @@ impl Game {
         // final flora and water, before the
         // Chronicle.
         self.update_sugar_glider();
+        // Devil after sugar glider: the mob
+        // scent-tracks its carcasses over the
+        // final flora and water, before the
+        // Chronicle.
+        self.update_devil();
         // Cricket after hedgehog: the chorus sings
         // over the final flora and thermal air,
         // before the Chronicle distils the tick.

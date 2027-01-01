@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|quokka|sugar_glider|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|quokka|sugar_glider|devil|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -4412,6 +4412,127 @@ if mode == "raccoon" {
             game.sugar_glider.peak_cohesion,
             game.sugar_glider.rank(),
             game.sugar_glider.hud_label(),
+        );
+    }
+    if mode == "devil" {
+        // Stage the Tasmanian Devil Engine: seed
+        // 42's real flora and water on a clear
+        // night, the founding mob feasting and
+        // screeching over its carcasses, joeys
+        // in pouches.
+        game.state = GameState::Playing;
+        game.burrow.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.capybara.view = false;
+        game.meerkat.view = false;
+        game.kangaroo.view = false;
+        game.wombat.view = false;
+        game.echidna.view = false;
+        game.koala.view = false;
+        game.bilby.view = false;
+        game.quokka.view = false;
+        game.sugar_glider.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.devil.reset(42, game.width, game.height);
+        game.devil.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::DevilFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.devil.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        game.devil.view = true;
+        eprintln!(
+            "devil frame: state={} adults={} out={} foraging={} feeding={} displaying={} circling={} tracking={} denning={} scattered={} shade={} juvenile={} joey={} pouch={} rich_carcasses={} carcasses={} bones={} scent_cells={} open_dens={} home_dens={} heat={} cooling={} confidence={} cohesion={} appeared={} bouts={} witnessed={} crunches={} cleaned={} displays={} screeches={} yawns={} yields={} den_rests={} alarms={} scatters={} reemergences={} gatherings={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.devil.display_state(),
+            game.devil.adults,
+            game.devil.out_count,
+            game.devil.foraging_count,
+            game.devil.feeding_count,
+            game.devil.displaying_count,
+            game.devil.circling_count,
+            game.devil.tracking_count,
+            game.devil.denning_count,
+            game.devil.scattered_count,
+            game.devil.shade_count,
+            game.devil.juveniles,
+            game.devil.joeys,
+            game.devil.pouch_count,
+            game.devil.rich_carcasses,
+            game.devil.carcass_cells,
+            game.devil.bone_cells,
+            game.devil.scent_cells,
+            game.devil.open_dens,
+            game.devil.home_dens,
+            game.devil.mean_heat,
+            game.devil.cooling_rate,
+            game.devil.confidence,
+            game.devil.cohesion,
+            game.devil.carcasses_appeared,
+            game.devil.crunch_bouts,
+            game.devil.witnessed_bouts,
+            game.devil.crunches_taken,
+            game.devil.carcasses_cleaned,
+            game.devil.displays,
+            game.devil.screeches,
+            game.devil.yawns,
+            game.devil.yields,
+            game.devil.den_rests,
+            game.devil.alarms,
+            game.devil.scatters,
+            game.devil.reemergences,
+            game.devil.gatherings,
+            game.devil.habitat_cells,
+            game.devil.peak_cohesion,
+            game.devil.rank(),
+            game.devil.hud_label(),
         );
     }
     if mode == "cricket" {

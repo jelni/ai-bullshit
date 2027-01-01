@@ -1624,6 +1624,61 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.sugar_glider.hud_label(),
     );
     println!(
+        "  devil: state={} adults={} out={} foraging={} feeding={} displaying={} circling={} tracking={} denning={} scattered={} shade={} juvenile={} joey={} pouch={} rich_carcasses={} carcasses={} bones={} scent_cells={} open_dens={} home_dens={} heat={} cooling={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} appeared={} bouts={} witnessed_bouts={} bout_pts={} crunches={} cleaned={} rotted={} displays={} screeches={} yawns={} yields={} den_rests={} alarms={} scatters={} reemergences={} peak_out={} peak_cohesion={} fat={} fat_stored={} fat_burned={} joey_hides={} rank={} hud={:?}",
+        game.devil.display_state(),
+        game.devil.adults,
+        game.devil.out_count,
+        game.devil.foraging_count,
+        game.devil.feeding_count,
+        game.devil.displaying_count,
+        game.devil.circling_count,
+        game.devil.tracking_count,
+        game.devil.denning_count,
+        game.devil.scattered_count,
+        game.devil.shade_count,
+        game.devil.juveniles,
+        game.devil.joeys,
+        game.devil.pouch_count,
+        game.devil.rich_carcasses,
+        game.devil.carcass_cells,
+        game.devil.bone_cells,
+        game.devil.scent_cells,
+        game.devil.open_dens,
+        game.devil.home_dens,
+        game.devil.mean_heat,
+        game.devil.cooling_rate,
+        game.devil.confidence,
+        game.devil.cohesion,
+        game.devil.matured,
+        game.devil.witnessed,
+        game.devil.births,
+        game.devil.emergences,
+        game.devil.gatherings,
+        game.devil.carcasses_appeared,
+        game.devil.crunch_bouts,
+        game.devil.witnessed_bouts,
+        game.devil.bout_points,
+        game.devil.crunches_taken,
+        game.devil.carcasses_cleaned,
+        game.devil.carcasses_rotted,
+        game.devil.displays,
+        game.devil.screeches,
+        game.devil.yawns,
+        game.devil.yields,
+        game.devil.den_rests,
+        game.devil.alarms,
+        game.devil.scatters,
+        game.devil.reemergences,
+        game.devil.peak_out,
+        game.devil.peak_cohesion,
+        game.devil.mean_fat,
+        game.devil.fat_stored,
+        game.devil.fat_burned,
+        game.devil.joey_hides,
+        game.devil.rank(),
+        game.devil.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -11778,6 +11833,252 @@ fn sugar_glider_playtest() {
     );
 }
 
+#[expect(clippy::too_many_lines, reason = "staged devil playtest, like sugar_glider_playtest")]
+fn devil_playtest() {
+    use snake_game::game::{
+        DevilCoat, DevilEngine, DevilFields, DevilStage, Front,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged dry ground everywhere. Founders
+    // seed as one mob over carcasses with home
+    // dens already dug, joeys in pouches;
+    // witnessing a crunch bout from five cells
+    // off at night pays, crowding scatters
+    // everyone into the dens, the day is spent
+    // denning, heat sends them to den shade,
+    // frost huddles them.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![4u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = DevilFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 0, y: 0 };
+    let run = |engine: &mut DevilEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = DevilEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 20);
+    println!(
+        "devil staged night: state={} adults={} out={} foraging={} feeding={} displaying={} circling={} tracking={} denning={} juvenile={} joey={} pouch={} cohesion={} confidence={} heat={} cooling={} gatherings={} carcasses={} rich={} bones={} scent_cells={} open_dens={} home_dens={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.foraging_count,
+        engine.feeding_count,
+        engine.displaying_count,
+        engine.circling_count,
+        engine.tracking_count,
+        engine.denning_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.mean_heat,
+        engine.cooling_rate,
+        engine.gatherings,
+        engine.carcass_cells,
+        engine.rich_carcasses,
+        engine.bone_cells,
+        engine.scent_cells,
+        engine.open_dens,
+        engine.home_dens,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  devil mob map (seed 42, clear night):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the feast from five cells off,
+    // following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "devil staged witness: bouts={} witnessed={} pts={} crunches={} cleaned={} rotted={} appeared={} displays={} screeches={} yawns={} yields={} den_rests={} gatherings={} carcasses={} rich={} bones={} open_dens={} confidence={} cohesion={} feeding_ticks={} circling_ticks={} tracking_ticks={} denning_ticks={} pouch_ticks={} mean_heat={} max_heat={} feeding={} displaying={} denning={} scent_cells={} fat={} fat_stored={} fat_burned={}",
+        engine.crunch_bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.crunches_taken,
+        engine.carcasses_cleaned,
+        engine.carcasses_rotted,
+        engine.carcasses_appeared,
+        engine.displays,
+        engine.screeches,
+        engine.yawns,
+        engine.yields,
+        engine.den_rests,
+        engine.gatherings,
+        engine.carcass_cells,
+        engine.rich_carcasses,
+        engine.bone_cells,
+        engine.open_dens,
+        engine.confidence,
+        engine.cohesion,
+        engine.feeding_ticks,
+        engine.circling_ticks,
+        engine.tracking_ticks,
+        engine.denning_ticks,
+        engine.pouch_ticks,
+        engine.mean_heat,
+        engine.max_heat,
+        engine.feeding_count,
+        engine.displaying_count,
+        engine.denning_count,
+        engine.scent_cells,
+        engine.mean_fat,
+        engine.fat_stored,
+        engine.fat_burned,
+    );
+    // Crowd the mob: scatter into the dens,
+    // joeys hiding, nothing paid; then calm
+    // and re-emergence.
+    let points_before = engine.bout_points;
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "devil staged crowd: alarms={} scatters={} scattered={} out={} joey_hides={} pts_before={} pts_after={} state={}",
+        engine.alarms,
+        engine.scatters,
+        engine.scattered_count,
+        engine.out_count,
+        engine.joey_hides,
+        points_before,
+        engine.bout_points,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        800,
+    );
+    println!(
+        "devil staged re-emerge: reemergences={} out={} feeding={} displaying={} bouts={} state={}",
+        engine.reemergences,
+        engine.out_count,
+        engine.feeding_count,
+        engine.displaying_count,
+        engine.crunch_bouts,
+        engine.display_state(),
+    );
+    // The day: denning away, vanished.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        600,
+    );
+    println!(
+        "devil staged day denning: denning={} out={} den_rests={} denning_ticks={} state={}",
+        engine.denning_count,
+        engine.out_count,
+        engine.den_rests,
+        engine.denning_ticks,
+        engine.display_state(),
+    );
+    // Heat: den shade. Frost: huddle and the
+    // long recovery.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        400,
+    );
+    println!(
+        "devil staged heat shade: shade={} shade_sessions={} feeding={} mean_heat={} state={}",
+        engine.shade_count,
+        engine.shade_sessions,
+        engine.feeding_count,
+        engine.mean_heat,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Frost,
+        100,
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        200,
+    );
+    println!(
+        "devil staged frost huddle: huddles={} out={} frost_recovery={} state={}",
+        engine.huddles,
+        engine.out_count,
+        engine.frost_recovery,
+        engine.display_state(),
+    );
+    let mut staged = DevilEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        DevilCoat::WhiteBlaze,
+        DevilStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Night, Front::Clear, 5);
+    println!(
+        "devil staged white blaze: coat={} glyph={:?} hud={:?}",
+        DevilCoat::WhiteBlaze.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -11820,6 +12121,7 @@ fn main() {
     bilby_playtest();
     quokka_playtest();
     sugar_glider_playtest();
+    devil_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

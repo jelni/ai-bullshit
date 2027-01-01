@@ -478,6 +478,17 @@ pub enum AudioEvent {
     /// Canopy sounds: a soft membrane whoosh,
     /// contact calls, sap-licking ticks.
     SugarGlider { moment: u8, detail: u8 },
+    /// Devil moment (see `devil.rs`); `moment`
+    /// 0 gathering / display (`detail` = out),
+    /// 1 witnessed bout / maturation, 2 scatter
+    /// / yield / den shade / frost huddle, 3
+    /// overlay toggled (`detail` 1 = shown), 4
+    /// feeding started / bout done / clean
+    /// bones / carcass appeared, 5 re-emerged /
+    /// emerged / scent crossed. Mob sounds: a
+    /// harsh screech, a low yawn-growl, and
+    /// jaw-crunch cracks.
+    Devil { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -753,6 +764,7 @@ impl AudioEvent {
             Self::Bilby { .. } => "bilby",
             Self::Quokka { .. } => "quokka",
             Self::SugarGlider { .. } => "sugar_glider",
+            Self::Devil { .. } => "devil",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -1068,6 +1080,9 @@ impl AudioEvent {
             },
             Self::SugarGlider { moment, detail } => {
                 sugar_glider_notes(moment, detail)
+            },
+            Self::Devil { moment, detail } => {
+                devil_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -5445,6 +5460,110 @@ fn sugar_glider_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .gliding_to(58.0 + tier)
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.038),
+        ],
+    }
+}
+
+fn devil_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Gathering / display: the screech —
+        // a harsh sawtooth shriek bending down,
+        // answered by a second, higher one as
+        // the mob grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.28, 71.0 + tier / 3.0, Waveform::Sawtooth)
+                    .gliding_to(52.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.1, 0.22, 76.0 + tier / 3.0, Waveform::Square)
+                    .gliding_to(58.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03),
+            ];
+            if detail >= 5 {
+                notes.push(
+                    Note::new(0.34, 0.3, 79.0, Waveform::Sawtooth)
+                        .gliding_to(55.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Witnessed bout / maturation: crunch
+        // cracks resolving into a satisfied
+        // low growl rising.
+        1 => vec![
+            Note::new(0.0, 0.05, 88.0, Waveform::Noise)
+                .gliding_to(60.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.09, 0.05, 84.0, Waveform::Noise)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+            Note::new(0.2, 0.3, 41.0 + tier / 2.0, Waveform::Sawtooth)
+                .gliding_to(48.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.042),
+        ],
+        // Scatter / yield / shade / huddle: a
+        // screech cut off, claws scrabbling
+        // for the dens, then stillness.
+        2 => vec![
+            Note::new(0.0, 0.14, 68.0, Waveform::Sawtooth)
+                .gliding_to(44.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.16, 0.18, 60.0 - tier / 3.0, Waveform::Noise)
+                .gliding_to(40.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+        ],
+        // Feeding / bout done / clean bones /
+        // carcass appeared: crunch, crunch,
+        // crunch through bone, then the yawn —
+        // a low growl opening wide.
+        4 => vec![
+            Note::new(0.0, 0.06, 90.0, Waveform::Noise)
+                .gliding_to(62.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.042),
+            Note::new(0.1, 0.06, 86.0, Waveform::Noise)
+                .gliding_to(59.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.2, 0.06, 92.0, Waveform::Noise)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.32, 0.26, 38.0, Waveform::Sawtooth)
+                .gliding_to(46.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.036),
+        ],
+        // Re-emerged / emerged / scent crossed:
+        // a joey's soft chuff answered by a
+        // short screech.
+        5 => vec![
+            Note::new(0.0, 0.1, 64.0, Waveform::Triangle)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.14, 0.2, 72.0 + tier / 3.0, Waveform::Sawtooth)
+                .gliding_to(56.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+        ],
+        // Toggle and anything else: one short
+        // screech.
+        _ => vec![
+            Note::new(0.0, 0.2, 66.0 + tier, Waveform::Sawtooth)
+                .gliding_to(50.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
         ],
     }
 }

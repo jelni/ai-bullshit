@@ -1445,6 +1445,24 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::DevilEngine::mode_supported(self.mode) {
+            // Mob: a gathering out, a building
+            // witness, a feast with displays, or
+            // a scatter raises the segment.
+            let priority = if self.devil.out_count
+                >= crate::game::DEVIL_GATHERING_MIN
+                || self.devil.watching
+                || self.devil.feeding_count
+                    + self.devil.displaying_count
+                    >= 3
+                || self.devil.scattered_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("devil", self.devil.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

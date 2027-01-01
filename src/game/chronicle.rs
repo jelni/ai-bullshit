@@ -147,6 +147,7 @@ pub enum BeatKind {
     Bilby,
     Quokka,
     SugarGlider,
+    Devil,
 }
 
 impl BeatKind {
@@ -237,6 +238,7 @@ impl BeatKind {
             Self::Bilby => "bilby",
             Self::Quokka => "quokka",
             Self::SugarGlider => "sugar_glider",
+            Self::Devil => "devil",
         }
     }
 
@@ -327,6 +329,7 @@ impl BeatKind {
             Self::Bilby => "bilby",
             Self::Quokka => "quokka",
             Self::SugarGlider => "sugar_glider",
+            Self::Devil => "devil",
         }
     }
 }
@@ -701,6 +704,11 @@ pub struct ChronicleSignals {
     pub sugar_glider_matured: u32,
     pub sugar_glider_scatters: u32,
     pub sugar_glider_witnessed: u32,
+    pub devil_gatherings: u32,
+    pub devil_feasts: u32,
+    pub devil_matured: u32,
+    pub devil_scatters: u32,
+    pub devil_witnessed: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2706,6 +2714,50 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.devil_witnessed > prev.devil_witnessed {
+            self.record(
+                signals,
+                BeatKind::Devil,
+                "The feast crunched under witness".to_string(),
+                format!(
+                    "{} witnessed bout(s) \u{b7} {} scatter(s)",
+                    signals.devil_witnessed,
+                    signals.devil_scatters
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.devil_scatters > prev.devil_scatters {
+            self.record(
+                signals,
+                BeatKind::Devil,
+                "Scattered into the dens, vanished".to_string(),
+                format!(
+                    "{} scatter(s) \u{b7} {} witnessed paid \u{b7} {} devil(s) matured",
+                    signals.devil_scatters,
+                    signals.devil_witnessed,
+                    signals.devil_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.devil_gatherings
+            > prev.devil_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Devil,
+                "The mob screeched over its carcasses".to_string(),
+                format!(
+                    "{} gathering(s) \u{b7} {} feast(s) \u{b7} {} devil(s) matured",
+                    signals.devil_gatherings,
+                    signals.devil_feasts,
+                    signals.devil_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -4161,6 +4213,11 @@ impl Game {
                 .sugar_glider
                 .witnessed_bouts
                 + self.sugar_glider.witnessed_glides,
+            devil_gatherings: self.devil.gatherings,
+            devil_feasts: self.devil.crunch_bouts,
+            devil_matured: self.devil.matured,
+            devil_scatters: self.devil.scatters,
+            devil_witnessed: self.devil.witnessed_bouts,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -4306,6 +4363,7 @@ impl Game {
         lines.extend(self.bilby.summary_lines());
         lines.extend(self.quokka.summary_lines());
         lines.extend(self.sugar_glider.summary_lines());
+        lines.extend(self.devil.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

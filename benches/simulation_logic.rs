@@ -2338,6 +2338,46 @@ group.bench_function("skunk_surfeit", |b| {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("devil_mob", |b| {
+        b.iter_batched(
+            || {
+                let depth = vec![0u8; 40 * 20];
+                let density = vec![4u8; 40 * 20];
+                let moisture = vec![1u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let mut engine =
+                    snake_game::game::DevilEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, depth, density, moisture, flame)
+            },
+            |(mut engine, depth, density, moisture, flame)| {
+                // 1,200 clear night ticks: the mob
+                // scent-tracks its carcasses,
+                // crunches, circles, and screeches.
+                let fields = snake_game::game::DevilFields {
+                    depth: &depth,
+                    density: &density,
+                    moisture: &moisture,
+                    flame: &flame,
+                };
+                let mut events = 0usize;
+                for _ in 0..1_200 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 39, y: 19 },
+                            false,
+                            snake_game::game::SunPhase::Night,
+                            snake_game::game::Front::Clear,
+                            &fields,
+                        )
+                        .len();
+                }
+                events + engine.adults as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("hedgehog_year", |b| {
         b.iter_batched(
             || {

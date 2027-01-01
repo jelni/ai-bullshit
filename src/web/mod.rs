@@ -377,7 +377,9 @@ pub fn run() -> Result<(), JsValue> {
             // marks, F22 the Bilby Engine
             // marks, F23 the Quokka Engine marks,
             // and F24 the Sugar Glider Engine
-            // marks, so all are preventDefaulted
+            // marks (the Devil Engine toggles on
+            // 'm', F1-F24 all taken), so all are
+            // preventDefaulted
             // like every other game key instead
             // of opening devtools.
             event.prevent_default();

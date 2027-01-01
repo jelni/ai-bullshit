@@ -2120,6 +2120,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     };
                 let sugar_glider_strong =
                     game.sugar_glider.strong_at(turf_point);
+                // Devil (see devil.rs): adults,
+                // feeders, displayers, and circlers
+                // read through flora; young-at-foot,
+                // carcasses, bones, dens, and scent
+                // show on bare ground. The denning
+                // and scattered are vanished, not
+                // drawn.
+                let devil_mark = if game.devil.view
+                    && game.devil.is_generated()
+                {
+                    game.devil.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let devil_strong =
+                    game.devil.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2525,6 +2541,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    devil_mark.filter(|_| devil_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2724,6 +2744,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = quokka_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = sugar_glider_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = devil_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -3373,6 +3395,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .sugar_glider
                             .color_at(turf_point)
                             .unwrap_or((215, 190, 120));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && devil_mark.is_some()
+                        && (devil_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .devil
+                            .color_at(turf_point)
+                            .unwrap_or((200, 120, 90));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
