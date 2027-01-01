@@ -551,6 +551,9 @@ pub struct ChronicleSignals {
     pub hedgehog_snuffles: u32,
     pub hedgehog_ambles: u32,
     pub hedgehog_matured: u32,
+    pub hedgehog_tours: u32,
+    pub hedgehog_anointings: u32,
+    pub hedgehog_catches: u64,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -1669,7 +1672,36 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
-        if signals.hedgehog_snuffles
+        if signals.hedgehog_tours > prev.hedgehog_tours {
+            self.record(
+                signals,
+                BeatKind::Hedgehog,
+                "Toured every hedgehog feeding ground".to_string(),
+                format!(
+                    "{} tour(s) · {} anointing(s) · {} resident catch(es)",
+                    signals.hedgehog_tours,
+                    signals.hedgehog_anointings,
+                    signals.hedgehog_catches
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.hedgehog_anointings
+            > prev.hedgehog_anointings
+        {
+            self.record(
+                signals,
+                BeatKind::Hedgehog,
+                "The resident anointed itself".to_string(),
+                format!(
+                    "{} anointing(s) · {} resident catch(es)",
+                    signals.hedgehog_anointings,
+                    signals.hedgehog_catches
+                ),
+                46,
+                &mut events,
+            );
+        } else if signals.hedgehog_snuffles
             > prev.hedgehog_snuffles
         {
             self.record(
@@ -3032,6 +3064,9 @@ impl Game {
             hedgehog_snuffles: self.hedgehog.snuffles,
             hedgehog_ambles: self.hedgehog.ambles,
             hedgehog_matured: self.hedgehog.matured,
+            hedgehog_tours: self.hedgehog.tours,
+            hedgehog_anointings: self.hedgehog.anointings,
+            hedgehog_catches: self.hedgehog.resident_catches,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,

@@ -1856,13 +1856,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     None
                 };
-                let hedgehog_strong = game
-                    .hedgehog
-                    .at(turf_point)
-                    .is_some_and(|s| {
-                        s.stage
-                            == crate::game::HedgehogStage::Adult
-                    });
+                let hedgehog_strong =
+                    game.hedgehog.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare

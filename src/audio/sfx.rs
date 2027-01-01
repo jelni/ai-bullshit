@@ -302,7 +302,9 @@ pub enum AudioEvent {
     /// Hedgehog moment (see `hedgehog.rs`); `moment` 0
     /// snuffle (`detail` = foraging), 1 amble /
     /// witnessed maturation, 2 curl / sealing,
-    /// 3 overlay toggled (`detail` 1 = shown).
+    /// 3 overlay toggled (`detail` 1 = shown),
+    /// 4 anointing / courtship / wake, 5 witness
+    /// verb paid, 6 founding / emergence.
     /// Ramble sounds: busy snuffles.
     Hedgehog { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
@@ -3298,6 +3300,50 @@ fn hedgehog_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .with_gain(0.06),
             Note::new(0.3, 0.5, 50.0, Waveform::Sine)
                 .gliding_to(46.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Anointing / courtship / wake: a frothy
+        // rising snuffle, tongue working.
+        4 => vec![
+            Note::new(0.0, 0.3, 60.0 + tier / 3.0, Waveform::Sine)
+                .gliding_to(66.0 + tier / 3.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.25, 0.3, 66.0 + tier / 3.0, Waveform::Sine)
+                .gliding_to(72.0 + tier / 3.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.5, 0.45, 72.0 + tier / 3.0, Waveform::Sine)
+                .gliding_to(69.0 + tier / 3.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Witness / verb paid: a pleased two-note
+        // snuffle, climbing with the tally.
+        5 => vec![
+            Note::new(0.0, 0.35, 62.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(67.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.35, 0.5, 69.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(74.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Founding / mate / train / emergence: the
+        // hedgerow claimed, a low warm figure.
+        6 => vec![
+            Note::new(0.0, 0.45, 53.0, Waveform::Sine)
+                .gliding_to(57.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.4, 0.45, 60.0, Waveform::Sine)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.8, 0.6, 67.0, Waveform::Sine)
+                .gliding_to(64.0)
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.04),
         ],

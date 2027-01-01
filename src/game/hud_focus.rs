@@ -1061,6 +1061,14 @@ impl Game {
             let priority = if self.hedgehog.foraging
                 >= crate::game::HEDGEHOG_SNUFFLE_MIN
                 || self.hedgehog.ambling
+                || matches!(
+                    self.hedgehog.resident_state,
+                    crate::game::HedgehogResidentState::Curled
+                        | crate::game::HedgehogResidentState::Anointing
+                )
+                || self.hedgehog.head_sign
+                    >= crate::game::HEDGEHOG_SIGN_FRESH
+                || self.hedgehog.tour_mask.count_ones() >= 4
             {
                 HudPriority::High
             } else {

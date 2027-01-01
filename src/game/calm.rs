@@ -512,10 +512,11 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
-        // Hedgehog: the snuffle and the amble
-        // matter; the rest is ramble calm.
+        // Hedgehog: the snuffle, the amble, and
+        // the resident verbs matter; the rest is
+        // hedgerow calm.
         AudioEvent::Hedgehog { moment, .. } => {
-            if moment <= 1 {
+            if moment <= 1 || moment >= 5 {
                 Normal
             } else {
                 Low

@@ -1500,13 +1500,14 @@ fn bench_meta_systems(c: &mut Criterion) {
                 let density = vec![6u8; 40 * 20];
                 let moisture = vec![7u8; 40 * 20];
                 let flame = vec![0u8; 40 * 20];
+                let worm = vec![6u8; 40 * 20];
                 let mut engine =
                     snake_game::game::HedgehogEngine::default();
                 engine.reset(42, 40, 20);
                 engine.ensure(42, 40, 20);
-                (engine, depth, density, moisture, flame)
+                (engine, depth, density, moisture, flame, worm)
             },
-            |(mut engine, depth, density, moisture, flame)| {
+            |(mut engine, depth, density, moisture, flame, worm)| {
                 // 1,200 rainy-night ticks: founders
                 // forage, nests hatch, juveniles mature,
                 // leaf-litter rustles fade.
@@ -1515,6 +1516,7 @@ fn bench_meta_systems(c: &mut Criterion) {
                     density: &density,
                     moisture: &moisture,
                     flame: &flame,
+                    worm: &worm,
                 };
                 let mut events = 0usize;
                 for _ in 0..1_200 {
@@ -1523,12 +1525,77 @@ fn bench_meta_systems(c: &mut Criterion) {
                             Point { x: 39, y: 19 },
                             false,
                             snake_game::game::SunPhase::Night,
+                            snake_game::game::Season::Autumn,
                             snake_game::game::Front::LeafFall,
+                            &[],
                             &fields,
                         )
                         .len();
                 }
                 events + engine.adults as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.bench_function("hedgehog_year", |b| {
+        b.iter_batched(
+            || {
+                let cells = 40 * 20;
+                let mut depth = vec![0u8; cells];
+                for y in 0..20usize {
+                    for x in 0..40usize {
+                        depth[y * 40 + x] =
+                            if x < 8 { 3 } else { 0 };
+                    }
+                }
+                let density = vec![6u8; cells];
+                let moisture = vec![7u8; cells];
+                let flame = vec![0u8; cells];
+                let worm = vec![6u8; cells];
+                let mut engine =
+                    snake_game::game::HedgehogEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, depth, density, moisture, flame, worm)
+            },
+            |(mut engine, depth, density, moisture, flame, worm)| {
+                // A hedgerow year in 4,800 ticks: spring
+                // courtship, summer hoglet train, autumn
+                // fattening, winter hibernation.
+                let fields = snake_game::game::HedgehogFields {
+                    depth: &depth,
+                    density: &density,
+                    moisture: &moisture,
+                    flame: &flame,
+                    worm: &worm,
+                };
+                let seasons = [
+                    snake_game::game::Season::Spring,
+                    snake_game::game::Season::Summer,
+                    snake_game::game::Season::Autumn,
+                    snake_game::game::Season::Winter,
+                ];
+                let mut events = 0usize;
+                for (i, season) in seasons.iter().enumerate() {
+                    for _ in 0..1_200 {
+                        events += engine
+                            .on_tick(
+                                Point { x: 39, y: 19 },
+                                false,
+                                snake_game::game::SunPhase::Night,
+                                *season,
+                                if i == 3 {
+                                    snake_game::game::Front::Snowfall
+                                } else {
+                                    snake_game::game::Front::Rain
+                                },
+                                &[],
+                                &fields,
+                            )
+                            .len();
+                    }
+                }
+                events + engine.fat as usize
             },
             BatchSize::SmallInput,
         );

@@ -1267,31 +1267,21 @@ impl Juice {
                 }
             },
             AudioEvent::Hedgehog { moment, detail } => {
-                let banner = match moment {
-                    0 => Some((
-                        "🦔 SNUFFLE".to_string(),
-                        Rgb::new(170, 215, 160),
-                    )),
-                    1 => Some((
-                        "🦔 AMBLE".to_string(),
-                        Rgb::new(195, 230, 185),
-                    )),
-                    2 => Some((
-                        "🦔 CURLED".to_string(),
-                        Rgb::new(200, 195, 175),
-                    )),
-                    3 => Some((
-                        if detail > 0 {
-                            "🦔 RAMBLE VIEW ON".to_string()
-                        } else {
-                            "🦔 RAMBLE VIEW OFF".to_string()
-                        },
+                // Toggle-only banner: routine hedgerow
+                // moments are narration, not popups, so
+                // they never crowd the calm budget.
+                if moment == 3 {
+                    let label = if detail > 0 {
+                        "🦔 HEDGEROW VIEW ON"
+                    } else {
+                        "🦔 HEDGEROW VIEW OFF"
+                    };
+                    self.popup(
+                        label.to_string(),
+                        head,
                         Rgb::new(175, 220, 165),
-                    )),
-                    _ => None,
-                };
-                if let Some((label, color)) = banner {
-                    self.popup(label, head, color, 1.1);
+                        1.1,
+                    );
                 }
             },
             AudioEvent::Cricket { moment, detail } => {

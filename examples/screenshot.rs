@@ -2612,24 +2612,28 @@ if mode == "scent" {
         let density = game.flora.density.clone();
         let moisture = game.flora.moisture.clone();
         let flame = vec![0u8; cells];
+        let worm = game.mole.worm_field.clone();
         let fields = snake_game::game::HedgehogFields {
             depth: &depth,
             density: &density,
             moisture: &moisture,
             flame: &flame,
+            worm: &worm,
         };
         let head = game.snake.head();
-        for _ in 0..900 {
+        for _ in 0..4_000 {
             game.hedgehog.on_tick(
                 head,
                 false,
                 snake_game::game::SunPhase::Night,
+                snake_game::game::Season::Autumn,
                 snake_game::game::Front::LeafFall,
+                &[],
                 &fields,
             );
         }
         eprintln!(
-            "hedgehog frame: state={} adults={} foraging={} curled={} juvenile={} hoglet={} nest={} forages={} steps={} snuffles={} rustle_cells={} habitat={} hud={:?}",
+            "hedgehog frame: state={} adults={} foraging={} curled={} juvenile={} hoglet={} nest={} forages={} steps={} snuffles={} rustle_cells={} habitat={} resident={} nest_site=({},{}) grounds={} fat={} catches={} anointings={} rank={} hud={:?}",
             game.hedgehog.display_state(),
             game.hedgehog.adults,
             game.hedgehog.foraging,
@@ -2642,6 +2646,14 @@ if mode == "scent" {
             game.hedgehog.snuffles,
             game.hedgehog.rustle_cells,
             game.hedgehog.habitat_cells,
+            game.hedgehog.resident_state.tag(),
+            game.hedgehog.nest_site.x,
+            game.hedgehog.nest_site.y,
+            game.hedgehog.grounds.len(),
+            game.hedgehog.fat,
+            game.hedgehog.resident_catches,
+            game.hedgehog.anointings,
+            game.hedgehog.rank(),
             game.hedgehog.hud_label(),
         );
     }

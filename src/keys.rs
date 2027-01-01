@@ -682,7 +682,7 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             game.toggle_snail_view();
         },
         Key::Char('!') => {
-            // Toggle the Hedgehog Engine ramble marks.
+            // Toggle the Hedgehog Engine hedgerow marks.
             game.toggle_hedgehog_view();
         },
         Key::Char('@') => {
@@ -772,6 +772,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
         Key::F(6) => {
             // Toggle the Heron Engine marks.
             game.toggle_heron_view();
+        },
+        Key::F(7) => {
+            // Toggle the Hedgehog Engine marks.
+            game.toggle_hedgehog_view();
         },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
@@ -1248,7 +1252,7 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         Key::Char('_') => {
             game.toggle_snail_view();
         },
-        Key::Char('!') => {
+        Key::Char('!') | Key::F(7) => {
             game.toggle_hedgehog_view();
         },
         Key::Char('@') => {

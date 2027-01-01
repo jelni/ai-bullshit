@@ -940,7 +940,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.snail.hud_label(),
     );
     println!(
-        "  hedgehog: state={} adults={} foraging={} curled={} juvenile={} hoglet={} nest={} matured={} witnessed={} born={} spined={} litters={} forages={} steps={} snuffles={} ambles={} amble_pts={} curls={} hibernations={} rustle_ticks={} peak_adults={} peak_foraging={} rank={} hud={:?}",
+        "  hedgehog: state={} adults={} foraging={} curled={} juvenile={} hoglet={} nest={} matured={} witnessed={} born={} spined={} litters={} forages={} steps={} snuffles={} ambles={} amble_pts={} curls={} hibernations={} rustle_ticks={} peak_adults={} peak_foraging={} resident={} fat={} catches={} anointings={} curl_def={} wakes={} tours={} rank={} hud={:?}",
         game.hedgehog.display_state(),
         game.hedgehog.adults,
         game.hedgehog.foraging,
@@ -963,6 +963,13 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.hedgehog.rustle_ticks,
         game.hedgehog.peak_adults,
         game.hedgehog.peak_foraging,
+        game.hedgehog.resident_state.tag(),
+        game.hedgehog.fat,
+        game.hedgehog.resident_catches,
+        game.hedgehog.anointings,
+        game.hedgehog.curl_defences,
+        game.hedgehog.hibernation_wakes,
+        game.hedgehog.tours,
         game.hedgehog.rank(),
         game.hedgehog.hud_label(),
     );
@@ -5333,8 +5340,8 @@ fn snail_playtest() {
 
 fn hedgehog_playtest() {
     use snake_game::game::{
-        Front, HedgehogEngine, HedgehogFields, HedgehogSpecies, HedgehogStage,
-        SunPhase,
+        Front, HedgehogEngine, HedgehogFields, HedgehogSpecies,
+        HedgehogStage, Season, SunPhase,
     };
     use snake_game::snake::Point;
     // Staged leaf-litter meadow: a pond in the west, dense
@@ -5354,11 +5361,13 @@ fn hedgehog_playtest() {
     let density = vec![6u8; 40 * 20];
     let moisture = vec![7u8; 40 * 20];
     let flame = vec![0u8; 40 * 20];
+    let worm = vec![6u8; 40 * 20];
     let fields = HedgehogFields {
         depth: &depth,
         density: &density,
         moisture: &moisture,
         flame: &flame,
+        worm: &worm,
     };
     let far = Point { x: 39, y: 19 };
     let mut engine = HedgehogEngine::default();
@@ -5369,7 +5378,9 @@ fn hedgehog_playtest() {
             far,
             false,
             SunPhase::Night,
+            Season::Autumn,
             Front::LeafFall,
+            &[],
             &fields,
         );
     }
@@ -5419,7 +5430,9 @@ fn hedgehog_playtest() {
             near,
             false,
             SunPhase::Night,
+            Season::Autumn,
             Front::LeafFall,
+            &[],
             &fields,
         );
         if engine.witnessed > 0 {
@@ -5445,7 +5458,9 @@ fn hedgehog_playtest() {
             near,
             false,
             SunPhase::Night,
+            Season::Autumn,
             Front::LeafFall,
+            &[],
             &fields,
         );
         if engine.ambles > ambles_before {
@@ -5472,7 +5487,9 @@ fn hedgehog_playtest() {
             adult_pos,
             true,
             SunPhase::Night,
+            Season::Autumn,
             Front::LeafFall,
+            &[],
             &fields,
         );
     }
@@ -5481,7 +5498,9 @@ fn hedgehog_playtest() {
             far,
             false,
             SunPhase::Day,
+            Season::Autumn,
             Front::Frost,
+            &[],
             &fields,
         );
     }
@@ -5496,8 +5515,139 @@ fn hedgehog_playtest() {
     );
     assert!(engine.curls > 0);
     assert_eq!(engine.display_state(), "hibernating");
-}
 
+    // Resident layer: the hedgerow household over a
+    // full year — spring mate and courtship, summer
+    // hoglet train, autumn fattening and dispersal,
+    // winter hibernation with a mild wake, verbs.
+    let mut hog = HedgehogEngine::default();
+    hog.reset(42, 40, 20);
+    hog.ensure(42, 40, 20);
+    let tick = |hog: &mut HedgehogEngine,
+                ticks: u32,
+                head: Point,
+                phase: SunPhase,
+                season: Season,
+                front: Front,
+                threats: &[Point]| {
+        for _ in 0..ticks {
+            hog.on_tick(
+                head, false, phase, season, front, threats,
+                &fields,
+            );
+        }
+    };
+    tick(&mut hog, 10, far, SunPhase::Dusk, Season::Spring,
+         Front::Clear, &[]);
+    assert!(hog.founded);
+    assert_eq!(hog.grounds.len(), 6);
+    for kind in 0..6u8 {
+        assert_eq!(hog.grounds_of_kind(kind), 1);
+    }
+    println!(
+        "hedgehog resident founded: nest=({},{}) day=({},{}) grounds={:?} kinds={:?} fat={}",
+        hog.nest_site.x, hog.nest_site.y, hog.day_nest.x,
+        hog.day_nest.y, hog.grounds, hog.ground_kinds, hog.fat,
+    );
+    // Spring nights: courtship + foraging round.
+    for _ in 0..40 {
+        tick(&mut hog, 50, far, SunPhase::Dawn, Season::Spring,
+             Front::Clear, &[]);
+        tick(&mut hog, 200, far, SunPhase::Night, Season::Spring,
+             Front::Rain, &[]);
+    }
+    println!(
+        "hedgehog resident spring: state={} catches={} slug={} worm={} anointings={} courtships={} fat={} visits={}",
+        hog.resident_state.tag(), hog.resident_catches,
+        hog.slug_catches, hog.worm_catches, hog.anointings,
+        hog.courtships, hog.fat, hog.ground_visits,
+    );
+    assert!(hog.resident_catches > 0);
+    assert!(hog.anointings > 0);
+    // Summer: hoglet train, witnessed from the ring.
+    tick(&mut hog, 5, far, SunPhase::Night, Season::Summer,
+         Front::Clear, &[]);
+    assert_eq!(hog.hoglet_count(), 3);
+    for _ in 0..3_000 {
+        let pos = hog.resident_pos();
+        let head = Point {
+            x: pos.x.saturating_add(5).min(38),
+            y: pos.y,
+        };
+        hog.on_tick(head, false, SunPhase::Night, Season::Summer,
+                    Front::Clear, &[], &fields);
+        if hog.train_witnesses > 0 {
+            break;
+        }
+    }
+    println!(
+        "hedgehog resident summer: hoglets={} trains={} train_wit={} catches={} fat={}",
+        hog.hoglet_count(), hog.hoglet_trains,
+        hog.train_witnesses, hog.resident_catches, hog.fat,
+    );
+    assert!(hog.hoglet_trains > 0);
+    // Autumn fattening, then winter hibernation.
+    tick(&mut hog, 4_000, far, SunPhase::Night, Season::Autumn,
+         Front::LeafFall, &[]);
+    let autumn_fat = hog.fat;
+    tick(&mut hog, 3_000, far, SunPhase::Night, Season::Winter,
+         Front::Snowfall, &[]);
+    println!(
+        "hedgehog resident autumn/winter: autumn_fat={} winter_fat={} state={} dispersals={} open={}",
+        autumn_fat, hog.fat, hog.resident_state.tag(),
+        hog.dispersals, hog.open_grounds,
+    );
+    assert!(hog.dispersals > 0);
+    // Mild winter wake + storm shelter + curl defence.
+    tick(&mut hog, 2_500, far, SunPhase::Night, Season::Winter,
+         Front::Clear, &[]);
+    tick(&mut hog, 300, far, SunPhase::Night, Season::Spring,
+         Front::Storm, &[]);
+    let pos = hog.resident_pos();
+    let threat = [Point { x: pos.x.saturating_add(2), y: pos.y }];
+    let watch = Point {
+        x: pos.x.saturating_add(6).min(38),
+        y: pos.y,
+    };
+    tick(&mut hog, 5, watch, SunPhase::Night, Season::Spring,
+         Front::Clear, &threat);
+    println!(
+        "hedgehog resident wake/storm/curl: wakes={} shelters={} emergences={} curl_def={} curl_wit={} state={} fat={} rank={} hud={:?}",
+        hog.hibernation_wakes, hog.shelters, hog.emergences,
+        hog.curl_defences, hog.curl_witnesses,
+        hog.resident_state.tag(), hog.fat, hog.rank(),
+        hog.hud_label(),
+    );
+    assert!(hog.shelters > 0);
+    assert!(hog.curl_defences > 0);
+    // Verbs: sign read, run follow, ground tour.
+    let sign_cell = Point { x: 20, y: 10 };
+    hog.set_sign(sign_cell, 9);
+    tick(&mut hog, 40, sign_cell, SunPhase::Night,
+         Season::Spring, Front::Clear, &[]);
+    for x in 10..22u16 {
+        hog.set_run(Point { x, y: 15 }, 8);
+    }
+    for x in 10..22u16 {
+        hog.on_tick(Point { x, y: 15 }, false, SunPhase::Night,
+                    Season::Spring, Front::Clear, &[], &fields);
+    }
+    hog.on_tick(Point { x: 22, y: 16 }, false, SunPhase::Night,
+                Season::Spring, Front::Clear, &[], &fields);
+    let grounds = hog.grounds.clone();
+    for ground in grounds {
+        hog.on_tick(ground, false, SunPhase::Night,
+                    Season::Spring, Front::Clear, &[], &fields);
+    }
+    println!(
+        "hedgehog resident verbs: sign_reads={} run_follows={} run_pts={} tours={} rank={}",
+        hog.sign_reads, hog.run_follows, hog.run_points,
+        hog.tours, hog.rank(),
+    );
+    assert!(hog.sign_reads > 0);
+    assert!(hog.run_follows > 0);
+    assert!(hog.tours > 0);
+}
 
 fn cricket_playtest() {
     use snake_game::game::{
