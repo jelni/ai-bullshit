@@ -136,6 +136,7 @@ pub enum BeatKind {
     Armadillo,
     Platypus,
     Pangolin,
+    Chameleon,
 }
 
 impl BeatKind {
@@ -215,6 +216,7 @@ impl BeatKind {
             Self::Armadillo => "armadillo",
             Self::Platypus => "platypus",
             Self::Pangolin => "pangolin",
+            Self::Chameleon => "chameleon",
         }
     }
 
@@ -294,6 +296,7 @@ impl BeatKind {
             Self::Armadillo => "armadillo",
             Self::Platypus => "platypus",
             Self::Pangolin => "pangolin",
+            Self::Chameleon => "chameleon",
         }
     }
 }
@@ -613,6 +616,11 @@ pub struct ChronicleSignals {
     pub pangolin_matured: u32,
     pub pangolin_curls: u32,
     pub pangolin_scent_curls: u32,
+    pub chameleon_gatherings: u32,
+    pub chameleon_strikes: u32,
+    pub chameleon_matured: u32,
+    pub chameleon_flushes: u32,
+    pub chameleon_witnessed_strikes: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2105,6 +2113,53 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.chameleon_witnessed_strikes
+            > prev.chameleon_witnessed_strikes
+        {
+            self.record(
+                signals,
+                BeatKind::Chameleon,
+                "The tongue struck under witness".to_string(),
+                format!(
+                    "{} witnessed strike(s) · {} flush(es)",
+                    signals.chameleon_witnessed_strikes,
+                    signals.chameleon_flushes
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.chameleon_flushes > prev.chameleon_flushes
+        {
+            self.record(
+                signals,
+                BeatKind::Chameleon,
+                "Flushed bright from the leaves".to_string(),
+                format!(
+                    "{} flush(es) · {} witnessed strike(s) paid · {} chameleon(s) matured",
+                    signals.chameleon_flushes,
+                    signals.chameleon_witnessed_strikes,
+                    signals.chameleon_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.chameleon_gatherings
+            > prev.chameleon_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Chameleon,
+                "Solitary colours shared the canopy".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed strike(s) paid · {} chameleon(s) matured",
+                    signals.chameleon_gatherings,
+                    signals.chameleon_witnessed_strikes,
+                    signals.chameleon_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3479,6 +3534,13 @@ impl Game {
             pangolin_matured: self.pangolin.matured,
             pangolin_curls: self.pangolin.curls,
             pangolin_scent_curls: self.pangolin.scent_curls,
+            chameleon_gatherings: self.chameleon.gatherings,
+            chameleon_strikes: self.chameleon.strikes,
+            chameleon_matured: self.chameleon.matured,
+            chameleon_flushes: self.chameleon.flushes,
+            chameleon_witnessed_strikes: self
+                .chameleon
+                .witnessed_strikes,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3613,6 +3675,7 @@ impl Game {
         lines.extend(self.armadillo.summary_lines());
         lines.extend(self.platypus.summary_lines());
         lines.extend(self.pangolin.summary_lines());
+        lines.extend(self.chameleon.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

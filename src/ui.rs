@@ -1953,6 +1953,21 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let pangolin_strong =
                     game.pangolin.strong_at(turf_point);
+                // Chameleon (see chameleon.rs):
+                // adults and flushed flashes read
+                // through flora; juveniles,
+                // hatchlings, eggs, the aiming eye,
+                // swarms, and perches show on bare
+                // ground — camouflage is the point.
+                let chameleon_mark = if game.chameleon.view
+                    && game.chameleon.is_generated()
+                {
+                    game.chameleon.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let chameleon_strong =
+                    game.chameleon.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2314,6 +2329,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    chameleon_mark.filter(|_| chameleon_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2491,6 +2510,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = platypus_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = pangolin_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = chameleon_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -2964,6 +2985,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .pangolin
                             .color_at(turf_point)
                             .unwrap_or((150, 115, 80));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && chameleon_mark.is_some()
+                        && (chameleon_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .chameleon
+                            .color_at(turf_point)
+                            .unwrap_or((90, 200, 110));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

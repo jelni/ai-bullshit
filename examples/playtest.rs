@@ -1194,6 +1194,36 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.pangolin.hud_label(),
     );
     println!(
+        "  chameleon: state={} adults={} out={} aiming={} flushed={} juvenile={} hatchling={} egg={} camo={} matured={} witnessed={} clutches={} hatched={} gatherings={} strikes={} witnessed_strikes={} strike_pts={} flushes={} settles={} torpors={} shed_ticks={} swarm_ticks={} perch_ticks={} peak_out={} peak_aiming={} rank={} hud={:?}",
+        game.chameleon.display_state(),
+        game.chameleon.adults,
+        game.chameleon.perched,
+        game.chameleon.aiming_count,
+        game.chameleon.flushed_count,
+        game.chameleon.juveniles,
+        game.chameleon.hatchlings,
+        game.chameleon.eggs,
+        game.chameleon.mean_camo,
+        game.chameleon.matured,
+        game.chameleon.witnessed,
+        game.chameleon.clutches,
+        game.chameleon.hatched,
+        game.chameleon.gatherings,
+        game.chameleon.strikes,
+        game.chameleon.witnessed_strikes,
+        game.chameleon.strike_points,
+        game.chameleon.flushes,
+        game.chameleon.settles,
+        game.chameleon.torpors,
+        game.chameleon.shed_ticks,
+        game.chameleon.swarm_ticks,
+        game.chameleon.perch_ticks,
+        game.chameleon.peak_perched,
+        game.chameleon.peak_aiming,
+        game.chameleon.rank(),
+        game.chameleon.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -9350,6 +9380,146 @@ fn owl_playtest() {
 }
 
 
+fn chameleon_playtest() {
+    use snake_game::game::{
+        ChameleonEngine, ChameleonFields, ChameleonSpecies,
+        ChameleonStage, Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged canopy: dense flora everywhere.
+    // Founders of every stage seed with their
+    // perches and swarms, camouflage builds
+    // with stillness and the shown colour
+    // blends into the leaves, witnessing a
+    // tongue strike from two cells off pays,
+    // crowding flushes bright and pays
+    // nothing, and frost forces cold torpor.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![7u8; 40 * 20];
+    let moisture = vec![6u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = ChameleonFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let day = |engine: &mut ChameleonEngine,
+               head: Point,
+               sprinting: bool,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(
+                head,
+                sprinting,
+                SunPhase::Day,
+                Front::Bloom,
+                &fields,
+            );
+        }
+    };
+    let mut engine = ChameleonEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    day(&mut engine, far, false, 600);
+    // ASCII canopy map: glyphs over bare ground.
+    println!("  chameleon canopy map (seed 42, bloom day):");
+    for y in 1..19u16 {
+        let mut row = String::new();
+        for x in 1..39u16 {
+            row.push(
+                engine
+                    .glyph_at(Point { x, y })
+                    .unwrap_or('.'),
+            );
+        }
+        println!("    {row}");
+    }
+    println!(
+        "  chameleon founders: state={} adults={} out={} aiming={} juvenile={} hatchling={} egg={} camo={} strikes={} gatherings={} perch_cells={} swarm_cells={} rank={}",
+        engine.display_state(),
+        engine.adults,
+        engine.perched,
+        engine.aiming_count,
+        engine.juveniles,
+        engine.hatchlings,
+        engine.eggs,
+        engine.mean_camo,
+        engine.strikes,
+        engine.gatherings,
+        engine.perch_cells,
+        engine.swarm_cells,
+        engine.rank(),
+    );
+    // Witness seat: two cells off, quiet.
+    let mut witness = ChameleonEngine::default();
+    witness.reset(7, 40, 20);
+    witness.ensure(7, 40, 20);
+    witness.add(
+        Point { x: 20, y: 10 },
+        ChameleonSpecies::Panther,
+        ChameleonStage::Adult,
+    );
+    witness.add_swarm(Point { x: 21, y: 10 }, 9);
+    day(&mut witness, Point { x: 20, y: 12 }, false, 120);
+    println!(
+        "  chameleon witness: strikes={} witnessed={} pts={} flushes={} camo={}",
+        witness.strikes,
+        witness.witnessed_strikes,
+        witness.strike_points,
+        witness.flushes,
+        witness.mean_camo,
+    );
+    // Crowding: flush bright, pay nothing.
+    let mut crowd = ChameleonEngine::default();
+    crowd.reset(7, 40, 20);
+    crowd.ensure(7, 40, 20);
+    crowd.add(
+        Point { x: 20, y: 10 },
+        ChameleonSpecies::Panther,
+        ChameleonStage::Adult,
+    );
+    crowd.add_swarm(Point { x: 21, y: 10 }, 9);
+    day(&mut crowd, Point { x: 20, y: 11 }, false, 60);
+    println!(
+        "  chameleon crowding: flushes={} startled={} witnessed={} pts={} state={}",
+        crowd.flushes,
+        crowd.startled,
+        crowd.witnessed_strikes,
+        crowd.strike_points,
+        crowd.display_state(),
+    );
+    // Frost torpor and long recovery.
+    let mut cold = ChameleonEngine::default();
+    cold.reset(7, 40, 20);
+    cold.ensure(7, 40, 20);
+    cold.add(
+        Point { x: 20, y: 10 },
+        ChameleonSpecies::Veiled,
+        ChameleonStage::Adult,
+    );
+    day(&mut cold, far, false, 30);
+    for _ in 0..10 {
+        cold.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Frost,
+            &fields,
+        );
+    }
+    let frozen = cold.activity;
+    day(&mut cold, far, false, 50);
+    println!(
+        "  chameleon torpor: frost_activity={} after_50_bloom={} recovery_left={} state={}",
+        frozen,
+        cold.activity,
+        cold.torpor_recovery,
+        cold.display_state(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -9381,6 +9551,7 @@ fn main() {
     armadillo_playtest();
     platypus_playtest();
     pangolin_playtest();
+    chameleon_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

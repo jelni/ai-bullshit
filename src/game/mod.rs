@@ -59,6 +59,7 @@ pub mod porcupine;
 pub mod armadillo;
 pub mod platypus;
 pub mod pangolin;
+pub mod chameleon;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -580,6 +581,25 @@ pub use pangolin::{
     PangolinEvent, PangolinFields, PangolinSpecies,
     PangolinStage, pangolin_activity_permille,
     pangolin_habitat_strength, pangolin_scents_head,
+};
+pub use chameleon::{
+    CHAMELEON_ADULT_CAP, CHAMELEON_ADULT_TICKS,
+    CHAMELEON_AIM_TICKS, CHAMELEON_BREEDING_TICKS,
+    CHAMELEON_CAMO_MAX, CHAMELEON_COLD_RECOVERY,
+    CHAMELEON_EGG_TICKS, CHAMELEON_FLUSH_COOLDOWN,
+    CHAMELEON_FLUSH_TICKS, CHAMELEON_GATHERING_COOLDOWN,
+    CHAMELEON_GATHERING_MIN, CHAMELEON_HATCHLING_TICKS,
+    CHAMELEON_JUVENILE_TICKS, CHAMELEON_MAX,
+    CHAMELEON_PAID_COOLDOWN, CHAMELEON_PERCH_CAP,
+    CHAMELEON_PERCH_DENSITY_MIN, CHAMELEON_PERCH_MIN,
+    CHAMELEON_POPULATION_CAP, CHAMELEON_SHED_MIN,
+    CHAMELEON_STEP_TICKS, CHAMELEON_STRIKE_POINTS,
+    CHAMELEON_SWARM_AIM_MIN, CHAMELEON_SWARM_CAP,
+    CHAMELEON_SWARM_THIN, CHAMELEON_TORPOR_RECOVERY,
+    CHAMELEON_WATCH_TICKS, Chameleon, ChameleonEngine,
+    ChameleonEvent, ChameleonFields, ChameleonSpecies,
+    ChameleonStage, chameleon_activity_permille,
+    chameleon_flushes, chameleon_habitat_strength,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

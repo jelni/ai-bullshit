@@ -364,6 +364,15 @@ pub enum AudioEvent {
     /// Night-ground sounds: scale knocks and
     /// tongue flicks.
     Pangolin { moment: u8, detail: u8 },
+    /// Chameleon moment (see `chameleon.rs`);
+    /// `moment` 0 canopy gathering (`detail` =
+    /// perched), 1 witnessed strike / witnessed
+    /// maturation, 2 flush / torpor, 3 overlay
+    /// toggled (`detail` 1 = shown), 4 tongue
+    /// strike / swarm thinned, 5 settled / shed
+    /// skin. Canopy sounds: leaf rustles and
+    /// tongue snaps.
+    Chameleon { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -628,6 +637,7 @@ impl AudioEvent {
             Self::Armadillo { .. } => "armadillo",
             Self::Platypus { .. } => "platypus",
             Self::Pangolin { .. } => "pangolin",
+            Self::Chameleon { .. } => "chameleon",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -910,6 +920,9 @@ impl AudioEvent {
             },
             Self::Pangolin { moment, detail } => {
                 pangolin_notes(moment, detail)
+            },
+            Self::Chameleon { moment, detail } => {
+                chameleon_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -4173,6 +4186,107 @@ fn pangolin_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(59.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.045)]
+            }
+        },
+    }
+}
+
+fn chameleon_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Canopy gathering: leaf rustles
+        // answering each other across the
+        // branches, more as it grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.18, 72.0, Waveform::Triangle)
+                    .gliding_to(76.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.18, 0.18, 79.0, Waveform::Triangle)
+                    .gliding_to(74.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.36, 0.26, 72.0, Waveform::Sine)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+            ];
+            if detail >= 6 {
+                notes.push(
+                    Note::new(0.58, 0.3, 81.0, Waveform::Sine)
+                        .gliding_to(76.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.035),
+                );
+            }
+            notes
+        },
+        // Witnessed strike / maturation: one
+        // tongue snap answered higher; climbs
+        // with the tally.
+        1 => vec![
+            Note::new(0.0, 0.16, 76.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(88.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.18, 0.34, 84.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(89.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Flush / torpor: leaves bursting
+        // twice, then the branch's stillness.
+        2 => vec![
+            Note::new(0.0, 0.12, 88.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.055),
+            Note::new(0.14, 0.12, 84.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(68.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.3, 0.44, 60.0, Waveform::Sine)
+                .gliding_to(56.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Tongue strike: one snap, faster than
+        // the eye, into the swarm.
+        4 => vec![
+            Note::new(0.0, 0.1, 92.0, Waveform::Sine)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.14, 0.16, 70.0, Waveform::Sine)
+                .gliding_to(78.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+        ],
+        // Settled / shed skin: colours easing
+        // back into the leaves.
+        5 => vec![
+            Note::new(0.0, 0.4, 80.0, Waveform::Sine)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.14, 0.5, 69.0, Waveform::Sine)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Overlay toggled: one short rustle.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.22, 72.0, Waveform::Triangle)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04)]
+            } else {
+                vec![Note::new(0.0, 0.22, 72.0, Waveform::Triangle)
+                    .gliding_to(71.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04)]
             }
         },
     }

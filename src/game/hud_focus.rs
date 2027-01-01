@@ -1219,6 +1219,27 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::ChameleonEngine::mode_supported(self.mode)
+        {
+            // Canopy: a gathering out, a building
+            // witness, one aiming or flushed
+            // raises the segment.
+            let priority = if self.chameleon.perched
+                >= crate::game::CHAMELEON_GATHERING_MIN
+                || self.chameleon.watching
+                || self.chameleon.aiming_count > 0
+                || self.chameleon.flushed_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "chameleon",
+                self.chameleon.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

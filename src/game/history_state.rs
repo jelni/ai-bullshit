@@ -74,6 +74,7 @@ pub struct HistoryState {
     pub armadillo: super::ArmadilloEngine,
     pub platypus: super::PlatypusEngine,
     pub pangolin: super::PangolinEngine,
+    pub chameleon: super::ChameleonEngine,
     pub cricket: super::CricketEngine,
     pub owl: super::OwlEngine,
     pub deer: super::DeerEngine,

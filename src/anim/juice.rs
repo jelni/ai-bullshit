@@ -1462,6 +1462,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Chameleon { moment, detail } => {
+                // Banner on the toggle only: the
+                // canopy's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "chameleon CANOPY VIEW ON".to_string()
+                        } else {
+                            "chameleon CANOPY VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(120, 210, 130),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

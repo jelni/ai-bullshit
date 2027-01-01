@@ -806,6 +806,11 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // (F1-F12 are all taken).
             game.toggle_pangolin_view();
         },
+        Key::F(14) => {
+            // Toggle the Chameleon Engine marks
+            // (F1-F13 are all taken).
+            game.toggle_chameleon_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1304,6 +1309,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(13) => {
             game.toggle_pangolin_view();
+        },
+        Key::F(14) => {
+            game.toggle_chameleon_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

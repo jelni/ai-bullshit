@@ -508,6 +508,7 @@ pub enum AnnouncementKind {
     Armadillo,
     Platypus,
     Pangolin,
+    Chameleon,
     Cricket,
     Owl,
     Deer,
