@@ -307,6 +307,13 @@ pub enum AudioEvent {
     /// verb paid, 6 founding / emergence.
     /// Ramble sounds: busy snuffles.
     Hedgehog { moment: u8, detail: u8 },
+    /// Raccoon moment (see `raccoon.rs`); `moment` 0
+    /// gaze (`detail` = out), 1 shadow / intercept /
+    /// witnessed maturation, 2 scatter / torpor,
+    /// 3 overlay toggled (`detail` 1 = shown),
+    /// 4 washing, 5 raid. Prowl sounds: churrs and
+    /// splashes.
+    Raccoon { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -564,6 +571,7 @@ impl AudioEvent {
             Self::Dragonfly { .. } => "dragonfly",
             Self::Snail { .. } => "snail",
             Self::Hedgehog { .. } => "hedgehog",
+            Self::Raccoon { .. } => "raccoon",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -825,6 +833,9 @@ impl AudioEvent {
             },
             Self::Hedgehog { moment, detail } => {
                 hedgehog_notes(moment, detail)
+            },
+            Self::Raccoon { moment, detail } => {
+                raccoon_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -3358,6 +3369,107 @@ fn hedgehog_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.35, 69.0, Waveform::Sine)
                     .gliding_to(53.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
+            }
+        },
+    }
+}
+
+fn raccoon_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Gaze: churrs answering each other along
+        // the shore, more as the gaze grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.35, 64.0, Waveform::Sine)
+                    .gliding_to(60.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.06),
+                Note::new(0.25, 0.35, 67.0, Waveform::Sine)
+                    .gliding_to(63.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.5, 0.45, 64.0, Waveform::Sine)
+                    .gliding_to(69.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+            ];
+            if detail >= 8 {
+                notes.push(
+                    Note::new(0.8, 0.45, 71.0, Waveform::Sine)
+                        .gliding_to(67.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Shadow / intercept / maturation: one
+        // churr answered higher; climbs with tally.
+        1 => vec![
+            Note::new(0.0, 0.3, 60.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(64.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.3, 0.45, 67.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(72.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Scatter / torpor: a churr that stops as
+        // the bandit goes up the tree.
+        2 => vec![
+            Note::new(0.0, 0.25, 66.0 - tier, Waveform::Sine)
+                .gliding_to(57.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.25, 0.5, 52.0, Waveform::Sine)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Washing: soft splashes, down-up-down.
+        4 => vec![
+            Note::new(0.0, 0.3, 72.0, Waveform::Sine)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.35, 0.3, 69.0, Waveform::Sine)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.7, 0.4, 72.0, Waveform::Sine)
+                .gliding_to(62.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Raid: a quick masked dash, rising.
+        5 => vec![
+            Note::new(0.0, 0.2, 57.0, Waveform::Sine)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.2, 0.2, 64.0, Waveform::Sine)
+                .gliding_to(71.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.4, 0.4, 71.0, Waveform::Sine)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Overlay toggled: one short churr.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.3, 64.0, Waveform::Sine)
+                    .gliding_to(69.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
+            } else {
+                vec![Note::new(0.0, 0.3, 64.0, Waveform::Sine)
+                    .gliding_to(57.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.05)]
             }

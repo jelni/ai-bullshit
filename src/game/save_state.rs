@@ -134,6 +134,8 @@ pub struct SaveState {
     #[serde(default)]
     pub hedgehog: super::HedgehogEngine,
     #[serde(default)]
+    pub raccoon: super::RaccoonEngine,
+    #[serde(default)]
     pub cricket: super::CricketEngine,
     #[serde(default)]
     pub owl: super::OwlEngine,

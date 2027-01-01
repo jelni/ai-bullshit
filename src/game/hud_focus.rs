@@ -1076,6 +1076,21 @@ impl Game {
             };
             push("hedgehog", self.hedgehog.hud_label(), priority);
         }
+        if crate::game::RaccoonEngine::mode_supported(self.mode) {
+            // Prowl: a gaze out, a building shadow,
+            // washing, or a raid raises the segment.
+            let priority = if self.raccoon.foraging
+                >= crate::game::RACCOON_GAZE_MIN
+                || self.raccoon.shadowing
+                || self.raccoon.washing_count > 0
+                || self.raccoon.carrying_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("raccoon", self.raccoon.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

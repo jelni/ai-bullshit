@@ -197,6 +197,9 @@ pub struct Game {
     /// Hedgehog Engine: lifecycle, snuffle, amble
     /// (see `hedgehog.rs`).
     pub hedgehog: crate::game::HedgehogEngine,
+    /// Raccoon Engine: lifecycle, gaze, washing, raid
+    /// (see `raccoon.rs`).
+    pub raccoon: crate::game::RaccoonEngine,
     /// Cricket Engine: lifecycle, chorus, listen
     /// (see `cricket.rs`).
     pub cricket: crate::game::CricketEngine,
@@ -1848,6 +1851,7 @@ impl Game {
             dragonfly: crate::game::DragonflyEngine::default(),
             snail: crate::game::SnailEngine::default(),
             hedgehog: crate::game::HedgehogEngine::default(),
+            raccoon: crate::game::RaccoonEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
             deer: crate::game::DeerEngine::default(),
@@ -3139,6 +3143,7 @@ impl Game {
             dragonfly: self.dragonfly.clone(),
             snail: self.snail.clone(),
             hedgehog: self.hedgehog.clone(),
+            raccoon: self.raccoon.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -4318,6 +4323,7 @@ impl Game {
             self.dragonfly = state.dragonfly;
             self.snail = state.snail;
             self.hedgehog = state.hedgehog;
+            self.raccoon = state.raccoon;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -39265,6 +39271,8 @@ impl Game {
         self.snail.reset(self.run_seed, self.width, self.height);
         self.hedgehog
             .reset(self.run_seed, self.width, self.height);
+        self.raccoon
+            .reset(self.run_seed, self.width, self.height);
         self.cricket
             .reset(self.run_seed, self.width, self.height);
         self.owl
@@ -40996,6 +41004,7 @@ impl Game {
             self.dragonfly = state.dragonfly;
             self.snail = state.snail;
             self.hedgehog = state.hedgehog;
+            self.raccoon = state.raccoon;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -42147,6 +42156,7 @@ impl Game {
             dragonfly: self.dragonfly.clone(),
             snail: self.snail.clone(),
             hedgehog: self.hedgehog.clone(),
+            raccoon: self.raccoon.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -43706,6 +43716,10 @@ impl Game {
         // over the final flora (and past the parade),
         // before the Chronicle distils the tick.
         self.update_hedgehog();
+        // Raccoon after hedgehog: the bandit prowls
+        // the shore (and eyes the bonus dish) over
+        // the final flora and water.
+        self.update_raccoon();
         // Cricket after hedgehog: the chorus sings
         // over the final flora and thermal air,
         // before the Chronicle distils the tick.

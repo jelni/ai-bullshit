@@ -1284,6 +1284,42 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Raccoon { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🦝 GAZE".to_string(),
+                        Rgb::new(170, 180, 210),
+                    )),
+                    1 => Some((
+                        "🦝 SHADOW".to_string(),
+                        Rgb::new(190, 200, 230),
+                    )),
+                    2 => Some((
+                        "🦝 UP A TREE".to_string(),
+                        Rgb::new(180, 175, 165),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🦝 PROWL VIEW ON".to_string()
+                        } else {
+                            "🦝 PROWL VIEW OFF".to_string()
+                        },
+                        Rgb::new(175, 190, 220),
+                    )),
+                    4 => Some((
+                        "🦝 WASHING".to_string(),
+                        Rgb::new(150, 195, 225),
+                    )),
+                    5 => Some((
+                        "🦝 RAID".to_string(),
+                        Rgb::new(235, 200, 140),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

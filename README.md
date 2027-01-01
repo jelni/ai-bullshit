@@ -908,6 +908,18 @@ Playtesting (headless autopilot run) found snails sheltering sealed by day, drag
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm hedgehog` stages seed 42's real board on an autumn night with the resident snuffling its grounds, and the playtest example stages the hedgehogs (ASCII ramble map, snuffle, witnessed maturation, amble, curl, hibernation, plus the resident's full year — founding, spring courtship, summer train, autumn fattening, winter hibernation and wake, storm, curl defence, sign/run/tour verbs) plus a per-run hedgehog line. Covered by `tests/test_hedgehog.rs` (42 tests).
 
+## 🦝 Raccoon Engine (the night finally has a bandit)
+
+Playtesting (headless staged playtest) found hedgehogs snuffling the leaf litter (13 foraging in a snuffle), bats hawking, owls hunting, and fireflies glowing — and `raccoon` appeared in no engine. Nothing washed its food at the water's edge, nothing raided the bonus dish and carried it off, no muddy paw prints crossed the shallows, and nothing scrambled up a tree when the snake came sprinting past. The Raccoon Engine (`src/game/raccoon.rs`) puts the bandit in:
+
+- **A whole lifecycle in hollow-tree dens**: dens tucked in dense flora bear kits, who wean into juveniles before they prowl as adults — five species from the common raccoon to the rare Cozumel pygmy, each with its own mask colour and churr pitch. Witness one growing into its mask up close and it pays.
+- **Strictly nocturnal**: raccoons forage at dusk and night, and four or more out together are a **gaze**. Midday is for sleeping, frost sends everyone into winter **torpor** (not true hibernation), and sprinting past scatters nearby raccoons up trees.
+- **Washing**: adults carry found food to the water's edge and douse it, leaving **washed cells** and **muddy paw-print trails** near water that linger after the prowl passes (running fresh paw prints gives a little stamina back).
+- **The raid**: occasionally an adult steals the **bonus dish** (never the main food) and carries it toward water to wash. Close in on the carrier to intercept and recover it, or scatter it up a tree and it drops the loot. Raids are capped and cooled down, so the bandit never starves you.
+- **Shadowing the bandit is a verb**: linger quietly near a foraging or washing adult while the gaze is out and you shadow it, paying points scaled by how big the gaze is, with a bonus at full night. **F8 toggles the prowl marks** (adults, juveniles, kits, dens, washing, and paw prints in the terminal, mask-colour/washed wash on web/screenshot); the HUD segment reports the population by stage and how many are out and washing, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm raccoon` stages seed 42's real flora and water on a leaf-fall night, and the playtest example stages the raccoons (ASCII prowl map, gaze, washing, witnessed maturation, raid, intercept, shadow, scatter, torpor) plus a per-run raccoon line. Covered by `tests/test_raccoon.rs` (20 tests).
+
 ## 🦗 Cricket Engine (the meadow finally sings)
 
 Playtesting (headless autopilot run) found hedgehogs asleep by day, snails sheltering sealed, dragonflies hawking, and fireflies waiting for dark — and `cricket` appeared in no engine. Nothing sang at dusk, nothing hushed when you rushed it, and the meadow's temperature was a HUD number no living thing reported. The Cricket Engine (`src/game/cricket.rs`) puts the chorus in:

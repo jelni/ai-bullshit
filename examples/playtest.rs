@@ -974,6 +974,35 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.hedgehog.hud_label(),
     );
     println!(
+        "  raccoon: state={} adults={} out={} washing={} raiding={} juvenile={} kit={} den={} matured={} witnessed={} born={} weaned={} gazes={} shadows={} shadow_pts={} washes={} raids={} raid_washed={} intercepts={} scatters={} torpors={} paw_ticks={} peak_out={} peak_washing={} rank={} hud={:?}",
+        game.raccoon.display_state(),
+        game.raccoon.adults,
+        game.raccoon.foraging,
+        game.raccoon.washing_count,
+        game.raccoon.carrying_count,
+        game.raccoon.juveniles,
+        game.raccoon.kits,
+        game.raccoon.dens,
+        game.raccoon.matured,
+        game.raccoon.witnessed,
+        game.raccoon.born,
+        game.raccoon.weaned,
+        game.raccoon.gazes,
+        game.raccoon.shadows,
+        game.raccoon.shadow_points,
+        game.raccoon.washes,
+        game.raccoon.raids,
+        game.raccoon.raid_washed,
+        game.raccoon.intercepts,
+        game.raccoon.scatters,
+        game.raccoon.torpors,
+        game.raccoon.paw_ticks,
+        game.raccoon.peak_foraging,
+        game.raccoon.peak_washing,
+        game.raccoon.rank(),
+        game.raccoon.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -5338,6 +5367,238 @@ fn snail_playtest() {
 }
 
 
+fn raccoon_playtest() {
+    use snake_game::game::{
+        Front, RaccoonEngine, RaccoonFields, RaccoonSpecies,
+        RaccoonStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged shore: a pond in the west with a shallow
+    // rim, dense flora beyond. Founders of every
+    // stage seed from the shore flora, the leaf-fall
+    // night gaze prowls and washes at the water's
+    // edge, a bonus dish gets raided and intercepted,
+    // quiet company shadows the bandit, sprinting
+    // scatters raccoons up trees, frost brings torpor.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = match x {
+                0..=6 => 3,
+                7 => 1,
+                _ => 0,
+            };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![7u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = RaccoonFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = RaccoonEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+            None,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("raccoon map | {row}");
+    }
+    println!(
+        "raccoon staged prowl: state={} adults={} out={} washing={} raiding={} juvenile={} kit={} den={} forages={} steps={} gazes={} washes={} peak_out={} peak_washing={} paw_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.foraging,
+        engine.washing_count,
+        engine.carrying_count,
+        engine.juveniles,
+        engine.kits,
+        engine.dens,
+        engine.forages,
+        engine.steps,
+        engine.gazes,
+        engine.washes,
+        engine.peak_foraging,
+        engine.peak_washing,
+        engine.paw_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.foraging > 0);
+    assert!(engine.gazes > 0);
+    // Witnessed maturation beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        RaccoonSpecies::CozumelPygmy,
+        RaccoonStage::Juvenile,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.species == RaccoonSpecies::CozumelPygmy)
+            .map(|s| s.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+            None,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "raccoon staged maturation: matured={} witnessed={} born={} weaned={}",
+        engine.matured, engine.witnessed, engine.born,
+        engine.weaned,
+    );
+    assert!(engine.witnessed > 0);
+    // The raid: a bonus dish beside an adult, far
+    // from the head, is stolen; closing on the
+    // carrier intercepts and recovers it.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|s| s.stage == RaccoonStage::Adult)
+        .map(|s| s.pos)
+        .unwrap_or(far);
+    for _ in 0..300 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+            Some(adult_pos),
+        );
+        if engine.raids > 0 {
+            break;
+        }
+    }
+    println!(
+        "raccoon staged raid: raids={} carrying={} state={}",
+        engine.raids,
+        engine.carrying_count,
+        engine.display_state(),
+    );
+    assert!(engine.raids > 0);
+    for _ in 0..300 {
+        let carrier = engine
+            .population
+            .iter()
+            .find(|s| s.carrying)
+            .map(|s| s.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            carrier,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+            None,
+        );
+        if engine.intercepts > 0 {
+            break;
+        }
+    }
+    println!(
+        "raccoon staged intercept: intercepts={} carrying={} washes={} raid_washed={}",
+        engine.intercepts, engine.carrying_count,
+        engine.washes, engine.raid_washed,
+    );
+    assert!(engine.intercepts > 0);
+    // Quiet company shadows the bandit.
+    let shadows_before = engine.shadows;
+    for _ in 0..900 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.stage == RaccoonStage::Adult)
+            .map(|s| s.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+            None,
+        );
+        if engine.shadows > shadows_before {
+            break;
+        }
+    }
+    println!(
+        "raccoon staged shadow: shadows={} points={} gazes={} washes={} rank={}",
+        engine.shadows,
+        engine.shadow_points,
+        engine.gazes,
+        engine.washes,
+        engine.rank(),
+    );
+    assert!(engine.shadows > 0);
+    // Sprinting scatters up trees; frost brings torpor.
+    let adult_pos = engine
+        .population
+        .iter()
+        .find(|s| s.stage == RaccoonStage::Adult)
+        .map(|s| s.pos)
+        .unwrap_or(far);
+    for _ in 0..5 {
+        engine.on_tick(
+            adult_pos,
+            true,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+            None,
+        );
+    }
+    for _ in 0..30 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Frost,
+            &fields,
+            None,
+        );
+    }
+    println!(
+        "raccoon staged scatter/torpor: scatters={} climbed_up={} torpors={} state={} out={} rank={}",
+        engine.scatters,
+        engine.climbed_up,
+        engine.torpors,
+        engine.display_state(),
+        engine.foraging,
+        engine.rank(),
+    );
+    assert!(engine.scatters > 0);
+    assert_eq!(engine.display_state(), "torpor");
+}
+
 fn hedgehog_playtest() {
     use snake_game::game::{
         Front, HedgehogEngine, HedgehogFields, HedgehogSpecies,
@@ -7127,6 +7388,7 @@ fn main() {
     owl_playtest();
     cricket_playtest();
     hedgehog_playtest();
+    raccoon_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

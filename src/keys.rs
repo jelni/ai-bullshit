@@ -777,6 +777,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Hedgehog Engine marks.
             game.toggle_hedgehog_view();
         },
+        Key::F(8) => {
+            // Toggle the Raccoon Engine marks.
+            game.toggle_raccoon_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1254,6 +1258,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('!') | Key::F(7) => {
             game.toggle_hedgehog_view();
+        },
+        Key::F(8) => {
+            game.toggle_raccoon_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

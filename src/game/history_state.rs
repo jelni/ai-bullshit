@@ -67,6 +67,7 @@ pub struct HistoryState {
     pub dragonfly: super::DragonflyEngine,
     pub snail: super::SnailEngine,
     pub hedgehog: super::HedgehogEngine,
+    pub raccoon: super::RaccoonEngine,
     pub cricket: super::CricketEngine,
     pub owl: super::OwlEngine,
     pub deer: super::DeerEngine,

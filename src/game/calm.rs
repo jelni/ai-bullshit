@@ -522,6 +522,15 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Raccoon: the gaze, the shadow, and the
+        // raid matter; the rest is shore calm.
+        AudioEvent::Raccoon { moment, .. } => {
+            if moment <= 1 || moment >= 5 {
+                Normal
+            } else {
+                Low
+            }
+        },
         // Cricket: the chorus and the listen
         // matter; the rest is grass calm.
         AudioEvent::Cricket { moment, .. } => {
@@ -868,6 +877,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Heron { moment, .. } => {
             (93, u16::from(moment.min(7)))
         },
+        AudioEvent::Raccoon { moment, .. } => {
+            (94, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -920,6 +932,7 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Dragonfly
         | AnnouncementKind::Snail
         | AnnouncementKind::Hedgehog
+        | AnnouncementKind::Raccoon
         | AnnouncementKind::Cricket
         | AnnouncementKind::Owl
         | AnnouncementKind::Deer
@@ -1022,6 +1035,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Boar => 71,
         AnnouncementKind::Ant => 72,
         AnnouncementKind::Heron => 73,
+        AnnouncementKind::Raccoon => 74,
     }
 }
 

@@ -129,6 +129,7 @@ pub enum BeatKind {
     Boar,
     Ant,
     Heron,
+    Raccoon,
 }
 
 impl BeatKind {
@@ -201,6 +202,7 @@ impl BeatKind {
             Self::Boar => "🐗",
             Self::Ant => "🐜",
             Self::Heron => "🪶",
+            Self::Raccoon => "🦝",
         }
     }
 
@@ -273,6 +275,7 @@ impl BeatKind {
             Self::Boar => "boar",
             Self::Ant => "ant",
             Self::Heron => "heron",
+            Self::Raccoon => "raccoon",
         }
     }
 }
@@ -554,6 +557,11 @@ pub struct ChronicleSignals {
     pub hedgehog_tours: u32,
     pub hedgehog_anointings: u32,
     pub hedgehog_catches: u64,
+    pub raccoon_gazes: u32,
+    pub raccoon_shadows: u32,
+    pub raccoon_matured: u32,
+    pub raccoon_raids: u32,
+    pub raccoon_intercepts: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -1726,6 +1734,48 @@ impl ChronicleEngine {
                     "{} amble(s) along · {} snuffle(s) seen",
                     signals.hedgehog_ambles,
                     signals.hedgehog_snuffles
+                ),
+                44,
+                &mut events,
+            );
+        }
+        if signals.raccoon_intercepts > prev.raccoon_intercepts {
+            self.record(
+                signals,
+                BeatKind::Raccoon,
+                "Intercepted the bandit".to_string(),
+                format!(
+                    "{} intercept(s) · {} raid(s) · {} shadow(s) kept",
+                    signals.raccoon_intercepts,
+                    signals.raccoon_raids,
+                    signals.raccoon_shadows
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.raccoon_gazes > prev.raccoon_gazes {
+            self.record(
+                signals,
+                BeatKind::Raccoon,
+                "A gaze took the shore".to_string(),
+                format!(
+                    "{} gaze(s) · {} shadow(s) kept · {} raccoon(s) matured",
+                    signals.raccoon_gazes,
+                    signals.raccoon_shadows,
+                    signals.raccoon_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.raccoon_shadows > prev.raccoon_shadows {
+            self.record(
+                signals,
+                BeatKind::Raccoon,
+                "Shadowed the bandit".to_string(),
+                format!(
+                    "{} shadow(s) kept · {} gaze(s) seen",
+                    signals.raccoon_shadows,
+                    signals.raccoon_gazes
                 ),
                 44,
                 &mut events,
@@ -3067,6 +3117,11 @@ impl Game {
             hedgehog_tours: self.hedgehog.tours,
             hedgehog_anointings: self.hedgehog.anointings,
             hedgehog_catches: self.hedgehog.resident_catches,
+            raccoon_gazes: self.raccoon.gazes,
+            raccoon_shadows: self.raccoon.shadows,
+            raccoon_matured: self.raccoon.matured,
+            raccoon_raids: self.raccoon.raids,
+            raccoon_intercepts: self.raccoon.intercepts,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3194,6 +3249,7 @@ impl Game {
         lines.extend(self.dragonfly.summary_lines());
         lines.extend(self.snail.summary_lines());
         lines.extend(self.hedgehog.summary_lines());
+        lines.extend(self.raccoon.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

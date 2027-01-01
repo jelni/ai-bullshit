@@ -52,6 +52,7 @@ pub mod frog;
 pub mod dragonfly;
 pub mod snail;
 pub mod hedgehog;
+pub mod raccoon;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -455,6 +456,17 @@ pub use hedgehog::{
     hedgehog_catch_chance, hedgehog_family, hedgehog_ground_name,
     hedgehog_ground_open, hedgehog_habitat_strength,
     hedgehog_prey_name, hedgehog_run_points,
+};
+pub use raccoon::{
+    RACCOON_ADULT_CAP, RACCOON_ADULT_TICKS, RACCOON_CLIMB_TICKS,
+    RACCOON_DEN_TICKS, RACCOON_FORAGE_DENSITY_MIN,
+    RACCOON_GAZE_COOLDOWN, RACCOON_GAZE_MIN, RACCOON_JUVENILE_TICKS,
+    RACCOON_KIT_TICKS, RACCOON_MAX, RACCOON_PAW_MIN,
+    RACCOON_POPULATION_CAP, RACCOON_RAID_CAP, RACCOON_RAID_COOLDOWN,
+    RACCOON_SHADOW_TICKS, RACCOON_STEP_TICKS, RACCOON_WASH_TICKS,
+    Raccoon, RaccoonEngine, RaccoonEvent, RaccoonFields,
+    RaccoonSpecies, RaccoonStage, raccoon_activity_permille,
+    raccoon_habitat_strength,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

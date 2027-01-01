@@ -1537,6 +1537,57 @@ fn bench_meta_systems(c: &mut Criterion) {
             BatchSize::SmallInput,
         );
     });
+group.bench_function("raccoon_prowl", |b| {
+        b.iter_batched(
+            || {
+                let mut depth = vec![0u8; 40 * 20];
+                for y in 0..20usize {
+                    for x in 0..40usize {
+                        depth[y * 40 + x] = match x {
+                            0..=6 => 3,
+                            7 => 1,
+                            _ => 0,
+                        };
+                    }
+                }
+                let density = vec![6u8; 40 * 20];
+                let moisture = vec![7u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let mut engine =
+                    snake_game::game::RaccoonEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, depth, density, moisture, flame)
+            },
+            |(mut engine, depth, density, moisture, flame)| {
+                // 1,200 leaf-fall night ticks: founders
+                // prowl, dens bear kits, juveniles
+                // mature, adults wash at the shore and
+                // paw prints fade.
+                let fields = snake_game::game::RaccoonFields {
+                    depth: &depth,
+                    density: &density,
+                    moisture: &moisture,
+                    flame: &flame,
+                };
+                let mut events = 0usize;
+                for _ in 0..1_200 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 39, y: 19 },
+                            false,
+                            snake_game::game::SunPhase::Night,
+                            snake_game::game::Front::LeafFall,
+                            &fields,
+                            Some(Point { x: 12, y: 10 }),
+                        )
+                        .len();
+                }
+                events + engine.adults as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("hedgehog_year", |b| {
         b.iter_batched(
             || {
