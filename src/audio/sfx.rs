@@ -391,6 +391,16 @@ pub enum AudioEvent {
     /// Bank sounds: low contact grunts, the
     /// alarm bark, and soft splashes.
     Capybara { moment: u8, detail: u8 },
+    /// Meerkat moment (see `meerkat.rs`);
+    /// `moment` 0 mob gathering (`detail` =
+    /// out), 1 witnessed watch / maturation, 2
+    /// typed alarm call / bolt / siesta, 3
+    /// overlay toggled (`detail` 1 = shown), 4
+    /// watch / teaching / grub thinned, 5
+    /// relief / emerged / diggings. Dry-ground
+    /// sounds: sentinel contact chirps and the
+    /// sharp alarm bark.
+    Meerkat { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -658,6 +668,7 @@ impl AudioEvent {
             Self::Chameleon { .. } => "chameleon",
             Self::Axolotl { .. } => "axolotl",
             Self::Capybara { .. } => "capybara",
+            Self::Meerkat { .. } => "meerkat",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -949,6 +960,9 @@ impl AudioEvent {
             },
             Self::Capybara { moment, detail } => {
                 capybara_notes(moment, detail)
+            },
+            Self::Meerkat { moment, detail } => {
+                meerkat_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -4517,6 +4531,103 @@ fn capybara_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_gain(0.045)]
             }
         },
+    }
+}
+
+fn meerkat_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Mob gathering: sentinel contact
+        // chirps answering each other across
+        // the dry ground, more voices as the
+        // mob grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.09, 86.0, Waveform::Sine)
+                    .gliding_to(91.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.12, 0.09, 79.0, Waveform::Sine)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035),
+                Note::new(0.24, 0.12, 88.0, Waveform::Triangle)
+                    .gliding_to(93.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+            ];
+            if detail >= 6 {
+                notes.push(
+                    Note::new(0.4, 0.12, 81.0, Waveform::Sine)
+                        .gliding_to(86.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.032),
+                );
+            }
+            notes
+        },
+        // Witnessed watch / maturation: one
+        // bright chirp answered higher; climbs
+        // with the tally.
+        1 => vec![
+            Note::new(0.0, 0.1, 84.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(91.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.14, 0.2, 93.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(98.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Typed alarm / bolt / siesta: the
+        // sharp bark twice, then silence
+        // underground.
+        2 => vec![
+            Note::new(0.0, 0.07, 96.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(74.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.055),
+            Note::new(0.09, 0.07, 94.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.2, 0.4, 60.0, Waveform::Sine)
+                .gliding_to(52.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+        ],
+        // Watch / teaching / grub thinned:
+        // a soft digging rustle under one
+        // contact chirp.
+        4 => vec![
+            Note::new(0.0, 0.08, 82.0, Waveform::Sine)
+                .gliding_to(86.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+            Note::new(0.12, 0.14, 64.0, Waveform::Sine)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+        ],
+        // Relief / emerged / diggings: a
+        // sentinel hands over with two chirps.
+        5 => vec![
+            Note::new(0.0, 0.09, 88.0, Waveform::Sine)
+                .gliding_to(84.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+            Note::new(0.13, 0.16, 91.0, Waveform::Triangle)
+                .gliding_to(95.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.036),
+        ],
+        // Toggle and anything else: one chirp.
+        _ => vec![
+            Note::new(0.0, 0.12, 86.0 + tier, Waveform::Sine)
+                .gliding_to(91.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
     }
 }
 

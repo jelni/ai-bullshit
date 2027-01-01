@@ -62,6 +62,7 @@ pub mod pangolin;
 pub mod chameleon;
 pub mod axolotl;
 pub mod capybara;
+pub mod meerkat;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -642,6 +643,29 @@ pub use capybara::{
     CapybaraFields, CapybaraStage,
     capybara_activity_permille, capybara_alarms,
     capybara_habitat_strength,
+};
+pub use meerkat::{
+    MEERKAT_ADULT_CAP, MEERKAT_ADULT_TICKS,
+    MEERKAT_ALARM_COOLDOWN, MEERKAT_BELLY_MAX,
+    MEERKAT_BOLT_HOLE_CAP, MEERKAT_BREEDING_TICKS,
+    MEERKAT_COLD_RECOVERY, MEERKAT_DIGGING_MIN,
+    MEERKAT_FLEE_TICKS, MEERKAT_FREEZE_TICKS,
+    MEERKAT_GATHERING_COOLDOWN, MEERKAT_GATHERING_MIN,
+    MEERKAT_GRUB_CAP, MEERKAT_GRUB_DIG_MIN,
+    MEERKAT_GRUB_THIN, MEERKAT_HUDDLE_RECOVERY,
+    MEERKAT_JUVENILE_TICKS, MEERKAT_MAX,
+    MEERKAT_MOUND_CAP, MEERKAT_MOUND_MIN,
+    MEERKAT_PAID_COOLDOWN, MEERKAT_POPULATION_CAP,
+    MEERKAT_PUP_TICKS, MEERKAT_SHIFT_TICKS,
+    MEERKAT_STEP_TICKS, MEERKAT_SUN_TICKS,
+    MEERKAT_UNDERGROUND_AERIAL,
+    MEERKAT_UNDERGROUND_TERRESTRIAL,
+    MEERKAT_WATCH_POINTS, MEERKAT_WATCH_TICKS,
+    MEERKAT_WITNESS_TICKS, Meerkat, MeerkatAlarm,
+    MeerkatBehavior, MeerkatCoat, MeerkatEngine,
+    MeerkatEvent, MeerkatFields, MeerkatStage,
+    meerkat_activity_permille, meerkat_alarm,
+    meerkat_habitat_strength, meerkat_sentinel_target,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

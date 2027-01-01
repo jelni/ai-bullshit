@@ -1997,6 +1997,20 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let capybara_strong =
                     game.capybara.strong_at(turf_point);
+                // Meerkat (see meerkat.rs):
+                // sentinels, adults, and alarm
+                // flashes read through flora;
+                // juveniles, pups, mounds, and
+                // bolt-holes show on bare ground.
+                let meerkat_mark = if game.meerkat.view
+                    && game.meerkat.is_generated()
+                {
+                    game.meerkat.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let meerkat_strong =
+                    game.meerkat.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2370,6 +2384,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    meerkat_mark.filter(|_| meerkat_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2553,6 +2571,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = axolotl_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = capybara_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = meerkat_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -3074,6 +3094,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .capybara
                             .color_at(turf_point)
                             .unwrap_or((150, 105, 65));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && meerkat_mark.is_some()
+                        && (meerkat_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .meerkat
+                            .color_at(turf_point)
+                            .unwrap_or((195, 165, 115));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

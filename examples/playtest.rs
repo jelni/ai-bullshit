@@ -1286,6 +1286,42 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.capybara.hud_label(),
     );
     println!(
+        "  meerkat: state={} adults={} out={} sentinel={}/{} digging={} babysitting={} sunning={} alarmed={} juvenile={} pup={} coverage={} matured={} witnessed={} births={} gatherings={} watches={} witnessed_watches={} watch_pts={} alarms={} aerial={} terrestrial={} bolts={} emergences={} reliefs={} teachings={} siestas={} huddles={} digging_ticks={} peak_out={} peak_coverage={} rank={} hud={:?}",
+        game.meerkat.display_state(),
+        game.meerkat.adults,
+        game.meerkat.out_count,
+        game.meerkat.sentinel_count,
+        game.meerkat.sentinel_target,
+        game.meerkat.foraging_count,
+        game.meerkat.babysitting_count,
+        game.meerkat.sunning_count,
+        game.meerkat.alarmed_count,
+        game.meerkat.juveniles,
+        game.meerkat.pups,
+        game.meerkat.coverage,
+        game.meerkat.matured,
+        game.meerkat.witnessed,
+        game.meerkat.births,
+        game.meerkat.gatherings,
+        game.meerkat.watches,
+        game.meerkat.witnessed_watches,
+        game.meerkat.watch_points,
+        game.meerkat.alarms,
+        game.meerkat.aerial_alarms,
+        game.meerkat.terrestrial_alarms,
+        game.meerkat.bolts,
+        game.meerkat.emergences,
+        game.meerkat.reliefs,
+        game.meerkat.teachings,
+        game.meerkat.siestas,
+        game.meerkat.huddles,
+        game.meerkat.digging_ticks,
+        game.meerkat.peak_out,
+        game.meerkat.peak_coverage,
+        game.meerkat.rank(),
+        game.meerkat.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -9890,6 +9926,219 @@ fn capybara_playtest() {
     );
 }
 
+fn meerkat_playtest() {
+    use snake_game::game::{
+        Front, MeerkatCoat, MeerkatEngine, MeerkatFields,
+        MeerkatStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged dry ground: open sand everywhere.
+    // Founders seed as one mob with mounds,
+    // bolt-holes, and grub patches; the watch
+    // rotates with reliefs, witnessing from
+    // five cells off pays, sprinting past
+    // calls aerial and crowding calls
+    // terrestrial, dawn suns the mob, heat
+    // siestas it, frost huddles it.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![3u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = MeerkatFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let day = |engine: &mut MeerkatEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = MeerkatEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    day(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Dawn,
+        Front::Clear,
+        60,
+    );
+    println!(
+        "meerkat staged dawn: state={} adults={} out={} sentinel={}/{} digging={} babysitting={} sunning={} juvenile={} pup={} coverage={} gatherings={} mounds={} bolt_holes={} grubs={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.sentinel_count,
+        engine.sentinel_target,
+        engine.foraging_count,
+        engine.babysitting_count,
+        engine.sunning_count,
+        engine.juveniles,
+        engine.pups,
+        engine.coverage,
+        engine.gatherings,
+        engine.mound_cells,
+        engine.bolt_hole_cells,
+        engine.grub_cells,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    // ASCII dry-ground map of the staged mob.
+    println!("  meerkat mob map (seed 42, clear dawn):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine
+                    .glyph_at(Point { x, y })
+                    .unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the watch from five cells off
+    // the centroid, quiet.
+    let witness_head = Point {
+        x: engine.centroid.x.saturating_sub(5),
+        y: engine.centroid.y,
+    };
+    day(
+        &mut engine,
+        witness_head,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        200,
+    );
+    println!(
+        "meerkat staged witness: watches={} witnessed={} pts={} reliefs={} teachings={} coverage={} sentinel_ticks={} babysit_ticks={}",
+        engine.watches,
+        engine.witnessed_watches,
+        engine.watch_points,
+        engine.reliefs,
+        engine.teachings,
+        engine.coverage,
+        engine.sentinel_ticks,
+        engine.babysit_ticks,
+    );
+    // Sprint past: the aerial call.
+    let sprint_head = Point {
+        x: engine.centroid.x.saturating_sub(4),
+        y: engine.centroid.y,
+    };
+    day(
+        &mut engine,
+        sprint_head,
+        true,
+        SunPhase::Day,
+        Front::Clear,
+        5,
+    );
+    println!(
+        "meerkat staged aerial: alarms={} aerial={} terrestrial={} alarmed={} out={} state={}",
+        engine.alarms,
+        engine.aerial_alarms,
+        engine.terrestrial_alarms,
+        engine.alarmed_count,
+        engine.out_count,
+        engine.display_state(),
+    );
+    day(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        500,
+    );
+    println!(
+        "meerkat staged re-emerged: emergences={} out={} sentinel={} coverage={} reliefs={}",
+        engine.emergences,
+        engine.out_count,
+        engine.sentinel_count,
+        engine.coverage,
+        engine.reliefs,
+    );
+    // Creep close: the terrestrial call.
+    let creep_head = engine.centroid;
+    day(
+        &mut engine,
+        creep_head,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        5,
+    );
+    println!(
+        "meerkat staged terrestrial: alarms={} aerial={} terrestrial={} bolts={} witnessed={} pts={}",
+        engine.alarms,
+        engine.aerial_alarms,
+        engine.terrestrial_alarms,
+        engine.bolts,
+        engine.witnessed_watches,
+        engine.watch_points,
+    );
+    day(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        300,
+    );
+    // Heat siesta, then frost huddle.
+    day(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        30,
+    );
+    println!(
+        "meerkat staged siesta: siestas={} heat_retreat={} state={}",
+        engine.siestas,
+        engine.heat_retreat,
+        engine.display_state(),
+    );
+    day(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Frost,
+        10,
+    );
+    println!(
+        "meerkat staged huddle: huddles={} recovery_left={} activity={}",
+        engine.huddles, engine.huddle_recovery, engine.activity,
+    );
+    // A staged golden adult for the record.
+    let mut staged = MeerkatEngine::default();
+    staged.reset(7, 40, 20);
+    staged.ensure(7, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        MeerkatCoat::Golden,
+        MeerkatStage::Adult,
+    );
+    println!(
+        "meerkat staged golden: coat={} glyph={:?} hud={:?}",
+        MeerkatCoat::Golden.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -9924,6 +10173,7 @@ fn main() {
     chameleon_playtest();
     axolotl_playtest();
     capybara_playtest();
+    meerkat_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

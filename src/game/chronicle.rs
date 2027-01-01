@@ -139,6 +139,7 @@ pub enum BeatKind {
     Chameleon,
     Axolotl,
     Capybara,
+    Meerkat,
 }
 
 impl BeatKind {
@@ -221,6 +222,7 @@ impl BeatKind {
             Self::Chameleon => "chameleon",
             Self::Axolotl => "axolotl",
             Self::Capybara => "capybara",
+            Self::Meerkat => "meerkat",
         }
     }
 
@@ -303,6 +305,7 @@ impl BeatKind {
             Self::Chameleon => "chameleon",
             Self::Axolotl => "axolotl",
             Self::Capybara => "capybara",
+            Self::Meerkat => "meerkat",
         }
     }
 }
@@ -637,6 +640,11 @@ pub struct ChronicleSignals {
     pub capybara_matured: u32,
     pub capybara_alarms: u32,
     pub capybara_witnessed_bouts: u32,
+    pub meerkat_gatherings: u32,
+    pub meerkat_watches: u32,
+    pub meerkat_matured: u32,
+    pub meerkat_alarms: u32,
+    pub meerkat_witnessed_watches: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2270,6 +2278,53 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.meerkat_witnessed_watches
+            > prev.meerkat_witnessed_watches
+        {
+            self.record(
+                signals,
+                BeatKind::Meerkat,
+                "The watch held under witness".to_string(),
+                format!(
+                    "{} witnessed watch(es) · {} alarm(s)",
+                    signals.meerkat_witnessed_watches,
+                    signals.meerkat_alarms
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.meerkat_alarms > prev.meerkat_alarms
+        {
+            self.record(
+                signals,
+                BeatKind::Meerkat,
+                "Alarm call, mob to the bolt-holes".to_string(),
+                format!(
+                    "{} alarm(s) · {} witnessed watch(es) paid · {} meerkat(s) matured",
+                    signals.meerkat_alarms,
+                    signals.meerkat_witnessed_watches,
+                    signals.meerkat_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.meerkat_gatherings
+            > prev.meerkat_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Meerkat,
+                "The mob dug under a sentinel".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed watch(es) paid · {} meerkat(s) matured",
+                    signals.meerkat_gatherings,
+                    signals.meerkat_witnessed_watches,
+                    signals.meerkat_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3665,6 +3720,13 @@ impl Game {
             capybara_witnessed_bouts: self
                 .capybara
                 .witnessed_bouts,
+            meerkat_gatherings: self.meerkat.gatherings,
+            meerkat_watches: self.meerkat.watches,
+            meerkat_matured: self.meerkat.matured,
+            meerkat_alarms: self.meerkat.alarms,
+            meerkat_witnessed_watches: self
+                .meerkat
+                .witnessed_watches,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3802,6 +3864,7 @@ impl Game {
         lines.extend(self.chameleon.summary_lines());
         lines.extend(self.axolotl.summary_lines());
         lines.extend(self.capybara.summary_lines());
+        lines.extend(self.meerkat.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

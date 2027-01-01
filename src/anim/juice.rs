@@ -1513,6 +1513,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Meerkat { moment, detail } => {
+                // Banner on the toggle only: the
+                // mob's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "meerkat MOB VIEW ON".to_string()
+                        } else {
+                            "meerkat MOB VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(225, 190, 120),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

@@ -1283,6 +1283,28 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::MeerkatEngine::mode_supported(self.mode)
+        {
+            // Mob: a gathering out, a building
+            // witness, a sentinel over diggers
+            // or an alarm raises the segment.
+            let priority = if self.meerkat.out_count
+                >= crate::game::MEERKAT_GATHERING_MIN
+                || self.meerkat.watching
+                || (self.meerkat.sentinel_count >= 1
+                    && self.meerkat.foraging_count >= 3)
+                || self.meerkat.alarmed_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "meerkat",
+                self.meerkat.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is
