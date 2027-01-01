@@ -366,7 +366,8 @@ pub fn run() -> Result<(), JsValue> {
             };
             // F12 toggles the Platypus Engine
             // marks, F13 the Pangolin Engine
-            // marks, and F14 the Chameleon Engine
+            // marks, F14 the Chameleon Engine
+            // marks, and F15 the Axolotl Engine
             // marks, so all are preventDefaulted
             // like every other game key instead
             // of opening devtools.

@@ -373,6 +373,15 @@ pub enum AudioEvent {
     /// skin. Canopy sounds: leaf rustles and
     /// tongue snaps.
     Chameleon { moment: u8, detail: u8 },
+    /// Axolotl moment (see `axolotl.rs`);
+    /// `moment` 0 pond gathering (`detail` =
+    /// out), 1 witnessed gulp / regrowth /
+    /// maturation, 2 startle / torpor, 3
+    /// overlay toggled (`detail` 1 = shown),
+    /// 4 gulp / bed thinned, 5 settled /
+    /// trace. Pond sounds: soft water blips
+    /// and gill-fan swishes.
+    Axolotl { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -638,6 +647,7 @@ impl AudioEvent {
             Self::Platypus { .. } => "platypus",
             Self::Pangolin { .. } => "pangolin",
             Self::Chameleon { .. } => "chameleon",
+            Self::Axolotl { .. } => "axolotl",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -923,6 +933,9 @@ impl AudioEvent {
             },
             Self::Chameleon { moment, detail } => {
                 chameleon_notes(moment, detail)
+            },
+            Self::Axolotl { moment, detail } => {
+                axolotl_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -4284,6 +4297,107 @@ fn chameleon_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_gain(0.04)]
             } else {
                 vec![Note::new(0.0, 0.22, 72.0, Waveform::Triangle)
+                    .gliding_to(71.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04)]
+            }
+        },
+    }
+}
+
+fn axolotl_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Pond gathering: soft blips
+        // answering each other across the
+        // still water, more as it grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.18, 60.0, Waveform::Triangle)
+                    .gliding_to(64.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.18, 0.18, 79.0, Waveform::Triangle)
+                    .gliding_to(74.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.36, 0.26, 60.0, Waveform::Sine)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+            ];
+            if detail >= 6 {
+                notes.push(
+                    Note::new(0.58, 0.3, 81.0, Waveform::Sine)
+                        .gliding_to(64.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.035),
+                );
+            }
+            notes
+        },
+        // Witnessed gulp / regrowth /
+        // maturation: one soft gulp answered
+        // higher; climbs with the tally.
+        1 => vec![
+            Note::new(0.0, 0.16, 64.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(88.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.18, 0.34, 84.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(89.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Startle / torpor: a darting splash
+        // twice, then the pond's stillness.
+        2 => vec![
+            Note::new(0.0, 0.12, 88.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(60.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.055),
+            Note::new(0.14, 0.12, 84.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(68.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.3, 0.44, 60.0, Waveform::Sine)
+                .gliding_to(56.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Gulp: one soft suction pop as the
+        // bed goes down whole.
+        4 => vec![
+            Note::new(0.0, 0.1, 92.0, Waveform::Sine)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.14, 0.16, 70.0, Waveform::Sine)
+                .gliding_to(78.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+        ],
+        // Settled / trace: gills fanning back
+        // out in the still water.
+        5 => vec![
+            Note::new(0.0, 0.4, 80.0, Waveform::Sine)
+                .gliding_to(60.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.14, 0.5, 69.0, Waveform::Sine)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Overlay toggled: one short blip.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.22, 60.0, Waveform::Triangle)
+                    .gliding_to(84.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04)]
+            } else {
+                vec![Note::new(0.0, 0.22, 60.0, Waveform::Triangle)
                     .gliding_to(71.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.04)]

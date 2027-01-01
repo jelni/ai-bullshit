@@ -224,6 +224,9 @@ pub struct Game {
     /// Chameleon Engine: perches, camo, aim,
     /// strike (see `chameleon.rs`).
     pub chameleon: crate::game::ChameleonEngine,
+    /// Axolotl Engine: reedbeds, regrowth,
+    /// aim, gulp (see `axolotl.rs`).
+    pub axolotl: crate::game::AxolotlEngine,
     /// Cricket Engine: lifecycle, chorus, listen
     /// (see `cricket.rs`).
     pub cricket: crate::game::CricketEngine,
@@ -1883,6 +1886,7 @@ impl Game {
             platypus: crate::game::PlatypusEngine::default(),
             pangolin: crate::game::PangolinEngine::default(),
             chameleon: crate::game::ChameleonEngine::default(),
+            axolotl: crate::game::AxolotlEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
             deer: crate::game::DeerEngine::default(),
@@ -3182,6 +3186,7 @@ impl Game {
             platypus: self.platypus.clone(),
             pangolin: self.pangolin.clone(),
             chameleon: self.chameleon.clone(),
+            axolotl: self.axolotl.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -4369,6 +4374,7 @@ impl Game {
             self.platypus = state.platypus;
             self.pangolin = state.pangolin;
             self.chameleon = state.chameleon;
+            self.axolotl = state.axolotl;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -39332,6 +39338,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.chameleon
             .reset(self.run_seed, self.width, self.height);
+        self.axolotl
+            .reset(self.run_seed, self.width, self.height);
         self.cricket
             .reset(self.run_seed, self.width, self.height);
         self.owl
@@ -41071,6 +41079,7 @@ impl Game {
             self.platypus = state.platypus;
             self.pangolin = state.pangolin;
             self.chameleon = state.chameleon;
+            self.axolotl = state.axolotl;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -42230,6 +42239,7 @@ impl Game {
             platypus: self.platypus.clone(),
             pangolin: self.pangolin.clone(),
             chameleon: self.chameleon.clone(),
+            axolotl: self.axolotl.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -43820,6 +43830,10 @@ impl Game {
         // Chameleon after pangolin: the canopy
         // changes colour over the final flora.
         self.update_chameleon();
+        // Axolotl after chameleon: the still
+        // water keeps its gills over the
+        // final flora and water.
+        self.update_axolotl();
         // Cricket after hedgehog: the chorus sings
         // over the final flora and thermal air,
         // before the Chronicle distils the tick.

@@ -1968,6 +1968,21 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let chameleon_strong =
                     game.chameleon.strong_at(turf_point);
+                // Axolotl (see axolotl.rs):
+                // adults and startled flashes read
+                // through flora; juveniles,
+                // larvae, jelly eggs, the gill
+                // flare, beds, and reedbeds show
+                // on bare ground.
+                let axolotl_mark = if game.axolotl.view
+                    && game.axolotl.is_generated()
+                {
+                    game.axolotl.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let axolotl_strong =
+                    game.axolotl.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2333,6 +2348,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    axolotl_mark.filter(|_| axolotl_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2512,6 +2531,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = pangolin_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = chameleon_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = axolotl_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -3001,6 +3022,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .chameleon
                             .color_at(turf_point)
                             .unwrap_or((90, 200, 110));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && axolotl_mark.is_some()
+                        && (axolotl_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .axolotl
+                            .color_at(turf_point)
+                            .unwrap_or((245, 210, 215));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

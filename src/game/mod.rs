@@ -60,6 +60,7 @@ pub mod armadillo;
 pub mod platypus;
 pub mod pangolin;
 pub mod chameleon;
+pub mod axolotl;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -600,6 +601,26 @@ pub use chameleon::{
     ChameleonEvent, ChameleonFields, ChameleonSpecies,
     ChameleonStage, chameleon_activity_permille,
     chameleon_flushes, chameleon_habitat_strength,
+};
+pub use axolotl::{
+    AXOLOTL_ADULT_CAP, AXOLOTL_ADULT_TICKS,
+    AXOLOTL_AIM_TICKS, AXOLOTL_BED_AIM_MIN,
+    AXOLOTL_BED_CAP, AXOLOTL_BED_THIN,
+    AXOLOTL_BREEDING_TICKS, AXOLOTL_COLD_RECOVERY,
+    AXOLOTL_EGG_TICKS, AXOLOTL_GATHERING_COOLDOWN,
+    AXOLOTL_GATHERING_MIN, AXOLOTL_GULP_POINTS,
+    AXOLOTL_HEAT_RECOVERY, AXOLOTL_JUVENILE_TICKS,
+    AXOLOTL_LARVA_TICKS, AXOLOTL_MAX,
+    AXOLOTL_PAID_COOLDOWN, AXOLOTL_POPULATION_CAP,
+    AXOLOTL_REEDBED_CAP, AXOLOTL_REEDBED_DENSITY_MIN,
+    AXOLOTL_REEDBED_MIN, AXOLOTL_REGROWTH_MAX,
+    AXOLOTL_STARTLE_COOLDOWN, AXOLOTL_STARTLE_TICKS,
+    AXOLOTL_STEP_TICKS, AXOLOTL_TORPOR_RECOVERY,
+    AXOLOTL_TRACE_MIN, AXOLOTL_WATCH_TICKS, Axolotl,
+    AxolotlEngine, AxolotlEvent, AxolotlFields,
+    AxolotlSpecies, AxolotlStage,
+    axolotl_activity_permille, axolotl_habitat_strength,
+    axolotl_startles,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

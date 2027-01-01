@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3364,6 +3364,96 @@ if mode == "raccoon" {
             game.chameleon.peak_aiming,
             game.chameleon.rank(),
             game.chameleon.hud_label(),
+        );
+    }
+    if mode == "axolotl" {
+        // Stage the Axolotl Engine: seed 42's
+        // real flora and water on a bloom dusk,
+        // founders of every stage in the pond,
+        // regrowing, aiming at beds, reedbeds
+        // and traces behind them.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.axolotl.reset(42, game.width, game.height);
+        game.axolotl.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::AxolotlFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.axolotl.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Dusk,
+                snake_game::game::Front::Bloom,
+                &fields,
+            );
+        }
+        game.axolotl.view = true;
+        eprintln!(
+            "axolotl frame: state={} adults={} out={} aiming={} startled={} juvenile={} larva={} egg={} regrowth={} gulps={} witnessed={} startles={} gatherings={} bed_cells={} reedbed_cells={} trace_cells={} habitat={} peak_aiming={} rank={} hud={:?}",
+            game.axolotl.display_state(),
+            game.axolotl.adults,
+            game.axolotl.out_count,
+            game.axolotl.aiming_count,
+            game.axolotl.startled_count,
+            game.axolotl.juveniles,
+            game.axolotl.larvae,
+            game.axolotl.eggs,
+            game.axolotl.mean_regrowth,
+            game.axolotl.gulps,
+            game.axolotl.witnessed_gulps,
+            game.axolotl.startles,
+            game.axolotl.gatherings,
+            game.axolotl.bed_cells,
+            game.axolotl.reedbed_cells,
+            game.axolotl.trace_cells,
+            game.axolotl.habitat_cells,
+            game.axolotl.peak_aiming,
+            game.axolotl.rank(),
+            game.axolotl.hud_label(),
         );
     }
     if mode == "cricket" {

@@ -1479,6 +1479,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Axolotl { moment, detail } => {
+                // Banner on the toggle only: the
+                // pond's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "axolotl POND VIEW ON".to_string()
+                        } else {
+                            "axolotl POND VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(240, 170, 190),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

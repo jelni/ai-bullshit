@@ -137,6 +137,7 @@ pub enum BeatKind {
     Platypus,
     Pangolin,
     Chameleon,
+    Axolotl,
 }
 
 impl BeatKind {
@@ -217,6 +218,7 @@ impl BeatKind {
             Self::Platypus => "platypus",
             Self::Pangolin => "pangolin",
             Self::Chameleon => "chameleon",
+            Self::Axolotl => "axolotl",
         }
     }
 
@@ -297,6 +299,7 @@ impl BeatKind {
             Self::Platypus => "platypus",
             Self::Pangolin => "pangolin",
             Self::Chameleon => "chameleon",
+            Self::Axolotl => "axolotl",
         }
     }
 }
@@ -621,6 +624,11 @@ pub struct ChronicleSignals {
     pub chameleon_matured: u32,
     pub chameleon_flushes: u32,
     pub chameleon_witnessed_strikes: u32,
+    pub axolotl_gatherings: u32,
+    pub axolotl_gulps: u32,
+    pub axolotl_matured: u32,
+    pub axolotl_startles: u32,
+    pub axolotl_witnessed_gulps: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2160,6 +2168,53 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.axolotl_witnessed_gulps
+            > prev.axolotl_witnessed_gulps
+        {
+            self.record(
+                signals,
+                BeatKind::Axolotl,
+                "The gulp landed under witness".to_string(),
+                format!(
+                    "{} witnessed gulp(s) · {} startle(s)",
+                    signals.axolotl_witnessed_gulps,
+                    signals.axolotl_startles
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.axolotl_startles > prev.axolotl_startles
+        {
+            self.record(
+                signals,
+                BeatKind::Axolotl,
+                "Gills clamped, darted from the reeds".to_string(),
+                format!(
+                    "{} startle(s) · {} witnessed gulp(s) paid · {} axolotl(s) matured",
+                    signals.axolotl_startles,
+                    signals.axolotl_witnessed_gulps,
+                    signals.axolotl_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.axolotl_gatherings
+            > prev.axolotl_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Axolotl,
+                "Gills shared the still water".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed gulp(s) paid · {} axolotl(s) matured",
+                    signals.axolotl_gatherings,
+                    signals.axolotl_witnessed_gulps,
+                    signals.axolotl_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3541,6 +3596,13 @@ impl Game {
             chameleon_witnessed_strikes: self
                 .chameleon
                 .witnessed_strikes,
+            axolotl_gatherings: self.axolotl.gatherings,
+            axolotl_gulps: self.axolotl.gulps,
+            axolotl_matured: self.axolotl.matured,
+            axolotl_startles: self.axolotl.startles,
+            axolotl_witnessed_gulps: self
+                .axolotl
+                .witnessed_gulps,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3676,6 +3738,7 @@ impl Game {
         lines.extend(self.platypus.summary_lines());
         lines.extend(self.pangolin.summary_lines());
         lines.extend(self.chameleon.summary_lines());
+        lines.extend(self.axolotl.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

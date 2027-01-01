@@ -1240,6 +1240,27 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::AxolotlEngine::mode_supported(self.mode)
+        {
+            // Pond: a gathering out, a building
+            // witness, one aiming or startled
+            // raises the segment.
+            let priority = if self.axolotl.out_count
+                >= crate::game::AXOLOTL_GATHERING_MIN
+                || self.axolotl.watching
+                || self.axolotl.aiming_count > 0
+                || self.axolotl.startled_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "axolotl",
+                self.axolotl.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

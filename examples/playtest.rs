@@ -1224,6 +1224,36 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.chameleon.hud_label(),
     );
     println!(
+        "  axolotl: state={} adults={} out={} aiming={} startled={} juvenile={} larva={} egg={} regrowth={} matured={} witnessed={} clutches={} hatched={} gatherings={} gulps={} witnessed_gulps={} gulp_pts={} startles={} settles={} torpors={} trace_ticks={} bed_ticks={} reedbed_ticks={} peak_out={} peak_aiming={} rank={} hud={:?}",
+        game.axolotl.display_state(),
+        game.axolotl.adults,
+        game.axolotl.out_count,
+        game.axolotl.aiming_count,
+        game.axolotl.startled_count,
+        game.axolotl.juveniles,
+        game.axolotl.larvae,
+        game.axolotl.eggs,
+        game.axolotl.mean_regrowth,
+        game.axolotl.matured,
+        game.axolotl.witnessed,
+        game.axolotl.clutches,
+        game.axolotl.hatched,
+        game.axolotl.gatherings,
+        game.axolotl.gulps,
+        game.axolotl.witnessed_gulps,
+        game.axolotl.gulp_points,
+        game.axolotl.startles,
+        game.axolotl.settles,
+        game.axolotl.torpors,
+        game.axolotl.trace_ticks,
+        game.axolotl.bed_ticks,
+        game.axolotl.reedbed_ticks,
+        game.axolotl.peak_out,
+        game.axolotl.peak_aiming,
+        game.axolotl.rank(),
+        game.axolotl.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -9520,6 +9550,146 @@ fn chameleon_playtest() {
     );
 }
 
+fn axolotl_playtest() {
+    use snake_game::game::{
+        AxolotlEngine, AxolotlFields, AxolotlSpecies,
+        AxolotlStage, Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged pond: still water everywhere.
+    // Founders of every stage seed with their
+    // reedbeds and beds, regrowth rebuilds
+    // in still water and the shown colour
+    // returns to the morph, witnessing a
+    // gulp from two cells off pays,
+    // crowding clamps the gills and pays
+    // nothing, and frost forces cold torpor.
+    let depth = vec![2u8; 40 * 20];
+    let density = vec![7u8; 40 * 20];
+    let moisture = vec![6u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = AxolotlFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let dusk = |engine: &mut AxolotlEngine,
+               head: Point,
+               sprinting: bool,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(
+                head,
+                sprinting,
+                SunPhase::Dusk,
+                Front::Bloom,
+                &fields,
+            );
+        }
+    };
+    let mut engine = AxolotlEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    dusk(&mut engine, far, false, 600);
+    // ASCII pond map: glyphs over bare ground.
+    println!("  axolotl pond map (seed 42, bloom dusk):");
+    for y in 1..19u16 {
+        let mut row = String::new();
+        for x in 1..39u16 {
+            row.push(
+                engine
+                    .glyph_at(Point { x, y })
+                    .unwrap_or('.'),
+            );
+        }
+        println!("    {row}");
+    }
+    println!(
+        "  axolotl founders: state={} adults={} out={} aiming={} juvenile={} larva={} egg={} regrowth={} gulps={} gatherings={} reedbed_cells={} bed_cells={} rank={}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.aiming_count,
+        engine.juveniles,
+        engine.larvae,
+        engine.eggs,
+        engine.mean_regrowth,
+        engine.gulps,
+        engine.gatherings,
+        engine.reedbed_cells,
+        engine.bed_cells,
+        engine.rank(),
+    );
+    // Witness seat: two cells off, quiet.
+    let mut witness = AxolotlEngine::default();
+    witness.reset(7, 40, 20);
+    witness.ensure(7, 40, 20);
+    witness.add(
+        Point { x: 20, y: 10 },
+        AxolotlSpecies::Leucistic,
+        AxolotlStage::Adult,
+    );
+    witness.add_bed(Point { x: 21, y: 10 }, 9);
+    dusk(&mut witness, Point { x: 20, y: 12 }, false, 120);
+    println!(
+        "  axolotl witness: gulps={} witnessed={} pts={} startles={} regrowth={}",
+        witness.gulps,
+        witness.witnessed_gulps,
+        witness.gulp_points,
+        witness.startles,
+        witness.mean_regrowth,
+    );
+    // Crowding: clamp and dart, pay nothing.
+    let mut crowd = AxolotlEngine::default();
+    crowd.reset(7, 40, 20);
+    crowd.ensure(7, 40, 20);
+    crowd.add(
+        Point { x: 20, y: 10 },
+        AxolotlSpecies::Leucistic,
+        AxolotlStage::Adult,
+    );
+    crowd.add_bed(Point { x: 21, y: 10 }, 9);
+    dusk(&mut crowd, Point { x: 20, y: 11 }, false, 60);
+    println!(
+        "  axolotl crowding: startles={} startled={} witnessed={} pts={} state={}",
+        crowd.startles,
+        crowd.startled,
+        crowd.witnessed_gulps,
+        crowd.gulp_points,
+        crowd.display_state(),
+    );
+    // Frost torpor and long recovery.
+    let mut cold = AxolotlEngine::default();
+    cold.reset(7, 40, 20);
+    cold.ensure(7, 40, 20);
+    cold.add(
+        Point { x: 20, y: 10 },
+        AxolotlSpecies::Wildtype,
+        AxolotlStage::Adult,
+    );
+    dusk(&mut cold, far, false, 30);
+    for _ in 0..10 {
+        cold.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::Frost,
+            &fields,
+        );
+    }
+    let frozen = cold.activity;
+    dusk(&mut cold, far, false, 50);
+    println!(
+        "  axolotl torpor: frost_activity={} after_50_bloom={} recovery_left={} state={}",
+        frozen,
+        cold.activity,
+        cold.torpor_recovery,
+        cold.display_state(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -9552,6 +9722,7 @@ fn main() {
     platypus_playtest();
     pangolin_playtest();
     chameleon_playtest();
+    axolotl_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();
