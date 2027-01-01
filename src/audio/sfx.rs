@@ -338,6 +338,14 @@ pub enum AudioEvent {
     /// Night-woods sounds: quill rattles and
     /// bark gnaws.
     Porcupine { moment: u8, detail: u8 },
+    /// Armadillo moment (see `armadillo.rs`);
+    /// `moment` 0 roll (`detail` = out), 1
+    /// respect / escort / witnessed maturation,
+    /// 2 leap / rolled shut / torpor, 3 overlay
+    /// toggled (`detail` 1 = shown), 4 digging,
+    /// 5 unrolled / burrow mouth. Night-ground
+    /// sounds: shell knocks and digging scrapes.
+    Armadillo { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -599,6 +607,7 @@ impl AudioEvent {
             Self::Skunk { .. } => "skunk",
             Self::Opossum { .. } => "opossum",
             Self::Porcupine { .. } => "porcupine",
+            Self::Armadillo { .. } => "armadillo",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -872,6 +881,9 @@ impl AudioEvent {
             },
             Self::Porcupine { moment, detail } => {
                 porcupine_notes(moment, detail)
+            },
+            Self::Armadillo { moment, detail } => {
+                armadillo_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -3816,6 +3828,111 @@ fn porcupine_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .with_gain(0.045)]
             } else {
                 vec![Note::new(0.0, 0.24, 64.0, Waveform::Triangle)
+                    .gliding_to(58.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
+            }
+        },
+    }
+}
+
+fn armadillo_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Roll: shell knocks answering each other
+        // across the night ground, more as the
+        // roll grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.22, 57.0, Waveform::Triangle)
+                    .gliding_to(60.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.18, 0.22, 61.0, Waveform::Triangle)
+                    .gliding_to(57.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.36, 0.3, 57.0, Waveform::Triangle)
+                    .gliding_to(70.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+            ];
+            if detail >= 8 {
+                notes.push(
+                    Note::new(0.6, 0.34, 65.0, Waveform::Triangle)
+                        .gliding_to(61.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Respect / escort / maturation: one soft
+        // knock answered higher; climbs with
+        // tally.
+        1 => vec![
+            Note::new(0.0, 0.24, 60.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(57.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.055),
+            Note::new(0.24, 0.38, 67.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(65.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Leap / rolled shut / torpor: a startled
+        // knock twice, then the ball's stillness.
+        2 => vec![
+            Note::new(0.0, 0.14, 76.0 - tier / 2.0, Waveform::Triangle)
+                .gliding_to(69.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.16, 0.14, 76.0 - tier / 2.0, Waveform::Triangle)
+                .gliding_to(69.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.34, 0.4, 62.0, Waveform::Triangle)
+                .gliding_to(57.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Digging: slow soil scrapes,
+        // down-up-down.
+        4 => vec![
+            Note::new(0.0, 0.26, 52.0, Waveform::Triangle)
+                .gliding_to(47.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.3, 0.26, 50.0, Waveform::Triangle)
+                .gliding_to(55.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.6, 0.36, 52.0, Waveform::Triangle)
+                .gliding_to(45.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Unrolled / burrow mouth: a knock
+        // settling, falling away.
+        5 => vec![
+            Note::new(0.0, 0.44, 74.0, Waveform::Triangle)
+                .gliding_to(62.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.14, 0.54, 61.0, Waveform::Triangle)
+                .gliding_to(55.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Overlay toggled: one short knock.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.24, 57.0, Waveform::Triangle)
+                    .gliding_to(69.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
+            } else {
+                vec![Note::new(0.0, 0.24, 57.0, Waveform::Triangle)
                     .gliding_to(58.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.045)]

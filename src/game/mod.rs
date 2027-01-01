@@ -56,6 +56,7 @@ pub mod raccoon;
 pub mod skunk;
 pub mod opossum;
 pub mod porcupine;
+pub mod armadillo;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -518,6 +519,25 @@ pub use porcupine::{
     PorcupineSpecies, PorcupineStage,
     porcupine_activity_permille,
     porcupine_habitat_strength,
+};
+pub use armadillo::{
+    ARMADILLO_ADULT_CAP, ARMADILLO_ADULT_TICKS,
+    ARMADILLO_BURROW_CAP, ARMADILLO_BURROW_MIN,
+    ARMADILLO_DEN_TICKS, ARMADILLO_DIG_TICKS,
+    ARMADILLO_ESCORT_POINTS, ARMADILLO_ESCORT_TICKS,
+    ARMADILLO_FORAGE_DENSITY_MIN,
+    ARMADILLO_JUVENILE_TICKS, ARMADILLO_LEAP_GRACE_TICKS,
+    ARMADILLO_LEAP_TICKS, ARMADILLO_MAX,
+    ARMADILLO_PAID_COOLDOWN, ARMADILLO_POPULATION_CAP,
+    ARMADILLO_PUP_TICKS, ARMADILLO_RESPECT_POINTS,
+    ARMADILLO_RESPECT_TICKS, ARMADILLO_ROLL_COOLDOWN,
+    ARMADILLO_ROLL_MIN, ARMADILLO_ROLL_TICKS,
+    ARMADILLO_STARTLE_COOLDOWN, ARMADILLO_STEP_TICKS,
+    ARMADILLO_TORPOR_RECOVERY, ARMADILLO_TRACK_MIN,
+    Armadillo, ArmadilloEngine, ArmadilloEvent,
+    ArmadilloFields, ArmadilloSpecies, ArmadilloStage,
+    armadillo_activity_permille,
+    armadillo_habitat_strength,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

@@ -1150,6 +1150,30 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::ArmadilloEngine::mode_supported(self.mode)
+        {
+            // Roll: a roll out, a building respect
+            // or escort, or one leaping/rolled
+            // raises the segment.
+            let priority = if self.armadillo.foraging
+                + self.armadillo.rolled_count
+                + self.armadillo.leaping_count
+                >= crate::game::ARMADILLO_ROLL_MIN
+                || self.armadillo.respecting
+                || self.armadillo.escorting
+                || self.armadillo.rolled_count > 0
+                || self.armadillo.leaping_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "armadillo",
+                self.armadillo.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

@@ -1911,6 +1911,20 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let porcupine_strong =
                     game.porcupine.strong_at(turf_point);
+                // Armadillo (see armadillo.rs): adults
+                // read through flora; juveniles, pups,
+                // dens, the leaping/rolled, burrow
+                // mouths, and dug ground show on bare
+                // ground.
+                let armadillo_mark = if game.armadillo.view
+                    && game.armadillo.is_generated()
+                {
+                    game.armadillo.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let armadillo_strong =
+                    game.armadillo.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2260,6 +2274,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    armadillo_mark.filter(|_| armadillo_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2431,6 +2449,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = opossum_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = porcupine_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = armadillo_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -2856,6 +2876,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .porcupine
                             .color_at(turf_point)
                             .unwrap_or((105, 82, 58));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && armadillo_mark.is_some()
+                        && (armadillo_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .armadillo
+                            .color_at(turf_point)
+                            .unwrap_or((150, 125, 95));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

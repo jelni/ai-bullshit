@@ -1097,6 +1097,39 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.porcupine.hud_label(),
     );
     println!(
+        "  armadillo: state={} adults={} out={} rolled={} digging={} juvenile={} pup={} den={} matured={} witnessed={} born={} weaned={} rolls={} respects={} respect_pts={} escorts={} escort_pts={} digs={} leaps={} startled={} unrollings={} rolled_shut={} torpors={} track_ticks={} dug_ticks={} burrow_ticks={} peak_out={} peak_rolled={} rank={} hud={:?}",
+        game.armadillo.display_state(),
+        game.armadillo.adults,
+        game.armadillo.foraging,
+        game.armadillo.rolled_count,
+        game.armadillo.digging_count,
+        game.armadillo.juveniles,
+        game.armadillo.pups,
+        game.armadillo.dens,
+        game.armadillo.matured,
+        game.armadillo.witnessed,
+        game.armadillo.born,
+        game.armadillo.weaned,
+        game.armadillo.rolls,
+        game.armadillo.respects,
+        game.armadillo.respect_points,
+        game.armadillo.escorts,
+        game.armadillo.escort_points,
+        game.armadillo.digs,
+        game.armadillo.leaps,
+        game.armadillo.startled,
+        game.armadillo.unrollings,
+        game.armadillo.rolls_closed,
+        game.armadillo.torpors,
+        game.armadillo.track_ticks,
+        game.armadillo.dug_ticks,
+        game.armadillo.burrow_ticks,
+        game.armadillo.peak_foraging,
+        game.armadillo.peak_rolled,
+        game.armadillo.rank(),
+        game.armadillo.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -6288,7 +6321,7 @@ fn porcupine_playtest() {
         println!("porcupine map | {row}");
     }
     println!(
-        "porcupine staged prickle: state={} adults={} out={} bristled={} gnawing={} juvenile={} porcupette={} den={} forages={} steps={} prickles={} gnaws={} peak_out={} track_cells={} habitat={} hud={:?}",
+        "porcupine staged prickle: state={} adults={} out={} bristled={} gnawing={} juvenile={} pup={} den={} forages={} steps={} prickles={} gnaws={} peak_out={} track_cells={} habitat={} hud={:?}",
         engine.display_state(),
         engine.adults,
         engine.foraging,
@@ -6546,6 +6579,346 @@ fn porcupine_playtest() {
     );
     assert!(engine.torpors > 0);
 }
+
+fn armadillo_playtest() {
+    use snake_game::game::{
+        Front, ArmadilloEngine, ArmadilloFields,
+        ArmadilloSpecies, ArmadilloStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged night ground: a pond in the west,
+    // moist cover beyond. Founders of every
+    // stage seed from the digging ground, the
+    // leaf-fall night roll shuffles and digs,
+    // quadruplet pups stay by the burrow,
+    // sprinting close makes an adult leap
+    // straight up, crowding through the grace
+    // window rolls it shut, a quiet wait at
+    // respectful distance pays respect when it
+    // unrolls, keeping company pays an escort,
+    // sprinting through pays nothing, frost
+    // forces deep torpor with long recovery.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = match x {
+                0..=6 => 3,
+                7 => 1,
+                _ => 0,
+            };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![7u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = ArmadilloFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = ArmadilloEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("armadillo map | {row}");
+    }
+    println!(
+        "armadillo staged roll: state={} adults={} out={} rolled={} digging={} juvenile={} pup={} den={} forages={} steps={} rolls={} digs={} peak_out={} track_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.foraging,
+        engine.rolled_count,
+        engine.digging_count,
+        engine.juveniles,
+        engine.pups,
+        engine.dens,
+        engine.forages,
+        engine.steps,
+        engine.rolls,
+        engine.digs,
+        engine.peak_foraging,
+        engine.track_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.foraging > 0);
+    assert!(engine.rolls > 0);
+    // Witnessed maturation beside the head, on
+    // a fresh engine: the staged roll above
+    // is already at the adult cap, so a juvenile
+    // added there queues behind the resident
+    // juveniles and may never mature in window.
+    let mut maturing = ArmadilloEngine::default();
+    maturing.reset(42, 40, 20);
+    maturing.ensure(42, 40, 20);
+    for _ in 0..60 {
+        maturing.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    maturing.add(
+        Point { x: 20, y: 10 },
+        ArmadilloSpecies::PinkFairy,
+        ArmadilloStage::Juvenile,
+    );
+    for _ in 0..4_000 {
+        let near = maturing
+            .population
+            .iter()
+            .find(|o| {
+                o.species == ArmadilloSpecies::PinkFairy
+                    && o.stage == ArmadilloStage::Juvenile
+            })
+            .map(|o| o.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        maturing.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if maturing.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "armadillo staged maturation: matured={} witnessed={} born={} weaned={}",
+        maturing.matured, maturing.witnessed, maturing.born,
+        maturing.weaned,
+    );
+    assert!(maturing.witnessed > 0);
+    // Escort: keep quiet company four cells
+    // from an out adult until it pays. Follow
+    // whichever adult is out and unrolled,
+    // from whichever side has room.
+    for _ in 0..2_000 {
+        let target = engine
+            .population
+            .iter()
+            .find(|o| {
+                o.stage == ArmadilloStage::Adult && o.rolled == 0
+            })
+            .map(|o| Point {
+                x: if o.pos.x > 20 {
+                    o.pos.x.saturating_sub(4).max(1)
+                } else {
+                    o.pos.x.saturating_add(4).min(38)
+                },
+                y: o.pos.y,
+            })
+            .unwrap_or(far);
+        engine.on_tick(
+            target,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.escorts > 0 {
+            break;
+        }
+    }
+    println!(
+        "armadillo staged escort: escorts={} escort_pts={} state={}",
+        engine.escorts, engine.escort_points,
+        engine.display_state(),
+    );
+    assert!(engine.escorts > 0);
+    // Leap: sprint at an adult and it leaps
+    // straight up instead of fleeing; keep
+    // crowding through the grace window and it
+    // rolls shut; sprinting through pays no
+    // respect.
+    let respects_before = engine.respects;
+    for _ in 0..2_000 {
+        let target = engine
+            .population
+            .iter()
+            .find(|o| {
+                o.stage == ArmadilloStage::Adult
+                    && o.startle_cooldown == 0
+            })
+            .map(|o| o.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            target,
+            true,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.leaping_count > 0 {
+            break;
+        }
+    }
+    println!(
+        "armadillo staged leap: leaps={} startled={} leaping={} state={}",
+        engine.leaps, engine.startled,
+        engine.leaping_count, engine.display_state(),
+    );
+    assert!(engine.leaping_count > 0);
+    for _ in 0..120 {
+        let pos = engine
+            .population
+            .iter()
+            .find(|o| o.leaping > 0 || o.rolled > 0)
+            .map(|o| o.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            pos,
+            true,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.rolls_closed > 0 {
+            break;
+        }
+    }
+    println!(
+        "armadillo staged rolled shut: rolls_closed={} rolled={} burrow_cells={} respects={} (crowding through the grace window rolls it shut, pays nothing)",
+        engine.rolls_closed, engine.rolled_count, engine.burrow_cells, engine.respects,
+    );
+    assert!(engine.rolls_closed > 0);
+    assert_eq!(engine.respects, respects_before);
+    // Respect: leap-and-roll another adult by
+    // crowding through its grace window, then
+    // wait quietly four cells away until it
+    // unrolls and manners pay.
+    for _ in 0..4_000 {
+        let target = engine
+            .population
+            .iter()
+            .find(|o| {
+                o.stage == ArmadilloStage::Adult
+                    && o.startle_cooldown == 0
+                    && o.rolled == 0
+            })
+            .map(|o| o.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            target,
+            true,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.rolled_count > 0 {
+            break;
+        }
+    }
+    assert!(engine.rolled_count > 0);
+    for _ in 0..600 {
+        let target = engine
+            .population
+            .iter()
+            .find(|o| o.rolled > 0)
+            .map(|o| Point {
+                x: if o.pos.x > 20 {
+                    o.pos.x.saturating_sub(4).max(1)
+                } else {
+                    o.pos.x.saturating_add(4).min(38)
+                },
+                y: o.pos.y,
+            })
+            .unwrap_or(far);
+        engine.on_tick(
+            target,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.respects > respects_before {
+            break;
+        }
+    }
+    println!(
+        "armadillo staged respect: respects={} respect_pts={} unrollings={} rank={}",
+        engine.respects, engine.respect_points,
+        engine.unrollings, engine.rank(),
+    );
+    assert!(engine.respects > respects_before);
+    // Bark digging leaves diged cells behind.
+    for _ in 0..4_000 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.digs > 0 && engine.track_cells > 0 {
+            break;
+        }
+    }
+    println!(
+        "armadillo staged dig: digs={} digging={} burrow_cells={} track_cells={} state={}",
+        engine.digs, engine.digging_count, engine.burrow_cells,
+        engine.track_cells, engine.display_state(),
+    );
+    assert!(engine.digs > 0);
+    // Frost: torpor.
+    for _ in 0..50 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Frost,
+            &fields,
+        );
+    }
+    println!(
+        "armadillo staged torpor: torpors={} state={} out={} rank={}",
+        engine.torpors,
+        engine.display_state(),
+        engine.foraging,
+        engine.rank(),
+    );
+    assert!(engine.torpors > 0);
+    // Recovery outlasts the frost: a kind night
+    // right after still finds them in deep
+    // burrows, activity suppressed.
+    for _ in 0..50 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "armadillo staged recovery: torpor_recovery={} activity={} out={} state={}",
+        engine.torpor_recovery, engine.activity,
+        engine.foraging, engine.display_state(),
+    );
+    assert!(engine.torpor_recovery > 0);
+    assert!(engine.activity < 300);
+}
+
 
 fn hedgehog_playtest() {
     use snake_game::game::{
@@ -8340,6 +8713,7 @@ fn main() {
     skunk_playtest();
     opossum_playtest();
     porcupine_playtest();
+    armadillo_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

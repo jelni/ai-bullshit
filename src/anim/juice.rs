@@ -1410,6 +1410,24 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Armadillo { moment, detail } => {
+                // Banner on the toggle only: the
+                // roll's other moments already
+                // float their labels in-world, and
+                // the popup budget is shared.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "armadillo ROLL VIEW ON".to_string()
+                        } else {
+                            "armadillo ROLL VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(215, 195, 160),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

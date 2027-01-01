@@ -133,6 +133,7 @@ pub enum BeatKind {
     Skunk,
     Opossum,
     Porcupine,
+    Armadillo,
 }
 
 impl BeatKind {
@@ -209,6 +210,7 @@ impl BeatKind {
             Self::Skunk => "🦨",
             Self::Opossum => "opossum",
             Self::Porcupine => "porcupine",
+            Self::Armadillo => "armadillo",
         }
     }
 
@@ -285,6 +287,7 @@ impl BeatKind {
             Self::Skunk => "skunk",
             Self::Opossum => "opossum",
             Self::Porcupine => "porcupine",
+            Self::Armadillo => "armadillo",
         }
     }
 }
@@ -587,6 +590,12 @@ pub struct ChronicleSignals {
     pub porcupine_matured: u32,
     pub porcupine_bristles: u32,
     pub porcupine_sheds: u32,
+    pub armadillo_rolls: u32,
+    pub armadillo_respects: u32,
+    pub armadillo_escorts: u32,
+    pub armadillo_matured: u32,
+    pub armadillo_leaps: u32,
+    pub armadillo_rolled_shut: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -1933,6 +1942,53 @@ impl ChronicleEngine {
                     signals.porcupine_sheds,
                     signals.porcupine_bristles,
                     signals.porcupine_respects
+                ),
+                44,
+                &mut events,
+            );
+        }
+        if signals.armadillo_respects > prev.armadillo_respects
+            || signals.armadillo_escorts > prev.armadillo_escorts
+        {
+            self.record(
+                signals,
+                BeatKind::Armadillo,
+                "Patience beside the ball".to_string(),
+                format!(
+                    "{} respect(s) · {} escort(s) · {} leap(s)",
+                    signals.armadillo_respects,
+                    signals.armadillo_escorts,
+                    signals.armadillo_leaps
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.armadillo_rolls > prev.armadillo_rolls {
+            self.record(
+                signals,
+                BeatKind::Armadillo,
+                "A roll took the night ground".to_string(),
+                format!(
+                    "{} roll(s) · {} respect(s) paid · {} armadillo(s) matured",
+                    signals.armadillo_rolls,
+                    signals.armadillo_respects,
+                    signals.armadillo_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.armadillo_rolled_shut
+            > prev.armadillo_rolled_shut
+        {
+            self.record(
+                signals,
+                BeatKind::Armadillo,
+                "Rolled shut in warning".to_string(),
+                format!(
+                    "{} rolled shut · {} leap(s) · {} respect(s) paid",
+                    signals.armadillo_rolled_shut,
+                    signals.armadillo_leaps,
+                    signals.armadillo_respects
                 ),
                 44,
                 &mut events,
@@ -3295,6 +3351,12 @@ impl Game {
             porcupine_matured: self.porcupine.matured,
             porcupine_bristles: self.porcupine.bristles,
             porcupine_sheds: self.porcupine.sheds,
+            armadillo_rolls: self.armadillo.rolls,
+            armadillo_respects: self.armadillo.respects,
+            armadillo_escorts: self.armadillo.escorts,
+            armadillo_matured: self.armadillo.matured,
+            armadillo_leaps: self.armadillo.leaps,
+            armadillo_rolled_shut: self.armadillo.rolls_closed,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3426,6 +3488,7 @@ impl Game {
         lines.extend(self.skunk.summary_lines());
         lines.extend(self.opossum.summary_lines());
         lines.extend(self.porcupine.summary_lines());
+        lines.extend(self.armadillo.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());
