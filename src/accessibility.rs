@@ -521,6 +521,7 @@ pub enum AnnouncementKind {
     SugarGlider,
     Devil,
     Numbat,
+    Quoll,
     Cricket,
     Owl,
     Deer,

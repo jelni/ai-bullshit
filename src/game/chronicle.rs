@@ -149,6 +149,7 @@ pub enum BeatKind {
     SugarGlider,
     Devil,
     Numbat,
+    Quoll,
 }
 
 impl BeatKind {
@@ -241,6 +242,7 @@ impl BeatKind {
             Self::SugarGlider => "sugar_glider",
             Self::Devil => "devil",
             Self::Numbat => "numbat",
+            Self::Quoll => "quoll",
         }
     }
 
@@ -333,6 +335,7 @@ impl BeatKind {
             Self::SugarGlider => "sugar_glider",
             Self::Devil => "devil",
             Self::Numbat => "numbat",
+            Self::Quoll => "quoll",
         }
     }
 }
@@ -717,6 +720,11 @@ pub struct ChronicleSignals {
     pub numbat_matured: u32,
     pub numbat_dashes: u32,
     pub numbat_witnessed: u32,
+    pub quoll_rendezvous: u32,
+    pub quoll_kills: u32,
+    pub quoll_matured: u32,
+    pub quoll_flights: u32,
+    pub quoll_witnessed: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2810,6 +2818,50 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.quoll_witnessed > prev.quoll_witnessed {
+            self.record(
+                signals,
+                BeatKind::Quoll,
+                "The pounce landed under witness".to_string(),
+                format!(
+                    "{} witnessed bout(s) \u{b7} {} flight(s)",
+                    signals.quoll_witnessed,
+                    signals.quoll_flights
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.quoll_flights > prev.quoll_flights {
+            self.record(
+                signals,
+                BeatKind::Quoll,
+                "Fled for the dens, vanished".to_string(),
+                format!(
+                    "{} flight(s) \u{b7} {} witnessed paid \u{b7} {} quoll(s) matured",
+                    signals.quoll_flights,
+                    signals.quoll_witnessed,
+                    signals.quoll_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.quoll_rendezvous
+            > prev.quoll_rendezvous
+        {
+            self.record(
+                signals,
+                BeatKind::Quoll,
+                "The hunters rendezvoused at the latrine".to_string(),
+                format!(
+                    "{} rendezvous \u{b7} {} kill(s) \u{b7} {} quoll(s) matured",
+                    signals.quoll_rendezvous,
+                    signals.quoll_kills,
+                    signals.quoll_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -4275,6 +4327,11 @@ impl Game {
             numbat_matured: self.numbat.matured,
             numbat_dashes: self.numbat.dashes,
             numbat_witnessed: self.numbat.witnessed_bouts,
+            quoll_rendezvous: self.quoll.rendezvous,
+            quoll_kills: self.quoll.kills,
+            quoll_matured: self.quoll.matured,
+            quoll_flights: self.quoll.flights,
+            quoll_witnessed: self.quoll.witnessed_bouts,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -4422,6 +4479,7 @@ impl Game {
         lines.extend(self.sugar_glider.summary_lines());
         lines.extend(self.devil.summary_lines());
         lines.extend(self.numbat.summary_lines());
+        lines.extend(self.quoll.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

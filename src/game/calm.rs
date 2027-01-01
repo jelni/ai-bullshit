@@ -560,7 +560,8 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
         | AudioEvent::Quokka { moment, .. }
         | AudioEvent::SugarGlider { moment, .. }
         | AudioEvent::Devil { moment, .. }
-        | AudioEvent::Numbat { moment, .. } => {
+        | AudioEvent::Numbat { moment, .. }
+        | AudioEvent::Quoll { moment, .. } => {
             if moment <= 2 || moment >= 5 {
                 Normal
             } else {
@@ -973,6 +974,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Numbat { moment, .. } => {
             (113, u16::from(moment.min(7)))
         },
+        AudioEvent::Quoll { moment, .. } => {
+            (114, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -1045,6 +1049,7 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::SugarGlider
         | AnnouncementKind::Devil
         | AnnouncementKind::Numbat
+        | AnnouncementKind::Quoll
         | AnnouncementKind::Cricket
         | AnnouncementKind::Owl
         | AnnouncementKind::Deer
@@ -1167,6 +1172,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::SugarGlider => 91,
         AnnouncementKind::Devil => 92,
         AnnouncementKind::Numbat => 93,
+        AnnouncementKind::Quoll => 94,
     }
 }
 

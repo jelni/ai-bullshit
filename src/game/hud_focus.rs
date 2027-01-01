@@ -1482,6 +1482,26 @@ impl Game {
             };
             push("numbat", self.numbat.hud_label(), priority);
         }
+        if crate::game::QuollEngine::mode_supported(self.mode) {
+            // Hunters: a rendezvous out, a
+            // building witness, stalking/marking
+            // with waiters, or a flight raises
+            // the segment.
+            let priority = if self.quoll.out_count
+                >= crate::game::QUOLL_RENDEZVOUS_MIN
+                || self.quoll.watching
+                || self.quoll.stalking_count
+                    + self.quoll.marking_count
+                    + self.quoll.waiting_count
+                    >= 3
+                || self.quoll.fleeing_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("quoll", self.quoll.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

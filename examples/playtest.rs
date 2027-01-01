@@ -1734,6 +1734,69 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.numbat.hud_label(),
     );
     println!(
+        "  quoll: state={} adults={} out={} hunting={} stalking={} pouncing={} feeding={} marking={} hopping={} waiting={} denning={} fleeing={} shade={} juvenile={} joey={} pouch={} claimed_latrines={} latrines={} rich_prey={} prey={} rich_carrion={} carrion={} devil_cells={} open_dens={} home_dens={} scent_cells={} stamina={} rest={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} rendezvous={} prey_found={} carrion_found={} hops={} marks={} stalks={} pounces={} kills={} misses={} carrion_bouts={} witnessed_bouts={} bout_pts={} devil_yields={} waits={} den_rests={} alarms={} flights={} reemergences={} peak_out={} peak_cohesion={} fat={} fat_stored={} fat_burned={} joey_hides={} rank={} hud={:?}",
+        game.quoll.display_state(),
+        game.quoll.adults,
+        game.quoll.out_count,
+        game.quoll.hunting_count,
+        game.quoll.stalking_count,
+        game.quoll.pouncing_count,
+        game.quoll.feeding_count,
+        game.quoll.marking_count,
+        game.quoll.hopping_count,
+        game.quoll.waiting_count,
+        game.quoll.denning_count,
+        game.quoll.fleeing_count,
+        game.quoll.shade_count,
+        game.quoll.juveniles,
+        game.quoll.joeys,
+        game.quoll.pouch_count,
+        game.quoll.claimed_latrines,
+        game.quoll.latrine_cells,
+        game.quoll.rich_prey,
+        game.quoll.prey_cells,
+        game.quoll.rich_carrion,
+        game.quoll.carrion_cells,
+        game.quoll.devil_cells,
+        game.quoll.open_dens,
+        game.quoll.home_dens,
+        game.quoll.scent_cells,
+        game.quoll.mean_stamina,
+        game.quoll.rest_rate,
+        game.quoll.confidence,
+        game.quoll.cohesion,
+        game.quoll.matured,
+        game.quoll.witnessed,
+        game.quoll.births,
+        game.quoll.emergences,
+        game.quoll.rendezvous,
+        game.quoll.prey_found,
+        game.quoll.carrion_found,
+        game.quoll.den_hops,
+        game.quoll.marking_bouts,
+        game.quoll.stalks,
+        game.quoll.pounces,
+        game.quoll.kills,
+        game.quoll.misses,
+        game.quoll.carrion_bouts,
+        game.quoll.witnessed_bouts,
+        game.quoll.bout_points,
+        game.quoll.devil_yields,
+        game.quoll.waits,
+        game.quoll.den_rests,
+        game.quoll.alarms,
+        game.quoll.flights,
+        game.quoll.reemergences,
+        game.quoll.peak_out,
+        game.quoll.peak_cohesion,
+        game.quoll.mean_fat,
+        game.quoll.fat_stored,
+        game.quoll.fat_burned,
+        game.quoll.joey_hides,
+        game.quoll.rank(),
+        game.quoll.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -12411,6 +12474,269 @@ fn numbat_playtest() {
     );
 }
 
+#[expect(clippy::too_many_lines, reason = "staged quoll playtest, like numbat_playtest")]
+fn quoll_playtest() {
+    use snake_game::game::{
+        Front, QuollCoat, QuollEngine, QuollFields,
+        QuollStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged broken cover everywhere. Founders
+    // seed as spotted hunters over dens,
+    // latrines, prey runs, and carrion, joeys
+    // in pouches; witnessing a pounce from
+    // five cells off by night pays, crowding
+    // flees everyone into the dens, the day is
+    // spent denned, heat sends them to den
+    // shade, frost sends them huddling.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![5u8; 40 * 20];
+    let moisture = vec![3u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = QuollFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 0, y: 0 };
+    let run = |engine: &mut QuollEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = QuollEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 20);
+    println!(
+        "quoll staged night: state={} adults={} out={} hunting={} stalking={} pouncing={} feeding={} marking={} hopping={} waiting={} denning={} juvenile={} joey={} pouch={} cohesion={} confidence={} stamina={} rest={} rendezvous={} latrines={} claimed={} prey={} rich_prey={} carrion={} rich_carrion={} devil_cells={} open_dens={} home_dens={} scent_cells={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.hunting_count,
+        engine.stalking_count,
+        engine.pouncing_count,
+        engine.feeding_count,
+        engine.marking_count,
+        engine.hopping_count,
+        engine.waiting_count,
+        engine.denning_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.mean_stamina,
+        engine.rest_rate,
+        engine.rendezvous,
+        engine.latrine_cells,
+        engine.claimed_latrines,
+        engine.prey_cells,
+        engine.rich_prey,
+        engine.carrion_cells,
+        engine.rich_carrion,
+        engine.devil_cells,
+        engine.open_dens,
+        engine.home_dens,
+        engine.scent_cells,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  quoll territory map (seed 42, clear night):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the hunt from five cells off,
+    // following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "quoll staged witness: stalks={} pounces={} kills={} misses={} carrion_bouts={} witnessed={} pts={} hops={} marks={} devil_yields={} waits={} den_rests={} rendezvous={} latrines={} claimed={} prey={} carrion={} devil_cells={} open_dens={} confidence={} cohesion={} hunting_ticks={} stalking_ticks={} feeding_ticks={} marking_ticks={} hopping_ticks={} waiting_ticks={} denning_ticks={} pouch_ticks={} mean_stamina={} min_stamina={} stalking={} feeding={} marking={} scent_cells={} fat={} fat_stored={} fat_burned={}",
+        engine.stalks,
+        engine.pounces,
+        engine.kills,
+        engine.misses,
+        engine.carrion_bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.den_hops,
+        engine.marking_bouts,
+        engine.devil_yields,
+        engine.waits,
+        engine.den_rests,
+        engine.rendezvous,
+        engine.latrine_cells,
+        engine.claimed_latrines,
+        engine.prey_cells,
+        engine.carrion_cells,
+        engine.devil_cells,
+        engine.open_dens,
+        engine.confidence,
+        engine.cohesion,
+        engine.hunting_ticks,
+        engine.stalking_ticks,
+        engine.feeding_ticks,
+        engine.marking_ticks,
+        engine.hopping_ticks,
+        engine.waiting_ticks,
+        engine.denning_ticks,
+        engine.pouch_ticks,
+        engine.mean_stamina,
+        engine.min_stamina,
+        engine.stalking_count,
+        engine.feeding_count,
+        engine.marking_count,
+        engine.scent_cells,
+        engine.mean_fat,
+        engine.fat_stored,
+        engine.fat_burned,
+    );
+    // Crowd the hunters: flight for the dens,
+    // joeys hiding, nothing paid; then calm
+    // and re-emergence.
+    let points_before = engine.bout_points;
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "quoll staged crowd: alarms={} flights={} fleeing={} denning={} out={} joey_hides={} pts_before={} pts_after={} state={}",
+        engine.alarms,
+        engine.flights,
+        engine.fleeing_count,
+        engine.denning_count,
+        engine.out_count,
+        engine.joey_hides,
+        points_before,
+        engine.bout_points,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        800,
+    );
+    println!(
+        "quoll staged re-emerge: reemergences={} out={} stalking={} feeding={} kills={} hops={} marks={} state={}",
+        engine.reemergences,
+        engine.out_count,
+        engine.stalking_count,
+        engine.feeding_count,
+        engine.kills,
+        engine.den_hops,
+        engine.marking_bouts,
+        engine.display_state(),
+    );
+    // The day: denned away, vanished.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        600,
+    );
+    println!(
+        "quoll staged day denning: denning={} out={} den_rests={} denning_ticks={} stamina={} state={}",
+        engine.denning_count,
+        engine.out_count,
+        engine.den_rests,
+        engine.denning_ticks,
+        engine.mean_stamina,
+        engine.display_state(),
+    );
+    // Heatwave dusk: den shade. Frost night:
+    // huddle with recovery after.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Dusk,
+        Front::Heatwave,
+        400,
+    );
+    println!(
+        "quoll staged heat shade: shade={} shade_sessions={} feeding={} mean_stamina={} state={}",
+        engine.shade_count,
+        engine.shade_sessions,
+        engine.feeding_count,
+        engine.mean_stamina,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Frost,
+        100,
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        200,
+    );
+    println!(
+        "quoll staged frost huddle: huddle_sessions={} huddling={} out={} frost_recovery={} stamina={} state={}",
+        engine.huddle_sessions,
+        engine.huddling_count,
+        engine.out_count,
+        engine.frost_recovery,
+        engine.mean_stamina,
+        engine.display_state(),
+    );
+    let mut staged = QuollEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        QuollCoat::WhiteOnBlack,
+        QuollStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Night, Front::Clear, 5);
+    println!(
+        "quoll staged white on black: coat={} glyph={:?} hud={:?}",
+        QuollCoat::WhiteOnBlack.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -12455,6 +12781,7 @@ fn main() {
     sugar_glider_playtest();
     devil_playtest();
     numbat_playtest();
+    quoll_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

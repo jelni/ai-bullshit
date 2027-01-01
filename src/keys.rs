@@ -873,6 +873,12 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // are taken; F25 was free).
             game.toggle_numbat_view();
         },
+        Key::F(26) => {
+            // Toggle the Quoll Engine marks
+            // (every letter, symbol, and F1-F25
+            // are taken; F26 was free).
+            game.toggle_quoll_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1410,6 +1416,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(25) => {
             game.toggle_numbat_view();
+        },
+        Key::F(26) => {
+            game.toggle_quoll_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

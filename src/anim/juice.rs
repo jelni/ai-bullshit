@@ -1685,6 +1685,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Quoll { moment, detail } => {
+                // Banner on the toggle only: the
+                // hunters' other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "quoll HUNTER VIEW ON".to_string()
+                        } else {
+                            "quoll HUNTER VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(216, 184, 96),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

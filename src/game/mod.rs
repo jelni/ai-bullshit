@@ -72,6 +72,7 @@ pub mod quokka;
 pub mod sugar_glider;
 pub mod devil;
 pub mod numbat;
+pub mod quoll;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -785,6 +786,16 @@ pub use numbat::{
     numbat_activity_permille, numbat_alarm,
     numbat_mound_call, numbat_cooling_rate,
     numbat_habitat_strength, numbat_termite_target,
+};
+pub use quoll::{
+    QUOLL_POPULATION_CAP, QUOLL_ADULT_CAP, QUOLL_JOEY_TICKS, QUOLL_JUVENILE_TICKS, QUOLL_ADULT_TICKS, QUOLL_STEP_TICKS, QUOLL_FEED_TICKS, QUOLL_BITE_STEP_TICKS, QUOLL_STALK_TICKS, QUOLL_MARK_TICKS, QUOLL_WAIT_TICKS, QUOLL_DEN_TICKS, QUOLL_FLEE_TICKS, QUOLL_WITNESS_TICKS, QUOLL_RENDEZVOUS_MIN, QUOLL_RENDEZVOUS_COOLDOWN, QUOLL_ALARM_COOLDOWN, QUOLL_SCENT_MIN, QUOLL_MAX, QUOLL_PREY_MIN, QUOLL_PREY_RICH, QUOLL_CARRION_MIN, QUOLL_CARRION_RICH, QUOLL_DEVIL_YIELD_AT, QUOLL_PREY_CAP, QUOLL_CARRION_CAP, QUOLL_LATRINE_CAP, QUOLL_HOME_DEN_CAP, QUOLL_DEN_OPEN, QUOLL_CLAIM_AT, QUOLL_BOUT_POINTS, QUOLL_PAID_COOLDOWN, QUOLL_FROST_RECOVERY, QUOLL_BREEDING_TICKS, QUOLL_BELLY_MAX, QUOLL_CONFIDENCE_MIN, QUOLL_STAMINA_MAX, QUOLL_POUNCE_COST, QUOLL_POUNCE_MIN, QUOLL_HOP_COST, QUOLL_FAT_MAX, QUOLL_PREY_EVERY, QUOLL_CARRION_EVERY, QUOLL_PRESSURE_EVERY, QUOLL_CLAIM_FADE_EVERY, QUOLL_REGROW_EVERY,
+    Quoll, QuollBehavior, QuollCoat, QuollEngine,
+    QuollEvent, QuollFields, QuollStage,
+    quoll_activity_permille, quoll_alarm,
+    quoll_carrion_call, quoll_devil_target,
+    quoll_habitat_strength, quoll_pounce_chance,
+    quoll_prefers_prey, quoll_prey_call,
+    quoll_rest_rate, quoll_yield_threshold,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

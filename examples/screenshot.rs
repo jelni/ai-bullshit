@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|quokka|sugar_glider|devil|numbat|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|quokka|sugar_glider|devil|numbat|quoll|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -4655,6 +4655,132 @@ if mode == "raccoon" {
             game.numbat.peak_cohesion,
             game.numbat.rank(),
             game.numbat.hud_label(),
+        );
+    }
+    if mode == "quoll" {
+        // Stage the Quoll Engine: seed 42's real
+        // flora and water on a clear night, the
+        // spotted hunters stalking prey, feeding
+        // at carrion, and marking latrines, joeys
+        // in pouches.
+        game.state = GameState::Playing;
+        game.burrow.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.capybara.view = false;
+        game.meerkat.view = false;
+        game.kangaroo.view = false;
+        game.wombat.view = false;
+        game.echidna.view = false;
+        game.koala.view = false;
+        game.bilby.view = false;
+        game.quokka.view = false;
+        game.sugar_glider.view = false;
+        game.devil.view = false;
+        game.numbat.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.quoll.reset(42, game.width, game.height);
+        game.quoll.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::QuollFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.quoll.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        game.quoll.view = true;
+        eprintln!(
+            "quoll frame: state={} adults={} out={} hunting={} stalking={} pouncing={} feeding={} marking={} hopping={} waiting={} denning={} juvenile={} joey={} pouch={} claimed={} latrines={} rich_prey={} prey={} rich_carrion={} carrion={} devil_cells={} open_dens={} home_dens={} scent_cells={} stamina={} rest={} confidence={} cohesion={} prey_found={} carrion_found={} hops={} marks={} stalks={} pounces={} kills={} misses={} carrion_bouts={} witnessed={} devil_yields={} waits={} rendezvous={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.quoll.display_state(),
+            game.quoll.adults,
+            game.quoll.out_count,
+            game.quoll.hunting_count,
+            game.quoll.stalking_count,
+            game.quoll.pouncing_count,
+            game.quoll.feeding_count,
+            game.quoll.marking_count,
+            game.quoll.hopping_count,
+            game.quoll.waiting_count,
+            game.quoll.denning_count,
+            game.quoll.juveniles,
+            game.quoll.joeys,
+            game.quoll.pouch_count,
+            game.quoll.claimed_latrines,
+            game.quoll.latrine_cells,
+            game.quoll.rich_prey,
+            game.quoll.prey_cells,
+            game.quoll.rich_carrion,
+            game.quoll.carrion_cells,
+            game.quoll.devil_cells,
+            game.quoll.open_dens,
+            game.quoll.home_dens,
+            game.quoll.scent_cells,
+            game.quoll.mean_stamina,
+            game.quoll.rest_rate,
+            game.quoll.confidence,
+            game.quoll.cohesion,
+            game.quoll.prey_found,
+            game.quoll.carrion_found,
+            game.quoll.den_hops,
+            game.quoll.marking_bouts,
+            game.quoll.stalks,
+            game.quoll.pounces,
+            game.quoll.kills,
+            game.quoll.misses,
+            game.quoll.carrion_bouts,
+            game.quoll.witnessed_bouts,
+            game.quoll.devil_yields,
+            game.quoll.waits,
+            game.quoll.rendezvous,
+            game.quoll.habitat_cells,
+            game.quoll.peak_cohesion,
+            game.quoll.rank(),
+            game.quoll.hud_label(),
         );
     }
     if mode == "cricket" {
