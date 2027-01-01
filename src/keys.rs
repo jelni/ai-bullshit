@@ -789,6 +789,10 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Opossum Engine marks.
             game.toggle_opossum_view();
         },
+        Key::F(11) => {
+            // Toggle the Porcupine Engine marks.
+            game.toggle_porcupine_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1275,6 +1279,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(10) => {
             game.toggle_opossum_view();
+        },
+        Key::F(11) => {
+            game.toggle_porcupine_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

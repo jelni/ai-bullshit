@@ -1688,6 +1688,56 @@ group.bench_function("skunk_surfeit", |b| {
             BatchSize::SmallInput,
         );
     });
+    group.bench_function("porcupine_prickle", |b| {
+        b.iter_batched(
+            || {
+                let mut depth = vec![0u8; 40 * 20];
+                for y in 0..20usize {
+                    for x in 0..40usize {
+                        depth[y * 40 + x] = match x {
+                            0..=6 => 3,
+                            7 => 1,
+                            _ => 0,
+                        };
+                    }
+                }
+                let density = vec![6u8; 40 * 20];
+                let moisture = vec![7u8; 40 * 20];
+                let flame = vec![0u8; 40 * 20];
+                let mut engine =
+                    snake_game::game::PorcupineEngine::default();
+                engine.reset(42, 40, 20);
+                engine.ensure(42, 40, 20);
+                (engine, depth, density, moisture, flame)
+            },
+            |(mut engine, depth, density, moisture, flame)| {
+                // 1,200 leaf-fall night ticks: founders
+                // lumber, dens bear porcupettes who
+                // stay by the log, juveniles mature,
+                // adults gnaw bark and tracks fade.
+                let fields = snake_game::game::PorcupineFields {
+                    depth: &depth,
+                    density: &density,
+                    moisture: &moisture,
+                    flame: &flame,
+                };
+                let mut events = 0usize;
+                for _ in 0..1_200 {
+                    events += engine
+                        .on_tick(
+                            Point { x: 39, y: 19 },
+                            false,
+                            snake_game::game::SunPhase::Night,
+                            snake_game::game::Front::LeafFall,
+                            &fields,
+                        )
+                        .len();
+                }
+                events + engine.adults as usize
+            },
+            BatchSize::SmallInput,
+        );
+    });
     group.bench_function("hedgehog_year", |b| {
         b.iter_batched(
             || {

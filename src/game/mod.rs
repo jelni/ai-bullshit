@@ -55,6 +55,7 @@ pub mod hedgehog;
 pub mod raccoon;
 pub mod skunk;
 pub mod opossum;
+pub mod porcupine;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -498,6 +499,25 @@ pub use opossum::{
     OpossumEvent, OpossumFields, OpossumSpecies,
     OpossumStage, opossum_activity_permille,
     opossum_habitat_strength,
+};
+pub use porcupine::{
+    PORCUPINE_ADULT_CAP, PORCUPINE_ADULT_TICKS,
+    PORCUPINE_BRISTLE_GRACE_TICKS,
+    PORCUPINE_BRISTLE_TICKS, PORCUPINE_DEN_TICKS,
+    PORCUPINE_ESCORT_POINTS, PORCUPINE_ESCORT_TICKS,
+    PORCUPINE_FORAGE_DENSITY_MIN, PORCUPINE_GNAW_TICKS,
+    PORCUPINE_JUVENILE_TICKS, PORCUPINE_MAX,
+    PORCUPINE_PAID_COOLDOWN,
+    PORCUPINE_PORCUPETTE_TICKS,
+    PORCUPINE_POPULATION_CAP, PORCUPINE_PRICKLE_COOLDOWN,
+    PORCUPINE_PRICKLE_MIN, PORCUPINE_QUILL_MIN,
+    PORCUPINE_REGROW_COOLDOWN,
+    PORCUPINE_RESPECT_POINTS, PORCUPINE_RESPECT_TICKS,
+    PORCUPINE_STEP_TICKS, PORCUPINE_TRACK_MIN, Porcupine,
+    PorcupineEngine, PorcupineEvent, PorcupineFields,
+    PorcupineSpecies, PorcupineStage,
+    porcupine_activity_permille,
+    porcupine_habitat_strength,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

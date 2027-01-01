@@ -206,6 +206,10 @@ pub struct Game {
     /// Opossum Engine: lifecycle, passel,
     /// thanatosis, vigil (see `opossum.rs`).
     pub opossum: crate::game::OpossumEngine,
+    /// Porcupine Engine: lifecycle, prickle,
+    /// bristle, respect, escort (see
+    /// `porcupine.rs`).
+    pub porcupine: crate::game::PorcupineEngine,
     /// Cricket Engine: lifecycle, chorus, listen
     /// (see `cricket.rs`).
     pub cricket: crate::game::CricketEngine,
@@ -1860,6 +1864,7 @@ impl Game {
             raccoon: crate::game::RaccoonEngine::default(),
             skunk: crate::game::SkunkEngine::default(),
             opossum: crate::game::OpossumEngine::default(),
+            porcupine: crate::game::PorcupineEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
             deer: crate::game::DeerEngine::default(),
@@ -3154,6 +3159,7 @@ impl Game {
             raccoon: self.raccoon.clone(),
             skunk: self.skunk.clone(),
             opossum: self.opossum.clone(),
+            porcupine: self.porcupine.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -4336,6 +4342,7 @@ impl Game {
             self.raccoon = state.raccoon;
             self.skunk = state.skunk;
             self.opossum = state.opossum;
+            self.porcupine = state.porcupine;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -39289,6 +39296,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.opossum
             .reset(self.run_seed, self.width, self.height);
+        self.porcupine
+            .reset(self.run_seed, self.width, self.height);
         self.cricket
             .reset(self.run_seed, self.width, self.height);
         self.owl
@@ -41023,6 +41032,7 @@ impl Game {
             self.raccoon = state.raccoon;
             self.skunk = state.skunk;
             self.opossum = state.opossum;
+            self.porcupine = state.porcupine;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -42177,6 +42187,7 @@ impl Game {
             raccoon: self.raccoon.clone(),
             skunk: self.skunk.clone(),
             opossum: self.opossum.clone(),
+            porcupine: self.porcupine.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -43748,6 +43759,10 @@ impl Game {
         // the thicket (and plays dead for
         // sprinters) over the final flora.
         self.update_opossum();
+        // Porcupine after opossum: the prickle
+        // lumbers the night woods (and bristles
+        // at sprinters) over the final flora.
+        self.update_porcupine();
         // Cricket after hedgehog: the chorus sings
         // over the final flora and thermal air,
         // before the Chronicle distils the tick.

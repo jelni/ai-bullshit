@@ -504,6 +504,7 @@ pub enum AnnouncementKind {
     Raccoon,
     Skunk,
     Opossum,
+    Porcupine,
     Cricket,
     Owl,
     Deer,

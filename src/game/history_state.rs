@@ -70,6 +70,7 @@ pub struct HistoryState {
     pub raccoon: super::RaccoonEngine,
     pub skunk: super::SkunkEngine,
     pub opossum: super::OpossumEngine,
+    pub porcupine: super::PorcupineEngine,
     pub cricket: super::CricketEngine,
     pub owl: super::OwlEngine,
     pub deer: super::DeerEngine,

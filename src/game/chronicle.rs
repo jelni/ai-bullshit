@@ -132,6 +132,7 @@ pub enum BeatKind {
     Raccoon,
     Skunk,
     Opossum,
+    Porcupine,
 }
 
 impl BeatKind {
@@ -207,6 +208,7 @@ impl BeatKind {
             Self::Raccoon => "🦝",
             Self::Skunk => "🦨",
             Self::Opossum => "opossum",
+            Self::Porcupine => "porcupine",
         }
     }
 
@@ -282,6 +284,7 @@ impl BeatKind {
             Self::Raccoon => "raccoon",
             Self::Skunk => "skunk",
             Self::Opossum => "opossum",
+            Self::Porcupine => "porcupine",
         }
     }
 }
@@ -578,6 +581,12 @@ pub struct ChronicleSignals {
     pub opossum_matured: u32,
     pub opossum_feigns: u32,
     pub opossum_revivals: u32,
+    pub porcupine_prickles: u32,
+    pub porcupine_respects: u32,
+    pub porcupine_escorts: u32,
+    pub porcupine_matured: u32,
+    pub porcupine_bristles: u32,
+    pub porcupine_sheds: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -1877,6 +1886,53 @@ impl ChronicleEngine {
                     signals.opossum_feigns,
                     signals.opossum_revivals,
                     signals.opossum_vigils
+                ),
+                44,
+                &mut events,
+            );
+        }
+        if signals.porcupine_respects > prev.porcupine_respects
+            || signals.porcupine_escorts > prev.porcupine_escorts
+        {
+            self.record(
+                signals,
+                BeatKind::Porcupine,
+                "Manners beside the quills".to_string(),
+                format!(
+                    "{} respect(s) · {} escort(s) · {} bristle(s)",
+                    signals.porcupine_respects,
+                    signals.porcupine_escorts,
+                    signals.porcupine_bristles
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.porcupine_prickles
+            > prev.porcupine_prickles
+        {
+            self.record(
+                signals,
+                BeatKind::Porcupine,
+                "A prickle took the night woods".to_string(),
+                format!(
+                    "{} prickle(s) · {} respect(s) paid · {} porcupine(s) matured",
+                    signals.porcupine_prickles,
+                    signals.porcupine_respects,
+                    signals.porcupine_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.porcupine_sheds > prev.porcupine_sheds {
+            self.record(
+                signals,
+                BeatKind::Porcupine,
+                "Quills shed in warning".to_string(),
+                format!(
+                    "{} shed(s) · {} bristle(s) · {} respect(s) paid",
+                    signals.porcupine_sheds,
+                    signals.porcupine_bristles,
+                    signals.porcupine_respects
                 ),
                 44,
                 &mut events,
@@ -3233,6 +3289,12 @@ impl Game {
             opossum_matured: self.opossum.matured,
             opossum_feigns: self.opossum.feigns,
             opossum_revivals: self.opossum.revivals,
+            porcupine_prickles: self.porcupine.prickles,
+            porcupine_respects: self.porcupine.respects,
+            porcupine_escorts: self.porcupine.escorts,
+            porcupine_matured: self.porcupine.matured,
+            porcupine_bristles: self.porcupine.bristles,
+            porcupine_sheds: self.porcupine.sheds,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3363,6 +3425,7 @@ impl Game {
         lines.extend(self.raccoon.summary_lines());
         lines.extend(self.skunk.summary_lines());
         lines.extend(self.opossum.summary_lines());
+        lines.extend(self.porcupine.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

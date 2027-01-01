@@ -1128,6 +1128,28 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::PorcupineEngine::mode_supported(self.mode)
+        {
+            // Prickle: a prickle out, a building
+            // respect or escort, or one bristled
+            // raises the segment.
+            let priority = if self.porcupine.foraging
+                + self.porcupine.bristled_count
+                >= crate::game::PORCUPINE_PRICKLE_MIN
+                || self.porcupine.respecting
+                || self.porcupine.escorting
+                || self.porcupine.bristled_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "porcupine",
+                self.porcupine.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is
