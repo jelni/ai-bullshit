@@ -1568,6 +1568,62 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.quokka.hud_label(),
     );
     println!(
+        "  sugar_glider: state={} adults={} out={} foraging={} gliding={} licking={} barking={} climbing={} torpor={} scattered={} shade={} juvenile={} joey={} pouch={} rich_trees={} home_trees={} open_nests={} body_temp={} heat={} cooling={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} climbs={} glides={} witnessed_glides={} glide_cells={} clean_landings={} bouts={} witnessed_bouts={} bout_pts={} licks={} tapped_outs={} bark_sessions={} insects={} nest_linings={} torpor_rests={} rewarm_ticks={} alarms={} scatters={} reemergences={} peak_out={} peak_cohesion={} fat={} fat_stored={} fat_burned={} joey_hides={} rank={} hud={:?}",
+        game.sugar_glider.display_state(),
+        game.sugar_glider.adults,
+        game.sugar_glider.out_count,
+        game.sugar_glider.foraging_count,
+        game.sugar_glider.gliding_count,
+        game.sugar_glider.licking_count,
+        game.sugar_glider.barking_count,
+        game.sugar_glider.climbing_count,
+        game.sugar_glider.torpor_count,
+        game.sugar_glider.scattered_count,
+        game.sugar_glider.shade_count,
+        game.sugar_glider.juveniles,
+        game.sugar_glider.joeys,
+        game.sugar_glider.pouch_count,
+        game.sugar_glider.rich_trees,
+        game.sugar_glider.home_trees,
+        game.sugar_glider.open_nests,
+        game.sugar_glider.mean_body_temp,
+        game.sugar_glider.mean_heat,
+        game.sugar_glider.cooling_rate,
+        game.sugar_glider.confidence,
+        game.sugar_glider.cohesion,
+        game.sugar_glider.matured,
+        game.sugar_glider.witnessed,
+        game.sugar_glider.births,
+        game.sugar_glider.emergences,
+        game.sugar_glider.gatherings,
+        game.sugar_glider.climbs,
+        game.sugar_glider.glides,
+        game.sugar_glider.witnessed_glides,
+        game.sugar_glider.glide_distance_total,
+        game.sugar_glider.clean_landings,
+        game.sugar_glider.lick_bouts,
+        game.sugar_glider.witnessed_bouts,
+        game.sugar_glider.bout_points,
+        game.sugar_glider.licks_taken,
+        game.sugar_glider.trees_tapped_out,
+        game.sugar_glider.bark_sessions,
+        game.sugar_glider.insects_taken,
+        game.sugar_glider.nest_linings,
+        game.sugar_glider.torpor_rests,
+        game.sugar_glider.rewarm_ticks,
+        game.sugar_glider.alarms,
+        game.sugar_glider.scatters,
+        game.sugar_glider.reemergences,
+        game.sugar_glider.peak_out,
+        game.sugar_glider.peak_cohesion,
+        game.sugar_glider.mean_fat,
+        game.sugar_glider.fat_stored,
+        game.sugar_glider.fat_burned,
+        game.sugar_glider.joey_hides,
+        game.sugar_glider.rank(),
+        game.sugar_glider.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -11496,6 +11552,232 @@ fn quokka_playtest() {
     );
 }
 
+#[expect(clippy::too_many_lines, reason = "staged sugar glider playtest, like quokka_playtest")]
+fn sugar_glider_playtest() {
+    use snake_game::game::{
+        Front, SugarGliderCoat, SugarGliderEngine,
+        SugarGliderFields, SugarGliderStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged dry ground everywhere. Founders
+    // seed as one colony over sap trees with
+    // home trees already nest-lined, joeys in
+    // pouches; witnessing a glide or licking
+    // bout from five cells off at night pays,
+    // crowding scatters everyone into the
+    // nests, heat sends them to nest shade,
+    // frost drops them into torpor.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![4u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = SugarGliderFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let run = |engine: &mut SugarGliderEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = SugarGliderEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 20);
+    println!(
+        "sugar glider staged night: state={} adults={} out={} foraging={} gliding={} licking={} climbing={} torpor={} juvenile={} joey={} pouch={} cohesion={} confidence={} body_temp={} heat={} cooling={} gatherings={} trees={} rich={} home_trees={} open_nests={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.foraging_count,
+        engine.gliding_count,
+        engine.licking_count,
+        engine.climbing_count,
+        engine.torpor_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.mean_body_temp,
+        engine.mean_heat,
+        engine.cooling_rate,
+        engine.gatherings,
+        engine.tree_cells,
+        engine.rich_trees,
+        engine.home_trees,
+        engine.open_nests,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  sugar glider canopy map (seed 42, clear night):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the gliding and licking from five
+    // cells off, following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "sugar glider staged witness: climbs={} glides={} witnessed_glides={} glide_cells={} clean_landings={} bouts={} witnessed={} pts={} licks={} bark_sessions={} insects={} nest_linings={} torpor_rests={} rich_trees={} open_nests={} confidence={} cohesion={} gliding_ticks={} licking_ticks={} torpor_ticks={} pouch_ticks={} body_temp={} mean_heat={} max_heat={} gliding={} licking={} torpor={} tree_cells={} weeping_cells={} fat={} fat_stored={} fat_burned={}",
+        engine.climbs,
+        engine.glides,
+        engine.witnessed_glides,
+        engine.glide_distance_total,
+        engine.clean_landings,
+        engine.lick_bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.licks_taken,
+        engine.bark_sessions,
+        engine.insects_taken,
+        engine.nest_linings,
+        engine.torpor_rests,
+        engine.rich_trees,
+        engine.open_nests,
+        engine.confidence,
+        engine.cohesion,
+        engine.gliding_ticks,
+        engine.licking_ticks,
+        engine.torpor_ticks,
+        engine.pouch_ticks,
+        engine.mean_body_temp,
+        engine.mean_heat,
+        engine.max_heat,
+        engine.gliding_count,
+        engine.licking_count,
+        engine.torpor_count,
+        engine.tree_cells,
+        engine.weeping_cells,
+        engine.mean_fat,
+        engine.fat_stored,
+        engine.fat_burned,
+    );
+    // Crowd the canopy: freeze, scatter, vanish.
+    let points_before = engine.bout_points;
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "sugar glider staged crowd: alarms={} scatters={} scattered={} joey_hides={} pouch={} out={} pts={} pts_before={} state={}",
+        engine.alarms,
+        engine.scatters,
+        engine.scattered_count,
+        engine.joey_hides,
+        engine.pouch_count,
+        engine.out_count,
+        engine.bout_points,
+        points_before,
+        engine.display_state(),
+    );
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 500);
+    println!(
+        "sugar glider staged re-emerged: reemergences={} out={} cohesion={} confidence={} pts={} torpor={} body_temp={} heat={}",
+        engine.reemergences,
+        engine.out_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.bout_points,
+        engine.torpor_count,
+        engine.mean_body_temp,
+        engine.mean_heat,
+    );
+    // Day torpor, then the dusk rewarm.
+    run(&mut engine, far, false, SunPhase::Day, Front::Clear, 400);
+    let torpor_temp = engine.mean_body_temp;
+    run(&mut engine, far, false, SunPhase::Dusk, Front::Clear, 400);
+    println!(
+        "sugar glider staged torpor: torpor_temp={} rewarmed_temp={} rewarm_ticks={} out={} state={}",
+        torpor_temp,
+        engine.mean_body_temp,
+        engine.rewarm_ticks,
+        engine.out_count,
+        engine.display_state(),
+    );
+    // Heatwave noon: nest shade.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        300,
+    );
+    println!(
+        "sugar glider staged heat: shade_sessions={} heat_shade={} shade={} out={} state={}",
+        engine.shade_sessions,
+        engine.heat_shade,
+        engine.shade_count,
+        engine.out_count,
+        engine.display_state(),
+    );
+    // Frost: torpor, long recovery outlasting it.
+    run(&mut engine, far, false, SunPhase::Night, Front::Frost, 10);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 50);
+    println!(
+        "sugar glider staged frost: huddles={} recovery_left={} activity={} body_temp={}",
+        engine.huddles,
+        engine.frost_recovery,
+        engine.activity,
+        engine.mean_body_temp,
+    );
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 700);
+    println!(
+        "sugar glider staged frost recovery done: recovery_left={} out={} body_temp={} state={}",
+        engine.frost_recovery,
+        engine.out_count,
+        engine.mean_body_temp,
+        engine.display_state(),
+    );
+    let mut staged = SugarGliderEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        SugarGliderCoat::Golden,
+        SugarGliderStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Night, Front::Clear, 5);
+    println!(
+        "sugar glider staged golden: coat={} glyph={:?} hud={:?}",
+        SugarGliderCoat::Golden.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -11537,6 +11819,7 @@ fn main() {
     koala_playtest();
     bilby_playtest();
     quokka_playtest();
+    sugar_glider_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

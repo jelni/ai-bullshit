@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|quokka|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|quokka|sugar_glider|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -4292,6 +4292,126 @@ if mode == "raccoon" {
             game.quokka.peak_cohesion,
             game.quokka.rank(),
             game.quokka.hud_label(),
+        );
+    }
+    if mode == "sugar_glider" {
+        // Stage the Sugar Glider Engine: seed
+        // 42's real flora and water on a clear
+        // night, the founding colony gliding
+        // between its sap trees, joeys in
+        // pouches.
+        game.state = GameState::Playing;
+        game.burrow.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.capybara.view = false;
+        game.meerkat.view = false;
+        game.kangaroo.view = false;
+        game.wombat.view = false;
+        game.echidna.view = false;
+        game.koala.view = false;
+        game.bilby.view = false;
+        game.quokka.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.sugar_glider.reset(42, game.width, game.height);
+        game.sugar_glider.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::SugarGliderFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.sugar_glider.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        game.sugar_glider.view = true;
+        eprintln!(
+            "sugar glider frame: state={} adults={} out={} foraging={} gliding={} licking={} barking={} climbing={} torpor={} scattered={} shade={} juvenile={} joey={} pouch={} rich_trees={} home_trees={} open_nests={} body_temp={} heat={} cooling={} confidence={} cohesion={} climbs={} glides={} witnessed_glides={} bouts={} witnessed={} licks={} bark_sessions={} nest_linings={} torpor_rests={} alarms={} scatters={} reemergences={} gatherings={} tree_cells={} nest_cells={} weeping_cells={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.sugar_glider.display_state(),
+            game.sugar_glider.adults,
+            game.sugar_glider.out_count,
+            game.sugar_glider.foraging_count,
+            game.sugar_glider.gliding_count,
+            game.sugar_glider.licking_count,
+            game.sugar_glider.barking_count,
+            game.sugar_glider.climbing_count,
+            game.sugar_glider.torpor_count,
+            game.sugar_glider.scattered_count,
+            game.sugar_glider.shade_count,
+            game.sugar_glider.juveniles,
+            game.sugar_glider.joeys,
+            game.sugar_glider.pouch_count,
+            game.sugar_glider.rich_trees,
+            game.sugar_glider.home_trees,
+            game.sugar_glider.open_nests,
+            game.sugar_glider.mean_body_temp,
+            game.sugar_glider.mean_heat,
+            game.sugar_glider.cooling_rate,
+            game.sugar_glider.confidence,
+            game.sugar_glider.cohesion,
+            game.sugar_glider.climbs,
+            game.sugar_glider.glides,
+            game.sugar_glider.witnessed_glides,
+            game.sugar_glider.lick_bouts,
+            game.sugar_glider.witnessed_bouts,
+            game.sugar_glider.licks_taken,
+            game.sugar_glider.bark_sessions,
+            game.sugar_glider.nest_linings,
+            game.sugar_glider.torpor_rests,
+            game.sugar_glider.alarms,
+            game.sugar_glider.scatters,
+            game.sugar_glider.reemergences,
+            game.sugar_glider.gatherings,
+            game.sugar_glider.tree_cells,
+            game.sugar_glider.nest_cells,
+            game.sugar_glider.weeping_cells,
+            game.sugar_glider.habitat_cells,
+            game.sugar_glider.peak_cohesion,
+            game.sugar_glider.rank(),
+            game.sugar_glider.hud_label(),
         );
     }
     if mode == "cricket" {

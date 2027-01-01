@@ -1632,6 +1632,25 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::SugarGlider { moment, detail } => {
+                // Banner on the toggle only: the
+                // canopy's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "sugar glider CANOPY VIEW ON"
+                                .to_string()
+                        } else {
+                            "sugar glider CANOPY VIEW OFF"
+                                .to_string()
+                        },
+                        head,
+                        Rgb::new(215, 190, 120),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

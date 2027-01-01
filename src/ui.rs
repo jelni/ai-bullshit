@@ -2102,6 +2102,24 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let quokka_strong =
                     game.quokka.strong_at(turf_point);
+                // Sugar glider (see
+                // sugar_glider.rs): adults,
+                // gliders, and lickers read
+                // through flora; young-at-foot,
+                // sap trees, nests, and weeping
+                // show on bare ground. The torpid
+                // and scattered are vanished, not
+                // drawn.
+                let sugar_glider_mark =
+                    if game.sugar_glider.view
+                        && game.sugar_glider.is_generated()
+                    {
+                        game.sugar_glider.glyph_at(turf_point)
+                    } else {
+                        None
+                    };
+                let sugar_glider_strong =
+                    game.sugar_glider.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2502,6 +2520,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                     quokka_mark.filter(|_| quokka_strong)
                 {
                     (mark, 1.0)
+                } else if let Some(mark) = sugar_glider_mark
+                    .filter(|_| sugar_glider_strong)
+                {
+                    (mark, 1.0)
                 } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
@@ -2700,6 +2722,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = bilby_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = quokka_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = sugar_glider_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -3333,6 +3357,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .quokka
                             .color_at(turf_point)
                             .unwrap_or((170, 195, 130));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && sugar_glider_mark.is_some()
+                        && (sugar_glider_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .sugar_glider
+                            .color_at(turf_point)
+                            .unwrap_or((215, 190, 120));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

@@ -1422,6 +1422,29 @@ impl Game {
             };
             push("quokka", self.quokka.hud_label(), priority);
         }
+        if crate::game::SugarGliderEngine::mode_supported(self.mode)
+        {
+            // Canopy: a gathering out, a building
+            // witness, gliding or licking out, or a
+            // scatter raises the segment.
+            let priority = if self.sugar_glider.out_count
+                >= crate::game::SUGAR_GLIDER_GATHERING_MIN
+                || self.sugar_glider.watching
+                || self.sugar_glider.gliding_count
+                    + self.sugar_glider.licking_count
+                    >= 3
+                || self.sugar_glider.scattered_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "sugar_glider",
+                self.sugar_glider.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

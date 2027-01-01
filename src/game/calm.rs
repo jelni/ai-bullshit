@@ -557,7 +557,8 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
         | AudioEvent::Echidna { moment, .. }
         | AudioEvent::Koala { moment, .. }
         | AudioEvent::Bilby { moment, .. }
-        | AudioEvent::Quokka { moment, .. } => {
+        | AudioEvent::Quokka { moment, .. }
+        | AudioEvent::SugarGlider { moment, .. } => {
             if moment <= 2 || moment >= 5 {
                 Normal
             } else {
@@ -961,6 +962,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Quokka { moment, .. } => {
             (110, u16::from(moment.min(7)))
         },
+        AudioEvent::SugarGlider { moment, .. } => {
+            (111, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -1030,6 +1034,7 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Koala
         | AnnouncementKind::Bilby
         | AnnouncementKind::Quokka
+        | AnnouncementKind::SugarGlider
         | AnnouncementKind::Cricket
         | AnnouncementKind::Owl
         | AnnouncementKind::Deer
@@ -1149,6 +1154,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Koala => 88,
         AnnouncementKind::Bilby => 89,
         AnnouncementKind::Quokka => 90,
+        AnnouncementKind::SugarGlider => 91,
     }
 }
 

@@ -252,6 +252,10 @@ pub struct Game {
     /// Quokka Engine: browse shrubs,
     /// tail-fat, the grin (see `quokka.rs`).
     pub quokka: crate::game::QuokkaEngine,
+    /// Sugar Glider Engine: sap trees,
+    /// the glide, daily torpor (see
+    /// `sugar_glider.rs`).
+    pub sugar_glider: crate::game::SugarGliderEngine,
     /// Cricket Engine: lifecycle, chorus, listen
     /// (see `cricket.rs`).
     pub cricket: crate::game::CricketEngine,
@@ -1920,6 +1924,7 @@ impl Game {
             koala: crate::game::KoalaEngine::default(),
             bilby: crate::game::BilbyEngine::default(),
             quokka: crate::game::QuokkaEngine::default(),
+            sugar_glider: crate::game::SugarGliderEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
             deer: crate::game::DeerEngine::default(),
@@ -3228,6 +3233,7 @@ impl Game {
             koala: self.koala.clone(),
             bilby: self.bilby.clone(),
             quokka: self.quokka.clone(),
+            sugar_glider: self.sugar_glider.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -4424,6 +4430,7 @@ impl Game {
             self.koala = state.koala;
             self.bilby = state.bilby;
             self.quokka = state.quokka;
+            self.sugar_glider = state.sugar_glider;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -39405,6 +39412,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.quokka
             .reset(self.run_seed, self.width, self.height);
+        self.sugar_glider
+            .reset(self.run_seed, self.width, self.height);
         self.cricket
             .reset(self.run_seed, self.width, self.height);
         self.owl
@@ -41153,6 +41162,7 @@ impl Game {
             self.koala = state.koala;
             self.bilby = state.bilby;
             self.quokka = state.quokka;
+            self.sugar_glider = state.sugar_glider;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -42321,6 +42331,7 @@ impl Game {
             koala: self.koala.clone(),
             bilby: self.bilby.clone(),
             quokka: self.quokka.clone(),
+            sugar_glider: self.sugar_glider.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -43947,6 +43958,11 @@ impl Game {
         // browses its shrubs over the final
         // flora and water, before the Chronicle.
         self.update_quokka();
+        // Sugar glider after quokka: the colony
+        // glides between its sap trees over the
+        // final flora and water, before the
+        // Chronicle.
+        self.update_sugar_glider();
         // Cricket after hedgehog: the chorus sings
         // over the final flora and thermal air,
         // before the Chronicle distils the tick.

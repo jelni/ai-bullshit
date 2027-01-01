@@ -467,6 +467,17 @@ pub enum AudioEvent {
     /// Thicket sounds: browsing scratch,
     /// soft grins, and sand settling.
     Quokka { moment: u8, detail: u8 },
+    /// Sugar glider moment (see
+    /// `sugar_glider.rs`); `moment` 0 gathering /
+    /// glide landed (`detail` = out), 1 witnessed
+    /// bout / maturation, 2 scatter / nest shade /
+    /// frost torpor, 3 overlay toggled (`detail`
+    /// 1 = shown), 4 licking / bout done / tree
+    /// tapped out / nest lined / bark stripped,
+    /// 5 re-emerged / emerged / weeping sap.
+    /// Canopy sounds: a soft membrane whoosh,
+    /// contact calls, sap-licking ticks.
+    SugarGlider { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -741,6 +752,7 @@ impl AudioEvent {
             Self::Koala { .. } => "koala",
             Self::Bilby { .. } => "bilby",
             Self::Quokka { .. } => "quokka",
+            Self::SugarGlider { .. } => "sugar_glider",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -1053,6 +1065,9 @@ impl AudioEvent {
             },
             Self::Quokka { moment, detail } => {
                 quokka_notes(moment, detail)
+            },
+            Self::SugarGlider { moment, detail } => {
+                sugar_glider_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -5324,6 +5339,112 @@ fn quokka_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .gliding_to(48.0 + tier)
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.04),
+        ],
+    }
+}
+
+
+fn sugar_glider_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Gathering / glide landed: contact calls
+        // answering across the canopy over a soft
+        // membrane whoosh, more voices as it grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.22, 58.0 + tier / 3.0, Waveform::Sine)
+                    .gliding_to(50.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.18, 0.14, 62.0 + tier / 3.0, Waveform::Triangle)
+                    .gliding_to(59.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.036),
+                Note::new(0.36, 0.18, 55.0 + tier / 3.0, Waveform::Sine)
+                    .gliding_to(52.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.038),
+            ];
+            if detail >= 5 {
+                notes.push(
+                    Note::new(0.56, 0.14, 65.0, Waveform::Sine)
+                        .gliding_to(62.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.032),
+                );
+            }
+            notes
+        },
+        // Witnessed bout / maturation: licking
+        // ticks resolving into a call rising.
+        1 => vec![
+            Note::new(0.0, 0.06, 76.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(66.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.08, 0.06, 79.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(69.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.16, 0.06, 74.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(64.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.26, 0.24, 55.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(60.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Scatter / nest shade / frost torpor: a
+        // call cut off, leaves settling, stillness.
+        2 => vec![
+            Note::new(0.0, 0.12, 56.0, Waveform::Sine)
+                .gliding_to(46.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+            Note::new(0.14, 0.2, 68.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(52.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+        ],
+        // Licking / bout done / tapped out / nest
+        // lined / bark stripped: tick, tick, tick
+        // at the sap, then a low call.
+        4 => vec![
+            Note::new(0.0, 0.07, 78.0, Waveform::Triangle)
+                .gliding_to(67.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+            Note::new(0.1, 0.07, 76.0, Waveform::Triangle)
+                .gliding_to(65.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.2, 0.07, 80.0, Waveform::Triangle)
+                .gliding_to(69.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.32, 0.12, 54.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+        ],
+        // Re-emerged / emerged / weeping sap: a
+        // joey's soft squeak answered by a call.
+        5 => vec![
+            Note::new(0.0, 0.1, 76.0, Waveform::Sine)
+                .gliding_to(80.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.14, 0.2, 52.0, Waveform::Sine)
+                .gliding_to(56.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.036),
+        ],
+        // Toggle and anything else: one soft call.
+        _ => vec![
+            Note::new(0.0, 0.18, 54.0 + tier, Waveform::Sine)
+                .gliding_to(58.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
         ],
     }
 }

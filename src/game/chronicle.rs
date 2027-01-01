@@ -146,6 +146,7 @@ pub enum BeatKind {
     Koala,
     Bilby,
     Quokka,
+    SugarGlider,
 }
 
 impl BeatKind {
@@ -235,6 +236,7 @@ impl BeatKind {
             Self::Koala => "koala",
             Self::Bilby => "bilby",
             Self::Quokka => "quokka",
+            Self::SugarGlider => "sugar_glider",
         }
     }
 
@@ -324,6 +326,7 @@ impl BeatKind {
             Self::Koala => "koala",
             Self::Bilby => "bilby",
             Self::Quokka => "quokka",
+            Self::SugarGlider => "sugar_glider",
         }
     }
 }
@@ -693,6 +696,11 @@ pub struct ChronicleSignals {
     pub quokka_matured: u32,
     pub quokka_scatters: u32,
     pub quokka_witnessed_bouts: u32,
+    pub sugar_glider_gatherings: u32,
+    pub sugar_glider_glides: u32,
+    pub sugar_glider_matured: u32,
+    pub sugar_glider_scatters: u32,
+    pub sugar_glider_witnessed: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2650,6 +2658,54 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.sugar_glider_witnessed
+            > prev.sugar_glider_witnessed
+        {
+            self.record(
+                signals,
+                BeatKind::SugarGlider,
+                "The glide landed under witness".to_string(),
+                format!(
+                    "{} witnessed glide(s)/bout(s) \u{b7} {} scatter(s)",
+                    signals.sugar_glider_witnessed,
+                    signals.sugar_glider_scatters
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.sugar_glider_scatters
+            > prev.sugar_glider_scatters
+        {
+            self.record(
+                signals,
+                BeatKind::SugarGlider,
+                "Frozen into the nests, vanished".to_string(),
+                format!(
+                    "{} scatter(s) \u{b7} {} witnessed paid \u{b7} {} sugar glider(s) matured",
+                    signals.sugar_glider_scatters,
+                    signals.sugar_glider_witnessed,
+                    signals.sugar_glider_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.sugar_glider_gatherings
+            > prev.sugar_glider_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::SugarGlider,
+                "The colony glided its sap trees".to_string(),
+                format!(
+                    "{} gathering(s) \u{b7} {} glide(s) \u{b7} {} sugar glider(s) matured",
+                    signals.sugar_glider_gatherings,
+                    signals.sugar_glider_glides,
+                    signals.sugar_glider_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -4097,6 +4153,14 @@ impl Game {
                 .quokka
                 .witnessed_bouts
                 + self.quokka.witnessed_grins,
+            sugar_glider_gatherings: self.sugar_glider.gatherings,
+            sugar_glider_glides: self.sugar_glider.glides,
+            sugar_glider_matured: self.sugar_glider.matured,
+            sugar_glider_scatters: self.sugar_glider.scatters,
+            sugar_glider_witnessed: self
+                .sugar_glider
+                .witnessed_bouts
+                + self.sugar_glider.witnessed_glides,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -4241,6 +4305,7 @@ impl Game {
         lines.extend(self.koala.summary_lines());
         lines.extend(self.bilby.summary_lines());
         lines.extend(self.quokka.summary_lines());
+        lines.extend(self.sugar_glider.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());
