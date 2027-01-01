@@ -138,6 +138,7 @@ pub enum BeatKind {
     Pangolin,
     Chameleon,
     Axolotl,
+    Capybara,
 }
 
 impl BeatKind {
@@ -219,6 +220,7 @@ impl BeatKind {
             Self::Pangolin => "pangolin",
             Self::Chameleon => "chameleon",
             Self::Axolotl => "axolotl",
+            Self::Capybara => "capybara",
         }
     }
 
@@ -300,6 +302,7 @@ impl BeatKind {
             Self::Pangolin => "pangolin",
             Self::Chameleon => "chameleon",
             Self::Axolotl => "axolotl",
+            Self::Capybara => "capybara",
         }
     }
 }
@@ -629,6 +632,11 @@ pub struct ChronicleSignals {
     pub axolotl_matured: u32,
     pub axolotl_startles: u32,
     pub axolotl_witnessed_gulps: u32,
+    pub capybara_gatherings: u32,
+    pub capybara_bouts: u32,
+    pub capybara_matured: u32,
+    pub capybara_alarms: u32,
+    pub capybara_witnessed_bouts: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2215,6 +2223,53 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.capybara_witnessed_bouts
+            > prev.capybara_witnessed_bouts
+        {
+            self.record(
+                signals,
+                BeatKind::Capybara,
+                "The herd settled under witness".to_string(),
+                format!(
+                    "{} witnessed bout(s) · {} alarm(s)",
+                    signals.capybara_witnessed_bouts,
+                    signals.capybara_alarms
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.capybara_alarms > prev.capybara_alarms
+        {
+            self.record(
+                signals,
+                BeatKind::Capybara,
+                "Alarm bark, herd frozen, then the water".to_string(),
+                format!(
+                    "{} alarm(s) · {} witnessed bout(s) paid · {} capybara(s) matured",
+                    signals.capybara_alarms,
+                    signals.capybara_witnessed_bouts,
+                    signals.capybara_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.capybara_gatherings
+            > prev.capybara_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Capybara,
+                "The herd held the bank together".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed bout(s) paid · {} capybara(s) matured",
+                    signals.capybara_gatherings,
+                    signals.capybara_witnessed_bouts,
+                    signals.capybara_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3603,6 +3658,13 @@ impl Game {
             axolotl_witnessed_gulps: self
                 .axolotl
                 .witnessed_gulps,
+            capybara_gatherings: self.capybara.gatherings,
+            capybara_bouts: self.capybara.bouts,
+            capybara_matured: self.capybara.matured,
+            capybara_alarms: self.capybara.alarms,
+            capybara_witnessed_bouts: self
+                .capybara
+                .witnessed_bouts,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3739,6 +3801,7 @@ impl Game {
         lines.extend(self.pangolin.summary_lines());
         lines.extend(self.chameleon.summary_lines());
         lines.extend(self.axolotl.summary_lines());
+        lines.extend(self.capybara.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

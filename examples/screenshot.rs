@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3454,6 +3454,98 @@ if mode == "raccoon" {
             game.axolotl.peak_aiming,
             game.axolotl.rank(),
             game.axolotl.hud_label(),
+        );
+    }
+    if mode == "capybara" {
+        // Stage the Capybara Engine: seed 42's
+        // real flora and water on a bloom dusk,
+        // the founding herd clustered on the
+        // bank, grazing lawns, soaking springs,
+        // birds on calm backs, traces behind.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.capybara.reset(42, game.width, game.height);
+        game.capybara.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::CapybaraFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.capybara.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Dusk,
+                snake_game::game::Front::Bloom,
+                &fields,
+            );
+        }
+        game.capybara.view = true;
+        eprintln!(
+            "capybara frame: state={} adults={} out={} grazing={} soaking={} alarmed={} juvenile={} pup={} cohesion={} birds={} bouts={} witnessed={} alarms={} gatherings={} lawn_cells={} spring_cells={} trace_cells={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.capybara.display_state(),
+            game.capybara.adults,
+            game.capybara.out_count,
+            game.capybara.grazing_count,
+            game.capybara.soaking_count,
+            game.capybara.alarmed_count,
+            game.capybara.juveniles,
+            game.capybara.pups,
+            game.capybara.cohesion,
+            game.capybara.birds,
+            game.capybara.bouts,
+            game.capybara.witnessed_bouts,
+            game.capybara.alarms,
+            game.capybara.gatherings,
+            game.capybara.lawn_cells,
+            game.capybara.spring_cells,
+            game.capybara.trace_cells,
+            game.capybara.habitat_cells,
+            game.capybara.peak_cohesion,
+            game.capybara.rank(),
+            game.capybara.hud_label(),
         );
     }
     if mode == "cricket" {

@@ -1261,6 +1261,28 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::CapybaraEngine::mode_supported(self.mode)
+        {
+            // Herd: a gathering out, a building
+            // witness, grazing/soaking together
+            // or an alarm raises the segment.
+            let priority = if self.capybara.out_count
+                >= crate::game::CAPYBARA_GATHERING_MIN
+                || self.capybara.watching
+                || self.capybara.grazing_count >= 3
+                || self.capybara.soaking_count >= 3
+                || self.capybara.alarmed_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "capybara",
+                self.capybara.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

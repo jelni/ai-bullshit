@@ -61,6 +61,7 @@ pub mod platypus;
 pub mod pangolin;
 pub mod chameleon;
 pub mod axolotl;
+pub mod capybara;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -621,6 +622,26 @@ pub use axolotl::{
     AxolotlSpecies, AxolotlStage,
     axolotl_activity_permille, axolotl_habitat_strength,
     axolotl_startles,
+};
+pub use capybara::{
+    CAPYBARA_ADULT_CAP, CAPYBARA_ADULT_TICKS,
+    CAPYBARA_ALARM_COOLDOWN, CAPYBARA_BOUT_POINTS,
+    CAPYBARA_BOUT_TICKS, CAPYBARA_BREEDING_TICKS,
+    CAPYBARA_COHESION_MIN, CAPYBARA_COLD_RECOVERY,
+    CAPYBARA_FLEE_TICKS, CAPYBARA_FREEZE_TICKS,
+    CAPYBARA_GATHERING_COOLDOWN, CAPYBARA_GATHERING_MIN,
+    CAPYBARA_JUVENILE_TICKS, CAPYBARA_LAWN_CAP,
+    CAPYBARA_LAWN_GRAZE_MIN, CAPYBARA_LAWN_THIN,
+    CAPYBARA_MAX, CAPYBARA_PAID_COOLDOWN,
+    CAPYBARA_PARASITE_MAX, CAPYBARA_POPULATION_CAP,
+    CAPYBARA_PUP_TICKS, CAPYBARA_SPRING_CAP,
+    CAPYBARA_SPRING_MIN, CAPYBARA_STEP_TICKS,
+    CAPYBARA_TORPOR_RECOVERY, CAPYBARA_TRACE_MIN,
+    CAPYBARA_WATCH_TICKS, Capybara, CapybaraBehavior,
+    CapybaraCoat, CapybaraEngine, CapybaraEvent,
+    CapybaraFields, CapybaraStage,
+    capybara_activity_permille, capybara_alarms,
+    capybara_habitat_strength,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

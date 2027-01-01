@@ -839,6 +839,29 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         }
     }
 
+    // Capybara (see capybara.rs): shown
+    // colour (darker wet, paler alarmed),
+    // spring, and lawn wash. Same model as web.
+    if game.capybara.view && game.capybara.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                let point = crate::snake::Point { x, y };
+                let Some(((r, g, b), alpha)) =
+                    game.capybara.wash_at(point)
+                else {
+                    continue;
+                };
+                let color =
+                    scene.vision.adapt_rgb(Rgb::new(r, g, b));
+                for py in usize::from(y) * cell..(usize::from(y) + 1) * cell {
+                    for px in usize::from(x) * cell..(usize::from(x) + 1) * cell {
+                        canvas.blend(px, py, color, alpha);
+                    }
+                }
+            }
+        }
+    }
+
     // Cricket (see cricket.rs): shell-colour and
     // song wash. Same model as web.
     if game.cricket.view && game.cricket.is_generated() {

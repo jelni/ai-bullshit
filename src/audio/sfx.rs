@@ -382,6 +382,15 @@ pub enum AudioEvent {
     /// trace. Pond sounds: soft water blips
     /// and gill-fan swishes.
     Axolotl { moment: u8, detail: u8 },
+    /// Capybara moment (see `capybara.rs`);
+    /// `moment` 0 herd gathering (`detail` =
+    /// out), 1 witnessed bout / maturation, 2
+    /// alarm bark / bolt / torpor, 3 overlay
+    /// toggled (`detail` 1 = shown), 4 bout /
+    /// lawn thinned, 5 settled / bird / trace.
+    /// Bank sounds: low contact grunts, the
+    /// alarm bark, and soft splashes.
+    Capybara { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -648,6 +657,7 @@ impl AudioEvent {
             Self::Pangolin { .. } => "pangolin",
             Self::Chameleon { .. } => "chameleon",
             Self::Axolotl { .. } => "axolotl",
+            Self::Capybara { .. } => "capybara",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -936,6 +946,9 @@ impl AudioEvent {
             },
             Self::Axolotl { moment, detail } => {
                 axolotl_notes(moment, detail)
+            },
+            Self::Capybara { moment, detail } => {
+                capybara_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -4401,6 +4414,107 @@ fn axolotl_notes(moment: u8, detail: u8) -> Vec<Note> {
                     .gliding_to(71.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.04)]
+            }
+        },
+    }
+}
+
+fn capybara_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Herd gathering: low contact grunts
+        // answering each other along the bank,
+        // more voices as the herd grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.2, 45.0, Waveform::Triangle)
+                    .gliding_to(48.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.2, 0.2, 52.0, Waveform::Triangle)
+                    .gliding_to(50.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.4, 0.3, 45.0, Waveform::Sine)
+                    .gliding_to(57.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+            ];
+            if detail >= 6 {
+                notes.push(
+                    Note::new(0.62, 0.32, 55.0, Waveform::Sine)
+                        .gliding_to(48.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Witnessed bout / maturation: one
+        // contented grunt answered higher;
+        // climbs with the tally.
+        1 => vec![
+            Note::new(0.0, 0.18, 50.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(62.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.055),
+            Note::new(0.2, 0.36, 64.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(69.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Alarm bark / bolt / torpor: a sharp
+        // bark twice, then splashing stillness.
+        2 => vec![
+            Note::new(0.0, 0.1, 72.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(50.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.065),
+            Note::new(0.12, 0.1, 70.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(52.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.28, 0.46, 48.0, Waveform::Sine)
+                .gliding_to(43.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Bout / lawn thinned: grazing rustle,
+        // one low grunt over the cropped grass.
+        4 => vec![
+            Note::new(0.0, 0.14, 55.0, Waveform::Sine)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.16, 0.2, 50.0, Waveform::Sine)
+                .gliding_to(57.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Settled / bird / trace: a soft splash
+        // and a bird's small answer.
+        5 => vec![
+            Note::new(0.0, 0.4, 60.0, Waveform::Sine)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.16, 0.3, 81.0, Waveform::Sine)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+        ],
+        // Overlay toggled: one short grunt.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.22, 48.0, Waveform::Triangle)
+                    .gliding_to(64.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
+            } else {
+                vec![Note::new(0.0, 0.22, 48.0, Waveform::Triangle)
+                    .gliding_to(55.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
             }
         },
     }

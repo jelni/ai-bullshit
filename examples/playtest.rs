@@ -1254,6 +1254,38 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.axolotl.hud_label(),
     );
     println!(
+        "  capybara: state={} adults={} out={} grazing={} soaking={} alarmed={} juvenile={} pup={} cohesion={} birds={} matured={} witnessed={} births={} gatherings={} bouts={} witnessed_bouts={} bout_pts={} alarms={} bolts={} settles={} bird_perchings={} torpors={} trace_ticks={} lawn_ticks={} spring_ticks={} peak_out={} peak_cohesion={} rank={} hud={:?}",
+        game.capybara.display_state(),
+        game.capybara.adults,
+        game.capybara.out_count,
+        game.capybara.grazing_count,
+        game.capybara.soaking_count,
+        game.capybara.alarmed_count,
+        game.capybara.juveniles,
+        game.capybara.pups,
+        game.capybara.cohesion,
+        game.capybara.birds,
+        game.capybara.matured,
+        game.capybara.witnessed,
+        game.capybara.births,
+        game.capybara.gatherings,
+        game.capybara.bouts,
+        game.capybara.witnessed_bouts,
+        game.capybara.bout_points,
+        game.capybara.alarms,
+        game.capybara.bolts,
+        game.capybara.settles,
+        game.capybara.bird_perchings,
+        game.capybara.torpors,
+        game.capybara.trace_ticks,
+        game.capybara.lawn_ticks,
+        game.capybara.spring_ticks,
+        game.capybara.peak_out,
+        game.capybara.peak_cohesion,
+        game.capybara.rank(),
+        game.capybara.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -9690,6 +9722,174 @@ fn axolotl_playtest() {
     );
 }
 
+#[allow(clippy::too_many_lines)]
+fn capybara_playtest() {
+    use snake_game::game::{
+        CapybaraCoat, CapybaraEngine, CapybaraFields,
+        CapybaraStage, Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged bank: moist grass everywhere,
+    // shallows for soaking. Founders seed as
+    // one clustered herd with lawns and
+    // springs, witnessing a settled bout
+    // from five cells off pays, crowding
+    // raises the alarm bark and pays
+    // nothing, heat sends the herd soaking
+    // with birds cleaning, and frost forces
+    // torpor with long recovery.
+    let depth = vec![1u8; 40 * 20];
+    let density = vec![7u8; 40 * 20];
+    let moisture = vec![6u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = CapybaraFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let dusk = |engine: &mut CapybaraEngine,
+               head: Point,
+               sprinting: bool,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(
+                head,
+                sprinting,
+                SunPhase::Dusk,
+                Front::Bloom,
+                &fields,
+            );
+        }
+    };
+    let herd = || {
+        let mut engine = CapybaraEngine::default();
+        engine.reset(7, 40, 20);
+        engine.ensure(7, 40, 20);
+        for (i, pos) in [
+            Point { x: 20, y: 10 },
+            Point { x: 21, y: 10 },
+            Point { x: 20, y: 11 },
+            Point { x: 21, y: 11 },
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            engine.add_ranked(
+                pos,
+                CapybaraCoat::Russet,
+                CapybaraStage::Adult,
+                false,
+                9 - u8::try_from(i).unwrap_or(0),
+            );
+            engine.add_lawn(pos, 9);
+            engine.add_spring(pos, 9);
+        }
+        engine
+    };
+    let mut engine = CapybaraEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    dusk(&mut engine, far, false, 600);
+    println!("  capybara bank map (seed 42, bloom dusk):");
+    for y in 1..19u16 {
+        let mut row = String::new();
+        for x in 1..39u16 {
+            row.push(
+                engine
+                    .glyph_at(Point { x, y })
+                    .unwrap_or('.'),
+            );
+        }
+        println!("    {row}");
+    }
+    println!(
+        "  capybara founders: state={} adults={} out={} grazing={} soaking={} juvenile={} pup={} cohesion={} birds={} bouts={} gatherings={} lawn_cells={} spring_cells={} rank={}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.grazing_count,
+        engine.soaking_count,
+        engine.juveniles,
+        engine.pups,
+        engine.cohesion,
+        engine.birds,
+        engine.bouts,
+        engine.gatherings,
+        engine.lawn_cells,
+        engine.spring_cells,
+        engine.rank(),
+    );
+    // Witness seat: five cells off, quiet.
+    let mut witness = herd();
+    dusk(&mut witness, Point { x: 20, y: 15 }, false, 200);
+    println!(
+        "  capybara witness: bouts={} witnessed={} pts={} alarms={} cohesion={} grazing={} soaking={}",
+        witness.bouts,
+        witness.witnessed_bouts,
+        witness.bout_points,
+        witness.alarms,
+        witness.cohesion,
+        witness.grazing_count,
+        witness.soaking_count,
+    );
+    // Crowding: alarm bark, freeze, bolt, pay nothing.
+    let mut crowd = herd();
+    dusk(&mut crowd, Point { x: 20, y: 12 }, false, 90);
+    println!(
+        "  capybara crowding: alarms={} alarmed={} bolts={} witnessed={} pts={} state={}",
+        crowd.alarms,
+        crowd.alarmed,
+        crowd.bolts,
+        crowd.witnessed_bouts,
+        crowd.bout_points,
+        crowd.display_state(),
+    );
+    // Heat: soaking with birds cleaning.
+    let mut heat = herd();
+    for _ in 0..700 {
+        heat.on_tick(
+            far,
+            false,
+            SunPhase::Day,
+            Front::Heatwave,
+            &fields,
+        );
+    }
+    println!(
+        "  capybara heat: heat_seeking={} soaking={} soaks={} bird_perchings={} birds={} mean_parasites={} state={}",
+        heat.heat_seeking,
+        heat.soaking_count,
+        heat.soaks,
+        heat.bird_perchings,
+        heat.birds,
+        heat.mean_parasites,
+        heat.display_state(),
+    );
+    // Frost torpor and long recovery.
+    let mut cold = herd();
+    dusk(&mut cold, far, false, 30);
+    for _ in 0..10 {
+        cold.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::Frost,
+            &fields,
+        );
+    }
+    let frozen = cold.activity;
+    dusk(&mut cold, far, false, 50);
+    println!(
+        "  capybara torpor: frost_activity={} after_50_bloom={} recovery_left={} state={}",
+        frozen,
+        cold.activity,
+        cold.torpor_recovery,
+        cold.display_state(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -9723,6 +9923,7 @@ fn main() {
     pangolin_playtest();
     chameleon_playtest();
     axolotl_playtest();
+    capybara_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();
