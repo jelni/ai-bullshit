@@ -68,6 +68,7 @@ pub mod wombat;
 pub mod echidna;
 pub mod koala;
 pub mod bilby;
+pub mod quokka;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -750,6 +751,13 @@ pub use bilby::{
     BilbyFields, BilbyStage, bilby_activity_permille,
     bilby_alarm, bilby_cooling_rate, bilby_habitat_strength,
     bilby_patch_call,
+};
+pub use quokka::{
+    QUOKKA_POPULATION_CAP, QUOKKA_ADULT_CAP, QUOKKA_JOEY_TICKS, QUOKKA_JUVENILE_TICKS, QUOKKA_ADULT_TICKS, QUOKKA_STEP_TICKS, QUOKKA_APPROACH_TICKS, QUOKKA_BROWSE_TICKS, QUOKKA_BITE_TICKS, QUOKKA_GRIN_TICKS, QUOKKA_SHADE_TICKS, QUOKKA_COVER_REST_TICKS, QUOKKA_SCATTER_TICKS, QUOKKA_WITNESS_TICKS, QUOKKA_GATHERING_MIN, QUOKKA_GATHERING_COOLDOWN, QUOKKA_ALARM_COOLDOWN, QUOKKA_PRUNED_MIN, QUOKKA_MAX, QUOKKA_SHRUB_LEAF_MIN, QUOKKA_SHRUB_RICH, QUOKKA_SHRUB_CAP, QUOKKA_HOME_SHRUB_CAP, QUOKKA_COVER_OPEN, QUOKKA_BOUT_POINTS, QUOKKA_PAID_COOLDOWN, QUOKKA_FROST_RECOVERY, QUOKKA_BREEDING_TICKS, QUOKKA_BELLY_MAX, QUOKKA_CONFIDENCE_MIN, QUOKKA_HEAT_MAX, QUOKKA_HEAT_FLUSH_AT, QUOKKA_HEAT_COOL, QUOKKA_HEAT_PER_BITE, QUOKKA_TAIL_FAT_MAX,
+    Quokka, QuokkaBehavior, QuokkaCoat, QuokkaEngine, QuokkaEvent,
+    QuokkaFields, QuokkaStage, quokka_activity_permille,
+    quokka_alarm, quokka_cooling_rate, quokka_habitat_strength,
+    quokka_shrub_call,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|quokka|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -4176,6 +4176,122 @@ if mode == "raccoon" {
             game.bilby.peak_cohesion,
             game.bilby.rank(),
             game.bilby.hud_label(),
+        );
+    }
+    if mode == "quokka" {
+        // Stage the Quokka Engine: seed 42's
+        // real flora and water on a clear
+        // dusk, the founding colony browsing
+        // in its home island shrubs, joeys
+        // in pouches.
+        game.state = GameState::Playing;
+        game.burrow.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.capybara.view = false;
+        game.meerkat.view = false;
+        game.kangaroo.view = false;
+        game.wombat.view = false;
+        game.echidna.view = false;
+        game.koala.view = false;
+        game.bilby.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.quokka.reset(42, game.width, game.height);
+        game.quokka.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::QuokkaFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.quokka.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Dusk,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        game.quokka.view = true;
+        eprintln!(
+            "quokka frame: state={} adults={} out={} foraging={} browsing={} grinning={} shade-resting={} in cover={} scattered={} forearm_licking={} juvenile={} joey={} pouch={} rich_shrubs={} home_shrub={} open_cover={} heat={} cooling={} confidence={} cohesion={} approaches={} bouts={} witnessed={} pruned={} grins={} shade_sessions={} cover_rests={} alarms={} scatters={} reemergences={} gatherings={} shrub_cells={} cover_cells={} pruned_cells={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.quokka.display_state(),
+            game.quokka.adults,
+            game.quokka.out_count,
+            game.quokka.foraging_count,
+            game.quokka.browsing_count,
+            game.quokka.grinning_count,
+            game.quokka.shade_count,
+            game.quokka.cover_count,
+            game.quokka.scattered_count,
+            game.quokka.licking_count,
+            game.quokka.juveniles,
+            game.quokka.joeys,
+            game.quokka.pouch_count,
+            game.quokka.rich_shrubs,
+            game.quokka.home_shrubs,
+            game.quokka.open_cover,
+            game.quokka.mean_heat,
+            game.quokka.cooling_rate,
+            game.quokka.confidence,
+            game.quokka.cohesion,
+            game.quokka.approaches,
+            game.quokka.browse_bouts,
+            game.quokka.witnessed_bouts,
+            game.quokka.bites_taken,
+            game.quokka.grins,
+            game.quokka.shade_sessions,
+            game.quokka.cover_rests,
+            game.quokka.alarms,
+            game.quokka.scatters,
+            game.quokka.reemergences,
+            game.quokka.gatherings,
+            game.quokka.shrub_cells,
+            game.quokka.cover_cells,
+            game.quokka.pruned_cells,
+            game.quokka.habitat_cells,
+            game.quokka.peak_cohesion,
+            game.quokka.rank(),
+            game.quokka.hud_label(),
         );
     }
     if mode == "cricket" {

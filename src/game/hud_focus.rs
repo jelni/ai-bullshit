@@ -1403,6 +1403,25 @@ impl Game {
             };
             push("bilby", self.bilby.hud_label(), priority);
         }
+        if crate::game::QuokkaEngine::mode_supported(self.mode) {
+            // Thicket: a gathering out, a
+            // building witness, browsing or
+            // grining out, or a scatter
+            // raises the segment.
+            let priority = if self.quokka.out_count
+                >= crate::game::QUOKKA_GATHERING_MIN
+                || self.quokka.watching
+                || self.quokka.browsing_count
+                    + self.quokka.grinning_count
+                    >= 3
+                || self.quokka.scattered_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("quokka", self.quokka.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

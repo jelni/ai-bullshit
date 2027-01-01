@@ -145,6 +145,7 @@ pub enum BeatKind {
     Echidna,
     Koala,
     Bilby,
+    Quokka,
 }
 
 impl BeatKind {
@@ -233,6 +234,7 @@ impl BeatKind {
             Self::Echidna => "echidna",
             Self::Koala => "koala",
             Self::Bilby => "bilby",
+            Self::Quokka => "quokka",
         }
     }
 
@@ -321,6 +323,7 @@ impl BeatKind {
             Self::Echidna => "echidna",
             Self::Koala => "koala",
             Self::Bilby => "bilby",
+            Self::Quokka => "quokka",
         }
     }
 }
@@ -685,6 +688,11 @@ pub struct ChronicleSignals {
     pub bilby_matured: u32,
     pub bilby_scatters: u32,
     pub bilby_witnessed_bouts: u32,
+    pub quokka_gatherings: u32,
+    pub quokka_bouts: u32,
+    pub quokka_matured: u32,
+    pub quokka_scatters: u32,
+    pub quokka_witnessed_bouts: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2596,6 +2604,52 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.quokka_witnessed_bouts
+            > prev.quokka_witnessed_bouts
+        {
+            self.record(
+                signals,
+                BeatKind::Quokka,
+                "The thicket cropped under witness".to_string(),
+                format!(
+                    "{} witnessed bout(s) · {} scatter(s)",
+                    signals.quokka_witnessed_bouts,
+                    signals.quokka_scatters
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.quokka_scatters > prev.quokka_scatters {
+            self.record(
+                signals,
+                BeatKind::Quokka,
+                "Scattered into cover, vanished".to_string(),
+                format!(
+                    "{} scatter(s) · {} witnessed bout(s) paid · {} quokka(s) matured",
+                    signals.quokka_scatters,
+                    signals.quokka_witnessed_bouts,
+                    signals.quokka_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.quokka_gatherings
+            > prev.quokka_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Quokka,
+                "The colony worked its browse shrubs".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed bout(s) paid · {} quokka(s) matured",
+                    signals.quokka_gatherings,
+                    signals.quokka_witnessed_bouts,
+                    signals.quokka_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -4035,6 +4089,14 @@ impl Game {
                 .bilby
                 .witnessed_bouts
                 + self.bilby.witnessed_grunts,
+            quokka_gatherings: self.quokka.gatherings,
+            quokka_bouts: self.quokka.browse_bouts,
+            quokka_matured: self.quokka.matured,
+            quokka_scatters: self.quokka.scatters,
+            quokka_witnessed_bouts: self
+                .quokka
+                .witnessed_bouts
+                + self.quokka.witnessed_grins,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -4178,6 +4240,7 @@ impl Game {
         lines.extend(self.echidna.summary_lines());
         lines.extend(self.koala.summary_lines());
         lines.extend(self.bilby.summary_lines());
+        lines.extend(self.quokka.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

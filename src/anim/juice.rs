@@ -1615,6 +1615,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Quokka { moment, detail } => {
+                // Banner on the toggle only: the
+                // thicket's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "quokka THICKET VIEW ON".to_string()
+                        } else {
+                            "quokka THICKET VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(190, 215, 140),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

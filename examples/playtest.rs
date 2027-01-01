@@ -1519,6 +1519,55 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.bilby.hud_label(),
     );
     println!(
+        "  quokka: state={} adults={} out={} foraging={} browsing={} grinning={} shade-resting={} in cover={} scattered={} forearm_licking={} juvenile={} joey={} pouch={} rich_shrubs={} home_shrub={} open_cover={} heat={} cooling={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} approaches={} bouts={} witnessed_bouts={} bout_pts={} pruned={} cropped_outs={} grins={} witnessed_grins={} shade_sessions={} cover_rests={} alarms={} scatters={} reemergences={} peak_out={} peak_cohesion={} tail_fat={} fat_stored={} fat_burned={} joey_hides={} rank={} hud={:?}",
+        game.quokka.display_state(),
+        game.quokka.adults,
+        game.quokka.out_count,
+        game.quokka.foraging_count,
+        game.quokka.browsing_count,
+        game.quokka.grinning_count,
+        game.quokka.shade_count,
+        game.quokka.cover_count,
+        game.quokka.scattered_count,
+        game.quokka.licking_count,
+        game.quokka.juveniles,
+        game.quokka.joeys,
+        game.quokka.pouch_count,
+        game.quokka.rich_shrubs,
+        game.quokka.home_shrubs,
+        game.quokka.open_cover,
+        game.quokka.mean_heat,
+        game.quokka.cooling_rate,
+        game.quokka.confidence,
+        game.quokka.cohesion,
+        game.quokka.matured,
+        game.quokka.witnessed,
+        game.quokka.births,
+        game.quokka.emergences,
+        game.quokka.gatherings,
+        game.quokka.approaches,
+        game.quokka.browse_bouts,
+        game.quokka.witnessed_bouts,
+        game.quokka.bout_points,
+        game.quokka.bites_taken,
+        game.quokka.shrub_cropped_outs,
+        game.quokka.grins,
+        game.quokka.witnessed_grins,
+        game.quokka.shade_sessions,
+        game.quokka.cover_rests,
+        game.quokka.alarms,
+        game.quokka.scatters,
+        game.quokka.reemergences,
+        game.quokka.peak_out,
+        game.quokka.peak_cohesion,
+        game.quokka.mean_tail_fat,
+        game.quokka.fat_stored,
+        game.quokka.fat_burned,
+        game.quokka.joey_hides,
+        game.quokka.rank(),
+        game.quokka.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -11252,6 +11301,201 @@ fn bilby_playtest() {
     );
 }
 
+#[expect(clippy::too_many_lines, reason = "staged quokka playtest, like bilby_playtest")]
+fn quokka_playtest() {
+    use snake_game::game::{
+        Front, QuokkaCoat, QuokkaEngine, QuokkaFields, QuokkaStage,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged dry ground everywhere. Founders
+    // seed as one colony over island shrubs with
+    // home shrubs already cover-cropped, joeys
+    // in pouches; witnessing a browsing bout
+    // from five cells off at dusk pays,
+    // crowding scatters everyone high in the
+    // thicket, heat sends them to flush cool
+    // shade hollows, frost huddles.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![4u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = QuokkaFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let run = |engine: &mut QuokkaEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = QuokkaEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Dusk, Front::Clear, 20);
+    println!(
+        "quokka staged dusk: state={} adults={} out={} foraging={} browsing={} grinning={} shade-resting={} in cover={} juvenile={} joey={} pouch={} cohesion={} confidence={} heat={} cooling={} gatherings={} shrubs={} rich={} home_shrub={} open_cover={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.foraging_count,
+        engine.browsing_count,
+        engine.grinning_count,
+        engine.shade_count,
+        engine.cover_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.mean_heat,
+        engine.cooling_rate,
+        engine.gatherings,
+        engine.shrub_cells,
+        engine.rich_shrubs,
+        engine.home_shrubs,
+        engine.open_cover,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  quokka thicket map (seed 42, clear dusk):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the browsing from five cells
+    // off, following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "quokka staged witness: approaches={} bouts={} witnessed={} pts={} pruned={} grins={} witnessed_grins={} shade_sessions={} cover_rests={} rich_shrubs={} open_cover={} confidence={} cohesion={} browsing_ticks={} cover_ticks={} pouch_ticks={} mean_heat={} max_heat={} browsing={} grinning={} in cover={} shrub_cells={} pruned_cells={} tail_fat={} fat_stored={} fat_burned={}",
+        engine.approaches,
+        engine.browse_bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.bites_taken,
+        engine.grins,
+        engine.witnessed_grins,
+        engine.shade_sessions,
+        engine.cover_rests,
+        engine.rich_shrubs,
+        engine.open_cover,
+        engine.confidence,
+        engine.cohesion,
+        engine.browsing_ticks,
+        engine.cover_ticks,
+        engine.pouch_ticks,
+        engine.mean_heat,
+        engine.max_heat,
+        engine.browsing_count,
+        engine.grinning_count,
+        engine.cover_count,
+        engine.shrub_cells,
+        engine.pruned_cells,
+        engine.mean_tail_fat,
+        engine.fat_stored,
+        engine.fat_burned,
+    );
+    // Crowd the thicket: scatter-dash and vanish.
+    let points_before = engine.bout_points;
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "quokka staged crowd: alarms={} scatters={} scattered={} joey_hides={} pouch={} out={} pts={} pts_before={} state={}",
+        engine.alarms,
+        engine.scatters,
+        engine.scattered_count,
+        engine.joey_hides,
+        engine.pouch_count,
+        engine.out_count,
+        engine.bout_points,
+        points_before,
+        engine.display_state(),
+    );
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 500);
+    println!(
+        "quokka staged re-emerged: reemergences={} out={} cohesion={} confidence={} pts={} in cover={} heat={}",
+        engine.reemergences,
+        engine.out_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.bout_points,
+        engine.cover_count,
+        engine.mean_heat,
+    );
+    // Heatwave noon: shade and forearm-licking.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        300,
+    );
+    println!(
+        "quokka staged heat: lick_sessions={} heat_shade={} forearm-licking={} out={} state={}",
+        engine.lick_sessions,
+        engine.heat_shade,
+        engine.licking_count,
+        engine.out_count,
+        engine.display_state(),
+    );
+    // Frost: huddle, long recovery.
+    run(&mut engine, far, false, SunPhase::Night, Front::Frost, 10);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 50);
+    println!(
+        "quokka staged frost: huddles={} recovery_left={} activity={}",
+        engine.huddles, engine.frost_recovery, engine.activity,
+    );
+    let mut staged = QuokkaEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        QuokkaCoat::Golden,
+        QuokkaStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Night, Front::Clear, 5);
+    println!(
+        "quokka staged golden: coat={} glyph={:?} hud={:?}",
+        QuokkaCoat::Golden.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -11292,6 +11536,7 @@ fn main() {
     echidna_playtest();
     koala_playtest();
     bilby_playtest();
+    quokka_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

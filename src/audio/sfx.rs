@@ -456,6 +456,17 @@ pub enum AudioEvent {
     /// Warren sounds: digging scratch,
     /// soft grunts, and sand settling.
     Bilby { moment: u8, detail: u8 },
+    /// Quokka moment (see `quokka.rs`);
+    /// `moment` 0 thicket gathering / grin
+    /// (`detail` = out), 1 witnessed browse /
+    /// maturation, 2 scatter / forearm-lick /
+    /// frost refuge, 3 overlay toggled
+    /// (`detail` 1 = shown), 4 browsing /
+    /// bout done / shrub cropped out / cover
+    /// cropped, 5 re-emerged / emerged / bite.
+    /// Thicket sounds: browsing scratch,
+    /// soft grins, and sand settling.
+    Quokka { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -729,6 +740,7 @@ impl AudioEvent {
             Self::Echidna { .. } => "echidna",
             Self::Koala { .. } => "koala",
             Self::Bilby { .. } => "bilby",
+            Self::Quokka { .. } => "quokka",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -1038,6 +1050,9 @@ impl AudioEvent {
             },
             Self::Bilby { moment, detail } => {
                 bilby_notes(moment, detail)
+            },
+            Self::Quokka { moment, detail } => {
+                quokka_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -5195,6 +5210,115 @@ fn bilby_notes(moment: u8, detail: u8) -> Vec<Note> {
         ],
         // Toggle and anything else: one soft
         // grunt.
+        _ => vec![
+            Note::new(0.0, 0.18, 44.0 + tier, Waveform::Sine)
+                .gliding_to(48.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+    }
+}
+
+fn quokka_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Thicket gathering / grin: soft
+        // grins answering across the thicket,
+        // more voices as it grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.16, 44.0 + tier / 3.0, Waveform::Sine)
+                    .gliding_to(41.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.042),
+                Note::new(0.2, 0.14, 47.0 + tier / 3.0, Waveform::Triangle)
+                    .gliding_to(44.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.038),
+                Note::new(0.4, 0.18, 42.0 + tier / 3.0, Waveform::Sine)
+                    .gliding_to(39.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+            ];
+            if detail >= 5 {
+                notes.push(
+                    Note::new(0.62, 0.14, 49.0, Waveform::Sine)
+                        .gliding_to(46.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.034),
+                );
+            }
+            notes
+        },
+        // Witnessed browse / maturation:
+        // browsing scratch resolving into a
+        // soft grin rising.
+        1 => vec![
+            Note::new(0.0, 0.06, 72.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(60.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.08, 0.06, 75.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(63.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.16, 0.06, 70.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(58.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.26, 0.24, 45.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(50.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.042),
+        ],
+        // Scatter / forearm-lick / frost: a
+        // grin cut off, sand settling into
+        // the shade hollow, then stillness.
+        2 => vec![
+            Note::new(0.0, 0.12, 46.0, Waveform::Sine)
+                .gliding_to(38.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.14, 0.2, 64.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+        ],
+        // Browsing / bout done / cropped out /
+        // cover cropped: scratch, scratch,
+        // scratch — conical pruned in sand.
+        4 => vec![
+            Note::new(0.0, 0.07, 74.0, Waveform::Triangle)
+                .gliding_to(61.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+            Note::new(0.1, 0.07, 72.0, Waveform::Triangle)
+                .gliding_to(59.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+            Note::new(0.2, 0.07, 76.0, Waveform::Triangle)
+                .gliding_to(63.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.32, 0.12, 46.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Re-emerged / emerged / bite: a
+        // joey's soft squeak answered by a
+        // low grin at the mouth.
+        5 => vec![
+            Note::new(0.0, 0.1, 72.0, Waveform::Sine)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+            Note::new(0.14, 0.2, 44.0, Waveform::Sine)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+        ],
+        // Toggle and anything else: one soft
+        // grin.
         _ => vec![
             Note::new(0.0, 0.18, 44.0 + tier, Waveform::Sine)
                 .gliding_to(48.0 + tier)

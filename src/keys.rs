@@ -851,6 +851,11 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // (F1-F21 are all taken).
             game.toggle_bilby_view();
         },
+        Key::F(23) => {
+            // Toggle the Quokka Engine marks
+            // (F1-F22 are all taken).
+            game.toggle_quokka_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1376,6 +1381,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(22) => {
             game.toggle_bilby_view();
+        },
+        Key::F(23) => {
+            game.toggle_quokka_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();
