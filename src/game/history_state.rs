@@ -78,6 +78,7 @@ pub struct HistoryState {
     pub axolotl: super::AxolotlEngine,
     pub capybara: super::CapybaraEngine,
     pub meerkat: super::MeerkatEngine,
+    pub kangaroo: super::KangarooEngine,
     pub cricket: super::CricketEngine,
     pub owl: super::OwlEngine,
     pub deer: super::DeerEngine,

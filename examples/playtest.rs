@@ -1322,6 +1322,40 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.meerkat.hud_label(),
     );
     println!(
+        "  kangaroo: state={} adults={} out={} grazing={} boxing={} hopping={} resting={} alarmed={} juvenile={} joey={} pouch={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} bouts={} witnessed_bouts={} bout_pts={} thumps={} bounds={} hops={} crawls={} shade_rests={} huddles={} trail_ticks={} peak_out={} peak_cohesion={} rank={} hud={:?}",
+        game.kangaroo.display_state(),
+        game.kangaroo.adults,
+        game.kangaroo.out_count,
+        game.kangaroo.grazing_count,
+        game.kangaroo.boxing_count,
+        game.kangaroo.hopping_count,
+        game.kangaroo.resting_count,
+        game.kangaroo.alarmed_count,
+        game.kangaroo.juveniles,
+        game.kangaroo.joeys,
+        game.kangaroo.pouch_count,
+        game.kangaroo.cohesion,
+        game.kangaroo.matured,
+        game.kangaroo.witnessed,
+        game.kangaroo.births,
+        game.kangaroo.emergences,
+        game.kangaroo.gatherings,
+        game.kangaroo.bouts,
+        game.kangaroo.witnessed_bouts,
+        game.kangaroo.bout_points,
+        game.kangaroo.thumps,
+        game.kangaroo.bounds,
+        game.kangaroo.hops,
+        game.kangaroo.crawls,
+        game.kangaroo.shade_rests,
+        game.kangaroo.huddles,
+        game.kangaroo.trail_ticks,
+        game.kangaroo.peak_out,
+        game.kangaroo.peak_cohesion,
+        game.kangaroo.rank(),
+        game.kangaroo.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -10139,6 +10173,195 @@ fn meerkat_playtest() {
     );
 }
 
+#[expect(clippy::too_many_lines, reason = "one staged playtest: dusk, witness, thump, shade, huddle")]
+fn kangaroo_playtest() {
+    use snake_game::game::{
+        Front, KangarooCoat, KangarooEngine, KangarooFields,
+        KangarooStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged open ground: grassland
+    // everywhere. Founders seed as one mob
+    // with shade scrapes and grass lawns,
+    // joeys in pouches; witnessing the bout
+    // from six cells off pays, crowding
+    // thumps and bounds the mob, heat rests
+    // it in shade, frost huddles it.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![4u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = KangarooFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let run = |engine: &mut KangarooEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = KangarooEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Dusk, Front::Clear, 20);
+    println!(
+        "kangaroo staged dusk: state={} adults={} out={} grazing={} boxing={} hopping={} juvenile={} joey={} pouch={} cohesion={} gatherings={} shade={} grass={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.grazing_count,
+        engine.boxing_count,
+        engine.hopping_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.gatherings,
+        engine.shade_cells,
+        engine.grass_cells,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    // ASCII mob map at dusk.
+    println!("  kangaroo mob map (seed 42, clear dusk):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine
+                    .glyph_at(Point { x, y })
+                    .unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the bout from six cells off the
+    // centroid.
+    // The witness follows the mob, keeping
+    // six cells off the centroid as it drifts.
+    for _ in 0..20 {
+        let witness = Point {
+            x: (engine.centroid.x + 6).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Dusk,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "kangaroo staged witness: bouts={} witnessed={} pts={} hops={} crawls={} cohesion={} boxing_ticks={} pouch_ticks={} mean_belly={} grazing={} boxing={} grass_cells={}",
+        engine.bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.hops,
+        engine.crawls,
+        engine.cohesion,
+        engine.boxing_ticks,
+        engine.pouch_ticks,
+        engine.mean_belly,
+        engine.grazing_count,
+        engine.boxing_count,
+        engine.grass_cells,
+    );
+    // Crowd the mob: thump, stare, bound.
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Dusk,
+        Front::Clear,
+        5,
+    );
+    println!(
+        "kangaroo staged thump: thumps={} alarmed={} out={} state={}",
+        engine.thumps,
+        engine.alarmed_count,
+        engine.out_count,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Dusk,
+        Front::Clear,
+        200,
+    );
+    println!(
+        "kangaroo staged bounded: bounds={} hops={} trail_cells={} out={} cohesion={}",
+        engine.bounds,
+        engine.hops,
+        engine.trail_cells,
+        engine.out_count,
+        engine.cohesion,
+    );
+    // Heatwave noon: shade rest.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        60,
+    );
+    println!(
+        "kangaroo staged shade: shade_rests={} heat_retreat={} resting={} state={}",
+        engine.shade_rests,
+        engine.heat_retreat,
+        engine.resting_count,
+        engine.display_state(),
+    );
+    // Frost: huddle with long recovery.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Dusk,
+        Front::Frost,
+        10,
+    );
+    println!(
+        "kangaroo staged huddle: huddles={} recovery_left={} activity={}",
+        engine.huddles, engine.huddle_recovery, engine.activity,
+    );
+    let mut staged = KangarooEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        KangarooCoat::Golden,
+        KangarooStage::Adult,
+    );
+    run(
+        &mut staged,
+        far,
+        false,
+        SunPhase::Dusk,
+        Front::Clear,
+        5,
+    );
+    println!(
+        "kangaroo staged golden: coat={} glyph={:?} hud={:?}",
+        KangarooCoat::Golden.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -10174,6 +10397,7 @@ fn main() {
     axolotl_playtest();
     capybara_playtest();
     meerkat_playtest();
+    kangaroo_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

@@ -1305,6 +1305,28 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::KangarooEngine::mode_supported(self.mode)
+        {
+            // Mob: a gathering out, a building
+            // witness, boxers over grazers or a
+            // thump raises the segment.
+            let priority = if self.kangaroo.out_count
+                >= crate::game::KANGAROO_GATHERING_MIN
+                || self.kangaroo.watching
+                || (self.kangaroo.boxing_count >= 2
+                    && self.kangaroo.grazing_count >= 3)
+                || self.kangaroo.alarmed_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "kangaroo",
+                self.kangaroo.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

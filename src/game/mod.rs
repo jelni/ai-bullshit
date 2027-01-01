@@ -63,6 +63,7 @@ pub mod chameleon;
 pub mod axolotl;
 pub mod capybara;
 pub mod meerkat;
+pub mod kangaroo;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -666,6 +667,26 @@ pub use meerkat::{
     MeerkatEvent, MeerkatFields, MeerkatStage,
     meerkat_activity_permille, meerkat_alarm,
     meerkat_habitat_strength, meerkat_sentinel_target,
+};
+pub use kangaroo::{
+    KANGAROO_ADULT_CAP, KANGAROO_ADULT_TICKS,
+    KANGAROO_BELLY_MAX, KANGAROO_BOUT_COOLDOWN,
+    KANGAROO_BOUT_POINTS, KANGAROO_BOUT_TICKS,
+    KANGAROO_BREEDING_TICKS, KANGAROO_FLEE_TICKS,
+    KANGAROO_ALERT_TICKS, KANGAROO_GATHERING_COOLDOWN,
+    KANGAROO_GATHERING_MIN, KANGAROO_GRASS_CAP,
+    KANGAROO_GRASS_GRAZE_MIN, KANGAROO_GRASS_THIN,
+    KANGAROO_HOP_RANGE, KANGAROO_HUDDLE_RECOVERY,
+    KANGAROO_JOEY_TICKS, KANGAROO_JUVENILE_TICKS,
+    KANGAROO_MAX, KANGAROO_PAID_COOLDOWN,
+    KANGAROO_POPULATION_CAP, KANGAROO_SHADE_CAP,
+    KANGAROO_SHADE_MIN, KANGAROO_STEP_TICKS,
+    KANGAROO_THUMP_COOLDOWN, KANGAROO_TRAIL_MIN,
+    KANGAROO_WITNESS_TICKS, Kangaroo, KangarooBehavior,
+    KangarooCoat, KangarooEngine, KangarooEvent,
+    KangarooFields, KangarooStage,
+    kangaroo_activity_permille, kangaroo_habitat_strength,
+    kangaroo_thump,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

@@ -826,6 +826,11 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // (F1-F16 are all taken).
             game.toggle_meerkat_view();
         },
+        Key::F(18) => {
+            // Toggle the Kangaroo Engine marks
+            // (F1-F17 are all taken).
+            game.toggle_kangaroo_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1336,6 +1341,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(17) => {
             game.toggle_meerkat_view();
+        },
+        Key::F(18) => {
+            game.toggle_kangaroo_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

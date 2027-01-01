@@ -512,6 +512,7 @@ pub enum AnnouncementKind {
     Axolotl,
     Capybara,
     Meerkat,
+    Kangaroo,
     Cricket,
     Owl,
     Deer,

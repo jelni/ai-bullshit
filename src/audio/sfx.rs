@@ -401,6 +401,15 @@ pub enum AudioEvent {
     /// sounds: sentinel contact chirps and the
     /// sharp alarm bark.
     Meerkat { moment: u8, detail: u8 },
+    /// Kangaroo moment (see `kangaroo.rs`);
+    /// `moment` 0 mob gathering (`detail` =
+    /// out), 1 witnessed bout / maturation, 2
+    /// thump / bound / shade rest, 3 overlay
+    /// toggled (`detail` 1 = shown), 4 bout /
+    /// grass thinned, 5 emerged / trail.
+    /// Open-ground sounds: low thumps, soft
+    /// grunts, and the thud of landing hops.
+    Kangaroo { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -669,6 +678,7 @@ impl AudioEvent {
             Self::Axolotl { .. } => "axolotl",
             Self::Capybara { .. } => "capybara",
             Self::Meerkat { .. } => "meerkat",
+            Self::Kangaroo { .. } => "kangaroo",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -963,6 +973,9 @@ impl AudioEvent {
             },
             Self::Meerkat { moment, detail } => {
                 meerkat_notes(moment, detail)
+            },
+            Self::Kangaroo { moment, detail } => {
+                kangaroo_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -4625,6 +4638,100 @@ fn meerkat_notes(moment: u8, detail: u8) -> Vec<Note> {
         _ => vec![
             Note::new(0.0, 0.12, 86.0 + tier, Waveform::Sine)
                 .gliding_to(91.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+    }
+}
+
+fn kangaroo_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Mob gathering: soft contact grunts
+        // across the grazing mob, more voices
+        // as it grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.14, 55.0, Waveform::Sine)
+                    .gliding_to(50.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.16, 0.14, 59.0, Waveform::Sine)
+                    .gliding_to(54.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035),
+                Note::new(0.32, 0.18, 52.0, Waveform::Triangle)
+                    .gliding_to(48.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+            ];
+            if detail >= 7 {
+                notes.push(
+                    Note::new(0.5, 0.18, 62.0, Waveform::Sine)
+                        .gliding_to(57.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.032),
+                );
+            }
+            notes
+        },
+        // Witnessed bout / maturation: two
+        // grunts rising, the second higher;
+        // climbs with the tally.
+        1 => vec![
+            Note::new(0.0, 0.14, 57.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(62.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.18, 0.26, 64.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(69.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Thump / bound / shade rest: one deep
+        // foot-thump, then landing hops fading.
+        2 => vec![
+            Note::new(0.0, 0.2, 38.0, Waveform::Sine)
+                .gliding_to(30.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.24, 0.12, 44.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(36.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.42, 0.12, 42.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(34.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+        ],
+        // Bout / grass thinned: grappling
+        // grunts over a soft kick thud.
+        4 => vec![
+            Note::new(0.0, 0.12, 50.0, Waveform::Sine)
+                .gliding_to(46.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+            Note::new(0.15, 0.16, 41.0, Waveform::Triangle)
+                .gliding_to(35.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Emerged / trail: a joey's soft chirp
+        // answered by its mother.
+        5 => vec![
+            Note::new(0.0, 0.1, 72.0, Waveform::Sine)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+            Note::new(0.14, 0.18, 55.0, Waveform::Sine)
+                .gliding_to(59.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+        ],
+        // Toggle and anything else: one grunt.
+        _ => vec![
+            Note::new(0.0, 0.16, 54.0 + tier, Waveform::Sine)
+                .gliding_to(59.0 + tier)
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.04),
         ],

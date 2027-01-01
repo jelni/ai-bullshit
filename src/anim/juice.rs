@@ -1530,6 +1530,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Kangaroo { moment, detail } => {
+                // Banner on the toggle only: the
+                // mob's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "kangaroo MOB VIEW ON".to_string()
+                        } else {
+                            "kangaroo MOB VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(200, 150, 105),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

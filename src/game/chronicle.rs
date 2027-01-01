@@ -140,6 +140,7 @@ pub enum BeatKind {
     Axolotl,
     Capybara,
     Meerkat,
+    Kangaroo,
 }
 
 impl BeatKind {
@@ -223,6 +224,7 @@ impl BeatKind {
             Self::Axolotl => "axolotl",
             Self::Capybara => "capybara",
             Self::Meerkat => "meerkat",
+            Self::Kangaroo => "kangaroo",
         }
     }
 
@@ -306,6 +308,7 @@ impl BeatKind {
             Self::Axolotl => "axolotl",
             Self::Capybara => "capybara",
             Self::Meerkat => "meerkat",
+            Self::Kangaroo => "kangaroo",
         }
     }
 }
@@ -645,6 +648,11 @@ pub struct ChronicleSignals {
     pub meerkat_matured: u32,
     pub meerkat_alarms: u32,
     pub meerkat_witnessed_watches: u32,
+    pub kangaroo_gatherings: u32,
+    pub kangaroo_bouts: u32,
+    pub kangaroo_matured: u32,
+    pub kangaroo_thumps: u32,
+    pub kangaroo_witnessed_bouts: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2325,6 +2333,53 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.kangaroo_witnessed_bouts
+            > prev.kangaroo_witnessed_bouts
+        {
+            self.record(
+                signals,
+                BeatKind::Kangaroo,
+                "The bout held under witness".to_string(),
+                format!(
+                    "{} witnessed bout(s) · {} thump(s)",
+                    signals.kangaroo_witnessed_bouts,
+                    signals.kangaroo_thumps
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.kangaroo_thumps > prev.kangaroo_thumps
+        {
+            self.record(
+                signals,
+                BeatKind::Kangaroo,
+                "A thump, and the mob bounded".to_string(),
+                format!(
+                    "{} thump(s) · {} witnessed bout(s) paid · {} kangaroo(s) matured",
+                    signals.kangaroo_thumps,
+                    signals.kangaroo_witnessed_bouts,
+                    signals.kangaroo_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.kangaroo_gatherings
+            > prev.kangaroo_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Kangaroo,
+                "The mob grazed the open ground".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed bout(s) paid · {} kangaroo(s) matured",
+                    signals.kangaroo_gatherings,
+                    signals.kangaroo_witnessed_bouts,
+                    signals.kangaroo_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3727,6 +3782,13 @@ impl Game {
             meerkat_witnessed_watches: self
                 .meerkat
                 .witnessed_watches,
+            kangaroo_gatherings: self.kangaroo.gatherings,
+            kangaroo_bouts: self.kangaroo.bouts,
+            kangaroo_matured: self.kangaroo.matured,
+            kangaroo_thumps: self.kangaroo.thumps,
+            kangaroo_witnessed_bouts: self
+                .kangaroo
+                .witnessed_bouts,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3865,6 +3927,7 @@ impl Game {
         lines.extend(self.axolotl.summary_lines());
         lines.extend(self.capybara.summary_lines());
         lines.extend(self.meerkat.summary_lines());
+        lines.extend(self.kangaroo.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());
