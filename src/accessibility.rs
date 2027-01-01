@@ -522,6 +522,7 @@ pub enum AnnouncementKind {
     Devil,
     Numbat,
     Quoll,
+    Bandicoot,
     Cricket,
     Owl,
     Deer,

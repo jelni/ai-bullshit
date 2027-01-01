@@ -4783,6 +4783,137 @@ if mode == "raccoon" {
             game.quoll.hud_label(),
         );
     }
+    if mode == "bandicoot" {
+        // Stage the Bandicoot Engine: seed 42's real
+        // flora and water on a clear night, the
+        // barred diggers snuffling grubs, feeding
+        // at fungi, and pit-digging pits, joeys
+        // in pouches.
+        game.state = GameState::Playing;
+        game.burrow.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.capybara.view = false;
+        game.meerkat.view = false;
+        game.kangaroo.view = false;
+        game.wombat.view = false;
+        game.echidna.view = false;
+        game.koala.view = false;
+        game.bilby.view = false;
+        game.quokka.view = false;
+        game.sugar_glider.view = false;
+        game.devil.view = false;
+        game.numbat.view = false;
+        game.quoll.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.bandicoot.reset(42, game.width, game.height);
+        game.bandicoot.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::BandicootFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.bandicoot.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        game.bandicoot.view = true;
+        eprintln!(
+            "bandicoot frame: state={} adults={} out={} foraging={} snuffling={} digging={} feeding={} pit-digging={} carrying={} waiting={} nest-hidden={} juvenile={} joey={} pouch={} blooming={} pits={} rich_grubs={} grubs={} rich_fungi={} fungi={} predator_cells={} open_nests={} home_nests={} spore_cells={} stamina={} rest={} confidence={} cohesion={} grub_patches_found={} fungi_found={} litter trips={} pit bouts={} snuffles={} digs={} finds={} empty_digs={} fungi_bouts={} witnessed={} rich_soil={} soil_enrichments={} spore_seedings={} litter_layers={} predator_yields={} waits={} rendezvous={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.bandicoot.display_state(),
+            game.bandicoot.adults,
+            game.bandicoot.out_count,
+            game.bandicoot.foraging_count,
+            game.bandicoot.snuffling_count,
+            game.bandicoot.digging_count,
+            game.bandicoot.feeding_count,
+            game.bandicoot.pit_digging_count,
+            game.bandicoot.carrying_count,
+            game.bandicoot.waiting_count,
+            game.bandicoot.nest_hidden_count,
+            game.bandicoot.juveniles,
+            game.bandicoot.joeys,
+            game.bandicoot.pouch_count,
+            game.bandicoot.blooming_pits,
+            game.bandicoot.pit_cells,
+            game.bandicoot.rich_grubs,
+            game.bandicoot.grub_cells,
+            game.bandicoot.rich_fungi,
+            game.bandicoot.fungi_cells,
+            game.bandicoot.predator_cells,
+            game.bandicoot.open_nests,
+            game.bandicoot.home_nests,
+            game.bandicoot.spore_cells,
+            game.bandicoot.mean_stamina,
+            game.bandicoot.rest_rate,
+            game.bandicoot.confidence,
+            game.bandicoot.cohesion,
+            game.bandicoot.grub_patches_found,
+            game.bandicoot.fungi_found,
+            game.bandicoot.litter_trips,
+            game.bandicoot.pit_bouts,
+            game.bandicoot.snuffles,
+            game.bandicoot.digs,
+            game.bandicoot.finds,
+            game.bandicoot.empty_digs,
+            game.bandicoot.fungi_bouts,
+            game.bandicoot.witnessed_bouts,
+            game.bandicoot.rich_soil,
+            game.bandicoot.soil_enrichments,
+            game.bandicoot.spore_seedings,
+            game.bandicoot.litter_layers,
+            game.bandicoot.predator_yields,
+            game.bandicoot.waits,
+            game.bandicoot.rendezvous,
+            game.bandicoot.habitat_cells,
+            game.bandicoot.peak_cohesion,
+            game.bandicoot.rank(),
+            game.bandicoot.hud_label(),
+        );
+    }
     if mode == "cricket" {
         // Stage the Cricket Engine: seed 42's real
         // flora on a heatwave night, founders of

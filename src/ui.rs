@@ -2169,6 +2169,24 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let quoll_strong =
                     game.quoll.strong_at(turf_point);
+                // Bandicoot (see bandicoot.rs):
+                // snufflers, diggers, feeders,
+                // pit-diggers, litter-carriers,
+                // waiters, and fleeing read through
+                // flora; young-at-foot, pits, grub
+                // sign, fungi, nests, rich soil,
+                // and spore drift show on bare
+                // ground. The nest-hidden are
+                // vanished, not drawn.
+                let bandicoot_mark = if game.bandicoot.view
+                    && game.bandicoot.is_generated()
+                {
+                    game.bandicoot.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let bandicoot_strong =
+                    game.bandicoot.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2586,6 +2604,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    bandicoot_mark.filter(|_| bandicoot_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2791,6 +2813,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = numbat_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = quoll_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = bandicoot_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -3488,6 +3512,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .quoll
                             .color_at(turf_point)
                             .unwrap_or((216, 184, 96));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && bandicoot_mark.is_some()
+                        && (bandicoot_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .bandicoot
+                            .color_at(turf_point)
+                            .unwrap_or((232, 214, 160));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

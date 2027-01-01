@@ -511,6 +511,18 @@ pub enum AudioEvent {
     /// Hunter sounds: soft chuffs, a hiss, and
     /// the pounce thump.
     Quoll { moment: u8, detail: u8 },
+    /// Bandicoot moment (see `bandicoot.rs`);
+    /// `moment` 0 rendezvous / pit-digging
+    /// (`detail` = out or bloom), 1 witnessed
+    /// find / bout / maturation, 2 flight /
+    /// predator yield / empty dig / shade /
+    /// huddle, 3 overlay toggled (`detail` 1 =
+    /// shown), 4 snuffle / fungi / grub or
+    /// fungi found, 5 re-emerged / emerged /
+    /// litter trip / spore drift crossed.
+    /// Digger sounds: snuffle puffs, nose-dig
+    /// scrapes, and soft grunts.
+    Bandicoot { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -789,6 +801,7 @@ impl AudioEvent {
             Self::Devil { .. } => "devil",
             Self::Numbat { .. } => "numbat",
             Self::Quoll { .. } => "quoll",
+            Self::Bandicoot { .. } => "bandicoot",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -1113,6 +1126,9 @@ impl AudioEvent {
             },
             Self::Quoll { moment, detail } => {
                 quoll_notes(moment, detail)
+            },
+            Self::Bandicoot { moment, detail } => {
+                bandicoot_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -5796,6 +5812,120 @@ fn quoll_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .gliding_to(59.0 + tier)
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.032),
+        ],
+    }
+}
+
+
+fn bandicoot_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Rendezvous / pit-digging: snuffle
+        // puffs traded over the pit field,
+        // answered higher as the bloom grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.07, 70.0 + tier / 3.0, Waveform::Noise)
+                    .gliding_to(58.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.03),
+                Note::new(0.1, 0.07, 76.0 + tier / 3.0, Waveform::Noise)
+                    .gliding_to(63.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.027),
+                Note::new(0.2, 0.09, 66.0 + tier / 3.0, Waveform::Triangle)
+                    .gliding_to(60.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.028),
+            ];
+            if detail >= 5 {
+                notes.push(
+                    Note::new(0.32, 0.12, 81.0, Waveform::Sine)
+                        .gliding_to(74.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.027),
+                );
+            }
+            notes
+        },
+        // Witnessed find / bout / maturation:
+        // nose-dig scrapes, the grub thump,
+        // then a satisfied grunt rising.
+        1 => vec![
+            Note::new(0.0, 0.06, 60.0, Waveform::Noise)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.08, 0.06, 57.0, Waveform::Noise)
+                .gliding_to(46.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.17, 0.13, 41.0, Waveform::Sine)
+                .gliding_to(34.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.042),
+            Note::new(0.33, 0.2, 55.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(62.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+        ],
+        // Flight / predator yield / empty dig:
+        // a startled grunt and bounding rustle
+        // for the nest, then stillness.
+        2 => vec![
+            Note::new(0.0, 0.1, 68.0, Waveform::Triangle)
+                .gliding_to(52.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+            Note::new(0.12, 0.16, 74.0 - tier / 3.0, Waveform::Noise)
+                .gliding_to(50.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.3, 0.12, 64.0, Waveform::Noise)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.02),
+        ],
+        // Snuffle / fungi / found: soft nose
+        // puffs, nose working the sign.
+        4 => vec![
+            Note::new(0.0, 0.06, 72.0, Waveform::Noise)
+                .gliding_to(62.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+            Note::new(0.12, 0.06, 75.0, Waveform::Noise)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+            Note::new(0.24, 0.1, 69.0 + tier / 3.0, Waveform::Sine)
+                .gliding_to(63.0 + tier / 3.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Re-emerged / emerged / litter trip: a
+        // joey's soft grunt answered by its
+        // mother through the litter.
+        5 => vec![
+            Note::new(0.0, 0.08, 79.0, Waveform::Sine)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.024),
+            Note::new(0.11, 0.13, 60.0 + tier / 3.0, Waveform::Triangle)
+                .gliding_to(55.0 + tier / 3.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.027),
+        ],
+        // Toggle and anything else: one soft
+        // snuffle-grunt.
+        _ => vec![
+            Note::new(0.0, 0.07, 71.0 + tier, Waveform::Noise)
+                .gliding_to(60.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.1, 0.12, 58.0 + tier, Waveform::Triangle)
+                .gliding_to(53.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
         ],
     }
 }

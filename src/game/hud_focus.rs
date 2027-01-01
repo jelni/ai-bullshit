@@ -1502,6 +1502,30 @@ impl Game {
             };
             push("quoll", self.quoll.hud_label(), priority);
         }
+        if crate::game::BandicootEngine::mode_supported(self.mode) {
+            // Diggers: a rendezvous out, a
+            // building witness, snuffling/pit-
+            // digging with waiters, or a flight
+            // raises the segment.
+            let priority = if self.bandicoot.out_count
+                >= crate::game::BANDICOOT_RENDEZVOUS_MIN
+                || self.bandicoot.watching
+                || self.bandicoot.snuffling_count
+                    + self.bandicoot.pit_digging_count
+                    + self.bandicoot.waiting_count
+                    >= 3
+                || self.bandicoot.fleeing_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "bandicoot",
+                self.bandicoot.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

@@ -879,6 +879,12 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // are taken; F26 was free).
             game.toggle_quoll_view();
         },
+        Key::F(27) => {
+            // Toggle the Bandicoot Engine marks
+            // (every letter, symbol, and F1-F26
+            // are taken; F27 was free).
+            game.toggle_bandicoot_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1419,6 +1425,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(26) => {
             game.toggle_quoll_view();
+        },
+        Key::F(27) => {
+            game.toggle_bandicoot_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

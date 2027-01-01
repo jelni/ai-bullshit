@@ -1685,6 +1685,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Bandicoot { moment, detail } => {
+                // Banner on the toggle only: the
+                // diggers' other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "bandicoot PIT VIEW ON".to_string()
+                        } else {
+                            "bandicoot PIT VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(214, 178, 110),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Quoll { moment, detail } => {
                 // Banner on the toggle only: the
                 // hunters' other moments already

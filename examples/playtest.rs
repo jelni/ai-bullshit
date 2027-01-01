@@ -1797,6 +1797,73 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.quoll.hud_label(),
     );
     println!(
+        "  bandicoot: state={} adults={} out={} foraging={} snuffling={} digging={} feeding={} pit-digging={} carrying={} waiting={} nest-hidden={} fleeing={} shade={} juvenile={} joey={} pouch={} blooming_pits={} pits={} rich_grubs={} grubs={} rich_fungi={} fungi={} predator_cells={} open_nests={} home_nests={} spore_cells={} stamina={} rest={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} rendezvous={} grub_patches_found={} fungi_found={} litter trips={} pit bouts={} snuffles={} digs={} finds={} empty_digs={} fungi_bouts={} witnessed_bouts={} bout_pts={} predator_yields={} waits={} nest_rests={} alarms={} flights={} reemergences={} peak_out={} peak_cohesion={} fat={} fat_stored={} fat_burned={} joey_hides={} rich_soil={} soil_enrichments={} spore_seedings={} litter_layers={} rank={} hud={:?}",
+        game.bandicoot.display_state(),
+        game.bandicoot.adults,
+        game.bandicoot.out_count,
+        game.bandicoot.foraging_count,
+        game.bandicoot.snuffling_count,
+        game.bandicoot.digging_count,
+        game.bandicoot.feeding_count,
+        game.bandicoot.pit_digging_count,
+        game.bandicoot.carrying_count,
+        game.bandicoot.waiting_count,
+        game.bandicoot.nest_hidden_count,
+        game.bandicoot.fleeing_count,
+        game.bandicoot.shade_count,
+        game.bandicoot.juveniles,
+        game.bandicoot.joeys,
+        game.bandicoot.pouch_count,
+        game.bandicoot.blooming_pits,
+        game.bandicoot.pit_cells,
+        game.bandicoot.rich_grubs,
+        game.bandicoot.grub_cells,
+        game.bandicoot.rich_fungi,
+        game.bandicoot.fungi_cells,
+        game.bandicoot.predator_cells,
+        game.bandicoot.open_nests,
+        game.bandicoot.home_nests,
+        game.bandicoot.spore_cells,
+        game.bandicoot.mean_stamina,
+        game.bandicoot.rest_rate,
+        game.bandicoot.confidence,
+        game.bandicoot.cohesion,
+        game.bandicoot.matured,
+        game.bandicoot.witnessed,
+        game.bandicoot.births,
+        game.bandicoot.emergences,
+        game.bandicoot.rendezvous,
+        game.bandicoot.grub_patches_found,
+        game.bandicoot.fungi_found,
+        game.bandicoot.litter_trips,
+        game.bandicoot.pit_bouts,
+        game.bandicoot.snuffles,
+        game.bandicoot.digs,
+        game.bandicoot.finds,
+        game.bandicoot.empty_digs,
+        game.bandicoot.fungi_bouts,
+        game.bandicoot.witnessed_bouts,
+        game.bandicoot.bout_points,
+        game.bandicoot.predator_yields,
+        game.bandicoot.waits,
+        game.bandicoot.nest_rests,
+        game.bandicoot.alarms,
+        game.bandicoot.flights,
+        game.bandicoot.reemergences,
+        game.bandicoot.peak_out,
+        game.bandicoot.peak_cohesion,
+        game.bandicoot.mean_fat,
+        game.bandicoot.fat_stored,
+        game.bandicoot.fat_burned,
+        game.bandicoot.joey_hides,
+        game.bandicoot.rich_soil,
+        game.bandicoot.soil_enrichments,
+        game.bandicoot.spore_seedings,
+        game.bandicoot.litter_layers,
+        game.bandicoot.rank(),
+        game.bandicoot.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -12737,6 +12804,269 @@ fn quoll_playtest() {
     );
 }
 
+#[expect(clippy::too_many_lines, reason = "staged bandicoot playtest, like quoll_playtest")]
+fn bandicoot_playtest() {
+    use snake_game::game::{
+        Front, BandicootCoat, BandicootEngine, BandicootFields,
+        BandicootStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged broken cover everywhere. Founders
+    // seed as barred diggers over nests,
+    // pits, grubs runs, and fungi, joeys
+    // in pouches; witnessing a dig from
+    // five cells off by night pays, crowding
+    // flees everyone into the nests, the day is
+    // spent nest-hidden, heat sends them to nest
+    // shade, frost sends them huddling.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![5u8; 40 * 20];
+    let moisture = vec![3u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = BandicootFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 0, y: 0 };
+    let run = |engine: &mut BandicootEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = BandicootEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 20);
+    println!(
+        "bandicoot staged night: state={} adults={} out={} foraging={} snuffling={} digging={} feeding={} pit-digging={} carrying={} waiting={} nest-hidden={} juvenile={} joey={} pouch={} cohesion={} confidence={} stamina={} rest={} rendezvous={} pits={} blooming={} grubs={} rich_grubs={} fungi={} rich_fungi={} predator_cells={} open_nests={} home_nests={} spore_cells={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.foraging_count,
+        engine.snuffling_count,
+        engine.digging_count,
+        engine.feeding_count,
+        engine.pit_digging_count,
+        engine.carrying_count,
+        engine.waiting_count,
+        engine.nest_hidden_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.mean_stamina,
+        engine.rest_rate,
+        engine.rendezvous,
+        engine.pit_cells,
+        engine.blooming_pits,
+        engine.grub_cells,
+        engine.rich_grubs,
+        engine.fungi_cells,
+        engine.rich_fungi,
+        engine.predator_cells,
+        engine.open_nests,
+        engine.home_nests,
+        engine.spore_cells,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  bandicoot pit field map (seed 42, clear night):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the hunt from five cells off,
+    // following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "bandicoot staged witness: snuffles={} digs={} finds={} empty_digs={} fungi_bouts={} witnessed={} pts={} litter trips={} pit bouts={} predator_yields={} waits={} nest_rests={} rendezvous={} pits={} blooming={} grubs={} fungi={} predator_cells={} open_nests={} confidence={} cohesion={} foraging_ticks={} snuffling_ticks={} feeding_ticks={} pit_digging_ticks={} carrying_ticks={} waiting_ticks={} nest_hidden_ticks={} pouch_ticks={} mean_stamina={} min_stamina={} snuffling={} feeding={} pit-digging={} spore_cells={} fat={} fat_stored={} fat_burned={}",
+        engine.snuffles,
+        engine.digs,
+        engine.finds,
+        engine.empty_digs,
+        engine.fungi_bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.litter_trips,
+        engine.pit_bouts,
+        engine.predator_yields,
+        engine.waits,
+        engine.nest_rests,
+        engine.rendezvous,
+        engine.pit_cells,
+        engine.blooming_pits,
+        engine.grub_cells,
+        engine.fungi_cells,
+        engine.predator_cells,
+        engine.open_nests,
+        engine.confidence,
+        engine.cohesion,
+        engine.foraging_ticks,
+        engine.snuffling_ticks,
+        engine.feeding_ticks,
+        engine.pit_digging_ticks,
+        engine.carrying_ticks,
+        engine.waiting_ticks,
+        engine.nest_hidden_ticks,
+        engine.pouch_ticks,
+        engine.mean_stamina,
+        engine.min_stamina,
+        engine.snuffling_count,
+        engine.feeding_count,
+        engine.pit_digging_count,
+        engine.spore_cells,
+        engine.mean_fat,
+        engine.fat_stored,
+        engine.fat_burned,
+    );
+    // Crowd the diggers: flight for the nests,
+    // joeys hiding, nothing paid; then calm
+    // and re-emergence.
+    let points_before = engine.bout_points;
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "bandicoot staged crowd: alarms={} flights={} fleeing={} nest-hidden={} out={} joey_hides={} pts_before={} pts_after={} state={}",
+        engine.alarms,
+        engine.flights,
+        engine.fleeing_count,
+        engine.nest_hidden_count,
+        engine.out_count,
+        engine.joey_hides,
+        points_before,
+        engine.bout_points,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        800,
+    );
+    println!(
+        "bandicoot staged re-emerge: reemergences={} out={} snuffling={} feeding={} finds={} litter trips={} pit bouts={} state={}",
+        engine.reemergences,
+        engine.out_count,
+        engine.snuffling_count,
+        engine.feeding_count,
+        engine.finds,
+        engine.litter_trips,
+        engine.pit_bouts,
+        engine.display_state(),
+    );
+    // The day: nest-hidden away, vanished.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        600,
+    );
+    println!(
+        "bandicoot staged day nest-hidden: nest-hidden={} out={} nest_rests={} nest_hidden_ticks={} stamina={} state={}",
+        engine.nest_hidden_count,
+        engine.out_count,
+        engine.nest_rests,
+        engine.nest_hidden_ticks,
+        engine.mean_stamina,
+        engine.display_state(),
+    );
+    // Heatwave dusk: nest shade. Frost night:
+    // huddle with recovery after.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Dusk,
+        Front::Heatwave,
+        400,
+    );
+    println!(
+        "bandicoot staged heat shade: shade={} shade_sessions={} feeding={} mean_stamina={} state={}",
+        engine.shade_count,
+        engine.shade_sessions,
+        engine.feeding_count,
+        engine.mean_stamina,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Frost,
+        100,
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        200,
+    );
+    println!(
+        "bandicoot staged frost huddle: huddle_sessions={} huddling={} out={} frost_recovery={} stamina={} state={}",
+        engine.huddle_sessions,
+        engine.huddling_count,
+        engine.out_count,
+        engine.frost_recovery,
+        engine.mean_stamina,
+        engine.display_state(),
+    );
+    let mut staged = BandicootEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        BandicootCoat::PaleBarred,
+        BandicootStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Night, Front::Clear, 5);
+    println!(
+        "bandicoot staged pale barred: coat={} glyph={:?} hud={:?}",
+        BandicootCoat::PaleBarred.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -12782,6 +13112,7 @@ fn main() {
     devil_playtest();
     numbat_playtest();
     quoll_playtest();
+    bandicoot_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

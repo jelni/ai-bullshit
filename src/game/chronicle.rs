@@ -150,6 +150,7 @@ pub enum BeatKind {
     Devil,
     Numbat,
     Quoll,
+    Bandicoot,
 }
 
 impl BeatKind {
@@ -243,6 +244,7 @@ impl BeatKind {
             Self::Devil => "devil",
             Self::Numbat => "numbat",
             Self::Quoll => "quoll",
+            Self::Bandicoot => "bandicoot",
         }
     }
 
@@ -336,6 +338,7 @@ impl BeatKind {
             Self::Devil => "devil",
             Self::Numbat => "numbat",
             Self::Quoll => "quoll",
+            Self::Bandicoot => "bandicoot",
         }
     }
 }
@@ -725,6 +728,11 @@ pub struct ChronicleSignals {
     pub quoll_matured: u32,
     pub quoll_flights: u32,
     pub quoll_witnessed: u32,
+    pub bandicoot_rendezvous: u32,
+    pub bandicoot_finds: u32,
+    pub bandicoot_matured: u32,
+    pub bandicoot_flights: u32,
+    pub bandicoot_witnessed: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2862,6 +2870,55 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.bandicoot_witnessed
+            > prev.bandicoot_witnessed
+        {
+            self.record(
+                signals,
+                BeatKind::Bandicoot,
+                "The dig landed under witness".to_string(),
+                format!(
+                    "{} witnessed bout(s) \u{b7} {} flight(s)",
+                    signals.bandicoot_witnessed,
+                    signals.bandicoot_flights
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.bandicoot_flights
+            > prev.bandicoot_flights
+        {
+            self.record(
+                signals,
+                BeatKind::Bandicoot,
+                "Fled for the litter nests, vanished".to_string(),
+                format!(
+                    "{} flight(s) \u{b7} {} witnessed paid \u{b7} {} bandicoot(s) matured",
+                    signals.bandicoot_flights,
+                    signals.bandicoot_witnessed,
+                    signals.bandicoot_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.bandicoot_rendezvous
+            > prev.bandicoot_rendezvous
+        {
+            self.record(
+                signals,
+                BeatKind::Bandicoot,
+                "The diggers rendezvoused at the pit field"
+                    .to_string(),
+                format!(
+                    "{} rendezvous \u{b7} {} find(s) \u{b7} {} bandicoot(s) matured",
+                    signals.bandicoot_rendezvous,
+                    signals.bandicoot_finds,
+                    signals.bandicoot_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -4332,6 +4389,11 @@ impl Game {
             quoll_matured: self.quoll.matured,
             quoll_flights: self.quoll.flights,
             quoll_witnessed: self.quoll.witnessed_bouts,
+            bandicoot_rendezvous: self.bandicoot.rendezvous,
+            bandicoot_finds: self.bandicoot.finds,
+            bandicoot_matured: self.bandicoot.matured,
+            bandicoot_flights: self.bandicoot.flights,
+            bandicoot_witnessed: self.bandicoot.witnessed_bouts,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -4480,6 +4542,7 @@ impl Game {
         lines.extend(self.devil.summary_lines());
         lines.extend(self.numbat.summary_lines());
         lines.extend(self.quoll.summary_lines());
+        lines.extend(self.bandicoot.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());
