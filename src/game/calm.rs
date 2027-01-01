@@ -546,7 +546,8 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
         | AudioEvent::Opossum { moment, .. }
         | AudioEvent::Porcupine { moment, .. }
         | AudioEvent::Armadillo { moment, .. }
-        | AudioEvent::Platypus { moment, .. } => {
+        | AudioEvent::Platypus { moment, .. }
+        | AudioEvent::Pangolin { moment, .. } => {
             if moment <= 2 || moment >= 5 {
                 Normal
             } else {
@@ -917,6 +918,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Platypus { moment, .. } => {
             (99, u16::from(moment.min(7)))
         },
+        AudioEvent::Pangolin { moment, .. } => {
+            (100, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -975,6 +979,7 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Porcupine
         | AnnouncementKind::Armadillo
         | AnnouncementKind::Platypus
+        | AnnouncementKind::Pangolin
         | AnnouncementKind::Cricket
         | AnnouncementKind::Owl
         | AnnouncementKind::Deer
@@ -1083,6 +1088,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Porcupine => 77,
         AnnouncementKind::Armadillo => 78,
         AnnouncementKind::Platypus => 79,
+        AnnouncementKind::Pangolin => 80,
     }
 }
 

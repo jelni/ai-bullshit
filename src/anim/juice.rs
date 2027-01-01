@@ -1445,6 +1445,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Pangolin { moment, detail } => {
+                // Banner on the toggle only: the
+                // night ground's other moments
+                // already float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "pangolin NIGHT VIEW ON".to_string()
+                        } else {
+                            "pangolin NIGHT VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(200, 170, 130),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

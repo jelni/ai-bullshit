@@ -135,6 +135,7 @@ pub enum BeatKind {
     Porcupine,
     Armadillo,
     Platypus,
+    Pangolin,
 }
 
 impl BeatKind {
@@ -213,6 +214,7 @@ impl BeatKind {
             Self::Porcupine => "porcupine",
             Self::Armadillo => "armadillo",
             Self::Platypus => "platypus",
+            Self::Pangolin => "pangolin",
         }
     }
 
@@ -291,6 +293,7 @@ impl BeatKind {
             Self::Porcupine => "porcupine",
             Self::Armadillo => "armadillo",
             Self::Platypus => "platypus",
+            Self::Pangolin => "pangolin",
         }
     }
 }
@@ -605,6 +608,11 @@ pub struct ChronicleSignals {
     pub platypus_matured: u32,
     pub platypus_splash_flees: u32,
     pub platypus_jabs: u32,
+    pub pangolin_meetings: u32,
+    pub pangolin_guards: u32,
+    pub pangolin_matured: u32,
+    pub pangolin_curls: u32,
+    pub pangolin_scent_curls: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2050,6 +2058,53 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.pangolin_guards > prev.pangolin_guards {
+            self.record(
+                signals,
+                BeatKind::Pangolin,
+                "The ball was guarded, not poked".to_string(),
+                format!(
+                    "{} guard(s) · {} curl(s) · {} by scent",
+                    signals.pangolin_guards,
+                    signals.pangolin_curls,
+                    signals.pangolin_scent_curls
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.pangolin_scent_curls
+            > prev.pangolin_scent_curls
+        {
+            self.record(
+                signals,
+                BeatKind::Pangolin,
+                "Scented upwind, curled shut".to_string(),
+                format!(
+                    "{} scent curl(s) · {} guard(s) paid · {} pangolin(s) matured",
+                    signals.pangolin_scent_curls,
+                    signals.pangolin_guards,
+                    signals.pangolin_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.pangolin_meetings
+            > prev.pangolin_meetings
+        {
+            self.record(
+                signals,
+                BeatKind::Pangolin,
+                "Solitary scales shared the night".to_string(),
+                format!(
+                    "{} meeting(s) · {} guard(s) paid · {} pangolin(s) matured",
+                    signals.pangolin_meetings,
+                    signals.pangolin_guards,
+                    signals.pangolin_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3419,6 +3474,11 @@ impl Game {
             platypus_matured: self.platypus.matured,
             platypus_splash_flees: self.platypus.splash_flees,
             platypus_jabs: self.platypus.jabs,
+            pangolin_meetings: self.pangolin.meetings,
+            pangolin_guards: self.pangolin.guards,
+            pangolin_matured: self.pangolin.matured,
+            pangolin_curls: self.pangolin.curls,
+            pangolin_scent_curls: self.pangolin.scent_curls,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3552,6 +3612,7 @@ impl Game {
         lines.extend(self.porcupine.summary_lines());
         lines.extend(self.armadillo.summary_lines());
         lines.extend(self.platypus.summary_lines());
+        lines.extend(self.pangolin.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

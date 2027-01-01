@@ -365,7 +365,8 @@ pub fn run() -> Result<(), JsValue> {
                 return;
             };
             // F12 toggles the Platypus Engine
-            // marks, so it is preventDefaulted
+            // marks and F13 the Pangolin Engine
+            // marks, so both are preventDefaulted
             // like every other game key instead
             // of opening devtools.
             event.prevent_default();

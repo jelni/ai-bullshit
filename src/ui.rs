@@ -1939,6 +1939,20 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let platypus_strong =
                     game.platypus.strong_at(turf_point);
+                // Pangolin (see pangolin.rs): adults
+                // and curled balls read through
+                // flora; juveniles, riding pups,
+                // the feeding, mounds, and burrow
+                // mouths show on bare ground.
+                let pangolin_mark = if game.pangolin.view
+                    && game.pangolin.is_generated()
+                {
+                    game.pangolin.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let pangolin_strong =
+                    game.pangolin.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2296,6 +2310,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    pangolin_mark.filter(|_| pangolin_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2471,6 +2489,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = armadillo_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = platypus_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = pangolin_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -2928,6 +2948,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .platypus
                             .color_at(turf_point)
                             .unwrap_or((140, 95, 60));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && pangolin_mark.is_some()
+                        && (pangolin_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .pangolin
+                            .color_at(turf_point)
+                            .unwrap_or((150, 115, 80));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

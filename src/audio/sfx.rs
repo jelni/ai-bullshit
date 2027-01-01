@@ -355,6 +355,15 @@ pub enum AudioEvent {
     /// resurfaced / bank slide. Creek sounds:
     /// bill splashes and pouch chews.
     Platypus { moment: u8, detail: u8 },
+    /// Pangolin moment (see `pangolin.rs`);
+    /// `moment` 0 scent meeting (`detail` =
+    /// out), 1 guard / witnessed maturation,
+    /// 2 curl / torpor, 3 overlay toggled
+    /// (`detail` 1 = shown), 4 feeding / mound
+    /// depleted, 5 uncurled / scent burrow.
+    /// Night-ground sounds: scale knocks and
+    /// tongue flicks.
+    Pangolin { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -618,6 +627,7 @@ impl AudioEvent {
             Self::Porcupine { .. } => "porcupine",
             Self::Armadillo { .. } => "armadillo",
             Self::Platypus { .. } => "platypus",
+            Self::Pangolin { .. } => "pangolin",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -897,6 +907,9 @@ impl AudioEvent {
             },
             Self::Platypus { moment, detail } => {
                 platypus_notes(moment, detail)
+            },
+            Self::Pangolin { moment, detail } => {
+                pangolin_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -4053,6 +4066,111 @@ fn platypus_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.24, 60.0, Waveform::Sine)
                     .gliding_to(61.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
+            }
+        },
+    }
+}
+
+fn pangolin_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Scent meeting: soft scale knocks
+        // answering each other across the
+        // night ground, more as it grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.18, 58.0, Waveform::Triangle)
+                    .gliding_to(54.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.18, 0.18, 63.0, Waveform::Triangle)
+                    .gliding_to(58.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.36, 0.26, 58.0, Waveform::Sine)
+                    .gliding_to(70.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+            ];
+            if detail >= 6 {
+                notes.push(
+                    Note::new(0.58, 0.3, 67.0, Waveform::Sine)
+                        .gliding_to(62.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Guard / maturation: one low scale
+        // knock answered higher; climbs with
+        // the tally.
+        1 => vec![
+            Note::new(0.0, 0.24, 62.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(66.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.22, 0.38, 70.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(75.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Curl / torpor: scales clacking shut
+        // twice, then the burrow's stillness.
+        2 => vec![
+            Note::new(0.0, 0.12, 76.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(62.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.14, 0.12, 74.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.3, 0.44, 52.0, Waveform::Sine)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Feeding: tongue flicks, quick and
+        // sticky, into the mound.
+        4 => vec![
+            Note::new(0.0, 0.14, 66.0, Waveform::Sine)
+                .gliding_to(72.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.16, 0.14, 64.0, Waveform::Sine)
+                .gliding_to(70.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.32, 0.2, 62.0, Waveform::Sine)
+                .gliding_to(56.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Uncurled / scent burrow: scales
+        // settling open, falling away.
+        5 => vec![
+            Note::new(0.0, 0.4, 72.0, Waveform::Sine)
+                .gliding_to(63.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.14, 0.5, 61.0, Waveform::Sine)
+                .gliding_to(55.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Overlay toggled: one short knock.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.22, 58.0, Waveform::Triangle)
+                    .gliding_to(70.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
+            } else {
+                vec![Note::new(0.0, 0.22, 58.0, Waveform::Triangle)
+                    .gliding_to(59.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.045)]
             }

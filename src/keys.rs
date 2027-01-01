@@ -801,6 +801,11 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // Toggle the Platypus Engine marks.
             game.toggle_platypus_view();
         },
+        Key::F(13) => {
+            // Toggle the Pangolin Engine marks
+            // (F1-F12 are all taken).
+            game.toggle_pangolin_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1296,6 +1301,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(12) => {
             game.toggle_platypus_view();
+        },
+        Key::F(13) => {
+            game.toggle_pangolin_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

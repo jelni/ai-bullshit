@@ -58,6 +58,7 @@ pub mod opossum;
 pub mod porcupine;
 pub mod armadillo;
 pub mod platypus;
+pub mod pangolin;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -560,6 +561,25 @@ pub use platypus::{
     PlatypusEvent, PlatypusFields, PlatypusSpecies,
     PlatypusStage, platypus_activity_permille,
     platypus_habitat_strength,
+};
+pub use pangolin::{
+    PANGOLIN_ADULT_CAP, PANGOLIN_ADULT_TICKS,
+    PANGOLIN_BREEDING_TICKS, PANGOLIN_BURROW_CAP,
+    PANGOLIN_BURROW_MIN, PANGOLIN_CURL_COOLDOWN,
+    PANGOLIN_CURL_MIN_TICKS, PANGOLIN_FEED_TICKS,
+    PANGOLIN_FORAGE_DENSITY_MIN, PANGOLIN_GUARD_POINTS,
+    PANGOLIN_GUARD_TICKS, PANGOLIN_JUVENILE_TICKS,
+    PANGOLIN_MAX, PANGOLIN_MEETING_COOLDOWN,
+    PANGOLIN_MEETING_MIN, PANGOLIN_MOUND_CAP,
+    PANGOLIN_MOUND_FEED_MIN, PANGOLIN_MOUND_THIN,
+    PANGOLIN_PAID_COOLDOWN, PANGOLIN_POPULATION_CAP,
+    PANGOLIN_PUP_TICKS, PANGOLIN_RAIN_RECOVERY,
+    PANGOLIN_SCENT_RADIUS, PANGOLIN_STEP_TICKS,
+    PANGOLIN_TORPOR_RECOVERY, PANGOLIN_TRACK_MIN,
+    PANGOLIN_UNCURL_CALM_TICKS, Pangolin, PangolinEngine,
+    PangolinEvent, PangolinFields, PangolinSpecies,
+    PangolinStage, pangolin_activity_permille,
+    pangolin_habitat_strength, pangolin_scents_head,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

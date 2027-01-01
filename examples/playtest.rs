@@ -1162,6 +1162,38 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.platypus.hud_label(),
     );
     println!(
+        "  pangolin: state={} adults={} out={} feeding={} curled={} juvenile={} pup={} riding={} matured={} witnessed={} born={} weaned={} meetings={} guards={} guard_pts={} feeds={} flicks={} depletions={} curls={} scent_curls={} uncurls={} torpors={} track_ticks={} mound_ticks={} burrow_ticks={} peak_out={} peak_curled={} rank={} hud={:?}",
+        game.pangolin.display_state(),
+        game.pangolin.adults,
+        game.pangolin.foraging,
+        game.pangolin.feeding_count,
+        game.pangolin.curled_count,
+        game.pangolin.juveniles,
+        game.pangolin.pups,
+        game.pangolin.riding_count,
+        game.pangolin.matured,
+        game.pangolin.witnessed,
+        game.pangolin.born,
+        game.pangolin.weaned,
+        game.pangolin.meetings,
+        game.pangolin.guards,
+        game.pangolin.guard_points,
+        game.pangolin.feeds,
+        game.pangolin.tongue_flicks,
+        game.pangolin.mound_depletions,
+        game.pangolin.curls,
+        game.pangolin.scent_curls,
+        game.pangolin.uncurls,
+        game.pangolin.torpors,
+        game.pangolin.track_ticks,
+        game.pangolin.mound_ticks,
+        game.pangolin.burrow_ticks,
+        game.pangolin.peak_foraging,
+        game.pangolin.peak_curled,
+        game.pangolin.rank(),
+        game.pangolin.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -6612,6 +6644,239 @@ fn porcupine_playtest() {
     assert!(engine.torpors > 0);
 }
 
+#[expect(clippy::too_many_lines, reason = "staged night-ground scenario, printed in full")]
+fn pangolin_playtest() {
+    use snake_game::game::{
+        Front, PangolinEngine, PangolinFields, PangolinSpecies,
+        PangolinStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged night ground: vegetated everywhere.
+    // Founders of every stage seed with their
+    // mounds, a pup rides the tail base, an
+    // upwind approach is scented and curls the
+    // ball while a downwind approach at two
+    // cells is barely noticed, guarding the
+    // curl from downwind pays, crowding it pays
+    // nothing, tongue-feeding depletes a mound,
+    // and frost forces burrow torpor.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![6u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = PangolinFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let night = |engine: &mut PangolinEngine,
+                 head: Point,
+                 sprinting: bool,
+                 wind: (i8, i8),
+                 ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(
+                head,
+                sprinting,
+                SunPhase::Night,
+                Front::LeafFall,
+                wind,
+                &fields,
+            );
+        }
+    };
+    let mut engine = PangolinEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    night(&mut engine, far, false, (0, 0), 900);
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("pangolin map | {row}");
+    }
+    println!(
+        "pangolin staged night: state={} adults={} out={} feeding={} curled={} juvenile={} pup={} riding={} forages={} steps={} meetings={} feeds={} flicks={} depletions={} mound_cells={} track_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.foraging,
+        engine.feeding_count,
+        engine.curled_count,
+        engine.juveniles,
+        engine.pups,
+        engine.riding_count,
+        engine.forages,
+        engine.steps,
+        engine.meetings,
+        engine.feeds,
+        engine.tongue_flicks,
+        engine.mound_depletions,
+        engine.mound_cells,
+        engine.track_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.foraging > 0);
+    assert!(engine.meetings > 0);
+    assert!(engine.mound_cells > 0);
+    // A pup rides at its mother's tail base.
+    let mut family = PangolinEngine::default();
+    family.reset(7, 40, 20);
+    family.ensure(7, 40, 20);
+    family.add(
+        Point { x: 15, y: 10 },
+        PangolinSpecies::Sunda,
+        PangolinStage::Adult,
+    );
+    family.add(
+        Point { x: 15, y: 15 },
+        PangolinSpecies::Sunda,
+        PangolinStage::Pup,
+    );
+    night(&mut family, far, false, (0, 0), 10);
+    println!(
+        "pangolin staged pup: riding={} pup_pos={:?} mother_pos={:?}",
+        family.riding_count,
+        family.population[1].pos,
+        family.population[0].pos,
+    );
+    assert_eq!(family.riding_count, 1);
+    // Smell over eyesight: upwind at four cells
+    // curls by scent; downwind at two is safe.
+    let mut scented = PangolinEngine::default();
+    scented.reset(7, 40, 20);
+    scented.ensure(7, 40, 20);
+    scented.add(
+        Point { x: 14, y: 10 },
+        PangolinSpecies::Sunda,
+        PangolinStage::Adult,
+    );
+    night(
+        &mut scented,
+        Point { x: 10, y: 10 },
+        false,
+        (6, 0),
+        3,
+    );
+    println!(
+        "pangolin staged scent: curled={} scent_curls={} state={}",
+        scented.curled_count,
+        scented.scent_curls,
+        scented.display_state(),
+    );
+    assert_eq!(scented.curled_count, 1);
+    assert!(scented.scent_curls >= 1);
+    let mut downwind = PangolinEngine::default();
+    downwind.reset(7, 40, 20);
+    downwind.ensure(7, 40, 20);
+    downwind.add(
+        Point { x: 12, y: 10 },
+        PangolinSpecies::Sunda,
+        PangolinStage::Adult,
+    );
+    night(
+        &mut downwind,
+        Point { x: 10, y: 10 },
+        false,
+        (-6, 0),
+        3,
+    );
+    println!(
+        "pangolin staged downwind: curled={} (two cells, barely noticed)",
+        downwind.curled_count,
+    );
+    assert_eq!(downwind.curled_count, 0);
+    // Guarding the curl from downwind pays.
+    let mut guard = PangolinEngine::default();
+    guard.reset(7, 40, 20);
+    guard.ensure(7, 40, 20);
+    guard.add(
+        Point { x: 10, y: 10 },
+        PangolinSpecies::Pale,
+        PangolinStage::Adult,
+    );
+    night(&mut guard, Point { x: 11, y: 10 }, false, (0, 0), 1);
+    night(&mut guard, Point { x: 13, y: 10 }, false, (0, 0), 200);
+    println!(
+        "pangolin staged guard: guards={} guard_pts={} uncurls={} rank={}",
+        guard.guards,
+        guard.guard_points,
+        guard.uncurls,
+        guard.rank(),
+    );
+    assert_eq!(guard.guards, 1);
+    assert!(guard.guard_points > 0);
+    // Crowding the ball pays nothing.
+    let mut poked = PangolinEngine::default();
+    poked.reset(7, 40, 20);
+    poked.ensure(7, 40, 20);
+    poked.add(
+        Point { x: 10, y: 10 },
+        PangolinSpecies::Sunda,
+        PangolinStage::Adult,
+    );
+    night(&mut poked, Point { x: 11, y: 10 }, false, (0, 0), 1);
+    night(&mut poked, Point { x: 13, y: 10 }, false, (0, 0), 20);
+    night(&mut poked, Point { x: 11, y: 10 }, false, (0, 0), 5);
+    night(&mut poked, far, false, (0, 0), 200);
+    println!(
+        "pangolin staged poked: guards={} uncurls={} (crowding pays nothing)",
+        poked.guards, poked.uncurls,
+    );
+    assert_eq!(poked.guards, 0);
+    assert_eq!(poked.uncurls, 1);
+    // Tongue-feeding depletes the mound.
+    let mut feeding = PangolinEngine::default();
+    feeding.reset(7, 40, 20);
+    feeding.ensure(7, 40, 20);
+    feeding.add(
+        Point { x: 10, y: 10 },
+        PangolinSpecies::Sunda,
+        PangolinStage::Adult,
+    );
+    feeding.add_mound(Point { x: 10, y: 10 }, 4);
+    night(&mut feeding, far, false, (0, 0), 600);
+    println!(
+        "pangolin staged feeding: feeds={} flicks={} depletions={} mound_left={}",
+        feeding.feeds,
+        feeding.tongue_flicks,
+        feeding.mound_depletions,
+        feeding.mound_at(Point { x: 10, y: 10 }),
+    );
+    assert!(feeding.feeds > 0);
+    assert!(feeding.mound_depletions > 0);
+    // Frost forces burrow torpor, recovery long.
+    let mut torpor = PangolinEngine::default();
+    torpor.reset(42, 40, 20);
+    torpor.ensure(42, 40, 20);
+    night(&mut torpor, far, false, (0, 0), 100);
+    for _ in 0..10 {
+        torpor.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Frost,
+            (0, 0),
+            &fields,
+        );
+    }
+    night(&mut torpor, far, false, (0, 0), 10);
+    println!(
+        "pangolin staged torpor: torpors={} state={} activity={} rank={}",
+        torpor.torpors,
+        torpor.display_state(),
+        torpor.activity,
+        torpor.rank(),
+    );
+    assert!(torpor.torpors > 0);
+    assert!(torpor.activity <= 100);
+}
+
 #[expect(clippy::too_many_lines, reason = "staged creek scenario, printed in full")]
 fn platypus_playtest() {
     use snake_game::game::{
@@ -9115,6 +9380,7 @@ fn main() {
     porcupine_playtest();
     armadillo_playtest();
     platypus_playtest();
+    pangolin_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

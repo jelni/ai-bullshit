@@ -1198,6 +1198,27 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::PangolinEngine::mode_supported(self.mode)
+        {
+            // Night ground: a meeting out, a
+            // building guard, one feeding or
+            // curled raises the segment.
+            let priority = if self.pangolin.foraging
+                >= crate::game::PANGOLIN_MEETING_MIN
+                || self.pangolin.guarding
+                || self.pangolin.feeding_count > 0
+                || self.pangolin.curled_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "pangolin",
+                self.pangolin.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is
