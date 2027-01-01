@@ -86,6 +86,7 @@ pub struct HistoryState {
     pub quokka: super::QuokkaEngine,
     pub sugar_glider: super::SugarGliderEngine,
     pub devil: super::DevilEngine,
+    pub numbat: super::NumbatEngine,
     pub cricket: super::CricketEngine,
     pub owl: super::OwlEngine,
     pub deer: super::DeerEngine,

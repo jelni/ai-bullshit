@@ -1668,6 +1668,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Numbat { moment, detail } => {
+                // Banner on the toggle only: the
+                // drove's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "numbat DROVE VIEW ON".to_string()
+                        } else {
+                            "numbat DROVE VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(214, 150, 84),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

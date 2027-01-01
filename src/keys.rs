@@ -867,6 +867,12 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // for the mob was free).
             game.toggle_devil_view();
         },
+        Key::F(25) => {
+            // Toggle the Numbat Engine marks
+            // (every letter, symbol, and F1-F24
+            // are taken; F25 was free).
+            game.toggle_numbat_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1401,6 +1407,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::Char('m' | 'M') => {
             game.toggle_devil_view();
+        },
+        Key::F(25) => {
+            game.toggle_numbat_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

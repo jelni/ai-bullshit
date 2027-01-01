@@ -172,6 +172,8 @@ pub struct SaveState {
     #[serde(default)]
     pub devil: super::DevilEngine,
     #[serde(default)]
+    pub numbat: super::NumbatEngine,
+    #[serde(default)]
     pub cricket: super::CricketEngine,
     #[serde(default)]
     pub owl: super::OwlEngine,

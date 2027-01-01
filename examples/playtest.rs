@@ -1679,6 +1679,61 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.devil.hud_label(),
     );
     println!(
+        "  numbat: state={} adults={} out={} foraging={} licking={} listening={} waiting={} tracking={} sheltering={} dashing={} shade={} juvenile={} joey={} clinging={} rich_mounds={} mounds={} breaches_open={} scent_cells={} open_logs={} home_logs={} heat={} cooling={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} found={} bouts={} witnessed_bouts={} bout_pts={} licks={} hollowed={} regrown={} listens={} sniffs={} ear_flicks={} yields={} shelter_rests={} alarms={} dashes={} reemergences={} peak_out={} peak_cohesion={} fat={} fat_stored={} fat_burned={} joey_hides={} rank={} hud={:?}",
+        game.numbat.display_state(),
+        game.numbat.adults,
+        game.numbat.out_count,
+        game.numbat.foraging_count,
+        game.numbat.licking_count,
+        game.numbat.listening_count,
+        game.numbat.waiting_count,
+        game.numbat.tracking_count,
+        game.numbat.sheltering_count,
+        game.numbat.dashing_count,
+        game.numbat.shade_count,
+        game.numbat.juveniles,
+        game.numbat.joeys,
+        game.numbat.clinging_count,
+        game.numbat.rich_mounds,
+        game.numbat.mound_cells,
+        game.numbat.breach_cells,
+        game.numbat.scent_cells,
+        game.numbat.open_logs,
+        game.numbat.home_logs,
+        game.numbat.mean_heat,
+        game.numbat.cooling_rate,
+        game.numbat.confidence,
+        game.numbat.cohesion,
+        game.numbat.matured,
+        game.numbat.witnessed,
+        game.numbat.births,
+        game.numbat.emergences,
+        game.numbat.gatherings,
+        game.numbat.mounds_found,
+        game.numbat.lick_bouts,
+        game.numbat.witnessed_bouts,
+        game.numbat.bout_points,
+        game.numbat.licks_taken,
+        game.numbat.mounds_hollowed,
+        game.numbat.mounds_regrown,
+        game.numbat.listens,
+        game.numbat.sniffs,
+        game.numbat.ear_flicks,
+        game.numbat.yields,
+        game.numbat.shelter_rests,
+        game.numbat.alarms,
+        game.numbat.dashes,
+        game.numbat.reemergences,
+        game.numbat.peak_out,
+        game.numbat.peak_cohesion,
+        game.numbat.mean_fat,
+        game.numbat.fat_stored,
+        game.numbat.fat_burned,
+        game.numbat.joey_hides,
+        game.numbat.rank(),
+        game.numbat.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -12079,6 +12134,283 @@ fn devil_playtest() {
     );
 }
 
+#[expect(clippy::too_many_lines, reason = "staged numbat playtest, like devil_playtest")]
+fn numbat_playtest() {
+    use snake_game::game::{
+        Front, NumbatCoat, NumbatEngine, NumbatFields,
+        NumbatStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged dry ground everywhere. Founders
+    // seed as one drove over termite mounds
+    // with hollow logs already standing,
+    // joeys clinging; witnessing a lick bout
+    // from five cells off by day pays,
+    // crowding dashes everyone into the logs,
+    // the night is spent sheltered, midday
+    // heat sends them to log shade, frost
+    // sends them basking.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![4u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = NumbatFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 0, y: 0 };
+    let run = |engine: &mut NumbatEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = NumbatEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Day, Front::Clear, 20);
+    println!(
+        "numbat staged day: state={} adults={} out={} foraging={} digging={} licking={} waiting={} listening={} tracking={} basking={} sheltering={} juvenile={} joey={} clinging={} cohesion={} confidence={} warmth={} heat={} cooling={} gatherings={} mounds={} rich={} breaches_open={} scent_cells={} open_logs={} home_logs={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.foraging_count,
+        engine.digging_count,
+        engine.licking_count,
+        engine.waiting_count,
+        engine.listening_count,
+        engine.tracking_count,
+        engine.basking_count,
+        engine.sheltering_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.clinging_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.mean_warmth,
+        engine.mean_heat,
+        engine.cooling_rate,
+        engine.gatherings,
+        engine.mound_cells,
+        engine.rich_mounds,
+        engine.breach_cells,
+        engine.scent_cells,
+        engine.open_logs,
+        engine.home_logs,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  numbat drove map (seed 42, clear day):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the licking from five cells
+    // off, following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Day,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "numbat staged witness: bouts={} witnessed={} pts={} digs={} breaches={} licks={} hollowed={} regrown={} found={} listens={} sniffs={} ear_flicks={} yields={} shelter_rests={} gatherings={} mounds={} rich={} breaches_open={} open_logs={} confidence={} cohesion={} digging_ticks={} licking_ticks={} waiting_ticks={} tracking_ticks={} basking_ticks={} sheltering_ticks={} clinging_ticks={} mean_warmth={} mean_heat={} max_heat={} digging={} licking={} waiting={} scent_cells={} fat={} fat_stored={} fat_burned={}",
+        engine.lick_bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.dig_bouts,
+        engine.breaches_opened,
+        engine.licks_taken,
+        engine.mounds_hollowed,
+        engine.mounds_regrown,
+        engine.mounds_found,
+        engine.listens,
+        engine.sniffs,
+        engine.ear_flicks,
+        engine.yields,
+        engine.shelter_rests,
+        engine.gatherings,
+        engine.mound_cells,
+        engine.rich_mounds,
+        engine.breach_cells,
+        engine.open_logs,
+        engine.confidence,
+        engine.cohesion,
+        engine.digging_ticks,
+        engine.licking_ticks,
+        engine.waiting_ticks,
+        engine.tracking_ticks,
+        engine.basking_ticks,
+        engine.sheltering_ticks,
+        engine.clinging_ticks,
+        engine.mean_warmth,
+        engine.mean_heat,
+        engine.max_heat,
+        engine.digging_count,
+        engine.licking_count,
+        engine.waiting_count,
+        engine.scent_cells,
+        engine.mean_fat,
+        engine.fat_stored,
+        engine.fat_burned,
+    );
+    // Crowd the drove: dash for the hollow
+    // logs, joeys hiding, nothing paid; then
+    // calm and re-emergence.
+    let points_before = engine.bout_points;
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "numbat staged crowd: alarms={} dashes={} dashing={} sheltering={} out={} joey_hides={} pts_before={} pts_after={} state={}",
+        engine.alarms,
+        engine.dashes,
+        engine.dashing_count,
+        engine.sheltering_count,
+        engine.out_count,
+        engine.joey_hides,
+        points_before,
+        engine.bout_points,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        800,
+    );
+    println!(
+        "numbat staged re-emerge: reemergences={} out={} digging={} licking={} bouts={} state={}",
+        engine.reemergences,
+        engine.out_count,
+        engine.digging_count,
+        engine.licking_count,
+        engine.lick_bouts,
+        engine.display_state(),
+    );
+    // The night: sheltered in hollow logs,
+    // vanished; warmth draining.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        600,
+    );
+    println!(
+        "numbat staged night sheltering: sheltering={} out={} shelter_rests={} sheltering_ticks={} warmth={} state={}",
+        engine.sheltering_count,
+        engine.out_count,
+        engine.shelter_rests,
+        engine.sheltering_ticks,
+        engine.mean_warmth,
+        engine.display_state(),
+    );
+    // Cold dawn after the night: basking
+    // before foraging. Then midday heat:
+    // log shade. Frost dawn: long bask.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Dawn,
+        Front::Clear,
+        30,
+    );
+    println!(
+        "numbat staged dawn bask: basking={} warmth={} digging={} licking={} state={}",
+        engine.basking_count,
+        engine.mean_warmth,
+        engine.digging_count,
+        engine.licking_count,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        400,
+    );
+    println!(
+        "numbat staged heat shade: shade={} shade_sessions={} licking={} mean_heat={} state={}",
+        engine.shade_count,
+        engine.shade_sessions,
+        engine.licking_count,
+        engine.mean_heat,
+        engine.display_state(),
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Dawn,
+        Front::Frost,
+        100,
+    );
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Clear,
+        200,
+    );
+    println!(
+        "numbat staged frost bask: bask_sessions={} basking={} out={} cold_recovery={} warmth={} state={}",
+        engine.bask_sessions,
+        engine.basking_count,
+        engine.out_count,
+        engine.cold_recovery,
+        engine.mean_warmth,
+        engine.display_state(),
+    );
+    let mut staged = NumbatEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        NumbatCoat::WhiteRumpStripe,
+        NumbatStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Day, Front::Clear, 5);
+    println!(
+        "numbat staged white rump stripe: coat={} glyph={:?} hud={:?}",
+        NumbatCoat::WhiteRumpStripe.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -12122,6 +12454,7 @@ fn main() {
     quokka_playtest();
     sugar_glider_playtest();
     devil_playtest();
+    numbat_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

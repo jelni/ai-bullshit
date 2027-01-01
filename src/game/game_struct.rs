@@ -260,6 +260,9 @@ pub struct Game {
     /// the hierarchy, the screech (see
     /// `devil.rs`).
     pub devil: crate::game::DevilEngine,
+    /// Numbat Engine: termite mounds, the
+    /// dig, the tongue (see `numbat.rs`).
+    pub numbat: crate::game::NumbatEngine,
     /// Cricket Engine: lifecycle, chorus, listen
     /// (see `cricket.rs`).
     pub cricket: crate::game::CricketEngine,
@@ -1930,6 +1933,7 @@ impl Game {
             quokka: crate::game::QuokkaEngine::default(),
             sugar_glider: crate::game::SugarGliderEngine::default(),
             devil: crate::game::DevilEngine::default(),
+            numbat: crate::game::NumbatEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
             deer: crate::game::DeerEngine::default(),
@@ -3240,6 +3244,7 @@ impl Game {
             quokka: self.quokka.clone(),
             sugar_glider: self.sugar_glider.clone(),
             devil: self.devil.clone(),
+            numbat: self.numbat.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -4438,6 +4443,7 @@ impl Game {
             self.quokka = state.quokka;
             self.sugar_glider = state.sugar_glider;
             self.devil = state.devil;
+            self.numbat = state.numbat;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -39423,6 +39429,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.devil
             .reset(self.run_seed, self.width, self.height);
+        self.numbat
+            .reset(self.run_seed, self.width, self.height);
         self.cricket
             .reset(self.run_seed, self.width, self.height);
         self.owl
@@ -41173,6 +41181,7 @@ impl Game {
             self.quokka = state.quokka;
             self.sugar_glider = state.sugar_glider;
             self.devil = state.devil;
+            self.numbat = state.numbat;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -42343,6 +42352,7 @@ impl Game {
             quokka: self.quokka.clone(),
             sugar_glider: self.sugar_glider.clone(),
             devil: self.devil.clone(),
+            numbat: self.numbat.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -43979,6 +43989,10 @@ impl Game {
         // final flora and water, before the
         // Chronicle.
         self.update_devil();
+        // Numbat after devil: the drove digs
+        // its termite mounds over the final
+        // flora and water, before the Chronicle.
+        self.update_numbat();
         // Cricket after hedgehog: the chorus sings
         // over the final flora and thermal air,
         // before the Chronicle distils the tick.

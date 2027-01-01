@@ -520,6 +520,7 @@ pub enum AnnouncementKind {
     Quokka,
     SugarGlider,
     Devil,
+    Numbat,
     Cricket,
     Owl,
     Deer,

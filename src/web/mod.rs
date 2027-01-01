@@ -378,7 +378,8 @@ pub fn run() -> Result<(), JsValue> {
             // marks, F23 the Quokka Engine marks,
             // and F24 the Sugar Glider Engine
             // marks (the Devil Engine toggles on
-            // 'm', F1-F24 all taken), so all are
+            // 'm' and the Numbat Engine on F25,
+            // F1-F24 all taken), so all are
             // preventDefaulted
             // like every other game key instead
             // of opening devtools.

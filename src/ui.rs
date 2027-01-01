@@ -2136,6 +2136,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let devil_strong =
                     game.devil.strong_at(turf_point);
+                // Numbat (see numbat.rs): diggers,
+                // lickers, waiters, listeners,
+                // baskers, and dashers read through
+                // flora; young-at-foot, mounds,
+                // breaches, logs, and scent show on
+                // bare ground. The sheltering are
+                // vanished, not drawn.
+                let numbat_mark = if game.numbat.view
+                    && game.numbat.is_generated()
+                {
+                    game.numbat.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let numbat_strong =
+                    game.numbat.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2545,6 +2561,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    numbat_mark.filter(|_| numbat_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2746,6 +2766,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = sugar_glider_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = devil_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = numbat_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -3411,6 +3433,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .devil
                             .color_at(turf_point)
                             .unwrap_or((200, 120, 90));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && numbat_mark.is_some()
+                        && (numbat_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .numbat
+                            .color_at(turf_point)
+                            .unwrap_or((214, 150, 84));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

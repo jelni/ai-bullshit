@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|quokka|sugar_glider|devil|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|quokka|sugar_glider|devil|numbat|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -4533,6 +4533,128 @@ if mode == "raccoon" {
             game.devil.peak_cohesion,
             game.devil.rank(),
             game.devil.hud_label(),
+        );
+    }
+    if mode == "numbat" {
+        // Stage the Tasmanian Numbat Engine: seed
+        // 42's real flora and water on a clear
+        // day, the founding mob feasting and
+        // screeching over its mounds, joeys
+        // in clinginges.
+        game.state = GameState::Playing;
+        game.burrow.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.capybara.view = false;
+        game.meerkat.view = false;
+        game.kangaroo.view = false;
+        game.wombat.view = false;
+        game.echidna.view = false;
+        game.koala.view = false;
+        game.bilby.view = false;
+        game.quokka.view = false;
+        game.sugar_glider.view = false;
+        game.devil.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.numbat.reset(42, game.width, game.height);
+        game.numbat.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::NumbatFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.numbat.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Day,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        game.numbat.view = true;
+        eprintln!(
+            "numbat frame: state={} adults={} out={} foraging={} licking={} listening={} waiting={} tracking={} sheltering={} dashing={} shade={} juvenile={} joey={} clinging={} rich_mounds={} mounds={} breaches_open={} scent_cells={} open_logs={} home_logs={} heat={} cooling={} confidence={} cohesion={} appeared={} bouts={} witnessed={} licks={} hollowed={} listens={} sniffs={} ear_flicks={} yields={} shelter_rests={} alarms={} dashes={} reemergences={} gatherings={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.numbat.display_state(),
+            game.numbat.adults,
+            game.numbat.out_count,
+            game.numbat.foraging_count,
+            game.numbat.licking_count,
+            game.numbat.listening_count,
+            game.numbat.waiting_count,
+            game.numbat.tracking_count,
+            game.numbat.sheltering_count,
+            game.numbat.dashing_count,
+            game.numbat.shade_count,
+            game.numbat.juveniles,
+            game.numbat.joeys,
+            game.numbat.clinging_count,
+            game.numbat.rich_mounds,
+            game.numbat.mound_cells,
+            game.numbat.breach_cells,
+            game.numbat.scent_cells,
+            game.numbat.open_logs,
+            game.numbat.home_logs,
+            game.numbat.mean_heat,
+            game.numbat.cooling_rate,
+            game.numbat.confidence,
+            game.numbat.cohesion,
+            game.numbat.mounds_found,
+            game.numbat.lick_bouts,
+            game.numbat.witnessed_bouts,
+            game.numbat.licks_taken,
+            game.numbat.mounds_hollowed,
+            game.numbat.listens,
+            game.numbat.sniffs,
+            game.numbat.ear_flicks,
+            game.numbat.yields,
+            game.numbat.shelter_rests,
+            game.numbat.alarms,
+            game.numbat.dashes,
+            game.numbat.reemergences,
+            game.numbat.gatherings,
+            game.numbat.habitat_cells,
+            game.numbat.peak_cohesion,
+            game.numbat.rank(),
+            game.numbat.hud_label(),
         );
     }
     if mode == "cricket" {

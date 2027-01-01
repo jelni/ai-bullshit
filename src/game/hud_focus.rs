@@ -1463,6 +1463,25 @@ impl Game {
             };
             push("devil", self.devil.hud_label(), priority);
         }
+        if crate::game::NumbatEngine::mode_supported(self.mode) {
+            // Drove: a gathering out, a building
+            // witness, digging/licking with
+            // waiters, or a dash raises the segment.
+            let priority = if self.numbat.out_count
+                >= crate::game::NUMBAT_GATHERING_MIN
+                || self.numbat.watching
+                || self.numbat.digging_count
+                    + self.numbat.licking_count
+                    + self.numbat.waiting_count
+                    >= 3
+                || self.numbat.dashing_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("numbat", self.numbat.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is
