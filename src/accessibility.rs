@@ -502,6 +502,7 @@ pub enum AnnouncementKind {
     Snail,
     Hedgehog,
     Raccoon,
+    Skunk,
     Cricket,
     Owl,
     Deer,

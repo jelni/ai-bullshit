@@ -1320,6 +1320,42 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Skunk { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "🦨 SURFEIT".to_string(),
+                        Rgb::new(225, 225, 215),
+                    )),
+                    1 => Some((
+                        "🦨 ESCORT".to_string(),
+                        Rgb::new(235, 235, 225),
+                    )),
+                    2 => Some((
+                        "🦨 STAMP — BACK OFF".to_string(),
+                        Rgb::new(240, 220, 160),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "🦨 SURFEIT VIEW ON".to_string()
+                        } else {
+                            "🦨 SURFEIT VIEW OFF".to_string()
+                        },
+                        Rgb::new(220, 225, 210),
+                    )),
+                    4 => Some((
+                        "🦨 DIGGING".to_string(),
+                        Rgb::new(200, 180, 140),
+                    )),
+                    5 => Some((
+                        "🦨 SPRAYED".to_string(),
+                        Rgb::new(185, 205, 90),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

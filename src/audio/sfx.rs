@@ -314,6 +314,13 @@ pub enum AudioEvent {
     /// 4 washing, 5 raid. Prowl sounds: churrs and
     /// splashes.
     Raccoon { moment: u8, detail: u8 },
+    /// Skunk moment (see `skunk.rs`); `moment` 0
+    /// surfeit (`detail` = out), 1 escort / respect
+    /// / witnessed maturation, 2 stamp / torpor,
+    /// 3 overlay toggled (`detail` 1 = shown),
+    /// 4 digging, 5 spray / musk. Meadow sounds:
+    /// soft stamps and a hiss.
+    Skunk { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -572,6 +579,7 @@ impl AudioEvent {
             Self::Snail { .. } => "snail",
             Self::Hedgehog { .. } => "hedgehog",
             Self::Raccoon { .. } => "raccoon",
+            Self::Skunk { .. } => "skunk",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -836,6 +844,9 @@ impl AudioEvent {
             },
             Self::Raccoon { moment, detail } => {
                 raccoon_notes(moment, detail)
+            },
+            Self::Skunk { moment, detail } => {
+                skunk_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -3470,6 +3481,108 @@ fn raccoon_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.3, 64.0, Waveform::Sine)
                     .gliding_to(57.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
+            }
+        },
+    }
+}
+
+fn skunk_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Surfeit: soft stamps answering each other
+        // across the meadow, more as the surfeit
+        // grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.3, 57.0, Waveform::Sine)
+                    .gliding_to(53.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.06),
+                Note::new(0.22, 0.3, 60.0, Waveform::Sine)
+                    .gliding_to(56.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.44, 0.4, 57.0, Waveform::Sine)
+                    .gliding_to(62.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+            ];
+            if detail >= 8 {
+                notes.push(
+                    Note::new(0.7, 0.4, 64.0, Waveform::Sine)
+                        .gliding_to(60.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Escort / respect / maturation: one soft
+        // stamp answered higher; climbs with tally.
+        1 => vec![
+            Note::new(0.0, 0.28, 55.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(59.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.28, 0.42, 62.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(67.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Stamp / torpor: two warning thumps, low
+        // and final.
+        2 => vec![
+            Note::new(0.0, 0.18, 50.0 - tier / 2.0, Waveform::Sine)
+                .gliding_to(43.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.07),
+            Note::new(0.2, 0.18, 50.0 - tier / 2.0, Waveform::Sine)
+                .gliding_to(43.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.07),
+            Note::new(0.42, 0.45, 46.0, Waveform::Sine)
+                .gliding_to(41.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Digging: soft grub scratches, down-up-down.
+        4 => vec![
+            Note::new(0.0, 0.26, 65.0, Waveform::Sine)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.3, 0.26, 62.0, Waveform::Sine)
+                .gliding_to(69.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.6, 0.36, 65.0, Waveform::Sine)
+                .gliding_to(56.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Spray / musk: a hiss that falls away.
+        5 => vec![
+            Note::new(0.0, 0.5, 79.0, Waveform::Sine)
+                .gliding_to(55.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.15, 0.6, 72.0, Waveform::Sine)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Overlay toggled: one short stamp.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.28, 57.0, Waveform::Sine)
+                    .gliding_to(62.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
+            } else {
+                vec![Note::new(0.0, 0.28, 57.0, Waveform::Sine)
+                    .gliding_to(50.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.05)]
             }

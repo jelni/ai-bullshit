@@ -920,6 +920,18 @@ Playtesting (headless staged playtest) found hedgehogs snuffling the leaf litter
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm raccoon` stages seed 42's real flora and water on a leaf-fall night, and the playtest example stages the raccoons (ASCII prowl map, gaze, washing, witnessed maturation, raid, intercept, shadow, scatter, torpor) plus a per-run raccoon line. Covered by `tests/test_raccoon.rs` (20 tests).
 
+## 🦨 Skunk Engine (the meadow finally has a warning)
+
+Playtesting (headless playtest, 4000 ticks × 2 seeds) found raccoons gazing and washing at the shore, hedgehogs curled into balls, boars rooting the thicket — and `skunk` appeared in no engine. Nothing stamped a warning before it defended itself, nothing laid a musk cloud a sprinter had to route around, no kits trailed their mother in single file, and nothing dug grubs out of the damp meadow edge. The Skunk Engine (`src/game/skunk.rs`) puts the warning in:
+
+- **A whole lifecycle in burrow dens**: dens tucked in dense flora bear kits, who trail the nearest adult in single file, wean into juveniles, and amble as adults — five species from the striped skunk to the rare pygmy spotted, each with its own stripe colour and stamp pitch. Witness one growing into its stripe up close and it pays.
+- **Crepuscular, and communal in winter**: skunks forage at dusk, night, and dawn, and four or more out together are a **surfeit**. Midday is for sleeping, and frost sends everyone into communal **torpor**, denned down together.
+- **The warning stamp**: sprint past an adult and it does not flee — it stamps, tail up, and gives you a few seconds. Back off or stop sprinting and the stamp is **respected**, paying points for manners. Keep sprinting in close and it **sprays**: a **musk cloud** hangs over the cells around it, draining stamina from any head that routes through it, and the skunk cannot stamp again until its musk refills — the warning is a real resource, not a bluff you can farm.
+- **Grub-digging**: adults dig in damp, dense flora, leaving **dug cells** and **track trails** that linger after the surfeit passes (running fresh tracks gives a little stamina back; musk does the opposite).
+- **Escorting the surfeit is a verb**: keep respectful company three to five cells from a foraging adult — never crowding it — and you escort it, paying points scaled by how big the surfeit is, with a bonus at full night. Crowding earns nothing; sprinting earns a stamp. **F9 toggles the surfeit marks** (adults, juveniles, kits, dens, stamps, digging, tracks, and musk in the terminal, stripe-colour/musk/dug wash on web/screenshot); the HUD segment reports the population by stage and how many are out, digging, and stamped, and the population is saved and rewound with the run.
+
+Judge it headlessly: `cargo run --example screenshot -- out.ppm skunk` stages seed 42's real flora and water on a leaf-fall dusk, and the playtest example stages the skunks (ASCII surfeit map, surfeit, witnessed maturation, stamp respected, stamp provoked into a spray, escort, torpor) plus a per-run skunk line. Covered by `tests/test_skunk.rs` (22 tests).
+
 ## 🦗 Cricket Engine (the meadow finally sings)
 
 Playtesting (headless autopilot run) found hedgehogs asleep by day, snails sheltering sealed, dragonflies hawking, and fireflies waiting for dark — and `cricket` appeared in no engine. Nothing sang at dusk, nothing hushed when you rushed it, and the meadow's temperature was a HUD number no living thing reported. The Cricket Engine (`src/game/cricket.rs`) puts the chorus in:

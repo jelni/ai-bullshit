@@ -1003,6 +1003,35 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.raccoon.hud_label(),
     );
     println!(
+        "  skunk: state={} adults={} out={} digging={} stamped={} juvenile={} kit={} den={} matured={} witnessed={} born={} weaned={} surfeits={} escorts={} escort_pts={} digs={} stamps={} respects={} sprays={} torpors={} track_ticks={} musk_ticks={} peak_out={} peak_digging={} rank={} hud={:?}",
+        game.skunk.display_state(),
+        game.skunk.adults,
+        game.skunk.foraging,
+        game.skunk.digging_count,
+        game.skunk.stamped_count,
+        game.skunk.juveniles,
+        game.skunk.kits,
+        game.skunk.dens,
+        game.skunk.matured,
+        game.skunk.witnessed,
+        game.skunk.born,
+        game.skunk.weaned,
+        game.skunk.surfeits,
+        game.skunk.escorts,
+        game.skunk.escort_points,
+        game.skunk.digs,
+        game.skunk.stamps,
+        game.skunk.respects,
+        game.skunk.sprays,
+        game.skunk.torpors,
+        game.skunk.track_ticks,
+        game.skunk.musk_ticks,
+        game.skunk.peak_foraging,
+        game.skunk.peak_digging,
+        game.skunk.rank(),
+        game.skunk.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -5599,6 +5628,240 @@ fn raccoon_playtest() {
     assert_eq!(engine.display_state(), "torpor");
 }
 
+fn skunk_playtest() {
+    use snake_game::game::{
+        Front, SkunkEngine, SkunkFields, SkunkSpecies, SkunkStage,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged meadow: a pond in the west, damp dense
+    // flora beyond. Founders of every stage seed
+    // from the meadow flora, the leaf-fall dusk
+    // surfeit ambles and digs grubs, kits trail the
+    // adults, sprinting past stamps a warning that
+    // can be respected or provoked into a spray,
+    // respectful company escorts, frost dens them
+    // down together.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = match x {
+                0..=6 => 3,
+                7 => 1,
+                _ => 0,
+            };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![7u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = SkunkFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = SkunkEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("skunk map | {row}");
+    }
+    println!(
+        "skunk staged surfeit: state={} adults={} out={} digging={} stamped={} juvenile={} kit={} den={} forages={} steps={} surfeits={} digs={} peak_out={} peak_digging={} track_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.foraging,
+        engine.digging_count,
+        engine.stamped_count,
+        engine.juveniles,
+        engine.kits,
+        engine.dens,
+        engine.forages,
+        engine.steps,
+        engine.surfeits,
+        engine.digs,
+        engine.peak_foraging,
+        engine.peak_digging,
+        engine.track_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.foraging > 0);
+    assert!(engine.surfeits > 0);
+    // Witnessed maturation beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        SkunkSpecies::PygmySpotted,
+        SkunkStage::Juvenile,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|s| s.species == SkunkSpecies::PygmySpotted)
+            .map(|s| s.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "skunk staged maturation: matured={} witnessed={} born={} weaned={}",
+        engine.matured, engine.witnessed, engine.born,
+        engine.weaned,
+    );
+    assert!(engine.witnessed > 0);
+    // The stamp, respected: sprint past an adult,
+    // then back off and let the warning expire.
+    let adult = engine
+        .population
+        .iter()
+        .filter(|s| s.stage == SkunkStage::Adult)
+        .min_by_key(|s| s.age)
+        .map(|s| s.pos)
+        .unwrap_or(Point { x: 20, y: 10 });
+    for _ in 0..5 {
+        engine.on_tick(
+            adult,
+            true,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "skunk staged stamp: stamps={} stamped={} state={}",
+        engine.stamps, engine.stamped_count,
+        engine.display_state(),
+    );
+    assert!(engine.stamped_count > 0);
+    for _ in 0..200 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "skunk staged respect: respects={} respect_pts={} sprays={}",
+        engine.respects, engine.respect_points, engine.sprays,
+    );
+    assert!(engine.respects > 0);
+    assert_eq!(engine.sprays, 0);
+    // The stamp, provoked: keep sprinting in close
+    // and the musk flies; routing through it is
+    // counted.
+    let adult = engine
+        .population
+        .iter()
+        .find(|s| {
+            s.stage == SkunkStage::Adult
+                && s.spray_cooldown == 0
+        })
+        .map(|s| s.pos)
+        .unwrap_or(Point { x: 20, y: 10 });
+    for _ in 0..30 {
+        let pos = engine
+            .population
+            .iter()
+            .find(|s| s.stage == SkunkStage::Adult)
+            .map(|s| s.pos)
+            .unwrap_or(adult);
+        engine.on_tick(
+            pos,
+            true,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.sprays > 0 {
+            break;
+        }
+    }
+    println!(
+        "skunk staged spray: sprays={} musk_cells={} head_musk={} state={}",
+        engine.sprays, engine.musk_cells, engine.head_musk,
+        engine.display_state(),
+    );
+    assert!(engine.sprays > 0);
+    assert!(engine.musk_cells > 0);
+    // Escort: respectful company three to five
+    // cells from a foraging adult.
+    for _ in 0..3_000 {
+        let target = engine
+            .population
+            .iter()
+            .find(|s| {
+                s.stage == SkunkStage::Adult && s.stamped == 0
+            })
+            .map(|s| Point {
+                x: s.pos.x.saturating_add(4).min(38),
+                y: s.pos.y,
+            })
+            .unwrap_or(far);
+        engine.on_tick(
+            target,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.escorts > 0 {
+            break;
+        }
+    }
+    println!(
+        "skunk staged escort: escorts={} points={} surfeits={} digs={} rank={}",
+        engine.escorts, engine.escort_points,
+        engine.surfeits, engine.digs, engine.rank(),
+    );
+    assert!(engine.escorts > 0);
+    // Frost: communal torpor.
+    for _ in 0..50 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::Frost,
+            &fields,
+        );
+    }
+    println!(
+        "skunk staged torpor: torpors={} state={} out={} rank={}",
+        engine.torpors,
+        engine.display_state(),
+        engine.foraging,
+        engine.rank(),
+    );
+    assert!(engine.torpors > 0);
+}
+
 fn hedgehog_playtest() {
     use snake_game::game::{
         Front, HedgehogEngine, HedgehogFields, HedgehogSpecies,
@@ -7389,6 +7652,7 @@ fn main() {
     cricket_playtest();
     hedgehog_playtest();
     raccoon_playtest();
+    skunk_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

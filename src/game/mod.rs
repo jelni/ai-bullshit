@@ -53,6 +53,7 @@ pub mod dragonfly;
 pub mod snail;
 pub mod hedgehog;
 pub mod raccoon;
+pub mod skunk;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -467,6 +468,19 @@ pub use raccoon::{
     Raccoon, RaccoonEngine, RaccoonEvent, RaccoonFields,
     RaccoonSpecies, RaccoonStage, raccoon_activity_permille,
     raccoon_habitat_strength,
+};
+pub use skunk::{
+    SKUNK_ADULT_CAP, SKUNK_ADULT_TICKS, SKUNK_DEN_TICKS,
+    SKUNK_DIG_TICKS, SKUNK_ESCORT_TICKS,
+    SKUNK_FORAGE_DENSITY_MIN, SKUNK_JUVENILE_TICKS,
+    SKUNK_KIT_TICKS, SKUNK_MAX, SKUNK_MUSK_MIN,
+    SKUNK_POPULATION_CAP, SKUNK_RESPECT_POINTS,
+    SKUNK_SPRAY_COOLDOWN, SKUNK_STAMP_TICKS,
+    SKUNK_STEP_TICKS, SKUNK_SURFEIT_COOLDOWN,
+    SKUNK_SURFEIT_MIN, SKUNK_TRACK_MIN, Skunk,
+    SkunkEngine, SkunkEvent, SkunkFields, SkunkSpecies,
+    SkunkStage, skunk_activity_permille,
+    skunk_habitat_strength,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

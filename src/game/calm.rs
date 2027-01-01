@@ -531,6 +531,16 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Low
             }
         },
+        // Skunk: the surfeit, the escort, the
+        // stamp, and the spray matter; the rest
+        // is meadow calm.
+        AudioEvent::Skunk { moment, .. } => {
+            if moment <= 2 || moment >= 5 {
+                Normal
+            } else {
+                Low
+            }
+        },
         // Cricket: the chorus and the listen
         // matter; the rest is grass calm.
         AudioEvent::Cricket { moment, .. } => {
@@ -880,6 +890,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::Raccoon { moment, .. } => {
             (94, u16::from(moment.min(7)))
         },
+        AudioEvent::Skunk { moment, .. } => {
+            (95, u16::from(moment.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -933,6 +946,7 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Snail
         | AnnouncementKind::Hedgehog
         | AnnouncementKind::Raccoon
+        | AnnouncementKind::Skunk
         | AnnouncementKind::Cricket
         | AnnouncementKind::Owl
         | AnnouncementKind::Deer
@@ -1036,6 +1050,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Ant => 72,
         AnnouncementKind::Heron => 73,
         AnnouncementKind::Raccoon => 74,
+        AnnouncementKind::Skunk => 75,
     }
 }
 

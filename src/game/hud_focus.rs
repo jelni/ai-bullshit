@@ -1091,6 +1091,22 @@ impl Game {
             };
             push("raccoon", self.raccoon.hud_label(), priority);
         }
+        if crate::game::SkunkEngine::mode_supported(self.mode) {
+            // Surfeit: a surfeit out, a building
+            // escort, digging, or a stamp raises
+            // the segment.
+            let priority = if self.skunk.foraging
+                >= crate::game::SKUNK_SURFEIT_MIN
+                || self.skunk.escorting
+                || self.skunk.digging_count > 0
+                || self.skunk.stamped_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("skunk", self.skunk.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

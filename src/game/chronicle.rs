@@ -130,6 +130,7 @@ pub enum BeatKind {
     Ant,
     Heron,
     Raccoon,
+    Skunk,
 }
 
 impl BeatKind {
@@ -203,6 +204,7 @@ impl BeatKind {
             Self::Ant => "🐜",
             Self::Heron => "🪶",
             Self::Raccoon => "🦝",
+            Self::Skunk => "🦨",
         }
     }
 
@@ -276,6 +278,7 @@ impl BeatKind {
             Self::Ant => "ant",
             Self::Heron => "heron",
             Self::Raccoon => "raccoon",
+            Self::Skunk => "skunk",
         }
     }
 }
@@ -562,6 +565,11 @@ pub struct ChronicleSignals {
     pub raccoon_matured: u32,
     pub raccoon_raids: u32,
     pub raccoon_intercepts: u32,
+    pub skunk_surfeits: u32,
+    pub skunk_escorts: u32,
+    pub skunk_matured: u32,
+    pub skunk_sprays: u32,
+    pub skunk_respects: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -1776,6 +1784,48 @@ impl ChronicleEngine {
                     "{} shadow(s) kept · {} gaze(s) seen",
                     signals.raccoon_shadows,
                     signals.raccoon_gazes
+                ),
+                44,
+                &mut events,
+            );
+        }
+        if signals.skunk_respects > prev.skunk_respects {
+            self.record(
+                signals,
+                BeatKind::Skunk,
+                "Earned the skunk's respect".to_string(),
+                format!(
+                    "{} respect(s) · {} spray(s) · {} escort(s) kept",
+                    signals.skunk_respects,
+                    signals.skunk_sprays,
+                    signals.skunk_escorts
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.skunk_surfeits > prev.skunk_surfeits {
+            self.record(
+                signals,
+                BeatKind::Skunk,
+                "A surfeit took the meadow".to_string(),
+                format!(
+                    "{} surfeit(s) · {} escort(s) kept · {} skunk(s) matured",
+                    signals.skunk_surfeits,
+                    signals.skunk_escorts,
+                    signals.skunk_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.skunk_escorts > prev.skunk_escorts {
+            self.record(
+                signals,
+                BeatKind::Skunk,
+                "Escorted the surfeit".to_string(),
+                format!(
+                    "{} escort(s) kept · {} surfeit(s) seen",
+                    signals.skunk_escorts,
+                    signals.skunk_surfeits
                 ),
                 44,
                 &mut events,
@@ -3122,6 +3172,11 @@ impl Game {
             raccoon_matured: self.raccoon.matured,
             raccoon_raids: self.raccoon.raids,
             raccoon_intercepts: self.raccoon.intercepts,
+            skunk_surfeits: self.skunk.surfeits,
+            skunk_escorts: self.skunk.escorts,
+            skunk_matured: self.skunk.matured,
+            skunk_sprays: self.skunk.sprays,
+            skunk_respects: self.skunk.respects,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3250,6 +3305,7 @@ impl Game {
         lines.extend(self.snail.summary_lines());
         lines.extend(self.hedgehog.summary_lines());
         lines.extend(self.raccoon.summary_lines());
+        lines.extend(self.skunk.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());
