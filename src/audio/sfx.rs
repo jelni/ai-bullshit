@@ -321,6 +321,14 @@ pub enum AudioEvent {
     /// 4 digging, 5 spray / musk. Meadow sounds:
     /// soft stamps and a hiss.
     Skunk { moment: u8, detail: u8 },
+    /// Opossum moment (see `opossum.rs`); `moment`
+    /// 0 passel (`detail` = out), 1 vigil /
+    /// witnessed maturation, 2 feign / torpor /
+    /// dropped, 3 overlay toggled (`detail` 1 =
+    /// shown), 4 snuffling / hanging, 5 revival /
+    /// scent. Thicket sounds: soft chitters and a
+    /// held breath.
+    Opossum { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -580,6 +588,7 @@ impl AudioEvent {
             Self::Hedgehog { .. } => "hedgehog",
             Self::Raccoon { .. } => "raccoon",
             Self::Skunk { .. } => "skunk",
+            Self::Opossum { .. } => "opossum",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -847,6 +856,9 @@ impl AudioEvent {
             },
             Self::Skunk { moment, detail } => {
                 skunk_notes(moment, detail)
+            },
+            Self::Opossum { moment, detail } => {
+                opossum_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -3574,6 +3586,110 @@ fn skunk_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .with_gain(0.05),
         ],
         // Overlay toggled: one short stamp.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.28, 57.0, Waveform::Sine)
+                    .gliding_to(62.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
+            } else {
+                vec![Note::new(0.0, 0.28, 57.0, Waveform::Sine)
+                    .gliding_to(50.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05)]
+            }
+        },
+    }
+}
+
+fn opossum_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Passel: soft chitters answering each
+        // other across the thicket, more as the
+        // passel grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.3, 57.0, Waveform::Sine)
+                    .gliding_to(53.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.06),
+                Note::new(0.22, 0.3, 60.0, Waveform::Sine)
+                    .gliding_to(56.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.44, 0.4, 57.0, Waveform::Sine)
+                    .gliding_to(62.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+            ];
+            if detail >= 8 {
+                notes.push(
+                    Note::new(0.7, 0.4, 64.0, Waveform::Sine)
+                        .gliding_to(60.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Vigil / maturation: one soft chitter
+        // answered higher; climbs with tally.
+        1 => vec![
+            Note::new(0.0, 0.28, 55.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(59.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.28, 0.42, 62.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(67.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Feign / torpor / dropped: a collapse
+        // thump, then held-breath silence.
+        2 => vec![
+            Note::new(0.0, 0.18, 50.0 - tier / 2.0, Waveform::Sine)
+                .gliding_to(43.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.07),
+            Note::new(0.2, 0.18, 50.0 - tier / 2.0, Waveform::Sine)
+                .gliding_to(43.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.07),
+            Note::new(0.42, 0.45, 46.0, Waveform::Sine)
+                .gliding_to(41.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Snuffling / hanging: soft fruit snuffles,
+        // down-up-down.
+        4 => vec![
+            Note::new(0.0, 0.26, 65.0, Waveform::Sine)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.3, 0.26, 62.0, Waveform::Sine)
+                .gliding_to(69.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.6, 0.36, 65.0, Waveform::Sine)
+                .gliding_to(56.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Revival / scent: a breath let out,
+        // rising as it ambles off.
+        5 => vec![
+            Note::new(0.0, 0.5, 79.0, Waveform::Sine)
+                .gliding_to(55.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.15, 0.6, 72.0, Waveform::Sine)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+        ],
+        // Overlay toggled: one short chitter.
         _ => {
             if detail > 0 {
                 vec![Note::new(0.0, 0.28, 57.0, Waveform::Sine)

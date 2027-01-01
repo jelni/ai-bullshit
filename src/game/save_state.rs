@@ -138,6 +138,8 @@ pub struct SaveState {
     #[serde(default)]
     pub skunk: super::SkunkEngine,
     #[serde(default)]
+    pub opossum: super::OpossumEngine,
+    #[serde(default)]
     pub cricket: super::CricketEngine,
     #[serde(default)]
     pub owl: super::OwlEngine,

@@ -503,6 +503,7 @@ pub enum AnnouncementKind {
     Hedgehog,
     Raccoon,
     Skunk,
+    Opossum,
     Cricket,
     Owl,
     Deer,

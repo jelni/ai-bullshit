@@ -1107,6 +1107,27 @@ impl Game {
             };
             push("skunk", self.skunk.hud_label(), priority);
         }
+        if crate::game::OpossumEngine::mode_supported(self.mode) {
+            // Passel: a passel out, a building
+            // vigil, one playing dead, or one
+            // hanging raises the segment.
+            let priority = if self.opossum.foraging
+                + self.opossum.hanging_count
+                >= crate::game::OPOSSUM_PASSEL_MIN
+                || self.opossum.vigiling
+                || self.opossum.feigning_count > 0
+                || self.opossum.hanging_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "opossum",
+                self.opossum.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

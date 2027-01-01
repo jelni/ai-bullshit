@@ -1356,6 +1356,42 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::Opossum { moment, detail } => {
+                let banner = match moment {
+                    0 => Some((
+                        "opossum PASSEL".to_string(),
+                        Rgb::new(200, 195, 190),
+                    )),
+                    1 => Some((
+                        "opossum VIGIL".to_string(),
+                        Rgb::new(230, 215, 200),
+                    )),
+                    2 => Some((
+                        "opossum PLAYING DEAD".to_string(),
+                        Rgb::new(240, 220, 180),
+                    )),
+                    3 => Some((
+                        if detail > 0 {
+                            "opossum PASSEL VIEW ON".to_string()
+                        } else {
+                            "opossum PASSEL VIEW OFF".to_string()
+                        },
+                        Rgb::new(215, 210, 205),
+                    )),
+                    4 => Some((
+                        "opossum SNUFFLING".to_string(),
+                        Rgb::new(205, 190, 165),
+                    )),
+                    5 => Some((
+                        "opossum REVIVED".to_string(),
+                        Rgb::new(190, 220, 175),
+                    )),
+                    _ => None,
+                };
+                if let Some((label, color)) = banner {
+                    self.popup(label, head, color, 1.1);
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

@@ -131,6 +131,7 @@ pub enum BeatKind {
     Heron,
     Raccoon,
     Skunk,
+    Opossum,
 }
 
 impl BeatKind {
@@ -205,6 +206,7 @@ impl BeatKind {
             Self::Heron => "🪶",
             Self::Raccoon => "🦝",
             Self::Skunk => "🦨",
+            Self::Opossum => "opossum",
         }
     }
 
@@ -279,6 +281,7 @@ impl BeatKind {
             Self::Heron => "heron",
             Self::Raccoon => "raccoon",
             Self::Skunk => "skunk",
+            Self::Opossum => "opossum",
         }
     }
 }
@@ -570,6 +573,11 @@ pub struct ChronicleSignals {
     pub skunk_matured: u32,
     pub skunk_sprays: u32,
     pub skunk_respects: u32,
+    pub opossum_passels: u32,
+    pub opossum_vigils: u32,
+    pub opossum_matured: u32,
+    pub opossum_feigns: u32,
+    pub opossum_revivals: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -1826,6 +1834,49 @@ impl ChronicleEngine {
                     "{} escort(s) kept · {} surfeit(s) seen",
                     signals.skunk_escorts,
                     signals.skunk_surfeits
+                ),
+                44,
+                &mut events,
+            );
+        }
+        if signals.opossum_vigils > prev.opossum_vigils {
+            self.record(
+                signals,
+                BeatKind::Opossum,
+                "Kept vigil until it revived".to_string(),
+                format!(
+                    "{} vigil(s) · {} feign(s) · {} revival(s)",
+                    signals.opossum_vigils,
+                    signals.opossum_feigns,
+                    signals.opossum_revivals
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.opossum_passels > prev.opossum_passels {
+            self.record(
+                signals,
+                BeatKind::Opossum,
+                "A passel took the thicket".to_string(),
+                format!(
+                    "{} passel(s) · {} vigil(s) kept · {} opossum(s) matured",
+                    signals.opossum_passels,
+                    signals.opossum_vigils,
+                    signals.opossum_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.opossum_feigns > prev.opossum_feigns {
+            self.record(
+                signals,
+                BeatKind::Opossum,
+                "It played dead".to_string(),
+                format!(
+                    "{} feign(s) · {} revival(s) · {} vigil(s) kept",
+                    signals.opossum_feigns,
+                    signals.opossum_revivals,
+                    signals.opossum_vigils
                 ),
                 44,
                 &mut events,
@@ -3177,6 +3228,11 @@ impl Game {
             skunk_matured: self.skunk.matured,
             skunk_sprays: self.skunk.sprays,
             skunk_respects: self.skunk.respects,
+            opossum_passels: self.opossum.passels,
+            opossum_vigils: self.opossum.vigils,
+            opossum_matured: self.opossum.matured,
+            opossum_feigns: self.opossum.feigns,
+            opossum_revivals: self.opossum.revivals,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3306,6 +3362,7 @@ impl Game {
         lines.extend(self.hedgehog.summary_lines());
         lines.extend(self.raccoon.summary_lines());
         lines.extend(self.skunk.summary_lines());
+        lines.extend(self.opossum.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

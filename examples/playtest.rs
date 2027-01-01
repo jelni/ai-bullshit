@@ -1032,6 +1032,38 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.skunk.hud_label(),
     );
     println!(
+        "  opossum: state={} adults={} out={} playing_dead={} hanging={} snuffling={} juvenile={} joey={} den={} matured={} witnessed={} born={} weaned={} passels={} vigils={} vigil_pts={} snuffles={} feigns={} startled={} revivals={} hangs={} drops={} torpors={} track_ticks={} scent_ticks={} peak_out={} peak_hanging={} rank={} hud={:?}",
+        game.opossum.display_state(),
+        game.opossum.adults,
+        game.opossum.foraging,
+        game.opossum.feigning_count,
+        game.opossum.hanging_count,
+        game.opossum.snuffling_count,
+        game.opossum.juveniles,
+        game.opossum.joeys,
+        game.opossum.dens,
+        game.opossum.matured,
+        game.opossum.witnessed,
+        game.opossum.born,
+        game.opossum.weaned,
+        game.opossum.passels,
+        game.opossum.vigils,
+        game.opossum.vigil_points,
+        game.opossum.snuffles,
+        game.opossum.feigns,
+        game.opossum.startled,
+        game.opossum.revivals,
+        game.opossum.hangs,
+        game.opossum.drops,
+        game.opossum.torpors,
+        game.opossum.track_ticks,
+        game.opossum.scent_ticks,
+        game.opossum.peak_foraging,
+        game.opossum.peak_hanging,
+        game.opossum.rank(),
+        game.opossum.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -5862,6 +5894,309 @@ fn skunk_playtest() {
     assert!(engine.torpors > 0);
 }
 
+fn opossum_playtest() {
+    use snake_game::game::{
+        Front, OpossumEngine, OpossumFields, OpossumSpecies,
+        OpossumStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged thicket: a pond in the west, dense
+    // flora beyond. Founders of every stage seed
+    // from the flora, the leaf-fall night passel
+    // ambles and snuffles fallen fruit, joeys ride
+    // in the pouch, sprinting close startles an
+    // adult into playing dead, crowding extends
+    // the stupor, a quiet vigil pays on revival,
+    // sprinting through pays nothing, tails hang
+    // from branches, frost sinks them into torpor.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = match x {
+                0..=6 => 3,
+                7 => 1,
+                _ => 0,
+            };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![7u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = OpossumFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = OpossumEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("opossum map | {row}");
+    }
+    println!(
+        "opossum staged passel: state={} adults={} out={} playing_dead={} hanging={} snuffling={} juvenile={} joey={} den={} forages={} steps={} passels={} snuffles={} hangs={} peak_out={} track_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.foraging,
+        engine.feigning_count,
+        engine.hanging_count,
+        engine.snuffling_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.dens,
+        engine.forages,
+        engine.steps,
+        engine.passels,
+        engine.snuffles,
+        engine.hangs,
+        engine.peak_foraging,
+        engine.track_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.foraging + engine.hanging_count > 0);
+    assert!(engine.passels > 0);
+    // Witnessed maturation beside the head.
+    engine.add(
+        Point { x: 20, y: 10 },
+        OpossumSpecies::Water,
+        OpossumStage::Juvenile,
+    );
+    for _ in 0..4_000 {
+        let near = engine
+            .population
+            .iter()
+            .find(|o| o.species == OpossumSpecies::Water)
+            .map(|o| o.pos)
+            .unwrap_or(Point { x: 21, y: 10 });
+        engine.on_tick(
+            near,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.witnessed > 0 {
+            break;
+        }
+    }
+    println!(
+        "opossum staged maturation: matured={} witnessed={} born={} weaned={}",
+        engine.matured, engine.witnessed, engine.born,
+        engine.weaned,
+    );
+    assert!(engine.witnessed > 0);
+    // Thanatosis: sprint at an adult and it
+    // collapses; crowd the "corpse" and the
+    // stupor holds; keep a quiet vigil three to
+    // five cells away and revival pays.
+    let adult = engine
+        .population
+        .iter()
+        .filter(|o| o.stage == OpossumStage::Adult)
+        .min_by_key(|o| o.age)
+        .map(|o| o.pos)
+        .unwrap_or(Point { x: 20, y: 10 });
+    for _ in 0..5 {
+        engine.on_tick(
+            adult,
+            true,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "opossum staged feign: feigns={} startled={} playing_dead={} state={}",
+        engine.feigns, engine.startled,
+        engine.feigning_count, engine.display_state(),
+    );
+    assert!(engine.feigning_count > 0);
+    let revivals_before = engine.revivals;
+    for _ in 0..300 {
+        let pos = engine
+            .population
+            .iter()
+            .find(|o| o.feigning > 0)
+            .map(|o| o.pos)
+            .unwrap_or(adult);
+        engine.on_tick(
+            pos,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "opossum staged crowd: playing_dead={} revivals={} (crowding extends the stupor)",
+        engine.feigning_count, engine.revivals,
+    );
+    assert!(engine.feigning_count > 0);
+    assert_eq!(engine.revivals, revivals_before);
+    for _ in 0..600 {
+        let target = engine
+            .population
+            .iter()
+            .find(|o| o.feigning > 0)
+            .map(|o| Point {
+                // Vigil from whichever side has room:
+                // four cells clear, never crowding.
+                x: if o.pos.x > 20 {
+                    o.pos.x.saturating_sub(4).max(1)
+                } else {
+                    o.pos.x.saturating_add(4).min(38)
+                },
+                y: o.pos.y,
+            })
+            .unwrap_or(far);
+        engine.on_tick(
+            target,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.vigils > 0 {
+            break;
+        }
+    }
+    println!(
+        "opossum staged vigil: vigils={} vigil_pts={} revivals={} rank={}",
+        engine.vigils, engine.vigil_points,
+        engine.revivals, engine.rank(),
+    );
+    assert!(engine.vigils > 0);
+    assert!(engine.revivals > revivals_before);
+    // Sprinting through a "corpse" pays nothing.
+    let vigils_before = engine.vigils;
+    for _ in 0..2_000 {
+        let target = engine
+            .population
+            .iter()
+            .find(|o| {
+                o.stage == OpossumStage::Adult
+                    && o.revive_cooldown == 0
+            })
+            .map(|o| o.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            target,
+            true,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.feigning_count > 0 {
+            break;
+        }
+    }
+    for _ in 0..60 {
+        let pos = engine
+            .population
+            .iter()
+            .find(|o| o.feigning > 0)
+            .map(|o| o.pos)
+            .unwrap_or(far);
+        engine.on_tick(
+            pos,
+            true,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    for _ in 0..400 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "opossum staged sprint-through: vigils={} revivals={} playing_dead={}",
+        engine.vigils, engine.revivals,
+        engine.feigning_count,
+    );
+    assert_eq!(engine.vigils, vigils_before);
+    // Tail-hanging at night, dropped by a sprinter
+    // underneath.
+    for _ in 0..3_000 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.hanging_count > 0 {
+            break;
+        }
+    }
+    println!(
+        "opossum staged hang: hangs={} hanging={} state={}",
+        engine.hangs, engine.hanging_count,
+        engine.display_state(),
+    );
+    assert!(engine.hangs > 0);
+    if let Some(pos) = engine
+        .population
+        .iter()
+        .find(|o| o.hanging > 0)
+        .map(|o| o.pos)
+    {
+        engine.on_tick(
+            pos,
+            true,
+            SunPhase::Night,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "opossum staged drop: drops={} hanging={}",
+        engine.drops, engine.hanging_count,
+    );
+    assert!(engine.drops > 0);
+    // Frost: torpor.
+    for _ in 0..50 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Night,
+            Front::Frost,
+            &fields,
+        );
+    }
+    println!(
+        "opossum staged torpor: torpors={} state={} out={} rank={}",
+        engine.torpors,
+        engine.display_state(),
+        engine.foraging,
+        engine.rank(),
+    );
+    assert!(engine.torpors > 0);
+}
+
 fn hedgehog_playtest() {
     use snake_game::game::{
         Front, HedgehogEngine, HedgehogFields, HedgehogSpecies,
@@ -7653,6 +7988,7 @@ fn main() {
     hedgehog_playtest();
     raccoon_playtest();
     skunk_playtest();
+    opossum_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();
