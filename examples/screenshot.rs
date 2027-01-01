@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|koala|bilby|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -4062,6 +4062,120 @@ if mode == "raccoon" {
             game.koala.peak_cohesion,
             game.koala.rank(),
             game.koala.hud_label(),
+        );
+    }
+    if mode == "bilby" {
+        // Stage the Bilby Engine: seed 42's
+        // real flora and water on a clear
+        // dusk, the founding warren digging
+        // in its home_patch dune patches, joeys
+        // in pouches.
+        game.state = GameState::Playing;
+        game.burrow.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.capybara.view = false;
+        game.meerkat.view = false;
+        game.kangaroo.view = false;
+        game.wombat.view = false;
+        game.echidna.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.bilby.reset(42, game.width, game.height);
+        game.bilby.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::BilbyFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.bilby.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        game.bilby.view = true;
+        eprintln!(
+            "bilby frame: state={} adults={} out={} foraging={} digging={} grunting={} burrow-digging={} underground={} scattered={} ear_flushing={} juvenile={} joey={} pouch={} rich_patches={} home_patch={} open_burrows={} heat={} cooling={} confidence={} cohesion={} descents={} bouts={} witnessed={} pits={} grunts={} burrows_dug={} underground_rests={} alarms={} scatters={} reemergences={} gatherings={} patch_cells={} burrow_cells={} pit_cells={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.bilby.display_state(),
+            game.bilby.adults,
+            game.bilby.out_count,
+            game.bilby.foraging_count,
+            game.bilby.digging_count,
+            game.bilby.grunting_count,
+            game.bilby.burrow_digging_count,
+            game.bilby.underground_count,
+            game.bilby.scattered_count,
+            game.bilby.ear_flush_count,
+            game.bilby.juveniles,
+            game.bilby.joeys,
+            game.bilby.pouch_count,
+            game.bilby.rich_patches,
+            game.bilby.home_patches,
+            game.bilby.open_burrows,
+            game.bilby.mean_heat,
+            game.bilby.cooling_rate,
+            game.bilby.confidence,
+            game.bilby.cohesion,
+            game.bilby.descents,
+            game.bilby.dig_bouts,
+            game.bilby.witnessed_bouts,
+            game.bilby.pits_dug,
+            game.bilby.grunts,
+            game.bilby.burrows_dug,
+            game.bilby.underground_rests,
+            game.bilby.alarms,
+            game.bilby.scatters,
+            game.bilby.reemergences,
+            game.bilby.gatherings,
+            game.bilby.patch_cells,
+            game.bilby.burrow_cells,
+            game.bilby.pit_cells,
+            game.bilby.habitat_cells,
+            game.bilby.peak_cohesion,
+            game.bilby.rank(),
+            game.bilby.hud_label(),
         );
     }
     if mode == "cricket" {

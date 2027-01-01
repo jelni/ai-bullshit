@@ -67,6 +67,7 @@ pub mod kangaroo;
 pub mod wombat;
 pub mod echidna;
 pub mod koala;
+pub mod bilby;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -742,6 +743,13 @@ pub use koala::{
     KoalaCoat, KoalaEngine, KoalaEvent, KoalaFields, KoalaStage,
     koala_activity_permille, koala_alarm, koala_detox_rate,
     koala_habitat_strength, koala_tree_call,
+};
+pub use bilby::{
+    BILBY_POPULATION_CAP, BILBY_ADULT_CAP, BILBY_JOEY_TICKS, BILBY_JUVENILE_TICKS, BILBY_ADULT_TICKS, BILBY_STEP_TICKS, BILBY_DESCEND_TICKS, BILBY_DIG_TICKS, BILBY_PIT_TICKS, BILBY_GRUNT_TICKS, BILBY_BURROW_TICKS, BILBY_UNDERGROUND_TICKS, BILBY_SCATTER_TICKS, BILBY_WITNESS_TICKS, BILBY_GATHERING_MIN, BILBY_GATHERING_COOLDOWN, BILBY_ALARM_COOLDOWN, BILBY_PIT_MIN, BILBY_MAX, BILBY_PATCH_SEED_MIN, BILBY_PATCH_RICH, BILBY_PATCH_CAP, BILBY_HOME_PATCH_CAP, BILBY_BURROW_OPEN, BILBY_BOUT_POINTS, BILBY_PAID_COOLDOWN, BILBY_FROST_RECOVERY, BILBY_BREEDING_TICKS, BILBY_BELLY_MAX, BILBY_CONFIDENCE_MIN, BILBY_HEAT_MAX, BILBY_HEAT_FLUSH_AT, BILBY_HEAT_COOL, BILBY_HEAT_PER_PIT,
+    Bilby, BilbyBehavior, BilbyCoat, BilbyEngine, BilbyEvent,
+    BilbyFields, BilbyStage, bilby_activity_permille,
+    bilby_alarm, bilby_cooling_rate, bilby_habitat_strength,
+    bilby_patch_call,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

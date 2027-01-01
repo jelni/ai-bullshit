@@ -445,6 +445,17 @@ pub enum AudioEvent {
     /// sounds: deep bellows, leaf rustle,
     /// and the slow chew of a bout.
     Koala { moment: u8, detail: u8 },
+    /// Bilby moment (see `bilby.rs`);
+    /// `moment` 0 warren gathering / grunt
+    /// (`detail` = out), 1 witnessed dig /
+    /// maturation, 2 scatter / ear-flush /
+    /// frost refuge, 3 overlay toggled
+    /// (`detail` 1 = shown), 4 digging /
+    /// bout done / patch dug out / burrow
+    /// dug, 5 re-emerged / emerged / pit.
+    /// Warren sounds: digging scratch,
+    /// soft grunts, and sand settling.
+    Bilby { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -717,6 +728,7 @@ impl AudioEvent {
             Self::Wombat { .. } => "wombat",
             Self::Echidna { .. } => "echidna",
             Self::Koala { .. } => "koala",
+            Self::Bilby { .. } => "bilby",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -1023,6 +1035,9 @@ impl AudioEvent {
             },
             Self::Koala { moment, detail } => {
                 koala_notes(moment, detail)
+            },
+            Self::Bilby { moment, detail } => {
+                bilby_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -5076,6 +5091,115 @@ fn koala_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .gliding_to(43.0 + tier)
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.042),
+        ],
+    }
+}
+
+fn bilby_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Warren gathering / grunt: soft
+        // grunts answering across the dune,
+        // more voices as it grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.16, 44.0 + tier / 3.0, Waveform::Sine)
+                    .gliding_to(41.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.042),
+                Note::new(0.2, 0.14, 47.0 + tier / 3.0, Waveform::Triangle)
+                    .gliding_to(44.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.038),
+                Note::new(0.4, 0.18, 42.0 + tier / 3.0, Waveform::Sine)
+                    .gliding_to(39.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+            ];
+            if detail >= 5 {
+                notes.push(
+                    Note::new(0.62, 0.14, 49.0, Waveform::Sine)
+                        .gliding_to(46.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.034),
+                );
+            }
+            notes
+        },
+        // Witnessed dig / maturation:
+        // digging scratch resolving into a
+        // soft grunt rising.
+        1 => vec![
+            Note::new(0.0, 0.06, 72.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(60.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.08, 0.06, 75.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(63.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.16, 0.06, 70.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(58.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.26, 0.24, 45.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(50.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.042),
+        ],
+        // Scatter / ear-flush / frost: a
+        // grunt cut off, sand settling into
+        // the burrow mouth, then stillness.
+        2 => vec![
+            Note::new(0.0, 0.12, 46.0, Waveform::Sine)
+                .gliding_to(38.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.14, 0.2, 64.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+        ],
+        // Digging / bout done / dug out /
+        // burrow dug: scratch, scratch,
+        // scratch — conical pits in sand.
+        4 => vec![
+            Note::new(0.0, 0.07, 74.0, Waveform::Triangle)
+                .gliding_to(61.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+            Note::new(0.1, 0.07, 72.0, Waveform::Triangle)
+                .gliding_to(59.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+            Note::new(0.2, 0.07, 76.0, Waveform::Triangle)
+                .gliding_to(63.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.32, 0.12, 46.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Re-emerged / emerged / pit: a
+        // joey's soft squeak answered by a
+        // low grunt at the mouth.
+        5 => vec![
+            Note::new(0.0, 0.1, 72.0, Waveform::Sine)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+            Note::new(0.14, 0.2, 44.0, Waveform::Sine)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+        ],
+        // Toggle and anything else: one soft
+        // grunt.
+        _ => vec![
+            Note::new(0.0, 0.18, 44.0 + tier, Waveform::Sine)
+                .gliding_to(48.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
         ],
     }
 }

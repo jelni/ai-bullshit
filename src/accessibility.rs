@@ -516,6 +516,7 @@ pub enum AnnouncementKind {
     Wombat,
     Echidna,
     Koala,
+    Bilby,
     Cricket,
     Owl,
     Deer,

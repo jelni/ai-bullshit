@@ -1598,6 +1598,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Bilby { moment, detail } => {
+                // Banner on the toggle only: the
+                // warren's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "bilby WARREN VIEW ON".to_string()
+                        } else {
+                            "bilby WARREN VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(215, 180, 120),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

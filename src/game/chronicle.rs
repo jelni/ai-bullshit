@@ -144,6 +144,7 @@ pub enum BeatKind {
     Wombat,
     Echidna,
     Koala,
+    Bilby,
 }
 
 impl BeatKind {
@@ -231,6 +232,7 @@ impl BeatKind {
             Self::Wombat => "wombat",
             Self::Echidna => "echidna",
             Self::Koala => "koala",
+            Self::Bilby => "bilby",
         }
     }
 
@@ -318,6 +320,7 @@ impl BeatKind {
             Self::Wombat => "wombat",
             Self::Echidna => "echidna",
             Self::Koala => "koala",
+            Self::Bilby => "bilby",
         }
     }
 }
@@ -677,6 +680,11 @@ pub struct ChronicleSignals {
     pub koala_matured: u32,
     pub koala_freezes: u32,
     pub koala_witnessed_bouts: u32,
+    pub bilby_gatherings: u32,
+    pub bilby_bouts: u32,
+    pub bilby_matured: u32,
+    pub bilby_scatters: u32,
+    pub bilby_witnessed_bouts: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2542,6 +2550,52 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.bilby_witnessed_bouts
+            > prev.bilby_witnessed_bouts
+        {
+            self.record(
+                signals,
+                BeatKind::Bilby,
+                "The warren dug under witness".to_string(),
+                format!(
+                    "{} witnessed bout(s) · {} scatter(s)",
+                    signals.bilby_witnessed_bouts,
+                    signals.bilby_scatters
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.bilby_scatters > prev.bilby_scatters {
+            self.record(
+                signals,
+                BeatKind::Bilby,
+                "Scattered underground, vanished".to_string(),
+                format!(
+                    "{} scatter(s) · {} witnessed bout(s) paid · {} bilby(s) matured",
+                    signals.bilby_scatters,
+                    signals.bilby_witnessed_bouts,
+                    signals.bilby_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.bilby_gatherings
+            > prev.bilby_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Bilby,
+                "The warren worked its seed patches".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed bout(s) paid · {} bilby(s) matured",
+                    signals.bilby_gatherings,
+                    signals.bilby_witnessed_bouts,
+                    signals.bilby_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3973,6 +4027,14 @@ impl Game {
                 .koala
                 .witnessed_bouts
                 + self.koala.witnessed_bellows,
+            bilby_gatherings: self.bilby.gatherings,
+            bilby_bouts: self.bilby.dig_bouts,
+            bilby_matured: self.bilby.matured,
+            bilby_scatters: self.bilby.scatters,
+            bilby_witnessed_bouts: self
+                .bilby
+                .witnessed_bouts
+                + self.bilby.witnessed_grunts,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -4115,6 +4177,7 @@ impl Game {
         lines.extend(self.wombat.summary_lines());
         lines.extend(self.echidna.summary_lines());
         lines.extend(self.koala.summary_lines());
+        lines.extend(self.bilby.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

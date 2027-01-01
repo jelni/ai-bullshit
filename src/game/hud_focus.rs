@@ -1384,6 +1384,25 @@ impl Game {
             };
             push("koala", self.koala.hud_label(), priority);
         }
+        if crate::game::BilbyEngine::mode_supported(self.mode) {
+            // Warren: a gathering out, a
+            // building witness, digging or
+            // grunting out, or a scatter
+            // raises the segment.
+            let priority = if self.bilby.out_count
+                >= crate::game::BILBY_GATHERING_MIN
+                || self.bilby.watching
+                || self.bilby.digging_count
+                    + self.bilby.grunting_count
+                    >= 3
+                || self.bilby.scattered_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("bilby", self.bilby.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

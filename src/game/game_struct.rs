@@ -245,6 +245,10 @@ pub struct Game {
     /// Koala Engine: gum trees, toxin
     /// sleep, bellowing (see `koala.rs`).
     pub koala: crate::game::KoalaEngine,
+    /// Bilby Engine: spiral burrows,
+    /// conical pits, ear-flush cooling
+    /// (see `bilby.rs`).
+    pub bilby: crate::game::BilbyEngine,
     /// Cricket Engine: lifecycle, chorus, listen
     /// (see `cricket.rs`).
     pub cricket: crate::game::CricketEngine,
@@ -1911,6 +1915,7 @@ impl Game {
             wombat: crate::game::WombatEngine::default(),
             echidna: crate::game::EchidnaEngine::default(),
             koala: crate::game::KoalaEngine::default(),
+            bilby: crate::game::BilbyEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
             deer: crate::game::DeerEngine::default(),
@@ -3217,6 +3222,7 @@ impl Game {
             wombat: self.wombat.clone(),
             echidna: self.echidna.clone(),
             koala: self.koala.clone(),
+            bilby: self.bilby.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -4411,6 +4417,7 @@ impl Game {
             self.wombat = state.wombat;
             self.echidna = state.echidna;
             self.koala = state.koala;
+            self.bilby = state.bilby;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -39388,6 +39395,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.koala
             .reset(self.run_seed, self.width, self.height);
+        self.bilby
+            .reset(self.run_seed, self.width, self.height);
         self.cricket
             .reset(self.run_seed, self.width, self.height);
         self.owl
@@ -41134,6 +41143,7 @@ impl Game {
             self.wombat = state.wombat;
             self.echidna = state.echidna;
             self.koala = state.koala;
+            self.bilby = state.bilby;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -42300,6 +42310,7 @@ impl Game {
             wombat: self.wombat.clone(),
             echidna: self.echidna.clone(),
             koala: self.koala.clone(),
+            bilby: self.bilby.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -43918,6 +43929,10 @@ impl Game {
         // feeds and sleeps over the final
         // flora and water.
         self.update_koala();
+        // Bilby after koala: the warren digs
+        // its pits over the final flora and
+        // water, before the Chronicle.
+        self.update_bilby();
         // Cricket after hedgehog: the chorus sings
         // over the final flora and thermal air,
         // before the Chronicle distils the tick.

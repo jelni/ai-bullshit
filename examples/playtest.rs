@@ -1474,6 +1474,51 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.koala.hud_label(),
     );
     println!(
+        "  bilby: state={} adults={} out={} foraging={} digging={} grunting={} burrow-digging={} underground={} scattered={} ear_flushing={} juvenile={} joey={} pouch={} rich_patches={} home_patch={} open_burrows={} heat={} cooling={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} descents={} bouts={} witnessed_bouts={} bout_pts={} pits={} dug_outs={} grunts={} witnessed_grunts={} burrows_dug={} underground_rests={} alarms={} scatters={} reemergences={} peak_out={} peak_cohesion={} rank={} hud={:?}",
+        game.bilby.display_state(),
+        game.bilby.adults,
+        game.bilby.out_count,
+        game.bilby.foraging_count,
+        game.bilby.digging_count,
+        game.bilby.grunting_count,
+        game.bilby.burrow_digging_count,
+        game.bilby.underground_count,
+        game.bilby.scattered_count,
+        game.bilby.ear_flush_count,
+        game.bilby.juveniles,
+        game.bilby.joeys,
+        game.bilby.pouch_count,
+        game.bilby.rich_patches,
+        game.bilby.home_patches,
+        game.bilby.open_burrows,
+        game.bilby.mean_heat,
+        game.bilby.cooling_rate,
+        game.bilby.confidence,
+        game.bilby.cohesion,
+        game.bilby.matured,
+        game.bilby.witnessed,
+        game.bilby.births,
+        game.bilby.emergences,
+        game.bilby.gatherings,
+        game.bilby.descents,
+        game.bilby.dig_bouts,
+        game.bilby.witnessed_bouts,
+        game.bilby.bout_points,
+        game.bilby.pits_dug,
+        game.bilby.patch_dug_outs,
+        game.bilby.grunts,
+        game.bilby.witnessed_grunts,
+        game.bilby.burrows_dug,
+        game.bilby.underground_rests,
+        game.bilby.alarms,
+        game.bilby.scatters,
+        game.bilby.reemergences,
+        game.bilby.peak_out,
+        game.bilby.peak_cohesion,
+        game.bilby.rank(),
+        game.bilby.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -11018,6 +11063,195 @@ fn koala_playtest() {
     );
 }
 
+fn bilby_playtest() {
+    use snake_game::game::{
+        Front, BilbyCoat, BilbyEngine, BilbyFields, BilbyStage,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged dry ground everywhere. Founders
+    // seed as one warren over dune patches with
+    // home patches already burrow-dug, joeys
+    // in pouches; witnessing a digging bout
+    // from five cells off at dusk pays,
+    // crowding scatters everyone high in the
+    // warren, heat sends them to flush cool
+    // burrow mouths, frost frost_refuges.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![4u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = BilbyFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let run = |engine: &mut BilbyEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = BilbyEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 20);
+    println!(
+        "bilby staged night: state={} adults={} out={} foraging={} digging={} grunting={} burrow-digging={} underground={} juvenile={} joey={} pouch={} cohesion={} confidence={} heat={} cooling={} gatherings={} patches={} rich={} home_patch={} open_burrows={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.foraging_count,
+        engine.digging_count,
+        engine.grunting_count,
+        engine.burrow_digging_count,
+        engine.underground_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.mean_heat,
+        engine.cooling_rate,
+        engine.gatherings,
+        engine.patch_cells,
+        engine.rich_patches,
+        engine.home_patches,
+        engine.open_burrows,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  bilby warren map (seed 42, clear night):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the digging from five cells
+    // off, following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "bilby staged witness: descents={} bouts={} witnessed={} pts={} pits={} grunts={} witnessed_grunts={} burrows_dug={} underground_rests={} rich_patches={} open_burrows={} confidence={} cohesion={} digging_ticks={} underground_ticks={} pouch_ticks={} mean_heat={} max_heat={} digging={} grunting={} underground={} patch_cells={} pit_cells={}",
+        engine.descents,
+        engine.dig_bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.pits_dug,
+        engine.grunts,
+        engine.witnessed_grunts,
+        engine.burrows_dug,
+        engine.underground_rests,
+        engine.rich_patches,
+        engine.open_burrows,
+        engine.confidence,
+        engine.cohesion,
+        engine.digging_ticks,
+        engine.underground_ticks,
+        engine.pouch_ticks,
+        engine.mean_heat,
+        engine.max_heat,
+        engine.digging_count,
+        engine.grunting_count,
+        engine.underground_count,
+        engine.patch_cells,
+        engine.pit_cells,
+    );
+    // Crowd the warren: scatter-dash and vanish.
+    let points_before = engine.bout_points;
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "bilby staged crowd: alarms={} scatters={} scattered={} out={} pts={} pts_before={} state={}",
+        engine.alarms,
+        engine.scatters,
+        engine.scattered_count,
+        engine.out_count,
+        engine.bout_points,
+        points_before,
+        engine.display_state(),
+    );
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 500);
+    println!(
+        "bilby staged re-emerged: reemergences={} out={} cohesion={} confidence={} pts={} underground={} heat={}",
+        engine.reemergences,
+        engine.out_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.bout_points,
+        engine.underground_count,
+        engine.mean_heat,
+    );
+    // Heatwave noon: flush cool burrow mouths.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        300,
+    );
+    println!(
+        "bilby staged heat: ear_flushes={} heat_flush={} ear-flushing={} out={} state={}",
+        engine.ear_flushes,
+        engine.heat_flush,
+        engine.ear_flush_count,
+        engine.out_count,
+        engine.display_state(),
+    );
+    // Frost: frost refuge, long recovery.
+    run(&mut engine, far, false, SunPhase::Night, Front::Frost, 10);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 50);
+    println!(
+        "bilby staged frost: frost_refuges={} recovery_left={} activity={}",
+        engine.frost_refuges, engine.frost_recovery, engine.activity,
+    );
+    let mut staged = BilbyEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        BilbyCoat::Golden,
+        BilbyStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Night, Front::Clear, 5);
+    println!(
+        "bilby staged golden: coat={} glyph={:?} hud={:?}",
+        BilbyCoat::Golden.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -11057,6 +11291,7 @@ fn main() {
     wombat_playtest();
     echidna_playtest();
     koala_playtest();
+    bilby_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();
