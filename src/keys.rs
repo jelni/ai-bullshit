@@ -836,6 +836,11 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // (F1-F18 are all taken).
             game.toggle_wombat_view();
         },
+        Key::F(20) => {
+            // Toggle the Echidna Engine marks
+            // (F1-F19 are all taken).
+            game.toggle_echidna_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1352,6 +1357,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(19) => {
             game.toggle_wombat_view();
+        },
+        Key::F(20) => {
+            game.toggle_echidna_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

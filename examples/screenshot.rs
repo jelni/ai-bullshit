@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|echidna|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3842,6 +3842,112 @@ if mode == "raccoon" {
             game.wombat.peak_cohesion,
             game.wombat.rank(),
             game.wombat.hud_label(),
+        );
+    }
+    if mode == "echidna" {
+        // Stage the Echidna Engine: seed 42's
+        // real flora and water on a clear
+        // night, the founding shuffle working
+        // its ant/termite mounds by
+        // electroreception, puggles in pouches.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.capybara.view = false;
+        game.meerkat.view = false;
+        game.kangaroo.view = false;
+        game.wombat.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.echidna.reset(42, game.width, game.height);
+        game.echidna.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::EchidnaFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.echidna.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Night,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        game.echidna.view = true;
+        eprintln!(
+            "echidna frame: state={} adults={} out={} foraging={} tearing={} flicking={} curling={} curled={} uncurling={} shade={} juvenile={} puggle={} pouch={} rich_mounds={} confidence={} cohesion={} tears={} bouts={} witnessed={} flicks={} alarms={} curls={} uncurls={} gatherings={} mound_cells={} cover_cells={} pit_cells={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.echidna.display_state(),
+            game.echidna.adults,
+            game.echidna.out_count,
+            game.echidna.foraging_count,
+            game.echidna.tearing_count,
+            game.echidna.flicking_count,
+            game.echidna.curling_count,
+            game.echidna.curled_count,
+            game.echidna.uncurling_count,
+            game.echidna.shade_count,
+            game.echidna.juveniles,
+            game.echidna.puggles,
+            game.echidna.pouch_count,
+            game.echidna.rich_mounds,
+            game.echidna.confidence,
+            game.echidna.cohesion,
+            game.echidna.tears,
+            game.echidna.tongue_bouts,
+            game.echidna.witnessed_bouts,
+            game.echidna.flicks,
+            game.echidna.alarms,
+            game.echidna.curls,
+            game.echidna.uncurls,
+            game.echidna.gatherings,
+            game.echidna.mound_cells,
+            game.echidna.cover_cells,
+            game.echidna.pit_cells,
+            game.echidna.habitat_cells,
+            game.echidna.peak_cohesion,
+            game.echidna.rank(),
+            game.echidna.hud_label(),
         );
     }
     if mode == "cricket" {

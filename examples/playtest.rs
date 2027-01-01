@@ -1392,6 +1392,43 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.wombat.hud_label(),
     );
     println!(
+        "  echidna: state={} adults={} out={} foraging={} tearing={} flicking={} curling={} curled={} uncurling={} shade={} juvenile={} puggle={} pouch={} rich_mounds={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} tears={} bouts={} witnessed_bouts={} bout_pts={} flicks={} depletions={} alarms={} curls={} uncurls={} peak_out={} peak_cohesion={} rank={} hud={:?}",
+        game.echidna.display_state(),
+        game.echidna.adults,
+        game.echidna.out_count,
+        game.echidna.foraging_count,
+        game.echidna.tearing_count,
+        game.echidna.flicking_count,
+        game.echidna.curling_count,
+        game.echidna.curled_count,
+        game.echidna.uncurling_count,
+        game.echidna.shade_count,
+        game.echidna.juveniles,
+        game.echidna.puggles,
+        game.echidna.pouch_count,
+        game.echidna.rich_mounds,
+        game.echidna.confidence,
+        game.echidna.cohesion,
+        game.echidna.matured,
+        game.echidna.witnessed,
+        game.echidna.births,
+        game.echidna.emergences,
+        game.echidna.gatherings,
+        game.echidna.tears,
+        game.echidna.tongue_bouts,
+        game.echidna.witnessed_bouts,
+        game.echidna.bout_points,
+        game.echidna.flicks,
+        game.echidna.mound_depletions,
+        game.echidna.alarms,
+        game.echidna.curls,
+        game.echidna.uncurls,
+        game.echidna.peak_out,
+        game.echidna.peak_cohesion,
+        game.echidna.rank(),
+        game.echidna.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -10568,6 +10605,181 @@ fn wombat_playtest() {
     );
 }
 
+fn echidna_playtest() {
+    use snake_game::game::{
+        EchidnaCoat, EchidnaEngine, EchidnaFields, EchidnaStage,
+        Front, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged dry ground everywhere. Founders
+    // seed as one shuffle over ant/termite
+    // mounds with shade cover, puggles in
+    // pouches; witnessing a tongue-flick
+    // bout from five cells off at night
+    // pays, crowding curls everyone into
+    // spine balls, heat sends them to
+    // shade, frost hibernates.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![4u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = EchidnaFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let run = |engine: &mut EchidnaEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = EchidnaEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 20);
+    println!(
+        "echidna staged night: state={} adults={} out={} foraging={} tearing={} flicking={} juvenile={} puggle={} pouch={} cohesion={} confidence={} gatherings={} mounds={} rich={} cover={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.foraging_count,
+        engine.tearing_count,
+        engine.flicking_count,
+        engine.juveniles,
+        engine.puggles,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.gatherings,
+        engine.mound_cells,
+        engine.rich_mounds,
+        engine.cover_cells,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  echidna mound map (seed 42, clear night):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the tongue-flicking from five
+    // cells off, following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Night,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "echidna staged witness: tears={} bouts={} witnessed={} pts={} flicks={} rich_mounds={} confidence={} cohesion={} flicking_ticks={} pouch_ticks={} mean_belly={} foraging={} flicking={} mound_cells={} pit_cells={}",
+        engine.tears,
+        engine.tongue_bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.flicks,
+        engine.rich_mounds,
+        engine.confidence,
+        engine.cohesion,
+        engine.flicking_ticks,
+        engine.pouch_ticks,
+        engine.mean_belly,
+        engine.foraging_count,
+        engine.flicking_count,
+        engine.mound_cells,
+        engine.pit_cells,
+    );
+    // Crowd the shuffle: spine balls.
+    let points_before = engine.bout_points;
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Night,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "echidna staged crowd: alarms={} curls={} curled={} out={} pts={} pts_before={} state={}",
+        engine.alarms,
+        engine.curls,
+        engine.curled_count,
+        engine.out_count,
+        engine.bout_points,
+        points_before,
+        engine.display_state(),
+    );
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 500);
+    println!(
+        "echidna staged uncurled: uncurls={} witnessed_uncurls={} out={} cohesion={} confidence={} pts={}",
+        engine.uncurls,
+        engine.witnessed_uncurls,
+        engine.out_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.bout_points,
+    );
+    // Heatwave noon: shade rest.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        300,
+    );
+    println!(
+        "echidna staged heat: shade_rests={} heat_shade={} in_shade={} out={} state={}",
+        engine.shade_rests,
+        engine.heat_shade,
+        engine.shade_count,
+        engine.out_count,
+        engine.display_state(),
+    );
+    // Frost: hibernation torpor, long recovery.
+    run(&mut engine, far, false, SunPhase::Night, Front::Frost, 10);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 50);
+    println!(
+        "echidna staged torpor: torpors={} recovery_left={} activity={}",
+        engine.torpors, engine.torpor_recovery, engine.activity,
+    );
+    let mut staged = EchidnaEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        EchidnaCoat::Golden,
+        EchidnaStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Night, Front::Clear, 5);
+    println!(
+        "echidna staged golden: coat={} glyph={:?} hud={:?}",
+        EchidnaCoat::Golden.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -10605,6 +10817,7 @@ fn main() {
     meerkat_playtest();
     kangaroo_playtest();
     wombat_playtest();
+    echidna_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

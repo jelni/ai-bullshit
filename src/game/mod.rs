@@ -65,6 +65,7 @@ pub mod capybara;
 pub mod meerkat;
 pub mod kangaroo;
 pub mod wombat;
+pub mod echidna;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -704,6 +705,25 @@ pub use wombat::{
     WombatEngine, WombatEvent, WombatFields, WombatStage,
     wombat_activity_permille, wombat_alarm,
     wombat_habitat_strength,
+};
+pub use echidna::{
+    ECHIDNA_ADULT_CAP, ECHIDNA_ADULT_TICKS, ECHIDNA_ALARM_COOLDOWN,
+    ECHIDNA_BELLY_MAX, ECHIDNA_BOUT_POINTS, ECHIDNA_BOUT_TICKS,
+    ECHIDNA_BREEDING_TICKS, ECHIDNA_CONFIDENCE_MIN,
+    ECHIDNA_COVER_CAP, ECHIDNA_CURLING_TICKS, ECHIDNA_CURLED_TICKS,
+    ECHIDNA_FLICK_TICKS, ECHIDNA_GATHERING_COOLDOWN,
+    ECHIDNA_GATHERING_MIN, ECHIDNA_JUVENILE_TICKS, ECHIDNA_MAX,
+    ECHIDNA_MOUND_CAP, ECHIDNA_MOUND_FLICK_MIN,
+    ECHIDNA_MOUND_RICH, ECHIDNA_PAID_COOLDOWN, ECHIDNA_PIT_MIN,
+    ECHIDNA_POPULATION_CAP, ECHIDNA_PUGGLE_TICKS,
+    ECHIDNA_SENSE_DAY, ECHIDNA_SENSE_NIGHT,
+    ECHIDNA_SENSE_TWILIGHT, ECHIDNA_STEP_TICKS,
+    ECHIDNA_TEAR_TICKS, ECHIDNA_TORPOR_RECOVERY,
+    ECHIDNA_UNCURL_TICKS, ECHIDNA_WITNESS_TICKS, Echidna,
+    EchidnaBehavior, EchidnaCoat, EchidnaEngine, EchidnaEvent,
+    EchidnaFields, EchidnaStage, echidna_activity_permille,
+    echidna_alarm, echidna_habitat_strength, echidna_mound_call,
+    echidna_sense_range,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

@@ -422,6 +422,18 @@ pub enum AudioEvent {
     /// scrapes, and the thud of a rump
     /// plugging its door.
     Wombat { moment: u8, detail: u8 },
+    /// Echidna moment (see `echidna.rs`);
+    /// `moment` 0 shuffle gathering
+    /// (`detail` = out), 1 witnessed bout /
+    /// maturation, 2 curl / spine ball /
+    /// shade / torpor, 3 overlay toggled
+    /// (`detail` 1 = shown), 4 tearing /
+    /// bout done / mound depleted, 5
+    /// uncurled / emerged / dig pit.
+    /// Mound sounds: soft snuffles, claw
+    /// scrapes, and the rapid tick of a
+    /// tongue flicking.
+    Echidna { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -692,6 +704,7 @@ impl AudioEvent {
             Self::Meerkat { .. } => "meerkat",
             Self::Kangaroo { .. } => "kangaroo",
             Self::Wombat { .. } => "wombat",
+            Self::Echidna { .. } => "echidna",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -992,6 +1005,9 @@ impl AudioEvent {
             },
             Self::Wombat { moment, detail } => {
                 wombat_notes(moment, detail)
+            },
+            Self::Echidna { moment, detail } => {
+                echidna_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -4843,6 +4859,107 @@ fn wombat_notes(moment: u8, detail: u8) -> Vec<Note> {
         _ => vec![
             Note::new(0.0, 0.18, 49.0 + tier, Waveform::Sine)
                 .gliding_to(54.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+    }
+}
+
+fn echidna_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Shuffle gathering: soft snuffles
+        // across the mounds, more voices as
+        // it grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.14, 54.0, Waveform::Sine)
+                    .gliding_to(50.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+                Note::new(0.16, 0.14, 58.0, Waveform::Sine)
+                    .gliding_to(54.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.035),
+                Note::new(0.32, 0.18, 51.0, Waveform::Triangle)
+                    .gliding_to(47.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.04),
+            ];
+            if detail >= 5 {
+                notes.push(
+                    Note::new(0.52, 0.18, 61.0, Waveform::Sine)
+                        .gliding_to(57.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.032),
+                );
+            }
+            notes
+        },
+        // Witnessed bout / maturation: the
+        // tongue's rapid ticks resolving
+        // into two snuffles rising.
+        1 => vec![
+            Note::new(0.0, 0.05, 76.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.07, 0.05, 79.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.14, 0.05, 82.0 + tier / 2.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.032),
+            Note::new(0.24, 0.26, 57.0 + tier / 2.0, Waveform::Triangle)
+                .gliding_to(62.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Curl / spine ball / shade / torpor:
+        // a shuffle stopping, spines rising
+        // in a low rustle, then stillness.
+        2 => vec![
+            Note::new(0.0, 0.12, 48.0, Waveform::Triangle)
+                .gliding_to(42.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.14, 0.2, 44.0 - tier / 3.0, Waveform::Sine)
+                .gliding_to(38.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Tearing / bout done / depleted: a
+        // claw scrape over a soft snuffle,
+        // tongue ticks trailing off.
+        4 => vec![
+            Note::new(0.0, 0.13, 50.0, Waveform::Triangle)
+                .gliding_to(45.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+            Note::new(0.15, 0.05, 74.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.028),
+            Note::new(0.22, 0.05, 71.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Uncurled / emerged / dig pit: a
+        // puggle's soft chirp answered by a
+        // snuffle.
+        5 => vec![
+            Note::new(0.0, 0.1, 72.0, Waveform::Sine)
+                .gliding_to(76.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.035),
+            Note::new(0.14, 0.2, 54.0, Waveform::Sine)
+                .gliding_to(58.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.038),
+        ],
+        // Toggle and anything else: one
+        // snuffle.
+        _ => vec![
+            Note::new(0.0, 0.16, 53.0 + tier, Waveform::Sine)
+                .gliding_to(58.0 + tier)
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.04),
         ],

@@ -1347,6 +1347,24 @@ impl Game {
             };
             push("wombat", self.wombat.hud_label(), priority);
         }
+        if crate::game::EchidnaEngine::mode_supported(self.mode) {
+            // Shuffle: a gathering out, a
+            // building witness, a tongue-flick
+            // over foragers or a spine ball
+            // raises the segment.
+            let priority = if self.echidna.out_count
+                >= crate::game::ECHIDNA_GATHERING_MIN
+                || self.echidna.watching
+                || (self.echidna.flicking_count >= 1
+                    && self.echidna.foraging_count >= 3)
+                || self.echidna.curled_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("echidna", self.echidna.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

@@ -1564,6 +1564,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Echidna { moment, detail } => {
+                // Banner on the toggle only: the
+                // shuffle's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "echidna MOUND VIEW ON".to_string()
+                        } else {
+                            "echidna MOUND VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(200, 165, 115),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

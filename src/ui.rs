@@ -2040,6 +2040,21 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let wombat_strong =
                     game.wombat.strong_at(turf_point);
+                // Echidna (see echidna.rs):
+                // adults, tearers, tongue-
+                // flickers, and spine displays
+                // read through flora; young-at-
+                // foot, mounds, cover, and dig
+                // pits show on bare ground.
+                let echidna_mark = if game.echidna.view
+                    && game.echidna.is_generated()
+                {
+                    game.echidna.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let echidna_strong =
+                    game.echidna.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2425,6 +2440,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    echidna_mark.filter(|_| echidna_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2614,6 +2633,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = kangaroo_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = wombat_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = echidna_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -3183,6 +3204,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .wombat
                             .color_at(turf_point)
                             .unwrap_or((165, 140, 110));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && echidna_mark.is_some()
+                        && (echidna_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .echidna
+                            .color_at(turf_point)
+                            .unwrap_or((170, 140, 105));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

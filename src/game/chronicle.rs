@@ -142,6 +142,7 @@ pub enum BeatKind {
     Meerkat,
     Kangaroo,
     Wombat,
+    Echidna,
 }
 
 impl BeatKind {
@@ -227,6 +228,7 @@ impl BeatKind {
             Self::Meerkat => "meerkat",
             Self::Kangaroo => "kangaroo",
             Self::Wombat => "wombat",
+            Self::Echidna => "echidna",
         }
     }
 
@@ -312,6 +314,7 @@ impl BeatKind {
             Self::Meerkat => "meerkat",
             Self::Kangaroo => "kangaroo",
             Self::Wombat => "wombat",
+            Self::Echidna => "echidna",
         }
     }
 }
@@ -661,6 +664,11 @@ pub struct ChronicleSignals {
     pub wombat_matured: u32,
     pub wombat_alarms: u32,
     pub wombat_witnessed_markings: u32,
+    pub echidna_gatherings: u32,
+    pub echidna_bouts: u32,
+    pub echidna_matured: u32,
+    pub echidna_curls: u32,
+    pub echidna_witnessed_bouts: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2434,6 +2442,52 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.echidna_witnessed_bouts
+            > prev.echidna_witnessed_bouts
+        {
+            self.record(
+                signals,
+                BeatKind::Echidna,
+                "The tongue flicked under witness".to_string(),
+                format!(
+                    "{} witnessed bout(s) · {} curl(s)",
+                    signals.echidna_witnessed_bouts,
+                    signals.echidna_curls
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.echidna_curls > prev.echidna_curls {
+            self.record(
+                signals,
+                BeatKind::Echidna,
+                "Spine balls, spines out".to_string(),
+                format!(
+                    "{} curl(s) · {} witnessed bout(s) paid · {} echidna(s) matured",
+                    signals.echidna_curls,
+                    signals.echidna_witnessed_bouts,
+                    signals.echidna_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.echidna_gatherings
+            > prev.echidna_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Echidna,
+                "The shuffle worked its mounds".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed bout(s) paid · {} echidna(s) matured",
+                    signals.echidna_gatherings,
+                    signals.echidna_witnessed_bouts,
+                    signals.echidna_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3850,6 +3904,13 @@ impl Game {
             wombat_witnessed_markings: self
                 .wombat
                 .witnessed_markings,
+            echidna_gatherings: self.echidna.gatherings,
+            echidna_bouts: self.echidna.tongue_bouts,
+            echidna_matured: self.echidna.matured,
+            echidna_curls: self.echidna.curls,
+            echidna_witnessed_bouts: self
+                .echidna
+                .witnessed_bouts,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3990,6 +4051,7 @@ impl Game {
         lines.extend(self.meerkat.summary_lines());
         lines.extend(self.kangaroo.summary_lines());
         lines.extend(self.wombat.summary_lines());
+        lines.extend(self.echidna.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());
