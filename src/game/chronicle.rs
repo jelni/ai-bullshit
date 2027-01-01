@@ -134,6 +134,7 @@ pub enum BeatKind {
     Opossum,
     Porcupine,
     Armadillo,
+    Platypus,
 }
 
 impl BeatKind {
@@ -211,6 +212,7 @@ impl BeatKind {
             Self::Opossum => "opossum",
             Self::Porcupine => "porcupine",
             Self::Armadillo => "armadillo",
+            Self::Platypus => "platypus",
         }
     }
 
@@ -288,6 +290,7 @@ impl BeatKind {
             Self::Opossum => "opossum",
             Self::Porcupine => "porcupine",
             Self::Armadillo => "armadillo",
+            Self::Platypus => "platypus",
         }
     }
 }
@@ -596,6 +599,12 @@ pub struct ChronicleSignals {
     pub armadillo_matured: u32,
     pub armadillo_leaps: u32,
     pub armadillo_rolled_shut: u32,
+    pub platypus_creek_calls: u32,
+    pub platypus_readings: u32,
+    pub platypus_escorts: u32,
+    pub platypus_matured: u32,
+    pub platypus_splash_flees: u32,
+    pub platypus_jabs: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -1994,6 +2003,53 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.platypus_readings > prev.platypus_readings
+            || signals.platypus_escorts > prev.platypus_escorts
+        {
+            self.record(
+                signals,
+                BeatKind::Platypus,
+                "Stillness read by electricity".to_string(),
+                format!(
+                    "{} reading(s) · {} escort(s) · {} splash-flee(s)",
+                    signals.platypus_readings,
+                    signals.platypus_escorts,
+                    signals.platypus_splash_flees
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.platypus_jabs > prev.platypus_jabs {
+            self.record(
+                signals,
+                BeatKind::Platypus,
+                "The spur was not a bluff".to_string(),
+                format!(
+                    "{} jab(s) · {} reading(s) paid · {} platypus(es) matured",
+                    signals.platypus_jabs,
+                    signals.platypus_readings,
+                    signals.platypus_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.platypus_creek_calls
+            > prev.platypus_creek_calls
+        {
+            self.record(
+                signals,
+                BeatKind::Platypus,
+                "Solitary bills shared the creek".to_string(),
+                format!(
+                    "{} gathering(s) · {} reading(s) paid · {} platypus(es) matured",
+                    signals.platypus_creek_calls,
+                    signals.platypus_readings,
+                    signals.platypus_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3357,6 +3413,12 @@ impl Game {
             armadillo_matured: self.armadillo.matured,
             armadillo_leaps: self.armadillo.leaps,
             armadillo_rolled_shut: self.armadillo.rolls_closed,
+            platypus_creek_calls: self.platypus.creek_calls,
+            platypus_readings: self.platypus.readings,
+            platypus_escorts: self.platypus.escorts,
+            platypus_matured: self.platypus.matured,
+            platypus_splash_flees: self.platypus.splash_flees,
+            platypus_jabs: self.platypus.jabs,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3489,6 +3551,7 @@ impl Game {
         lines.extend(self.opossum.summary_lines());
         lines.extend(self.porcupine.summary_lines());
         lines.extend(self.armadillo.summary_lines());
+        lines.extend(self.platypus.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

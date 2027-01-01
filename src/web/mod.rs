@@ -364,9 +364,11 @@ pub fn run() -> Result<(), JsValue> {
             let Some(key) = Key::from_js(&event.key()) else {
                 return;
             };
-            if key != Key::F(12) {
-                event.prevent_default();
-            }
+            // F12 toggles the Platypus Engine
+            // marks, so it is preventDefaulted
+            // like every other game key instead
+            // of opening devtools.
+            event.prevent_default();
             dispatch_key(key, &game, &page, &web_audio);
         });
         doc.borrow()

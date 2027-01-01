@@ -506,6 +506,7 @@ pub enum AnnouncementKind {
     Opossum,
     Porcupine,
     Armadillo,
+    Platypus,
     Cricket,
     Owl,
     Deer,

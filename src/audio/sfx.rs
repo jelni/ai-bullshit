@@ -346,6 +346,15 @@ pub enum AudioEvent {
     /// 5 unrolled / burrow mouth. Night-ground
     /// sounds: shell knocks and digging scrapes.
     Armadillo { moment: u8, detail: u8 },
+    /// Platypus moment (see `platypus.rs`);
+    /// `moment` 0 creek gathering (`detail` =
+    /// out), 1 reading / escort / witnessed
+    /// maturation, 2 splash-flee / spur /
+    /// torpor, 3 overlay toggled (`detail` 1 =
+    /// shown), 4 diving / chewing, 5
+    /// resurfaced / bank slide. Creek sounds:
+    /// bill splashes and pouch chews.
+    Platypus { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -608,6 +617,7 @@ impl AudioEvent {
             Self::Opossum { .. } => "opossum",
             Self::Porcupine { .. } => "porcupine",
             Self::Armadillo { .. } => "armadillo",
+            Self::Platypus { .. } => "platypus",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -884,6 +894,9 @@ impl AudioEvent {
             },
             Self::Armadillo { moment, detail } => {
                 armadillo_notes(moment, detail)
+            },
+            Self::Platypus { moment, detail } => {
+                platypus_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -3934,6 +3947,112 @@ fn armadillo_notes(moment: u8, detail: u8) -> Vec<Note> {
             } else {
                 vec![Note::new(0.0, 0.24, 57.0, Waveform::Triangle)
                     .gliding_to(58.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
+            }
+        },
+    }
+}
+
+fn platypus_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Creek gathering: bill splashes
+        // answering each other across the
+        // water, more as the gathering grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.2, 62.0, Waveform::Sine)
+                    .gliding_to(55.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.16, 0.2, 67.0, Waveform::Sine)
+                    .gliding_to(59.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.32, 0.28, 62.0, Waveform::Sine)
+                    .gliding_to(74.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+            ];
+            if detail >= 6 {
+                notes.push(
+                    Note::new(0.54, 0.32, 70.0, Waveform::Sine)
+                        .gliding_to(64.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Reading / escort / maturation: one
+        // soft electric hum answered higher;
+        // climbs with the tally.
+        1 => vec![
+            Note::new(0.0, 0.26, 65.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(69.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.24, 0.4, 72.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(76.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Splash-flee / spur / torpor: a sharp
+        // splash twice, then the burrow's
+        // stillness. The spur detail rides high.
+        2 => vec![
+            Note::new(0.0, 0.13, 79.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.15, 0.13, 79.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(60.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.06),
+            Note::new(0.32, 0.42, 55.0, Waveform::Sine)
+                .gliding_to(50.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Diving / chewing: slow bill sweeps,
+        // down-up-down through the creek bed.
+        4 => vec![
+            Note::new(0.0, 0.24, 57.0, Waveform::Sine)
+                .gliding_to(50.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.28, 0.24, 54.0, Waveform::Sine)
+                .gliding_to(60.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+            Note::new(0.56, 0.34, 57.0, Waveform::Sine)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Resurfaced / bank slide: a splash
+        // settling, falling away.
+        5 => vec![
+            Note::new(0.0, 0.42, 76.0, Waveform::Sine)
+                .gliding_to(65.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.05),
+            Note::new(0.14, 0.52, 64.0, Waveform::Sine)
+                .gliding_to(57.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Overlay toggled: one short splash.
+        _ => {
+            if detail > 0 {
+                vec![Note::new(0.0, 0.24, 60.0, Waveform::Sine)
+                    .gliding_to(72.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045)]
+            } else {
+                vec![Note::new(0.0, 0.24, 60.0, Waveform::Sine)
+                    .gliding_to(61.0)
                     .with_envelope(Envelope::PAD)
                     .with_gain(0.045)]
             }

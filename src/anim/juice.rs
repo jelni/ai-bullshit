@@ -1428,6 +1428,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Platypus { moment, detail } => {
+                // Banner on the toggle only: the
+                // creek's other moments already
+                // float their labels in-world.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "platypus CREEK VIEW ON".to_string()
+                        } else {
+                            "platypus CREEK VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(190, 160, 120),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

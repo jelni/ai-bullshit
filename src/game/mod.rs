@@ -57,6 +57,7 @@ pub mod skunk;
 pub mod opossum;
 pub mod porcupine;
 pub mod armadillo;
+pub mod platypus;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -538,6 +539,27 @@ pub use armadillo::{
     ArmadilloFields, ArmadilloSpecies, ArmadilloStage,
     armadillo_activity_permille,
     armadillo_habitat_strength,
+};
+pub use platypus::{
+    PLATYPUS_ADULT_CAP, PLATYPUS_ADULT_TICKS,
+    PLATYPUS_BREEDING_TICKS, PLATYPUS_BURROW_CAP,
+    PLATYPUS_BURROW_MIN, PLATYPUS_CHEW_TICKS,
+    PLATYPUS_CREEK_COOLDOWN, PLATYPUS_CREEK_MIN,
+    PLATYPUS_DIVE_TICKS, PLATYPUS_EGG_TICKS,
+    PLATYPUS_ESCORT_POINTS, PLATYPUS_ESCORT_TICKS,
+    PLATYPUS_FLEE_COOLDOWN, PLATYPUS_FLEE_GRACE_TICKS,
+    PLATYPUS_FLEE_TICKS, PLATYPUS_FORAGE_DENSITY_MIN,
+    PLATYPUS_HIDDEN_TICKS, PLATYPUS_JUVENILE_TICKS,
+    PLATYPUS_MAX, PLATYPUS_PAID_COOLDOWN,
+    PLATYPUS_POPULATION_CAP, PLATYPUS_POUCH_CHEW_MIN,
+    PLATYPUS_POUCH_MAX, PLATYPUS_PUGGLE_TICKS,
+    PLATYPUS_READ_POINTS, PLATYPUS_READ_TICKS,
+    PLATYPUS_SPUR_PENALTY, PLATYPUS_SPUR_TICKS,
+    PLATYPUS_STEP_TICKS, PLATYPUS_TORPOR_RECOVERY,
+    PLATYPUS_TRACK_MIN, Platypus, PlatypusEngine,
+    PlatypusEvent, PlatypusFields, PlatypusSpecies,
+    PlatypusStage, platypus_activity_permille,
+    platypus_habitat_strength,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

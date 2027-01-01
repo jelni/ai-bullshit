@@ -1174,6 +1174,30 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::PlatypusEngine::mode_supported(self.mode)
+        {
+            // Creek: a gathering out, a building
+            // reading or escort, one diving /
+            // chewing, or a telegraphed spur
+            // raises the segment.
+            let priority = if self.platypus.foraging
+                >= crate::game::PLATYPUS_CREEK_MIN
+                || self.platypus.sensing
+                || self.platypus.escorting
+                || self.platypus.diving_count > 0
+                || self.platypus.chewing_count > 0
+                || self.platypus.telegraphing_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push(
+                "platypus",
+                self.platypus.hud_label(),
+                priority,
+            );
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

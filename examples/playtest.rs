@@ -1130,6 +1130,38 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.armadillo.hud_label(),
     );
     println!(
+        "  platypus: state={} adults={} out={} diving={} chewing={} juvenile={} puggle={} nest={} matured={} witnessed={} hatched={} emerged={} creek={} readings={} reading_pts={} escorts={} escort_pts={} dives={} chews={} splash_flees={} jabs={} torpors={} track_ticks={} slide_ticks={} burrow_ticks={} peak_out={} peak_diving={} rank={} hud={:?}",
+        game.platypus.display_state(),
+        game.platypus.adults,
+        game.platypus.foraging,
+        game.platypus.diving_count,
+        game.platypus.chewing_count,
+        game.platypus.juveniles,
+        game.platypus.puggles,
+        game.platypus.nests,
+        game.platypus.matured,
+        game.platypus.witnessed,
+        game.platypus.hatched,
+        game.platypus.emerged,
+        game.platypus.creek_calls,
+        game.platypus.readings,
+        game.platypus.reading_points,
+        game.platypus.escorts,
+        game.platypus.escort_points,
+        game.platypus.dives,
+        game.platypus.chews,
+        game.platypus.splash_flees,
+        game.platypus.jabs,
+        game.platypus.torpors,
+        game.platypus.track_ticks,
+        game.platypus.slide_ticks,
+        game.platypus.burrow_ticks,
+        game.platypus.peak_foraging,
+        game.platypus.peak_diving,
+        game.platypus.rank(),
+        game.platypus.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -6580,6 +6612,374 @@ fn porcupine_playtest() {
     assert!(engine.torpors > 0);
 }
 
+#[expect(clippy::too_many_lines, reason = "staged creek scenario, printed in full")]
+fn platypus_playtest() {
+    use snake_game::game::{
+        Front, PlatypusEngine, PlatypusFields, PlatypusSpecies,
+        PlatypusStage, SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged creek: a shallow channel down the
+    // middle, moist vegetated banks beyond.
+    // Founders of every stage seed along the
+    // creek, the leaf-fall dusk gathering dives
+    // and chews, eggs hatch one or two puggles,
+    // standing still earns an electroreception
+    // reading, sprinting splash-flees it to the
+    // burrow for nothing, crowding a breeding
+    // male through his spur telegraph earns the
+    // jab, keeping company pays an escort, and
+    // frost forces cold-water torpor.
+    let mut depth = vec![0u8; 40 * 20];
+    for y in 0..20usize {
+        for x in 0..40usize {
+            depth[y * 40 + x] = match x {
+                9..=12 => 2,
+                8 | 13 => 1,
+                _ => 0,
+            };
+        }
+    }
+    let density = vec![6u8; 40 * 20];
+    let moisture = vec![7u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = PlatypusFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let mut engine = PlatypusEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    for _ in 0..900 {
+        engine.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    for y in 1..19u16 {
+        let row: String = (1..39u16)
+            .map(|x| {
+                engine.glyph_at(Point { x, y }).unwrap_or(' ')
+            })
+            .collect();
+        println!("platypus map | {row}");
+    }
+    println!(
+        "platypus staged creek: state={} adults={} out={} diving={} chewing={} juvenile={} puggle={} nest={} forages={} steps={} creek={} dives={} chews={} peak_out={} track_cells={} habitat={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.foraging,
+        engine.diving_count,
+        engine.chewing_count,
+        engine.juveniles,
+        engine.puggles,
+        engine.nests,
+        engine.forages,
+        engine.steps,
+        engine.creek_calls,
+        engine.dives,
+        engine.chews,
+        engine.peak_foraging,
+        engine.track_cells,
+        engine.habitat_cells,
+        engine.hud_label(),
+    );
+    assert!(engine.adults > 0);
+    assert!(engine.foraging > 0);
+    assert!(engine.creek_calls > 0);
+    assert!(engine.dives > 0);
+    // Eggs hatch one or two puggles, never
+    // quadruplets.
+    let mut nesting = PlatypusEngine::default();
+    nesting.reset(42, 40, 20);
+    nesting.ensure(42, 40, 20);
+    nesting.add(
+        Point { x: 15, y: 10 },
+        PlatypusSpecies::Chestnut,
+        PlatypusStage::Eggs,
+    );
+    nesting.population[0].age = 599;
+    for _ in 0..5 {
+        nesting.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "platypus staged hatching: hatched={} puggles={} (one or two, never quadruplets)",
+        nesting.hatched, nesting.puggles,
+    );
+    assert!((1..=2).contains(&nesting.hatched));
+    assert!((1..=2).contains(&nesting.puggles));
+    // Electroreception: stand quietly still
+    // three cells from a diving adult and the
+    // reading pays; the pouch fills meanwhile.
+    let mut reading = PlatypusEngine::default();
+    reading.reset(42, 40, 20);
+    reading.ensure(42, 40, 20);
+    reading.add_sexed(
+        Point { x: 10, y: 10 },
+        PlatypusSpecies::Golden,
+        PlatypusStage::Adult,
+        false,
+    );
+    reading.population[0].diving = 300;
+    let still = Point { x: 13, y: 10 };
+    for _ in 0..120 {
+        reading.on_tick(
+            still,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+        if reading.readings > 0 {
+            break;
+        }
+    }
+    println!(
+        "platypus staged reading: readings={} reading_pts={} pouch={} state={} rank={}",
+        reading.readings,
+        reading.reading_points,
+        reading.population[0].pouch,
+        reading.display_state(),
+        reading.rank(),
+    );
+    assert!(reading.readings > 0);
+    assert!(reading.reading_points > 0);
+    // Moving resets the reading: pace back and
+    // forth beside a diving adult and nothing
+    // is read.
+    let mut pacing = PlatypusEngine::default();
+    pacing.reset(42, 40, 20);
+    pacing.ensure(42, 40, 20);
+    pacing.add_sexed(
+        Point { x: 10, y: 10 },
+        PlatypusSpecies::Chestnut,
+        PlatypusStage::Adult,
+        false,
+    );
+    pacing.population[0].diving = 600;
+    for tick in 0..200 {
+        let head = if tick % 2 == 0 {
+            Point { x: 13, y: 10 }
+        } else {
+            Point { x: 14, y: 10 }
+        };
+        pacing.on_tick(
+            head,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "platypus staged pacing: readings={} (moving resets the field)",
+        pacing.readings,
+    );
+    assert_eq!(pacing.readings, 0);
+    // Sprinting close splash-flees a female to
+    // the burrow and pays nothing.
+    let mut fleeing = PlatypusEngine::default();
+    fleeing.reset(42, 40, 20);
+    fleeing.ensure(42, 40, 20);
+    fleeing.add_sexed(
+        Point { x: 10, y: 10 },
+        PlatypusSpecies::Chestnut,
+        PlatypusStage::Adult,
+        false,
+    );
+    fleeing.on_tick(
+        Point { x: 12, y: 10 },
+        true,
+        SunPhase::Dusk,
+        Front::LeafFall,
+        &fields,
+    );
+    let fled = fleeing.fleeing_count;
+    for _ in 0..80 {
+        fleeing.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "platypus staged splash-flee: fleeing={} splash_flees={} burrowed={} hidden={} readings={} (sprinting through pays nothing)",
+        fled,
+        fleeing.splash_flees,
+        fleeing.burrowed,
+        fleeing.hidden_count,
+        fleeing.readings,
+    );
+    assert!(fled > 0);
+    assert!(fleeing.burrowed > 0);
+    assert_eq!(fleeing.readings, 0);
+    // The spur: crowd a breeding male and he
+    // telegraphs instead of fleeing; keep
+    // crowding and the jab lands. Backing off
+    // in time lowers it.
+    let mut spur = PlatypusEngine::default();
+    spur.reset(42, 40, 20);
+    spur.ensure(42, 40, 20);
+    spur.add(
+        Point { x: 10, y: 10 },
+        PlatypusSpecies::Chestnut,
+        PlatypusStage::Adult,
+    );
+    assert!(spur.breeding_season());
+    for _ in 0..40 {
+        spur.on_tick(
+            Point { x: 11, y: 10 },
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+        if spur.jabs > 0 {
+            break;
+        }
+    }
+    println!(
+        "platypus staged spur: telegraphs={} jabs={} state={}",
+        spur.telegraphs,
+        spur.jabs,
+        spur.display_state(),
+    );
+    assert!(spur.telegraphs > 0);
+    assert!(spur.jabs > 0);
+    let mut backed_off = PlatypusEngine::default();
+    backed_off.reset(42, 40, 20);
+    backed_off.ensure(42, 40, 20);
+    backed_off.add(
+        Point { x: 10, y: 10 },
+        PlatypusSpecies::Chestnut,
+        PlatypusStage::Adult,
+    );
+    for _ in 0..5 {
+        backed_off.on_tick(
+            Point { x: 11, y: 10 },
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    for _ in 0..60 {
+        backed_off.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "platypus staged back-off: telegraphs={} jabs={} (backing off lowers the spur)",
+        backed_off.telegraphs, backed_off.jabs,
+    );
+    assert!(backed_off.telegraphs > 0);
+    assert_eq!(backed_off.jabs, 0);
+    // Escort: keep quiet company four cells
+    // from an out adult along the bank.
+    for _ in 0..2_000 {
+        let target = engine
+            .population
+            .iter()
+            .find(|o| {
+                o.stage == PlatypusStage::Adult
+                    && o.hidden == 0
+                    && o.fleeing == 0
+            })
+            .map(|o| Point {
+                x: if o.pos.x > 20 {
+                    o.pos.x.saturating_sub(4).max(1)
+                } else {
+                    o.pos.x.saturating_add(4).min(38)
+                },
+                y: o.pos.y,
+            })
+            .unwrap_or(far);
+        engine.on_tick(
+            target,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+        if engine.escorts > 0 {
+            break;
+        }
+    }
+    println!(
+        "platypus staged escort: escorts={} escort_pts={} state={}",
+        engine.escorts,
+        engine.escort_points,
+        engine.display_state(),
+    );
+    assert!(engine.escorts > 0);
+    // Frost torpor and the long recovery.
+    let mut cold = PlatypusEngine::default();
+    cold.reset(42, 40, 20);
+    cold.ensure(42, 40, 20);
+    for _ in 0..60 {
+        cold.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    for _ in 0..30 {
+        cold.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::Frost,
+            &fields,
+        );
+    }
+    println!(
+        "platypus staged torpor: torpors={} state={} out={} recovery={}",
+        cold.torpors,
+        cold.display_state(),
+        cold.foraging,
+        cold.torpor_recovery,
+    );
+    assert!(cold.torpor_recovery > 0);
+    for _ in 0..120 {
+        cold.on_tick(
+            far,
+            false,
+            SunPhase::Dusk,
+            Front::LeafFall,
+            &fields,
+        );
+    }
+    println!(
+        "platypus staged recovery: torpor_recovery={} activity={} out={} state={} rank={}",
+        cold.torpor_recovery,
+        cold.activity,
+        cold.foraging,
+        cold.display_state(),
+        cold.rank(),
+    );
+    assert!(cold.activity <= 100);
+}
+
 fn armadillo_playtest() {
     use snake_game::game::{
         Front, ArmadilloEngine, ArmadilloFields,
@@ -8714,6 +9114,7 @@ fn main() {
     opossum_playtest();
     porcupine_playtest();
     armadillo_playtest();
+    platypus_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

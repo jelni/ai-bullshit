@@ -214,6 +214,10 @@ pub struct Game {
     /// leap, respect, escort (see
     /// `armadillo.rs`).
     pub armadillo: crate::game::ArmadilloEngine,
+    /// Platypus Engine: eggs, puggles,
+    /// electroreception, spur (see
+    /// `platypus.rs`).
+    pub platypus: crate::game::PlatypusEngine,
     /// Cricket Engine: lifecycle, chorus, listen
     /// (see `cricket.rs`).
     pub cricket: crate::game::CricketEngine,
@@ -1870,6 +1874,7 @@ impl Game {
             opossum: crate::game::OpossumEngine::default(),
             porcupine: crate::game::PorcupineEngine::default(),
             armadillo: crate::game::ArmadilloEngine::default(),
+            platypus: crate::game::PlatypusEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
             deer: crate::game::DeerEngine::default(),
@@ -3166,6 +3171,7 @@ impl Game {
             opossum: self.opossum.clone(),
             porcupine: self.porcupine.clone(),
             armadillo: self.armadillo.clone(),
+            platypus: self.platypus.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -4350,6 +4356,7 @@ impl Game {
             self.opossum = state.opossum;
             self.porcupine = state.porcupine;
             self.armadillo = state.armadillo;
+            self.platypus = state.platypus;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -39307,6 +39314,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.armadillo
             .reset(self.run_seed, self.width, self.height);
+        self.platypus
+            .reset(self.run_seed, self.width, self.height);
         self.cricket
             .reset(self.run_seed, self.width, self.height);
         self.owl
@@ -41043,6 +41052,7 @@ impl Game {
             self.opossum = state.opossum;
             self.porcupine = state.porcupine;
             self.armadillo = state.armadillo;
+            self.platypus = state.platypus;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -42199,6 +42209,7 @@ impl Game {
             opossum: self.opossum.clone(),
             porcupine: self.porcupine.clone(),
             armadillo: self.armadillo.clone(),
+            platypus: self.platypus.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -43778,6 +43789,10 @@ impl Game {
         // shuffles the night ground (and leaps
         // at sprinters) over the final flora.
         self.update_armadillo();
+        // Platypus after armadillo: the creek
+        // hunts by electricity over the final
+        // water and flora.
+        self.update_platypus();
         // Cricket after hedgehog: the chorus sings
         // over the final flora and thermal air,
         // before the Chronicle distils the tick.

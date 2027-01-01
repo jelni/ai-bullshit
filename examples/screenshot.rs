@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -2766,6 +2766,7 @@ if mode == "raccoon" {
         game.opossum.view = false;
         game.porcupine.view = false;
         game.armadillo.view = false;
+        game.platypus.view = false;
         game.terrain.reset(42, game.width, game.height);
         game.water.reset(
             42,
@@ -2851,6 +2852,7 @@ if mode == "raccoon" {
         game.opossum.view = false;
         game.porcupine.view = false;
         game.armadillo.view = false;
+        game.platypus.view = false;
         game.terrain.reset(42, game.width, game.height);
         game.water.reset(
             42,
@@ -2937,8 +2939,10 @@ if mode == "raccoon" {
         game.skunk.view = false;
         game.porcupine.view = false;
         game.armadillo.view = false;
+        game.platypus.view = false;
         game.porcupine.view = false;
         game.armadillo.view = false;
+        game.platypus.view = false;
         game.terrain.reset(42, game.width, game.height);
         game.water.reset(
             42,
@@ -3025,8 +3029,10 @@ if mode == "raccoon" {
         game.skunk.view = false;
         game.porcupine.view = false;
         game.armadillo.view = false;
+        game.platypus.view = false;
         game.porcupine.view = false;
         game.armadillo.view = false;
+        game.platypus.view = false;
         game.terrain.reset(42, game.width, game.height);
         game.water.reset(
             42,
@@ -3087,6 +3093,95 @@ if mode == "raccoon" {
             game.armadillo.peak_rolled,
             game.armadillo.rank(),
             game.armadillo.hud_label(),
+        );
+    }
+    if mode == "platypus" {
+        // Stage the Platypus Engine: seed 42's real
+        // flora and water on a leaf-fall dusk,
+        // founders of every stage along the creek,
+        // diving and chewing, slides and tracks
+        // behind them.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.platypus.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.platypus.reset(42, game.width, game.height);
+        game.platypus.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::PlatypusFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.platypus.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Dusk,
+                snake_game::game::Front::LeafFall,
+                &fields,
+            );
+        }
+        game.platypus.view = true;
+        eprintln!(
+            "platypus frame: state={} adults={} out={} diving={} chewing={} juvenile={} puggle={} nest={} forages={} steps={} creek={} dives={} chews={} burrowed={} burrow_cells={} track_cells={} habitat={} peak_diving={} rank={} hud={:?}",
+            game.platypus.display_state(),
+            game.platypus.adults,
+            game.platypus.foraging,
+            game.platypus.diving_count,
+            game.platypus.chewing_count,
+            game.platypus.juveniles,
+            game.platypus.puggles,
+            game.platypus.nests,
+            game.platypus.forages,
+            game.platypus.steps,
+            game.platypus.creek_calls,
+            game.platypus.dives,
+            game.platypus.chews,
+            game.platypus.burrowed,
+            game.platypus.burrow_cells,
+            game.platypus.track_cells,
+            game.platypus.habitat_cells,
+            game.platypus.peak_diving,
+            game.platypus.rank(),
+            game.platypus.hud_label(),
         );
     }
     if mode == "cricket" {
