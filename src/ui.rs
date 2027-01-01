@@ -2055,6 +2055,21 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 };
                 let echidna_strong =
                     game.echidna.strong_at(turf_point);
+                // Koala (see koala.rs): adults,
+                // feeders, bellowers, and the
+                // frozen read through flora;
+                // young-at-foot, gum trees,
+                // scent, and litter show on bare
+                // ground.
+                let koala_mark = if game.koala.view
+                    && game.koala.is_generated()
+                {
+                    game.koala.glyph_at(turf_point)
+                } else {
+                    None
+                };
+                let koala_strong =
+                    game.koala.strong_at(turf_point);
                 // Cricket (see cricket.rs): singing
                 // adults read through flora; juveniles,
                 // nymphs, eggs, and songs show on bare
@@ -2444,6 +2459,10 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 {
                     (mark, 1.0)
                 } else if let Some(mark) =
+                    koala_mark.filter(|_| koala_strong)
+                {
+                    (mark, 1.0)
+                } else if let Some(mark) =
                     cricket_mark.filter(|_| cricket_strong)
                 {
                     (mark, 1.0)
@@ -2635,6 +2654,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else if let Some(mark) = wombat_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = echidna_mark {
+                    (mark, 1.0)
+                } else if let Some(mark) = koala_mark {
                     (mark, 1.0)
                 } else if let Some(mark) = cricket_mark {
                     (mark, 1.0)
@@ -3220,6 +3241,22 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .echidna
                             .color_at(turf_point)
                             .unwrap_or((170, 140, 105));
+                        scene
+                            .vision
+                            .adapt_rgb(crate::render::Rgb::new(r, g, b))
+                            .scale(0.95)
+                            .quantized(8)
+                    } else if umbra.is_none()
+                        && plume.is_none()
+                        && turf_owner == crate::game::TURF_NONE
+                        && fire_mark.is_none()
+                        && koala_mark.is_some()
+                        && (koala_strong || flora.is_none())
+                    {
+                        let (r, g, b) = game
+                            .koala
+                            .color_at(turf_point)
+                            .unwrap_or((140, 165, 150));
                         scene
                             .vision
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))

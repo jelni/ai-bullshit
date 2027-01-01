@@ -162,6 +162,8 @@ pub struct SaveState {
     #[serde(default)]
     pub echidna: super::EchidnaEngine,
     #[serde(default)]
+    pub koala: super::KoalaEngine,
+    #[serde(default)]
     pub cricket: super::CricketEngine,
     #[serde(default)]
     pub owl: super::OwlEngine,

@@ -434,6 +434,17 @@ pub enum AudioEvent {
     /// scrapes, and the rapid tick of a
     /// tongue flicking.
     Echidna { moment: u8, detail: u8 },
+    /// Koala moment (see `koala.rs`);
+    /// `moment` 0 canopy gathering /
+    /// bellow (`detail` = out), 1 witnessed
+    /// bout / maturation, 2 freeze / trunk
+    /// hug / torpor, 3 overlay toggled
+    /// (`detail` 1 = shown), 4 feeding /
+    /// bout done / stripped / marked, 5
+    /// thawed / emerged / litter. Canopy
+    /// sounds: deep bellows, leaf rustle,
+    /// and the slow chew of a bout.
+    Koala { moment: u8, detail: u8 },
     /// Cricket moment (see `cricket.rs`); `moment` 0
     /// chorus (`detail` = singing), 1 listen /
     /// witnessed first song, 2 hush / silence,
@@ -705,6 +716,7 @@ impl AudioEvent {
             Self::Kangaroo { .. } => "kangaroo",
             Self::Wombat { .. } => "wombat",
             Self::Echidna { .. } => "echidna",
+            Self::Koala { .. } => "koala",
             Self::Cricket { .. } => "cricket",
             Self::Owl { .. } => "owl",
             Self::Deer { .. } => "deer",
@@ -1008,6 +1020,9 @@ impl AudioEvent {
             },
             Self::Echidna { moment, detail } => {
                 echidna_notes(moment, detail)
+            },
+            Self::Koala { moment, detail } => {
+                koala_notes(moment, detail)
             },
             Self::Cricket { moment, detail } => {
                 cricket_notes(moment, detail)
@@ -4962,6 +4977,105 @@ fn echidna_notes(moment: u8, detail: u8) -> Vec<Note> {
                 .gliding_to(58.0 + tier)
                 .with_envelope(Envelope::PAD)
                 .with_gain(0.04),
+        ],
+    }
+}
+
+fn koala_notes(moment: u8, detail: u8) -> Vec<Note> {
+    let tier = f32::from(detail.min(15));
+    match moment {
+        // Canopy gathering / bellow: a deep
+        // foghorn bellow, answered lower,
+        // more voices as it grows.
+        0 => {
+            let mut notes = vec![
+                Note::new(0.0, 0.34, 36.0 + tier / 3.0, Waveform::Sine)
+                    .gliding_to(33.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.05),
+                Note::new(0.38, 0.3, 39.0 + tier / 3.0, Waveform::Triangle)
+                    .gliding_to(36.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.045),
+                Note::new(0.72, 0.36, 34.0 + tier / 3.0, Waveform::Sine)
+                    .gliding_to(31.0 + tier / 3.0)
+                    .with_envelope(Envelope::PAD)
+                    .with_gain(0.048),
+            ];
+            if detail >= 5 {
+                notes.push(
+                    Note::new(1.12, 0.3, 41.0, Waveform::Sine)
+                        .gliding_to(38.0)
+                        .with_envelope(Envelope::PAD)
+                        .with_gain(0.04),
+                );
+            }
+            notes
+        },
+        // Witnessed bout / maturation: leaf
+        // rustle resolving into a soft
+        // bellow rising.
+        1 => vec![
+            Note::new(0.0, 0.08, 64.0 + tier / 2.0, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.1, 0.08, 67.0 + tier / 2.0, Waveform::Triangle)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.03),
+            Note::new(0.22, 0.3, 40.0 + tier / 2.0, Waveform::Sine)
+                .gliding_to(45.0 + tier / 2.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+        ],
+        // Freeze / trunk hug / torpor: a
+        // bellow cut off, leaves settling,
+        // then stillness.
+        2 => vec![
+            Note::new(0.0, 0.16, 38.0, Waveform::Sine)
+                .gliding_to(32.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.045),
+            Note::new(0.2, 0.24, 36.0 - tier / 3.0, Waveform::Triangle)
+                .gliding_to(30.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Feeding / bout done / stripped /
+        // marked: slow chews over leaf
+        // rustle, trailing off.
+        4 => vec![
+            Note::new(0.0, 0.12, 52.0, Waveform::Triangle)
+                .gliding_to(48.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.036),
+            Note::new(0.16, 0.12, 50.0, Waveform::Triangle)
+                .gliding_to(46.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+            Note::new(0.32, 0.1, 62.0, Waveform::Sine)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.026),
+        ],
+        // Thawed / emerged / litter: a joey's
+        // soft squeak answered by a low
+        // grunt.
+        5 => vec![
+            Note::new(0.0, 0.1, 70.0, Waveform::Sine)
+                .gliding_to(74.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.034),
+            Note::new(0.14, 0.22, 40.0, Waveform::Sine)
+                .gliding_to(44.0)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.04),
+        ],
+        // Toggle and anything else: one low
+        // grunt.
+        _ => vec![
+            Note::new(0.0, 0.2, 39.0 + tier, Waveform::Sine)
+                .gliding_to(43.0 + tier)
+                .with_envelope(Envelope::PAD)
+                .with_gain(0.042),
         ],
     }
 }

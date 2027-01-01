@@ -143,6 +143,7 @@ pub enum BeatKind {
     Kangaroo,
     Wombat,
     Echidna,
+    Koala,
 }
 
 impl BeatKind {
@@ -229,6 +230,7 @@ impl BeatKind {
             Self::Kangaroo => "kangaroo",
             Self::Wombat => "wombat",
             Self::Echidna => "echidna",
+            Self::Koala => "koala",
         }
     }
 
@@ -315,6 +317,7 @@ impl BeatKind {
             Self::Kangaroo => "kangaroo",
             Self::Wombat => "wombat",
             Self::Echidna => "echidna",
+            Self::Koala => "koala",
         }
     }
 }
@@ -669,6 +672,11 @@ pub struct ChronicleSignals {
     pub echidna_matured: u32,
     pub echidna_curls: u32,
     pub echidna_witnessed_bouts: u32,
+    pub koala_gatherings: u32,
+    pub koala_bouts: u32,
+    pub koala_matured: u32,
+    pub koala_freezes: u32,
+    pub koala_witnessed_bouts: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2488,6 +2496,52 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.koala_witnessed_bouts
+            > prev.koala_witnessed_bouts
+        {
+            self.record(
+                signals,
+                BeatKind::Koala,
+                "The canopy fed under witness".to_string(),
+                format!(
+                    "{} witnessed bout(s) · {} freeze(s)",
+                    signals.koala_witnessed_bouts,
+                    signals.koala_freezes
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.koala_freezes > prev.koala_freezes {
+            self.record(
+                signals,
+                BeatKind::Koala,
+                "Frozen high in the canopy".to_string(),
+                format!(
+                    "{} freeze(s) · {} witnessed bout(s) paid · {} koala(s) matured",
+                    signals.koala_freezes,
+                    signals.koala_witnessed_bouts,
+                    signals.koala_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.koala_gatherings
+            > prev.koala_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Koala,
+                "The canopy worked its gum trees".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed bout(s) paid · {} koala(s) matured",
+                    signals.koala_gatherings,
+                    signals.koala_witnessed_bouts,
+                    signals.koala_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3911,6 +3965,14 @@ impl Game {
             echidna_witnessed_bouts: self
                 .echidna
                 .witnessed_bouts,
+            koala_gatherings: self.koala.gatherings,
+            koala_bouts: self.koala.feed_bouts,
+            koala_matured: self.koala.matured,
+            koala_freezes: self.koala.freezes,
+            koala_witnessed_bouts: self
+                .koala
+                .witnessed_bouts
+                + self.koala.witnessed_bellows,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -4052,6 +4114,7 @@ impl Game {
         lines.extend(self.kangaroo.summary_lines());
         lines.extend(self.wombat.summary_lines());
         lines.extend(self.echidna.summary_lines());
+        lines.extend(self.koala.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

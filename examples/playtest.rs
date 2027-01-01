@@ -1429,6 +1429,51 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.echidna.hud_label(),
     );
     println!(
+        "  koala: state={} adults={} out={} foraging={} feeding={} bellowing={} marking={} sleeping={} frozen={} trunk_hugging={} juvenile={} joey={} pouch={} rich_trees={} favourite={} fresh_marks={} toxin={} detox={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} climbs={} bouts={} witnessed_bouts={} bout_pts={} bites={} strippings={} bellows={} witnessed_bellows={} marks={} sleeps={} alarms={} freezes={} thaws={} peak_out={} peak_cohesion={} rank={} hud={:?}",
+        game.koala.display_state(),
+        game.koala.adults,
+        game.koala.out_count,
+        game.koala.foraging_count,
+        game.koala.feeding_count,
+        game.koala.bellowing_count,
+        game.koala.marking_count,
+        game.koala.sleeping_count,
+        game.koala.frozen_count,
+        game.koala.trunk_hug_count,
+        game.koala.juveniles,
+        game.koala.joeys,
+        game.koala.pouch_count,
+        game.koala.rich_trees,
+        game.koala.favourite_trees,
+        game.koala.fresh_marks,
+        game.koala.mean_toxin,
+        game.koala.detox_rate,
+        game.koala.confidence,
+        game.koala.cohesion,
+        game.koala.matured,
+        game.koala.witnessed,
+        game.koala.births,
+        game.koala.emergences,
+        game.koala.gatherings,
+        game.koala.climbs,
+        game.koala.feed_bouts,
+        game.koala.witnessed_bouts,
+        game.koala.bout_points,
+        game.koala.bites,
+        game.koala.tree_strippings,
+        game.koala.bellows,
+        game.koala.witnessed_bellows,
+        game.koala.marks,
+        game.koala.sleeps,
+        game.koala.alarms,
+        game.koala.freezes,
+        game.koala.thaws,
+        game.koala.peak_out,
+        game.koala.peak_cohesion,
+        game.koala.rank(),
+        game.koala.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -10780,6 +10825,199 @@ fn echidna_playtest() {
     );
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "staged canopy scenario, like neighbouring playtests"
+)]
+fn koala_playtest() {
+    use snake_game::game::{
+        Front, KoalaCoat, KoalaEngine, KoalaFields, KoalaStage,
+        SunPhase,
+    };
+    use snake_game::snake::Point;
+    // Staged dry ground everywhere. Founders
+    // seed as one canopy over gum trees with
+    // favourites already scent-marked, joeys
+    // in pouches; witnessing a feeding bout
+    // from five cells off at dusk pays,
+    // crowding freezes everyone high in the
+    // canopy, heat sends them to hug cool
+    // trunks, frost torpors.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![4u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = KoalaFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let run = |engine: &mut KoalaEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = KoalaEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Dusk, Front::Clear, 20);
+    println!(
+        "koala staged dusk: state={} adults={} out={} foraging={} feeding={} bellowing={} marking={} sleeping={} juvenile={} joey={} pouch={} cohesion={} confidence={} toxin={} detox={} gatherings={} trees={} rich={} favourite={} fresh_marks={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.foraging_count,
+        engine.feeding_count,
+        engine.bellowing_count,
+        engine.marking_count,
+        engine.sleeping_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.mean_toxin,
+        engine.detox_rate,
+        engine.gatherings,
+        engine.tree_cells,
+        engine.rich_trees,
+        engine.favourite_trees,
+        engine.fresh_marks,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  koala canopy map (seed 42, clear dusk):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the feeding from five cells
+    // off, following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Dusk,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "koala staged witness: climbs={} bouts={} witnessed={} pts={} bites={} bellows={} witnessed_bellows={} marks={} sleeps={} rich_trees={} fresh_marks={} confidence={} cohesion={} feeding_ticks={} sleeping_ticks={} pouch_ticks={} mean_toxin={} max_toxin={} feeding={} bellowing={} sleeping={} tree_cells={} litter_cells={}",
+        engine.climbs,
+        engine.feed_bouts,
+        engine.witnessed_bouts,
+        engine.bout_points,
+        engine.bites,
+        engine.bellows,
+        engine.witnessed_bellows,
+        engine.marks,
+        engine.sleeps,
+        engine.rich_trees,
+        engine.fresh_marks,
+        engine.confidence,
+        engine.cohesion,
+        engine.feeding_ticks,
+        engine.sleeping_ticks,
+        engine.pouch_ticks,
+        engine.mean_toxin,
+        engine.max_toxin,
+        engine.feeding_count,
+        engine.bellowing_count,
+        engine.sleeping_count,
+        engine.tree_cells,
+        engine.litter_cells,
+    );
+    // Crowd the canopy: frozen high.
+    let points_before = engine.bout_points;
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Dusk,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "koala staged crowd: alarms={} freezes={} frozen={} out={} pts={} pts_before={} state={}",
+        engine.alarms,
+        engine.freezes,
+        engine.frozen_count,
+        engine.out_count,
+        engine.bout_points,
+        points_before,
+        engine.display_state(),
+    );
+    run(&mut engine, far, false, SunPhase::Dusk, Front::Clear, 500);
+    println!(
+        "koala staged thawed: thaws={} out={} cohesion={} confidence={} pts={} sleeping={} toxin={}",
+        engine.thaws,
+        engine.out_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.bout_points,
+        engine.sleeping_count,
+        engine.mean_toxin,
+    );
+    // Heatwave noon: hug cool trunks.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        300,
+    );
+    println!(
+        "koala staged heat: trunk_hugs={} heat_hug={} hugging={} out={} state={}",
+        engine.trunk_hugs,
+        engine.heat_hug,
+        engine.trunk_hug_count,
+        engine.out_count,
+        engine.display_state(),
+    );
+    // Frost: torpor, long recovery.
+    run(&mut engine, far, false, SunPhase::Night, Front::Frost, 10);
+    run(&mut engine, far, false, SunPhase::Night, Front::Clear, 50);
+    println!(
+        "koala staged torpor: torpors={} recovery_left={} activity={}",
+        engine.torpors, engine.torpor_recovery, engine.activity,
+    );
+    let mut staged = KoalaEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        KoalaCoat::Golden,
+        KoalaStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Dusk, Front::Clear, 5);
+    println!(
+        "koala staged golden: coat={} glyph={:?} hud={:?}",
+        KoalaCoat::Golden.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -10818,6 +11056,7 @@ fn main() {
     kangaroo_playtest();
     wombat_playtest();
     echidna_playtest();
+    koala_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

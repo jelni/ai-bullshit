@@ -841,6 +841,11 @@ fn handle_playing_input(code: Key, game: &mut Game) -> bool {
             // (F1-F19 are all taken).
             game.toggle_echidna_view();
         },
+        Key::F(21) => {
+            // Toggle the Koala Engine marks
+            // (F1-F20 are all taken).
+            game.toggle_koala_view();
+        },
         Key::Char('f' | 'F') => {
             game.toggle_sprint();
         },
@@ -1360,6 +1365,9 @@ fn handle_paused_input(code: Key, game: &mut Game) -> bool {
         },
         Key::F(20) => {
             game.toggle_echidna_view();
+        },
+        Key::F(21) => {
+            game.toggle_koala_view();
         },
         Key::Char('@') => {
             game.toggle_cricket_view();

@@ -372,7 +372,8 @@ pub fn run() -> Result<(), JsValue> {
             // marks, F17 the Meerkat Engine
             // marks, F18 the Kangaroo Engine
             // marks, F19 the Wombat Engine
-            // marks, and F20 the Echidna Engine
+            // marks, F20 the Echidna Engine
+            // marks, and F21 the Koala Engine
             // marks, so all are preventDefaulted
             // like every other game key instead
             // of opening devtools.

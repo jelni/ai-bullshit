@@ -66,6 +66,7 @@ pub mod meerkat;
 pub mod kangaroo;
 pub mod wombat;
 pub mod echidna;
+pub mod koala;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -724,6 +725,23 @@ pub use echidna::{
     EchidnaFields, EchidnaStage, echidna_activity_permille,
     echidna_alarm, echidna_habitat_strength, echidna_mound_call,
     echidna_sense_range,
+};
+pub use koala::{
+    KOALA_ADULT_CAP, KOALA_ADULT_TICKS, KOALA_ALARM_COOLDOWN,
+    KOALA_BELLY_MAX, KOALA_BELLOW_TICKS, KOALA_BITE_TICKS,
+    KOALA_BOUT_POINTS, KOALA_BREEDING_TICKS, KOALA_CLIMB_TICKS,
+    KOALA_CONFIDENCE_MIN, KOALA_FAVOURITE_CAP, KOALA_FEED_TICKS,
+    KOALA_FREEZE_TICKS, KOALA_GATHERING_COOLDOWN,
+    KOALA_GATHERING_MIN, KOALA_JOEY_TICKS, KOALA_JUVENILE_TICKS,
+    KOALA_LITTER_MIN, KOALA_MARK_FRESH, KOALA_MARK_TICKS,
+    KOALA_MAX, KOALA_PAID_COOLDOWN, KOALA_POPULATION_CAP,
+    KOALA_SLEEP_TICKS, KOALA_STEP_TICKS, KOALA_TORPOR_RECOVERY,
+    KOALA_TOXIN_MAX, KOALA_TOXIN_PER_BITE, KOALA_TOXIN_SLEEP,
+    KOALA_TOXIN_WAKE, KOALA_TREE_CAP, KOALA_TREE_LEAF_MIN,
+    KOALA_TREE_RICH, KOALA_WITNESS_TICKS, Koala, KoalaBehavior,
+    KoalaCoat, KoalaEngine, KoalaEvent, KoalaFields, KoalaStage,
+    koala_activity_permille, koala_alarm, koala_detox_rate,
+    koala_habitat_strength, koala_tree_call,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

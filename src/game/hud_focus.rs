@@ -1365,6 +1365,25 @@ impl Game {
             };
             push("echidna", self.echidna.hud_label(), priority);
         }
+        if crate::game::KoalaEngine::mode_supported(self.mode) {
+            // Canopy: a gathering out, a
+            // building witness, feeding or
+            // bellowing out, or a freeze
+            // raises the segment.
+            let priority = if self.koala.out_count
+                >= crate::game::KOALA_GATHERING_MIN
+                || self.koala.watching
+                || self.koala.feeding_count
+                    + self.koala.bellowing_count
+                    >= 3
+                || self.koala.frozen_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("koala", self.koala.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is
