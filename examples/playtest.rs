@@ -1356,6 +1356,42 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.kangaroo.hud_label(),
     );
     println!(
+        "  wombat: state={} adults={} out={} grazing={} digging={} marking={} diving={} blocking={} in_burrow={} juvenile={} joey={} pouch={} fresh_marks={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} markings={} witnessed_markings={} mark_pts={} alarms={} dives={} rump_blocks={} reemergences={} grazes={} digs={} peak_out={} peak_cohesion={} rank={} hud={:?}",
+        game.wombat.display_state(),
+        game.wombat.adults,
+        game.wombat.out_count,
+        game.wombat.grazing_count,
+        game.wombat.digging_count,
+        game.wombat.marking_count,
+        game.wombat.diving_count,
+        game.wombat.blocking_count,
+        game.wombat.burrow_count,
+        game.wombat.juveniles,
+        game.wombat.joeys,
+        game.wombat.pouch_count,
+        game.wombat.fresh_marks,
+        game.wombat.confidence,
+        game.wombat.cohesion,
+        game.wombat.matured,
+        game.wombat.witnessed,
+        game.wombat.births,
+        game.wombat.emergences,
+        game.wombat.gatherings,
+        game.wombat.markings,
+        game.wombat.witnessed_markings,
+        game.wombat.mark_points,
+        game.wombat.alarms,
+        game.wombat.dives,
+        game.wombat.rump_blocks,
+        game.wombat.reemergences,
+        game.wombat.grazes,
+        game.wombat.digs,
+        game.wombat.peak_out,
+        game.wombat.peak_cohesion,
+        game.wombat.rank(),
+        game.wombat.hud_label(),
+    );
+    println!(
         "  cricket: state={} adults={} singing={} hushed={} juvenile={} nymph={} egg={} matured={} witnessed={} hatched={} molted={} clutches={} chirps={} hops={} choruses={} listens={} listen_pts={} hushes={} silences={} song_ticks={} peak_adults={} peak_singing={} dolbear={} rank={} hud={:?}",
         game.cricket.display_state(),
         game.cricket.adults,
@@ -10362,6 +10398,176 @@ fn kangaroo_playtest() {
     );
 }
 
+fn wombat_playtest() {
+    use snake_game::game::{
+        Front, SunPhase, WombatCoat, WombatEngine, WombatFields,
+        WombatStage,
+    };
+    use snake_game::snake::Point;
+    // Staged dry ground everywhere. Founders
+    // seed as one warren over a burrow
+    // network with marking posts and root
+    // patches, joeys in backward pouches;
+    // witnessing a marking from five cells
+    // off pays, crowding dives everyone to
+    // the nearest entrance and plugs it with
+    // a rump, heat retreats underground,
+    // frost torpors.
+    let depth = vec![0u8; 40 * 20];
+    let density = vec![4u8; 40 * 20];
+    let moisture = vec![1u8; 40 * 20];
+    let flame = vec![0u8; 40 * 20];
+    let fields = WombatFields {
+        depth: &depth,
+        density: &density,
+        moisture: &moisture,
+        flame: &flame,
+    };
+    let far = Point { x: 39, y: 19 };
+    let run = |engine: &mut WombatEngine,
+               head: Point,
+               sprinting: bool,
+               phase: SunPhase,
+               front: Front,
+               ticks: u32| {
+        for _ in 0..ticks {
+            engine.on_tick(head, sprinting, phase, front, &fields);
+        }
+    };
+    let mut engine = WombatEngine::default();
+    engine.reset(42, 40, 20);
+    engine.ensure(42, 40, 20);
+    run(&mut engine, far, false, SunPhase::Dusk, Front::Clear, 20);
+    println!(
+        "wombat staged dusk: state={} adults={} out={} grazing={} digging={} marking={} juvenile={} joey={} pouch={} cohesion={} confidence={} gatherings={} burrows={} posts={} roots={} rank={} hud={:?}",
+        engine.display_state(),
+        engine.adults,
+        engine.out_count,
+        engine.grazing_count,
+        engine.digging_count,
+        engine.marking_count,
+        engine.juveniles,
+        engine.joeys,
+        engine.pouch_count,
+        engine.cohesion,
+        engine.confidence,
+        engine.gatherings,
+        engine.burrow_cells,
+        engine.post_cells,
+        engine.root_cells,
+        engine.rank(),
+        engine.hud_label(),
+    );
+    println!("  wombat warren map (seed 42, clear dusk):");
+    for y in 0..20u16 {
+        let mut row = String::new();
+        for x in 0..40u16 {
+            row.push(
+                engine.glyph_at(Point { x, y }).unwrap_or('.'),
+            );
+        }
+        println!("  {row}");
+    }
+    // Witness the marking from five cells
+    // off, following the centroid.
+    for _ in 0..24 {
+        let witness = Point {
+            x: (engine.centroid.x + 5).min(38),
+            y: engine.centroid.y,
+        };
+        run(
+            &mut engine,
+            witness,
+            false,
+            SunPhase::Dusk,
+            Front::Clear,
+            50,
+        );
+    }
+    println!(
+        "wombat staged witness: markings={} witnessed={} pts={} fresh_marks={} confidence={} cohesion={} digging_ticks={} pouch_ticks={} mean_belly={} grazing={} digging={} root_cells={}",
+        engine.markings,
+        engine.witnessed_markings,
+        engine.mark_points,
+        engine.fresh_marks,
+        engine.confidence,
+        engine.cohesion,
+        engine.digging_ticks,
+        engine.pouch_ticks,
+        engine.mean_belly,
+        engine.grazing_count,
+        engine.digging_count,
+        engine.root_cells,
+    );
+    // Crowd the warren: dive and rump-block.
+    let crowd = engine.centroid;
+    run(
+        &mut engine,
+        crowd,
+        false,
+        SunPhase::Dusk,
+        Front::Clear,
+        40,
+    );
+    println!(
+        "wombat staged crowd: alarms={} dives={} rump_blocks={} blocking={} out={} pts={} state={}",
+        engine.alarms,
+        engine.dives,
+        engine.rump_blocks,
+        engine.blocking_count,
+        engine.out_count,
+        engine.mark_points,
+        engine.display_state(),
+    );
+    run(&mut engine, far, false, SunPhase::Dusk, Front::Clear, 400);
+    println!(
+        "wombat staged reemerged: reemergences={} out={} cohesion={} confidence={}",
+        engine.reemergences,
+        engine.out_count,
+        engine.cohesion,
+        engine.confidence,
+    );
+    // Heatwave noon: down the cool burrow.
+    run(
+        &mut engine,
+        far,
+        false,
+        SunPhase::Day,
+        Front::Heatwave,
+        300,
+    );
+    println!(
+        "wombat staged heat: burrow_retreats={} heat_retreat={} in_burrow={} out={} state={}",
+        engine.burrow_retreats,
+        engine.heat_retreat,
+        engine.burrow_count,
+        engine.out_count,
+        engine.display_state(),
+    );
+    // Frost: torpor with long recovery.
+    run(&mut engine, far, false, SunPhase::Night, Front::Frost, 10);
+    run(&mut engine, far, false, SunPhase::Dusk, Front::Clear, 50);
+    println!(
+        "wombat staged torpor: torpors={} recovery_left={} activity={}",
+        engine.torpors, engine.torpor_recovery, engine.activity,
+    );
+    let mut staged = WombatEngine::default();
+    staged.reset(42, 40, 20);
+    staged.ensure(42, 40, 20);
+    staged.add(
+        Point { x: 20, y: 10 },
+        WombatCoat::Golden,
+        WombatStage::Adult,
+    );
+    run(&mut staged, far, false, SunPhase::Dusk, Front::Clear, 5);
+    println!(
+        "wombat staged golden: coat={} glyph={:?} hud={:?}",
+        WombatCoat::Golden.name(),
+        staged.glyph_at(Point { x: 20, y: 10 }),
+        staged.hud_label(),
+    );
+}
+
 fn main() {
     beaver_playtest();
     bat_playtest();
@@ -10398,6 +10604,7 @@ fn main() {
     capybara_playtest();
     meerkat_playtest();
     kangaroo_playtest();
+    wombat_playtest();
     snail_playtest();
     dragonfly_playtest();
     frog_playtest();

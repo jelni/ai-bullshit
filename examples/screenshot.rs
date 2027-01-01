@@ -1,7 +1,7 @@
 //! Headless screenshot harness: stages a deterministic mid-game scene and
 //! renders it to a PPM image, so visual changes can be judged on evidence.
 //!
-//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
+//! Usage: `cargo run --example screenshot -- <out.ppm> [legacy|new|motion|arena|ghost|contract|fx|vision|rivals|expedition|replay|seed|academy|biome|biome-frost|biome-ember|biome-crystal|biome-meadow|danger|momentum|forage|remnant|coilcraft|deck|hud|wayfinder|reflex|territory|hunt|season|digestion|calm|frame|input|shadow|serpent|chronicle|scent|terrain|water|flora|wind|thermal|echo|decay|fire|mycelium|pollinator|aviary|burrow|dew|firefly|tide|butterfly|frog|dragonfly|snail|hedgehog|raccoon|skunk|opossum|porcupine|armadillo|platypus|pangolin|chameleon|axolotl|capybara|meerkat|kangaroo|wombat|cricket|owl|deer|fox|rabbit|trophic|frost|beaver|aurora|badger|bat|otter|wolf|lynx|bear|squirrel|mole|crane|weasel|boar|ant|heron] [theme]`
 //! `danger` stages Danger Sense: the snake threaded into a pocket
 //! smaller than its body, warning HUD up, head light gone red.
 //! `academy` stages the Snake Academy lesson select: early lessons
@@ -3740,6 +3740,108 @@ if mode == "raccoon" {
             game.kangaroo.peak_cohesion,
             game.kangaroo.rank(),
             game.kangaroo.hud_label(),
+        );
+    }
+    if mode == "wombat" {
+        // Stage the Wombat Engine: seed 42's
+        // real flora and water on a clear
+        // dusk, the founding warren grazing
+        // and digging over its burrow
+        // network, cube scat on the posts,
+        // joeys in backward pouches.
+        game.state = GameState::Playing;
+        game.scent.view = false;
+        game.echo.view = false;
+        game.decay.view = false;
+        game.fire.view = false;
+        game.mycelium.view = false;
+        game.aviary.view = false;
+        game.burrow.view = false;
+        game.dew.view = false;
+        game.firefly.view = false;
+        game.tide.view = false;
+        game.butterfly.view = false;
+        game.frog.view = false;
+        game.dragonfly.view = false;
+        game.snail.view = false;
+        game.hedgehog.view = false;
+        game.skunk.view = false;
+        game.porcupine.view = false;
+        game.armadillo.view = false;
+        game.pangolin.view = false;
+        game.chameleon.view = false;
+        game.axolotl.view = false;
+        game.capybara.view = false;
+        game.meerkat.view = false;
+        game.kangaroo.view = false;
+        game.terrain.reset(42, game.width, game.height);
+        game.water.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+        );
+        game.flora.reset(
+            42,
+            game.width,
+            game.height,
+            &game.terrain.levels,
+            &game.water.depth,
+        );
+        game.wombat.reset(42, game.width, game.height);
+        game.wombat.ensure(42, game.width, game.height);
+        let cells =
+            usize::from(game.width) * usize::from(game.height);
+        let depth = game.water.depth.clone();
+        let density = game.flora.density.clone();
+        let moisture = game.flora.moisture.clone();
+        let flame = vec![0u8; cells];
+        let fields = snake_game::game::WombatFields {
+            depth: &depth,
+            density: &density,
+            moisture: &moisture,
+            flame: &flame,
+        };
+        let head = game.snake.head();
+        for _ in 0..4_000 {
+            game.wombat.on_tick(
+                head,
+                false,
+                snake_game::game::SunPhase::Dusk,
+                snake_game::game::Front::Clear,
+                &fields,
+            );
+        }
+        game.wombat.view = true;
+        eprintln!(
+            "wombat frame: state={} adults={} out={} grazing={} digging={} marking={} diving={} blocking={} in_burrow={} juvenile={} joey={} pouch={} fresh_marks={} confidence={} cohesion={} markings={} witnessed={} alarms={} rump_blocks={} gatherings={} burrow_cells={} post_cells={} root_cells={} habitat={} peak_cohesion={} rank={} hud={:?}",
+            game.wombat.display_state(),
+            game.wombat.adults,
+            game.wombat.out_count,
+            game.wombat.grazing_count,
+            game.wombat.digging_count,
+            game.wombat.marking_count,
+            game.wombat.diving_count,
+            game.wombat.blocking_count,
+            game.wombat.burrow_count,
+            game.wombat.juveniles,
+            game.wombat.joeys,
+            game.wombat.pouch_count,
+            game.wombat.fresh_marks,
+            game.wombat.confidence,
+            game.wombat.cohesion,
+            game.wombat.markings,
+            game.wombat.witnessed_markings,
+            game.wombat.alarms,
+            game.wombat.rump_blocks,
+            game.wombat.gatherings,
+            game.wombat.burrow_cells,
+            game.wombat.post_cells,
+            game.wombat.root_cells,
+            game.wombat.habitat_cells,
+            game.wombat.peak_cohesion,
+            game.wombat.rank(),
+            game.wombat.hud_label(),
         );
     }
     if mode == "cricket" {

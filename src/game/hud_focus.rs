@@ -1327,6 +1327,26 @@ impl Game {
                 priority,
             );
         }
+        if crate::game::WombatEngine::mode_supported(self.mode) {
+            // Warren: a gathering out, a
+            // building witness, a marking over
+            // grazers/diggers or a dive raises
+            // the segment.
+            let priority = if self.wombat.out_count
+                >= crate::game::WOMBAT_GATHERING_MIN
+                || self.wombat.watching
+                || (self.wombat.marking_count >= 1
+                    && self.wombat.grazing_count
+                        + self.wombat.digging_count
+                        >= 3)
+                || self.wombat.alarmed_count > 0
+            {
+                HudPriority::High
+            } else {
+                HudPriority::Normal
+            };
+            push("wombat", self.wombat.hud_label(), priority);
+        }
         if crate::game::CricketEngine::mode_supported(self.mode) {
             // Chorus: a chorus out or a building
             // listen raises the segment; hushed is

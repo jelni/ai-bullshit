@@ -141,6 +141,7 @@ pub enum BeatKind {
     Capybara,
     Meerkat,
     Kangaroo,
+    Wombat,
 }
 
 impl BeatKind {
@@ -225,6 +226,7 @@ impl BeatKind {
             Self::Capybara => "capybara",
             Self::Meerkat => "meerkat",
             Self::Kangaroo => "kangaroo",
+            Self::Wombat => "wombat",
         }
     }
 
@@ -309,6 +311,7 @@ impl BeatKind {
             Self::Capybara => "capybara",
             Self::Meerkat => "meerkat",
             Self::Kangaroo => "kangaroo",
+            Self::Wombat => "wombat",
         }
     }
 }
@@ -653,6 +656,11 @@ pub struct ChronicleSignals {
     pub kangaroo_matured: u32,
     pub kangaroo_thumps: u32,
     pub kangaroo_witnessed_bouts: u32,
+    pub wombat_gatherings: u32,
+    pub wombat_markings: u32,
+    pub wombat_matured: u32,
+    pub wombat_alarms: u32,
+    pub wombat_witnessed_markings: u32,
     pub cricket_choruses: u32,
     pub cricket_listens: u32,
     pub cricket_matured: u32,
@@ -2380,6 +2388,52 @@ impl ChronicleEngine {
                 &mut events,
             );
         }
+        if signals.wombat_witnessed_markings
+            > prev.wombat_witnessed_markings
+        {
+            self.record(
+                signals,
+                BeatKind::Wombat,
+                "The cubes stacked under witness".to_string(),
+                format!(
+                    "{} witnessed marking(s) · {} alarm(s)",
+                    signals.wombat_witnessed_markings,
+                    signals.wombat_alarms
+                ),
+                52,
+                &mut events,
+            );
+        } else if signals.wombat_alarms > prev.wombat_alarms {
+            self.record(
+                signals,
+                BeatKind::Wombat,
+                "A dive, and the rump door plugged".to_string(),
+                format!(
+                    "{} alarm(s) · {} witnessed marking(s) paid · {} wombat(s) matured",
+                    signals.wombat_alarms,
+                    signals.wombat_witnessed_markings,
+                    signals.wombat_matured
+                ),
+                50,
+                &mut events,
+            );
+        } else if signals.wombat_gatherings
+            > prev.wombat_gatherings
+        {
+            self.record(
+                signals,
+                BeatKind::Wombat,
+                "The warren grazed over its burrows".to_string(),
+                format!(
+                    "{} gathering(s) · {} witnessed marking(s) paid · {} wombat(s) matured",
+                    signals.wombat_gatherings,
+                    signals.wombat_witnessed_markings,
+                    signals.wombat_matured
+                ),
+                46,
+                &mut events,
+            );
+        }
         if signals.cricket_choruses > prev.cricket_choruses {
             self.record(
                 signals,
@@ -3789,6 +3843,13 @@ impl Game {
             kangaroo_witnessed_bouts: self
                 .kangaroo
                 .witnessed_bouts,
+            wombat_gatherings: self.wombat.gatherings,
+            wombat_markings: self.wombat.markings,
+            wombat_matured: self.wombat.matured,
+            wombat_alarms: self.wombat.alarms,
+            wombat_witnessed_markings: self
+                .wombat
+                .witnessed_markings,
             cricket_choruses: self.cricket.choruses,
             cricket_listens: self.cricket.listens,
             cricket_matured: self.cricket.matured,
@@ -3928,6 +3989,7 @@ impl Game {
         lines.extend(self.capybara.summary_lines());
         lines.extend(self.meerkat.summary_lines());
         lines.extend(self.kangaroo.summary_lines());
+        lines.extend(self.wombat.summary_lines());
         lines.extend(self.cricket.summary_lines());
         lines.extend(self.owl.summary_lines());
         lines.extend(self.deer.summary_lines());

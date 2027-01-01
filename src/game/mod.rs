@@ -64,6 +64,7 @@ pub mod axolotl;
 pub mod capybara;
 pub mod meerkat;
 pub mod kangaroo;
+pub mod wombat;
 pub mod cricket;
 pub mod owl;
 pub mod deer;
@@ -687,6 +688,22 @@ pub use kangaroo::{
     KangarooFields, KangarooStage,
     kangaroo_activity_permille, kangaroo_habitat_strength,
     kangaroo_thump,
+};
+pub use wombat::{
+    WOMBAT_ADULT_CAP, WOMBAT_ADULT_TICKS, WOMBAT_ALARM_COOLDOWN,
+    WOMBAT_BELLY_MAX, WOMBAT_BLOCK_TICKS, WOMBAT_BREEDING_TICKS,
+    WOMBAT_BURROW_CAP, WOMBAT_BURROW_TICKS,
+    WOMBAT_CONFIDENCE_MIN, WOMBAT_DIGGING_MIN,
+    WOMBAT_GATHERING_COOLDOWN, WOMBAT_GATHERING_MIN,
+    WOMBAT_JOEY_TICKS, WOMBAT_JUVENILE_TICKS, WOMBAT_MARK_FRESH,
+    WOMBAT_MARK_POINTS, WOMBAT_MARK_TICKS, WOMBAT_MAX,
+    WOMBAT_PAID_COOLDOWN, WOMBAT_POPULATION_CAP, WOMBAT_POST_CAP,
+    WOMBAT_ROOT_CAP, WOMBAT_ROOT_DIG_MIN, WOMBAT_ROOT_THIN,
+    WOMBAT_STEP_TICKS, WOMBAT_TORPOR_RECOVERY,
+    WOMBAT_WITNESS_TICKS, Wombat, WombatBehavior, WombatCoat,
+    WombatEngine, WombatEvent, WombatFields, WombatStage,
+    wombat_activity_permille, wombat_alarm,
+    wombat_habitat_strength,
 };
 pub use cricket::{
     CRICKET_ADULT_CAP, CRICKET_ADULT_TICKS, CRICKET_EGG_TICKS,

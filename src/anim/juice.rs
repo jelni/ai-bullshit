@@ -1547,6 +1547,23 @@ impl Juice {
                     );
                 }
             },
+            AudioEvent::Wombat { moment, detail } => {
+                // Banner on the toggle only: the
+                // warren's other moments already
+                // float their labels.
+                if moment == 3 {
+                    self.popup(
+                        if detail > 0 {
+                            "wombat WARREN VIEW ON".to_string()
+                        } else {
+                            "wombat WARREN VIEW OFF".to_string()
+                        },
+                        head,
+                        Rgb::new(190, 160, 125),
+                        1.1,
+                    );
+                }
+            },
             AudioEvent::Cricket { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

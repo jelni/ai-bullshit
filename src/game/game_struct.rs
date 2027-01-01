@@ -236,6 +236,9 @@ pub struct Game {
     /// Kangaroo Engine: two gaits, pouch,
     /// boxing bout, thump (see `kangaroo.rs`).
     pub kangaroo: crate::game::KangarooEngine,
+    /// Wombat Engine: burrow network, rump
+    /// door, cube scat (see `wombat.rs`).
+    pub wombat: crate::game::WombatEngine,
     /// Cricket Engine: lifecycle, chorus, listen
     /// (see `cricket.rs`).
     pub cricket: crate::game::CricketEngine,
@@ -1899,6 +1902,7 @@ impl Game {
             capybara: crate::game::CapybaraEngine::default(),
             meerkat: crate::game::MeerkatEngine::default(),
             kangaroo: crate::game::KangarooEngine::default(),
+            wombat: crate::game::WombatEngine::default(),
             cricket: crate::game::CricketEngine::default(),
             owl: crate::game::OwlEngine::default(),
             deer: crate::game::DeerEngine::default(),
@@ -3202,6 +3206,7 @@ impl Game {
             capybara: self.capybara.clone(),
             meerkat: self.meerkat.clone(),
             kangaroo: self.kangaroo.clone(),
+            wombat: self.wombat.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -4393,6 +4398,7 @@ impl Game {
             self.capybara = state.capybara;
             self.meerkat = state.meerkat;
             self.kangaroo = state.kangaroo;
+            self.wombat = state.wombat;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -39364,6 +39370,8 @@ impl Game {
             .reset(self.run_seed, self.width, self.height);
         self.kangaroo
             .reset(self.run_seed, self.width, self.height);
+        self.wombat
+            .reset(self.run_seed, self.width, self.height);
         self.cricket
             .reset(self.run_seed, self.width, self.height);
         self.owl
@@ -41107,6 +41115,7 @@ impl Game {
             self.capybara = state.capybara;
             self.meerkat = state.meerkat;
             self.kangaroo = state.kangaroo;
+            self.wombat = state.wombat;
             self.cricket = state.cricket;
             self.owl = state.owl;
             self.deer = state.deer;
@@ -42270,6 +42279,7 @@ impl Game {
             capybara: self.capybara.clone(),
             meerkat: self.meerkat.clone(),
             kangaroo: self.kangaroo.clone(),
+            wombat: self.wombat.clone(),
             cricket: self.cricket.clone(),
             owl: self.owl.clone(),
             deer: self.deer.clone(),
@@ -43876,6 +43886,10 @@ impl Game {
         // grazes over the final flora and
         // water.
         self.update_kangaroo();
+        // Wombat after kangaroo: the warren
+        // grazes and digs over the final
+        // flora and water.
+        self.update_wombat();
         // Cricket after hedgehog: the chorus sings
         // over the final flora and thermal air,
         // before the Chronicle distils the tick.

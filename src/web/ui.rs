@@ -1519,6 +1519,39 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d, legacy_text: bool) {
         ctx.set_global_alpha(1.0);
     }
 
+    // Wombat (see wombat.rs): shown
+    // colour (paler diving, deeper
+    // marking), cube scat, burrow, post,
+    // root, and digging wash. Same model
+    // as screenshot.
+    if game.wombat.view && game.wombat.is_generated() {
+        for y in 1..game.height.saturating_sub(1) {
+            for x in 1..game.width.saturating_sub(1) {
+                if !is_visible(f64::from(x), f64::from(y)) {
+                    continue;
+                }
+                let point = crate::snake::Point { x, y };
+                let Some(((r, g, b), alpha)) =
+                    game.wombat.wash_at(point)
+                else {
+                    continue;
+                };
+                let color = scene
+                    .vision
+                    .adapt_rgb(crate::render::Rgb::new(r, g, b));
+                ctx.set_fill_style_str(&color.to_css());
+                ctx.set_global_alpha(f64::from(alpha));
+                ctx.fill_rect(
+                    f64::from(x) * cell_size,
+                    f64::from(y) * cell_size,
+                    cell_size,
+                    cell_size,
+                );
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Cricket (see cricket.rs): shell-colour and
     // song wash. Same model as screenshot.
     if game.cricket.view && game.cricket.is_generated() {
