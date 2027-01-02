@@ -2328,6 +2328,49 @@ impl Juice {
                     self.popup(label, head, color, 1.1);
                 }
             },
+            AudioEvent::BossHunt { moment, detail } => {
+                // The hunt heard, made visible only where the
+                // board does not already say it: floating text
+                // carries shaken/found, so those get body
+                // language (a settling squash, a trauma jolt);
+                // the close sweep and the exposed tick get
+                // banners because they are warnings to act on.
+                match moment {
+                    0 => {
+                        self.squash = self.squash.max(0.1);
+                        self.set_flash(
+                            Rgb::new(90, 220, 140),
+                            0.22,
+                            0.45,
+                        );
+                    }
+                    1 => {
+                        self.add_trauma(0.2);
+                        self.set_flash(
+                            Rgb::new(255, 90, 70),
+                            0.3,
+                            0.5,
+                        );
+                    }
+                    2 if detail >= 3 => {
+                        self.popup(
+                            "👂 SEARCHING CLOSE".to_string(),
+                            head,
+                            Rgb::new(255, 170, 90),
+                            0.9,
+                        );
+                    }
+                    3 if detail >= 2 => {
+                        self.popup(
+                            "👁 STAY HIDDEN".to_string(),
+                            head,
+                            Rgb::new(255, 210, 90),
+                            0.9,
+                        );
+                    }
+                    _ => {}
+                }
+            },
             AudioEvent::Fire { moment, detail } => {
                 let banner = match moment {
                     0 => Some((

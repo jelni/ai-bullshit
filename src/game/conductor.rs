@@ -141,6 +141,11 @@ pub struct ConductorSignals {
     pub front: Front,
     pub hunt_chase: bool,
     pub boss_present: bool,
+    /// Boss hunt state (see `boss_scent.rs`): 0 no boss,
+    /// 1 tracking, 2 losing the trail (head hidden), 3
+    /// searching cover, 4 searching close or head exposed.
+    /// The band hears the hunt, not just the boss.
+    pub boss_hunt: u8,
     pub arena_phase: u32,
     pub calm_mode: CalmMode,
 }
@@ -162,6 +167,7 @@ impl Default for ConductorSignals {
             front: Front::Clear,
             hunt_chase: false,
             boss_present: false,
+            boss_hunt: 0,
             arena_phase: 0,
             calm_mode: CalmMode::Balanced,
         }
@@ -231,7 +237,18 @@ pub fn score_signals(signals: &ConductorSignals) -> ConductorTarget {
     let (front_intensity, front_tension, front_brightness) =
         front_terms(signals.front);
     let hunt_term = if signals.hunt_chase { 0.09 } else { 0.0 };
-    let boss_term = if signals.boss_present { 0.14 } else { 0.0 };
+    // The hunt's shape, not just its presence: a boss that
+    // has lost you and is sweeping your cover tightens the
+    // band more than one still homing from across the board,
+    // and searching close (or you exposed) tightest of all.
+    let boss_term = match signals.boss_hunt.min(4) {
+        4 => 0.26,
+        3 => 0.2,
+        2 => 0.16,
+        1 => 0.1,
+        _ if signals.boss_present => 0.14,
+        _ => 0.0,
+    };
     let last_life_term = if signals.lives <= 1 { 0.08 } else { 0.0 };
     let arena_term = (signals.arena_phase.min(10) as f32 / 10.0) * 0.05;
 
@@ -258,7 +275,14 @@ pub fn score_signals(signals: &ConductorSignals) -> ConductorTarget {
         .clamp(0.0, 1.0)
         .mul_add(0.25, f32::from(signals.danger_severity.min(4)) / 4.0 * 0.55)
         + front_tension
-        + if signals.boss_present { 0.15 } else { 0.0 }
+        + match signals.boss_hunt.min(4) {
+            4 => 0.32,
+            3 => 0.24,
+            2 => 0.18,
+            1 => 0.12,
+            _ if signals.boss_present => 0.15,
+            _ => 0.0,
+        }
         + if signals.lives <= 1 { 0.1 } else { 0.0 }
         + if signals.umbral { 0.08 } else { 0.0 })
     .clamp(0.0, 1.0);
@@ -685,6 +709,7 @@ impl Game {
             front: self.season.front,
             hunt_chase: self.hunt.chase_live(),
             boss_present: !self.bosses.is_empty(),
+            boss_hunt: self.boss_hunt_level(),
             arena_phase: self.arena.phase,
             calm_mode: self.calm_effective_mode(),
         }

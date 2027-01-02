@@ -249,6 +249,7 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
         | AudioEvent::Coilcraft { success: false, .. }
         | AudioEvent::Territory { moment: 1, .. }
         | AudioEvent::Hunt { moment: 3, .. }
+        | AudioEvent::BossHunt { moment: 1, .. }
         | AudioEvent::Calm { .. } => High,
         AudioEvent::DangerWarning { severity } => {
             if severity >= 4 {
@@ -736,6 +737,14 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
                 Normal
             }
         },
+        AudioEvent::BossHunt { moment: 2, detail } => {
+            if detail >= 2 {
+                Normal
+            } else {
+                Low
+            }
+        },
+        AudioEvent::BossHunt { moment: 3, .. } => Low,
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -980,6 +989,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         },
         AudioEvent::Bandicoot { moment, .. } => {
             (115, u16::from(moment.min(7)))
+        },
+        AudioEvent::BossHunt { moment, .. } => {
+            (116, u16::from(moment.min(7)))
         },
     };
     kind * 8 + sub

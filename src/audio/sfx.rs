@@ -701,6 +701,15 @@ pub enum AudioEvent {
     /// (`detail` 1 = shown). Heron sounds: a
     /// harsh croak, wing whoosh, bill clatter.
     Heron { moment: u8, detail: u8 },
+    /// Boss hunt moment (see `boss_scent.rs`); `moment` 0 boss
+    /// shaken (`detail` 1 = lost in flora, 0 = lost sight), 1
+    /// trail reacquired (`detail` = shake count tier), 2 a
+    /// searching boss sweeping close (`detail` = closeness tier
+    /// 0..=3, heartbeat quickens), 3 exposed while the boss
+    /// searches (`detail` = exposed-budget tier). Relief
+    /// exhale, one honest alarm sting, and a heartbeat you can
+    /// hide by.
+    BossHunt { moment: u8, detail: u8 },
 }
 
 impl AudioEvent {
@@ -824,6 +833,7 @@ impl AudioEvent {
             Self::Boar { .. } => "boar",
             Self::Ant { .. } => "ant",
             Self::Heron { .. } => "heron",
+            Self::BossHunt { .. } => "boss-hunt",
         }
     }
 
@@ -1195,6 +1205,9 @@ impl AudioEvent {
             },
             Self::Heron { moment, detail } => {
                 heron_notes(moment, detail)
+            },
+            Self::BossHunt { moment, detail } => {
+                boss_hunt_notes(moment, detail)
             },
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
@@ -1764,6 +1777,77 @@ fn territory_notes(moment: u8, detail: u8) -> Vec<Note> {
 /// descending chirps, winded is a panting two-note wheeze, and a
 /// catch is a pounce — a low thump under a rising feast arpeggio
 /// that climbs with the species.
+/// The hunt, heard: shaking a boss exhales downward, being
+/// found stings upward, a searching boss nearby is a heartbeat
+/// that quickens as it closes, and standing exposed while it
+/// searches ticks like a budget running out.
+fn boss_hunt_notes(moment: u8, detail: u8) -> Vec<Note> {
+    match moment {
+        0 => vec![
+            // Relief: a breath let out, leaves settling.
+            Note::new(0.0, 0.34, 69.0, Waveform::Sine)
+                .gliding_to(57.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(0.3),
+            Note::new(0.05, 0.22, 76.0, Waveform::Noise)
+                .gliding_to(64.0)
+                .with_envelope(Envelope::BLIP)
+                .with_gain(if detail > 0 { 0.16 } else { 0.07 }),
+            Note::new(0.2, 0.3, 64.0, Waveform::Triangle)
+                .with_envelope(Envelope::PLUCK)
+                .with_gain(0.22),
+        ],
+        1 => {
+            // Found: a rising minor sting, sharper each time
+            // you have shaken it before.
+            let root = f32::from(detail.min(4)).mul_add(2.0, 57.0);
+            vec![
+                Note::new(0.0, 0.16, root, Waveform::Sawtooth)
+                    .gliding_to(root + 3.0)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.34),
+                Note::new(0.09, 0.22, root + 12.0, Waveform::Sawtooth)
+                    .gliding_to(root + 15.0)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.3),
+                Note::new(0.09, 0.3, root - 12.0, Waveform::Sine)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.42),
+            ]
+        }
+        2 => {
+            // Searching close: lub-dub, quicker and higher as
+            // the sweep closes on your cover.
+            let tier = f32::from(detail.min(3));
+            let gap = tier.mul_add(-0.045, 0.24);
+            let root = tier.mul_add(3.0, 41.0);
+            vec![
+                Note::new(0.0, 0.14, root, Waveform::Sine)
+                    .gliding_to(root - 5.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.5),
+                Note::new(gap, 0.11, root + 4.0, Waveform::Sine)
+                    .gliding_to(root - 2.0)
+                    .with_envelope(Envelope::BASS)
+                    .with_gain(0.38),
+            ]
+        }
+        _ => {
+            // Exposed while it searches: a dry tick climbing
+            // with the budget you have burned.
+            let root = f32::from(detail.min(3)).mul_add(4.0, 84.0);
+            vec![
+                Note::new(0.0, 0.06, root, Waveform::Square)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.18),
+                Note::new(0.09, 0.06, root + 3.0, Waveform::Square)
+                    .with_envelope(Envelope::PLUCK)
+                    .with_gain(0.2),
+            ]
+        }
+    }
+}
+
 fn hunt_notes(moment: u8, detail: u8) -> Vec<Note> {
     let level = f32::from(detail.min(2));
     match moment {

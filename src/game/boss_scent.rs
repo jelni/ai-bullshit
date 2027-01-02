@@ -74,6 +74,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     Boss, BossType, FrontSenses, Game, SunPhase, line_cells,
 };
+use crate::audio::AudioEvent;
 use crate::snake::Point;
 
 /// Concealed streak that breaks boss tracking — the same
@@ -170,6 +171,13 @@ pub struct BossScent {
     pub reacquires: u32,
     /// Ticks spent searching cover this run.
     pub search_ticks_total: u32,
+    /// Cooldown between audible hunt cues (search heartbeat,
+    /// exposed tick) so the hunt is heard, not spammed.
+    #[serde(default)]
+    cue_cooldown: u32,
+    /// Audible hunt cues emitted this run (ledger).
+    #[serde(default)]
+    pub hunt_cues: u32,
 }
 
 impl BossScent {
@@ -476,6 +484,20 @@ impl BossScent {
         self.search_ticks
     }
 
+    /// Whether an audible hunt cue may sound now; arms the
+    /// cooldown for `period` cue-condition ticks when it may.
+    /// Called only on ticks where a cue condition holds, so
+    /// the period measures danger, not wall time.
+    pub const fn cue_due(&mut self, period: u32) -> bool {
+        if self.cue_cooldown > 0 {
+            self.cue_cooldown -= 1;
+            return false;
+        }
+        self.cue_cooldown = period;
+        self.hunt_cues = self.hunt_cues.saturating_add(1);
+        true
+    }
+
     /// The eight sweep-ring cells around last-seen (or the
     /// boss itself when it never saw the head), clamped to
     /// the board and deduplicated. Empty unless searching.
@@ -585,6 +607,35 @@ pub struct BossIntent {
 }
 
 impl Game {
+    /// Hunt state as one level for the conductor and other
+    /// listeners: 0 no boss, 1 tracking, 2 losing the trail
+    /// (head hidden, streak building), 3 searching cover,
+    /// 4 searching close (nearest boss within 6) or the head
+    /// exposed against the search.
+    #[must_use]
+    pub fn boss_hunt_level(&self) -> u8 {
+        if self.bosses.is_empty() {
+            return 0;
+        }
+        if self.boss_scent.searching() {
+            let head = self.snake.head();
+            let close = self.bosses.iter().any(|boss| {
+                boss.position.x.abs_diff(head.x)
+                    + boss.position.y.abs_diff(head.y)
+                    <= 6
+            });
+            if close || self.boss_scent.exposed_ticks() > 0 {
+                4
+            } else {
+                3
+            }
+        } else if self.boss_scent.hidden_streak() > 0 {
+            2
+        } else {
+            1
+        }
+    }
+
     /// The telegraph for one boss: what its senses are
     /// doing, in cells every frontend can draw identically.
     #[must_use]
@@ -759,6 +810,10 @@ impl Game {
         );
         match event {
             Some(BossScentEvent::Shaken) => {
+                self.emit_audio(AudioEvent::BossHunt {
+                    moment: 0,
+                    detail: u8::from(self.flora.concealed),
+                });
                 self.spawn_floating_text(
                     f32::from(head.x),
                     f32::from(head.y.saturating_sub(1)),
@@ -777,6 +832,13 @@ impl Game {
                 );
             },
             Some(BossScentEvent::Reacquired) => {
+                self.emit_audio(AudioEvent::BossHunt {
+                    moment: 1,
+                    detail: u8::try_from(
+                        self.boss_scent.shakes.min(4),
+                    )
+                    .unwrap_or(4),
+                });
                 self.spawn_floating_text(
                     f32::from(head.x),
                     f32::from(head.y.saturating_sub(1)),
@@ -789,7 +851,44 @@ impl Game {
                     "The boss found your trail again.".to_string(),
                 );
             },
-            None => {},
+            None => {
+                // The hunt can be heard between its turning
+                // points too: a searching boss sweeping close
+                // to your cover is a heartbeat that quickens
+                // as it closes, and standing exposed while it
+                // searches ticks your budget away. Both are
+                // throttled by the cue cooldown; the Calm
+                // arbiter can still hush them.
+                if self.boss_scent.searching() {
+                    let exposed = self.boss_scent.exposed_ticks();
+                    if exposed > 0
+                        && self.boss_scent.cue_due(10)
+                    {
+                        self.emit_audio(AudioEvent::BossHunt {
+                            moment: 3,
+                            detail: u8::try_from(
+                                (exposed / 8).min(3),
+                            )
+                            .unwrap_or(3),
+                        });
+                    } else if let Some(dist) = nearest
+                        && dist <= 6
+                    {
+                        let tier = (6 - dist).min(3);
+                        let period =
+                            26u32 - u32::from(tier) * 6;
+                        if self.boss_scent.cue_due(period) {
+                            self.emit_audio(
+                                AudioEvent::BossHunt {
+                                    moment: 2,
+                                    detail: u8::try_from(tier)
+                                        .unwrap_or(3),
+                                },
+                            );
+                        }
+                    }
+                }
+            },
         }
     }
 }
