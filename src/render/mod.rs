@@ -18,6 +18,7 @@ pub mod lighting;
 pub mod palette;
 pub mod scene;
 pub mod screenshot;
+pub mod sky_paint;
 
 pub use framebuffer::{
     Cell, FrameBuffer, PresentOutcome, PresentStats, Presenter, Style, char_width,

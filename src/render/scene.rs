@@ -9,7 +9,7 @@
 use super::lighting::{vignette, Light, Lighting};
 use super::palette::{legacy_rgb, Rgb, ThemePalette};
 use crate::accessibility::VisionMode;
-use crate::game::{Biome, Game, Particle, TimeOfDay, Weather};
+use crate::game::{Biome, Game, Particle, TimeOfDay};
 
 /// Everything needed to shade one frame.
 #[derive(Clone, Debug)]
@@ -29,6 +29,10 @@ pub struct Scene {
     pub umbral: bool,
     /// Seconds since the run started; drives pulses and shimmer.
     pub phase: f32,
+    /// The sky as paint (see `sky_paint.rs`): ambient and the
+    /// per-cell floor wash follow the effective front/weather,
+    /// the same precedence the land feels.
+    pub sky: super::sky_paint::SkyPaint,
     pub width: u16,
     pub height: u16,
 }
@@ -53,17 +57,25 @@ impl Scene {
         let phase = game.start_time.elapsed().as_secs_f64() as f32;
 
         let sun_phase = game.shadow.sun().phase;
+        // Sky paint: ambient follows the effective sky (mode
+        // weather wins, else the season front), so a Rain front
+        // darkens the board it is flooding and a Heatwave glares
+        // on the ground it is wilting — before this, ambient
+        // read only mode weather and every front painted noon.
+        let head_cell = game.snake.head();
+        let sky = super::sky_paint::SkyPaint::effective(
+            game.weather,
+            game.season.front,
+            game.season.intensity,
+            (head_cell.x, head_cell.y),
+        );
         let ambient = biome_ambient(game)
             * sun_phase.ambient()
             * match game.time_of_day {
                 TimeOfDay::Day => 1.0,
                 TimeOfDay::Night => 0.45,
             }
-            * match game.weather {
-                Weather::Fog | Weather::Sandstorm | Weather::Eclipse => 0.7,
-                Weather::Storm | Weather::Rain => 0.85,
-                _ => 1.0,
-            };
+            * sky.ambient_factor();
         let mut lighting = Lighting::new(ambient);
 
         // The snake carries its own light: the board is brightest where
@@ -196,6 +208,7 @@ impl Scene {
             sun_phase,
             umbral: game.shadow.umbral(),
             phase,
+            sky,
             width: game.width,
             height: game.height,
         }
@@ -236,6 +249,13 @@ impl Scene {
         let (tr, tg, tb) = self.sun_phase.tint();
         let shade = 0.70f32.mul_add(sun, 0.30);
         color = color.tint_scale(shade * tr, shade * tg, shade * tb);
+        // Sky wash before light pools: rain streaks, snow
+        // blanket, heat shimmer, fog veil take the ground,
+        // then the head's light still glows through it.
+        let (wash, wash_strength) = self.sky.wash(x, y, self.phase);
+        if wash_strength > 0.0 {
+            color = color.lerp(wash, wash_strength.clamp(0.0, 0.85));
+        }
         let (tint, strength) = self.lighting.tint_at(fx, fy);
         color.lit_by(tint, strength * 0.35)
     }
