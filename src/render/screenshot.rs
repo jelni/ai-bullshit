@@ -1995,6 +1995,74 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         }
     }
 
+    // Bosses and their intent (see boss_scent.rs): bosses
+    // were missing from screenshots entirely. Gaze dots
+    // while tracking (truncated at cover while losing the
+    // trail, dashed for spectral kinds); while searching,
+    // the last-seen marker, sweep ring, and next sweep
+    // cell; the boss itself a dark red disc with an eye
+    // dot only while it can actually see the head. Same
+    // model as terminal/web.
+    for boss in &game.bosses {
+        let intent = game.boss_intent(boss);
+        use crate::game::BossIntentKind as Intent;
+        let (color, alpha) = match intent.kind {
+            Intent::Tracking => (Rgb::new(255, 64, 64), 0.45),
+            Intent::LosingTrail => (Rgb::new(255, 176, 64), 0.35),
+            Intent::Spectral => (Rgb::new(160, 160, 160), 0.4),
+            Intent::Searching => (Rgb::new(255, 208, 64), 0.5),
+        };
+        let color = scene.vision.adapt_rgb(color);
+        for (i, cell) in intent.gaze.iter().enumerate() {
+            if intent.kind == Intent::Spectral && i % 2 == 1 {
+                continue;
+            }
+            canvas.circle(
+                (f32::from(cell.x) + 0.5) * cellf,
+                (f32::from(cell.y) + 0.5) * cellf,
+                cellf * 0.09,
+                color,
+                alpha,
+            );
+        }
+        for cell in &intent.sweep {
+            let is_target = intent.sweep_target == Some(*cell);
+            canvas.circle(
+                (f32::from(cell.x) + 0.5) * cellf,
+                (f32::from(cell.y) + 0.5) * cellf,
+                cellf * if is_target { 0.3 } else { 0.18 },
+                color,
+                if is_target { 0.95 } else { 0.45 },
+            );
+        }
+        if let Some(last) = intent.last_seen {
+            if intent.kind == Intent::Searching {
+                canvas.circle(
+                    (f32::from(last.x) + 0.5) * cellf,
+                    (f32::from(last.y) + 0.5) * cellf,
+                    cellf * (0.18 + 0.2 * intent.alert),
+                    color,
+                    0.95,
+                );
+            }
+        }
+        let cx = (f32::from(boss.position.x) + 0.5) * cellf;
+        let cy = (f32::from(boss.position.y) + 0.5) * cellf;
+        canvas.glow(cx, cy, cellf * 1.4, color, 0.5);
+        canvas.circle(
+            cx,
+            cy,
+            cellf * 0.42,
+            scene.vision.adapt_rgb(Rgb::new(139, 0, 0)),
+            1.0,
+        );
+        if intent.kind == Intent::Tracking
+            || intent.kind == Intent::Spectral
+        {
+            canvas.circle(cx, cy, cellf * 0.13, Rgb::WHITE, 0.9);
+        }
+    }
+
     // Remnant graves and shards: kind-sized discs with halos
     // (same model as web); the heart glows rose, ghosts sit pale.
     for grave in &game.remnant.graves {

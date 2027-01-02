@@ -8075,6 +8075,60 @@ fn draw_entities<W: Write>(
         write!(stdout, "G")?;
     }
 
+    // Boss intent (see boss_scent.rs): the gaze line while
+    // tracking, truncated at the cover that breaks it while
+    // the trail is being lost, dashed for spectral kinds;
+    // while searching, the last-seen marker, sweep ring, and
+    // the cell being swept next. Same model as web/screenshot.
+    for boss in &game.bosses {
+        let intent = game.boss_intent(boss);
+        use crate::game::BossIntentKind as Intent;
+        let (glyph, color) = match intent.kind {
+            Intent::Tracking => ('\u{b7}', Color::DarkRed),
+            Intent::LosingTrail => ('\u{2cc}', Color::DarkYellow),
+            Intent::Spectral => ('\u{b7}', Color::DarkGrey),
+            Intent::Searching => ('o', Color::DarkYellow),
+        };
+        for (i, cell) in intent.gaze.iter().enumerate() {
+            if intent.kind == Intent::Spectral && i % 2 == 1 {
+                continue;
+            }
+            if !is_visible(cell.x, cell.y)
+                || game.snake.body_map.contains_key(cell)
+            {
+                continue;
+            }
+            stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+            stdout.queue(SetForegroundColor(color))?;
+            write!(stdout, "{glyph}")?;
+        }
+        for cell in &intent.sweep {
+            if !is_visible(cell.x, cell.y)
+                || game.snake.body_map.contains_key(cell)
+            {
+                continue;
+            }
+            let is_target = intent.sweep_target == Some(*cell);
+            stdout.queue(cursor::MoveTo(cell.x, cell.y))?;
+            stdout.queue(SetForegroundColor(if is_target {
+                Color::Yellow
+            } else {
+                Color::DarkYellow
+            }))?;
+            write!(stdout, "{}", if is_target { '\u{25ce}' } else { 'o' })?;
+        }
+        if let Some(last) = intent.last_seen {
+            if intent.kind == Intent::Searching
+                && is_visible(last.x, last.y)
+                && !game.snake.body_map.contains_key(&last)
+            {
+                stdout.queue(cursor::MoveTo(last.x, last.y))?;
+                stdout.queue(SetForegroundColor(Color::Yellow))?;
+                write!(stdout, "?")?;
+            }
+        }
+    }
+
     // Draw Bosses
     for boss in &game.bosses {
         let is_assassin_hidden = boss.kind == crate::game::BossType::Assassin && {

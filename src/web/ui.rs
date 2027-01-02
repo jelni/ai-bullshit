@@ -7296,6 +7296,76 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d, legacy_text: bool) {
         }
     }
 
+    // Boss intent (see boss_scent.rs): gaze dots while
+    // tracking (truncated at cover while losing the trail,
+    // dashed for spectral kinds); while searching, the
+    // last-seen marker, sweep ring, and next sweep cell.
+    // Same model as terminal/screenshot.
+    for boss in &game.bosses {
+        let intent = game.boss_intent(boss);
+        use crate::game::BossIntentKind as Intent;
+        let (color, alpha) = match intent.kind {
+            Intent::Tracking => ("#ff4040", 0.45),
+            Intent::LosingTrail => ("#ffb040", 0.35),
+            Intent::Spectral => ("#a0a0a0", 0.4),
+            Intent::Searching => ("#ffd040", 0.5),
+        };
+        ctx.set_fill_style_str(color);
+        for (i, cell) in intent.gaze.iter().enumerate() {
+            if intent.kind == Intent::Spectral && i % 2 == 1 {
+                continue;
+            }
+            if !is_visible(f64::from(cell.x), f64::from(cell.y)) {
+                continue;
+            }
+            ctx.set_global_alpha(alpha);
+            ctx.begin_path();
+            let _ = ctx.arc(
+                (f64::from(cell.x) + 0.5) * cell_size,
+                (f64::from(cell.y) + 0.5) * cell_size,
+                cell_size * 0.09,
+                0.0,
+                std::f64::consts::TAU,
+            );
+            ctx.fill();
+        }
+        for cell in &intent.sweep {
+            if !is_visible(f64::from(cell.x), f64::from(cell.y)) {
+                continue;
+            }
+            let is_target = intent.sweep_target == Some(*cell);
+            ctx.set_global_alpha(if is_target { 0.95 } else { 0.45 });
+            ctx.set_stroke_style_str(color);
+            ctx.begin_path();
+            let _ = ctx.arc(
+                (f64::from(cell.x) + 0.5) * cell_size,
+                (f64::from(cell.y) + 0.5) * cell_size,
+                cell_size * if is_target { 0.42 } else { 0.3 },
+                0.0,
+                std::f64::consts::TAU,
+            );
+            ctx.stroke();
+        }
+        if let Some(last) = intent.last_seen {
+            if intent.kind == Intent::Searching
+                && is_visible(f64::from(last.x), f64::from(last.y))
+            {
+                ctx.set_global_alpha(0.95);
+                ctx.set_fill_style_str(color);
+                ctx.begin_path();
+                let _ = ctx.arc(
+                    (f64::from(last.x) + 0.5) * cell_size,
+                    (f64::from(last.y) + 0.5) * cell_size,
+                    cell_size * (0.18 + 0.2 * f64::from(intent.alert)),
+                    0.0,
+                    std::f64::consts::TAU,
+                );
+                ctx.fill();
+            }
+        }
+        ctx.set_global_alpha(1.0);
+    }
+
     // Draw boss
     for boss in &game.bosses {
         let is_assassin_hidden = boss.kind == crate::game::BossType::Assassin && {

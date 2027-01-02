@@ -52,12 +52,28 @@
 //!   boss has a sightline does not start the exposed
 //!   budget.
 //!
+//! * **Intent is drawn, not just logged.** The last four
+//!   slices made the boss's senses real (cover, sightlines,
+//!   sun, weather) but the board showed none of it: searching
+//!   was a HUD suffix, last-seen and the sweep ring invisible,
+//!   a tracking gaze indistinguishable from a lost one.
+//!   Playtest 2027-01-02: bosses spent 43-122 ticks/run
+//!   searching with nothing on the board saying where they
+//!   would look next. [`Game::boss_intent`] now exposes the
+//!   shared telegraph every frontend draws: a gaze line
+//!   while tracking (truncated at the cover that breaks it
+//!   while the trail is being lost, dashed through walls for
+//!   spectral kinds), and while searching the last-seen
+//!   marker, the sweep ring, and the cell being swept next.
+//!
 //! No RNG: the sweep is a pure function of search ticks, so
 //! seeded runs stay seeded.
 
 use serde::{Deserialize, Serialize};
 
-use super::{BossType, FrontSenses, Game, SunPhase};
+use super::{
+    Boss, BossType, FrontSenses, Game, SunPhase, line_cells,
+};
 use crate::snake::Point;
 
 /// Concealed streak that breaks boss tracking — the same
@@ -442,6 +458,58 @@ impl BossScent {
         }
     }
 
+    /// Consecutive hidden ticks building toward a shake.
+    #[must_use]
+    pub const fn hidden_streak(&self) -> u32 {
+        self.hidden_streak
+    }
+
+    /// Exposed ticks banked against a searching boss.
+    #[must_use]
+    pub const fn exposed_ticks(&self) -> u32 {
+        self.exposed_ticks
+    }
+
+    /// Ticks spent in the current search.
+    #[must_use]
+    pub const fn search_ticks(&self) -> u32 {
+        self.search_ticks
+    }
+
+    /// The eight sweep-ring cells around last-seen (or the
+    /// boss itself when it never saw the head), clamped to
+    /// the board and deduplicated. Empty unless searching.
+    #[must_use]
+    pub fn sweep_cells(
+        &self,
+        boss_pos: Point,
+        width: u16,
+        height: u16,
+    ) -> Vec<Point> {
+        if !self.searching {
+            return Vec::new();
+        }
+        let centre = self.last_seen.unwrap_or(boss_pos);
+        let mut cells: Vec<Point> = Vec::new();
+        for (dx, dy) in [
+            (1, 0), (1, 1), (0, 1), (-1, 1),
+            (-1, 0), (-1, -1), (0, -1), (1, -1),
+        ] {
+            let x = (i32::from(centre.x) + dx * SEARCH_RING_RADIUS)
+                .clamp(1, i32::from(width).saturating_sub(2).max(1));
+            let y = (i32::from(centre.y) + dy * SEARCH_RING_RADIUS)
+                .clamp(1, i32::from(height).saturating_sub(2).max(1));
+            let cell = Point {
+                x: u16::try_from(x).unwrap_or(centre.x),
+                y: u16::try_from(y).unwrap_or(centre.y),
+            };
+            if !cells.contains(&cell) {
+                cells.push(cell);
+            }
+        }
+        cells
+    }
+
     /// HUD suffix for the flora segment while searching.
     #[must_use]
     pub fn hud_suffix(&self) -> String {
@@ -481,7 +549,135 @@ pub const fn boss_tracks_through_cover(kind: BossType) -> bool {
     )
 }
 
+/// What a boss is doing with its senses right now, as the
+/// board should draw it (see the module header).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BossIntentKind {
+    /// Locked on: gaze reaches the head (or decoy).
+    Tracking,
+    /// Head hidden (cover or blocked sight) but the streak
+    /// has not shaken tracking yet: gaze stops at the cover.
+    LosingTrail,
+    /// Shaken: hunting last-seen and sweeping its ring.
+    Searching,
+    /// Spectral kind: never loses the trail, gaze through
+    /// walls.
+    Spectral,
+}
+
+/// The shared boss telegraph every frontend draws.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BossIntent {
+    pub kind: BossIntentKind,
+    /// Gaze cells from boss toward its target, endpoints
+    /// excluded. Empty while searching or beyond sight.
+    pub gaze: Vec<Point>,
+    /// Where the trail was last seen, while searching.
+    pub last_seen: Option<Point>,
+    /// Sweep-ring cells around last-seen, while searching.
+    pub sweep: Vec<Point>,
+    /// The cell the boss is heading for while searching.
+    pub sweep_target: Option<Point>,
+    /// 0..=1 progress toward the next state change: hidden
+    /// streak toward a shake, or exposed budget toward a
+    /// reacquire. Renderers fade/pulse with it.
+    pub alert: f32,
+}
+
 impl Game {
+    /// The telegraph for one boss: what its senses are
+    /// doing, in cells every frontend can draw identically.
+    #[must_use]
+    pub fn boss_intent(&self, boss: &Boss) -> BossIntent {
+        let head = self.snake.head();
+        let target = self.decoy.map_or(head, |(pos, _)| pos);
+        let senses =
+            self.season.front.senses(self.season.intensity);
+        let sight_radius = sight_radius_in_weather(
+            self.shadow.sun().phase,
+            senses,
+        );
+        let dist = boss.position.x.abs_diff(target.x)
+            + boss.position.y.abs_diff(target.y);
+        if boss_tracks_through_cover(boss.kind) {
+            return BossIntent {
+                kind: BossIntentKind::Spectral,
+                gaze: line_cells(boss.position, target),
+                last_seen: None,
+                sweep: Vec::new(),
+                sweep_target: None,
+                alert: 1.0,
+            };
+        }
+        if self.boss_scent.searching() {
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "tick counts are tiny"
+            )]
+            let alert = (self.boss_scent.exposed_ticks() as f32
+                / EXPOSED_BUDGET_TICKS as f32)
+                .clamp(0.0, 1.0);
+            return BossIntent {
+                kind: BossIntentKind::Searching,
+                gaze: Vec::new(),
+                last_seen: self.boss_scent.last_seen(),
+                sweep: self.boss_scent.sweep_cells(
+                    boss.position,
+                    self.width,
+                    self.height,
+                ),
+                sweep_target: Some(self.boss_scent.target(
+                    head,
+                    boss.position,
+                    self.width,
+                    self.height,
+                )),
+                alert,
+            };
+        }
+        let seen = dist > sight_radius
+            || self.boss_can_see(boss.position, target);
+        if seen && !self.flora.concealed {
+            BossIntent {
+                kind: BossIntentKind::Tracking,
+                gaze: if dist <= sight_radius {
+                    line_cells(boss.position, target)
+                } else {
+                    Vec::new()
+                },
+                last_seen: None,
+                sweep: Vec::new(),
+                sweep_target: None,
+                alert: 1.0,
+            }
+        } else {
+            // Gaze reaches only as far as the cover that
+            // breaks it: truncate at the first solid cell.
+            let mut gaze = Vec::new();
+            for cell in line_cells(boss.position, target) {
+                if self.sight_blocked_at_solid(cell) {
+                    break;
+                }
+                gaze.push(cell);
+            }
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "tick counts are tiny"
+            )]
+            let alert = (self.boss_scent.hidden_streak() as f32
+                / SIGHT_SHAKE_MIN_STREAK as f32)
+                .clamp(0.0, 1.0);
+            BossIntent {
+                kind: BossIntentKind::LosingTrail,
+                gaze,
+                last_seen: self.boss_scent.last_seen(),
+                sweep: Vec::new(),
+                sweep_target: None,
+                alert,
+            }
+        }
+    }
+
     /// The cell a boss of `kind` at `boss_pos` hunts: a
     /// decoy first, spectral kinds always the head, other
     /// bosses whatever the scent says.

@@ -919,6 +919,31 @@ fn main() {
         mouse.mood = 3;
         game.hunt.prey = vec![fawn, hare, mouse];
         game.hunt.spawned = 3;
+        // Stage a searching boss (see boss_scent.rs intent):
+        // it last saw the head at the wall and sweeps the
+        // ring around that cell, drawn in every frontend.
+        use snake_game::game::{Boss, BossType};
+        let last_seen = Point {
+            x: head.x.saturating_add(2).min(game.width - 2),
+            y: head.y.saturating_sub(4).max(1),
+        };
+        game.boss_scent.observe(last_seen, false, 0, Some(6));
+        for streak in 1..=4 {
+            game.boss_scent
+                .observe(last_seen, true, streak, Some(6));
+        }
+        game.bosses = vec![Boss {
+            position: Point {
+                x: last_seen.x.saturating_add(4).min(game.width - 2),
+                y: last_seen.y,
+            },
+            health: 10,
+            max_health: 10,
+            move_timer: 0,
+            shoot_timer: 0,
+            kind: BossType::Charger,
+            state_timer: 0,
+        }];
         game.auto_pilot = true;
         for _ in 0..3 {
             game.update();

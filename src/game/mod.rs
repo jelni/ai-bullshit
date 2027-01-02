@@ -216,7 +216,8 @@ pub use decision_deck::{
     DecisionDeck, LiquidatedCard, OpenedCard,
 };
 pub use boss_scent::{
-    BossScent, BossScentEvent, SEARCH_RING_RADIUS, SEARCH_SWEEP_TICKS,
+    BossIntent, BossIntentKind, BossScent, BossScentEvent,
+    SEARCH_RING_RADIUS, SEARCH_SWEEP_TICKS,
     EXPOSED_BUDGET_TICKS, SENSE_RADIUS, SHAKE_MIN_STREAK, SIGHT_RADIUS,
     boss_tracks_through_cover, sight_radius_in_sun,
     sight_radius_in_weather,
