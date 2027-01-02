@@ -100,6 +100,8 @@ pub struct SaveState {
     #[serde(default)]
     pub flora: super::FloraEngine,
     #[serde(default)]
+    pub boss_scent: super::BossScent,
+    #[serde(default)]
     pub wind: super::WindEngine,
     #[serde(default)]
     pub thermal: super::ThermalEngine,

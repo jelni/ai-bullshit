@@ -1378,6 +1378,11 @@ impl Game {
             self.flora.scent_masks =
                 self.flora.scent_masks.saturating_add(1);
         }
+        // Cover breaks boss tracking too: grade this
+        // tick's concealment against the nearest boss, so
+        // a sustained hidden streak shakes it into
+        // searching where it last saw you (boss_scent.rs).
+        self.update_boss_scent();
         // Prey and rivals bend their own trails through it.
         let prey_points: Vec<Point> =
             self.hunt.prey.iter().map(|prey| prey.point).collect();

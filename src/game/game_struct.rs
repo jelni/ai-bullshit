@@ -153,6 +153,8 @@ pub struct Game {
     pub water: crate::game::WaterEngine,
     /// Flora Engine: vegetation, cover, ambush (see `flora.rs`).
     pub flora: crate::game::FloraEngine,
+    /// Boss Scent: cover breaks boss tracking (see `boss_scent.rs`).
+    pub boss_scent: crate::game::BossScent,
     /// Wind Engine: airflow field, gusts, shelter (see `wind.rs`).
     pub wind: crate::game::WindEngine,
     /// Thermal Engine: body temperature, zones (see `thermal.rs`).
@@ -1903,6 +1905,7 @@ impl Game {
             terrain: crate::game::TerrainEngine::default(),
             water: crate::game::WaterEngine::default(),
             flora: crate::game::FloraEngine::default(),
+            boss_scent: crate::game::BossScent::default(),
             wind: crate::game::WindEngine::default(),
             thermal: crate::game::ThermalEngine::default(),
             echo: crate::game::EchoEngine::default(),
@@ -3216,6 +3219,7 @@ impl Game {
             terrain: self.terrain.clone(),
             water: self.water.clone(),
             flora: self.flora.clone(),
+            boss_scent: self.boss_scent.clone(),
             wind: self.wind.clone(),
             thermal: self.thermal.clone(),
             echo: self.echo.clone(),
@@ -4417,6 +4421,7 @@ impl Game {
             self.terrain = state.terrain;
             self.water = state.water;
             self.flora = state.flora;
+            self.boss_scent = state.boss_scent;
             self.wind = state.wind;
             self.thermal = state.thermal;
             self.echo = state.echo;
@@ -39364,6 +39369,7 @@ impl Game {
             self.height,
             &self.terrain.levels,
         );
+        self.boss_scent.reset();
         self.flora.reset(
             self.run_seed,
             self.width,
@@ -41161,6 +41167,7 @@ impl Game {
             self.terrain = state.terrain;
             self.water = state.water;
             self.flora = state.flora;
+            self.boss_scent = state.boss_scent;
             self.wind = state.wind;
             self.thermal = state.thermal;
             self.echo = state.echo;
@@ -42334,6 +42341,7 @@ impl Game {
             terrain: self.terrain.clone(),
             water: self.water.clone(),
             flora: self.flora.clone(),
+            boss_scent: self.boss_scent.clone(),
             wind: self.wind.clone(),
             thermal: self.thermal.clone(),
             echo: self.echo.clone(),
@@ -46893,11 +46901,8 @@ impl Game {
                     boss.move_timer += 1;
                     if boss.move_timer >= move_threshold {
                         boss.move_timer = 0;
-                        let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                            decoy_pos
-                        } else {
-                            self.snake.head()
-                        };
+                        let target_pos =
+                            self.boss_target(boss.kind, boss.position);
                         let dir_opt = self.get_boss_path(boss.position, target_pos, boss.kind);
                         let dir_opt = if dir_opt.is_none()
                             && boss.kind != BossType::Phantom
@@ -47098,11 +47103,8 @@ impl Game {
                         boss.shoot_timer += 1;
                         if boss.shoot_timer >= shoot_threshold {
                             boss.shoot_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
 
                             self.meteors.push(Meteor {
                                 position: target_pos,
@@ -47325,11 +47327,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
                             if let Some(dir) = self.bot_smart_pathfind(boss.position, target_pos, 3)
                             {
                                 let next_pos = Self::calculate_next_head_dir(boss.position, dir);
@@ -47408,11 +47407,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
                             if let Some(dir) = self.bot_smart_pathfind(boss.position, target_pos, 5)
                             {
                                 let next_pos = Self::calculate_next_head_dir(boss.position, dir);
@@ -47448,11 +47444,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
                             if let Some(dir) = self.bot_smart_pathfind(boss.position, target_pos, 3)
                             {
                                 let next_pos = Self::calculate_next_head_dir(boss.position, dir);
@@ -47517,11 +47510,8 @@ impl Game {
                             beep();
                         }
                     } else if boss.kind == BossType::Mimic {
-                        let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                            decoy_pos
-                        } else {
-                            self.snake.head()
-                        };
+                        let target_pos =
+                            self.boss_target(boss.kind, boss.position);
                         let dist_x = i32::from(target_pos.x).abs_diff(i32::from(boss.position.x));
                         let dist_y = i32::from(target_pos.y).abs_diff(i32::from(boss.position.y));
                         if dist_x <= 3 && dist_y <= 3 {
@@ -47578,11 +47568,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
 
                             // Kraken pulls the snake towards itself
                             let head = self.snake.head();
@@ -47650,11 +47637,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
                             if let Some(dir) = self.bot_smart_pathfind(boss.position, target_pos, 3)
                             {
                                 let next_pos = Self::calculate_next_head_dir(boss.position, dir);
@@ -47757,11 +47741,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
                             if let Some(dir) = self.bot_smart_pathfind(boss.position, target_pos, 3)
                             {
                                 let next_pos = Self::calculate_next_head_dir(boss.position, dir);
@@ -47836,11 +47817,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
                             if let Some(dir) = self.bot_smart_pathfind(boss.position, target_pos, 3)
                             {
                                 let next_pos = Self::calculate_next_head_dir(boss.position, dir);
@@ -47964,11 +47942,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
                             if let Some(dir) = self.bot_smart_pathfind(boss.position, target_pos, 3)
                             {
                                 let next_pos = Self::calculate_next_head_dir(boss.position, dir);
@@ -48043,11 +48018,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
                             if let Some(dir) = self.bot_smart_pathfind(boss.position, target_pos, 3)
                             {
                                 let next_pos = Self::calculate_next_head_dir(boss.position, dir);
@@ -48122,11 +48094,8 @@ impl Game {
                         boss.move_timer += 1;
                         if boss.move_timer >= move_threshold {
                             boss.move_timer = 0;
-                            let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                decoy_pos
-                            } else {
-                                self.snake.head()
-                            };
+                            let target_pos =
+                                self.boss_target(boss.kind, boss.position);
                             let dist = i32::from(target_pos.x).abs_diff(i32::from(boss.position.x))
                                 + i32::from(target_pos.y).abs_diff(i32::from(boss.position.y));
 
@@ -56961,13 +56930,11 @@ if self.mode == GameMode::Sludge {
                                     // However, the meteor takes 15 ticks to hit.
                                     // This is an immediate prediction: "Where will the mage shoot?"
                                     // We know it shoots at self.snake.head() or decoy.
-                                    let target_pos = if let Some((decoy_pos, _)) = self.decoy {
-                                        decoy_pos
-                                    } else {
-                                        // Depending on checking_player we might want to be more specific,
-                                        // but self.snake.head() is standard targeting.
-                                        self.snake.head()
-                                    };
+                                    // The mage shoots where the scent
+                                    // says: a concealed head draws the
+                                    // meteor to last-seen, not itself.
+                                    let target_pos = self
+                                        .boss_target(boss.kind, boss.position);
 
                                     // We don't know the exact time it will take for the bot to reach `final_p`.
                                     // If `final_p` IS the sinkholeget_pos, a meteor is about to be spawned there.

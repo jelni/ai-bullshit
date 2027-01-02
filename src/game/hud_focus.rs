@@ -955,7 +955,20 @@ impl Game {
             } else {
                 HudPriority::Normal
             };
-            push("flora", self.flora.hud_label(), priority);
+            let priority = if self.boss_scent.searching() {
+                HudPriority::High
+            } else {
+                priority
+            };
+            push(
+                "flora",
+                format!(
+                    "{}{}",
+                    self.flora.hud_label(),
+                    self.boss_scent.hud_suffix()
+                ),
+                priority,
+            );
         }
         if crate::game::WindEngine::mode_supported(self.mode) {
             // Air at the head: a bonus-ready downwind

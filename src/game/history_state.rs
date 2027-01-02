@@ -50,6 +50,7 @@ pub struct HistoryState {
     pub terrain: super::TerrainEngine,
     pub water: super::WaterEngine,
     pub flora: super::FloraEngine,
+    pub boss_scent: super::BossScent,
     pub wind: super::WindEngine,
     pub thermal: super::ThermalEngine,
     pub echo: super::EchoEngine,

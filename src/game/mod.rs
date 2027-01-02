@@ -18,6 +18,7 @@ pub mod forage;
 pub mod momentum;
 pub mod remnant;
 pub mod coilcraft;
+pub mod boss_scent;
 pub mod decision_deck;
 pub mod hud_focus;
 pub mod wayfinder;
@@ -212,6 +213,11 @@ pub use decision_deck::{
     DECK_GOLDEN_TICKS, DECK_HAND_LIMIT, DECK_PROMPT_COOLDOWN, DECK_PROMPT_HAND,
     DECK_RIPENING_TICKS, DECK_STALE_TICKS, DeckCard, DeckDividend, DeckEvent, DeckTier,
     DecisionDeck, LiquidatedCard, OpenedCard,
+};
+pub use boss_scent::{
+    BossScent, BossScentEvent, SEARCH_RING_RADIUS, SEARCH_SWEEP_TICKS,
+    EXPOSED_BUDGET_TICKS, SENSE_RADIUS, SHAKE_MIN_STREAK, SIGHT_RADIUS,
+    boss_tracks_through_cover,
 };
 pub use hud_focus::{
     HUD_DEFAULT_BUDGET, HUD_FRESH_MARK, HUD_FRESH_SLOTS, HUD_FRESH_TICKS, HUD_MIN_BUDGET,
