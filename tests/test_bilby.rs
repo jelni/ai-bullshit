@@ -18,7 +18,7 @@ use snake_game::game::{
     BilbyEvent, BilbyFields, BilbyStage, Front, Game, GameMode,
     GameState, SunPhase, Theme, bilby_activity_permille,
     bilby_alarm, bilby_cooling_rate, bilby_habitat_strength,
-    bilby_patch_call, bilby_predator_alarm,
+    bilby_patch_call, bilby_predator_alarm, bilby_predator_alarm_in_cover,
 };
 use snake_game::snake::Point;
 
@@ -899,4 +899,49 @@ fn game_layer_ticks_toggles_and_mode_support() {
         game.update_bilby();
     }
     assert!(game.bilby.is_generated());
+}
+
+#[test]
+fn grown_cover_hides_the_warren_from_hunters() {
+    // Shared terrain: the meadow digger soil enriched now
+    // hides the diggers. Cover 0 is the open alarm; thick
+    // cover (density 9) shrinks a devil's radius 8 -> 5,
+    // never below two cells.
+    for dist in 0..=10 {
+        assert_eq!(
+            bilby_predator_alarm_in_cover(dist, 6, 0),
+            bilby_predator_alarm(dist, 6),
+            "open ground unchanged at {dist}"
+        );
+    }
+    assert!(bilby_predator_alarm_in_cover(5, 6, 9));
+    assert!(!bilby_predator_alarm_in_cover(6, 6, 9));
+    assert!(bilby_predator_alarm_in_cover(2, 6, 9));
+    assert!(!bilby_predator_alarm_in_cover(0, 0, 9));
+
+    // Engine level: a devil six cells from the nearest out
+    // bilby alarms on open ground but is turned away by
+    // thick cover, and the hold is ledgered.
+    let mut engine = warren();
+    run(&mut engine, pt(39, 19), false, SunPhase::Dusk, Front::Clear, 200);
+    assert!(engine.out_count >= 3);
+    // Place the hunter relative to an actually-out bilby.
+    // Rightmost out bilby, so nobody is nearer the hunter
+    // staged six cells to its east.
+    let anchor = engine
+        .population
+        .iter()
+        .filter(|b| matches!(b.behavior, BilbyBehavior::Digging | BilbyBehavior::Hopping | BilbyBehavior::Grunting | BilbyBehavior::Resting | BilbyBehavior::Descending | BilbyBehavior::BurrowDigging))
+        .map(|b| b.pos)
+        .max_by_key(|pos| pos.x)
+        .expect("someone out");
+    let hunter = pt(anchor.x.saturating_add(6).min(39), anchor.y);
+    let dist = u32::from(hunter.x.abs_diff(anchor.x));
+    if dist == 6 {
+        let near = engine.apply_predator_presence_in_cover(&[(hunter, 6)], 9);
+        assert_eq!(near, 0, "thick cover hid the warren");
+        assert_eq!(engine.cover_holds, 1, "hold ledgered");
+        let near = engine.apply_predator_presence_in_cover(&[(hunter, 6)], 0);
+        assert_eq!(near, 1, "same hunter, open ground, alarms");
+    }
 }

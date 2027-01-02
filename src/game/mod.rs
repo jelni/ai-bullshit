@@ -755,7 +755,7 @@ pub use bilby::{
     Bilby, BilbyBehavior, BilbyCoat, BilbyEngine, BilbyEvent,
     BilbyFields, BilbyStage, bilby_activity_permille,
     bilby_alarm, bilby_cooling_rate, bilby_habitat_strength,
-    bilby_predator_alarm,
+    bilby_predator_alarm, bilby_predator_alarm_in_cover,
     bilby_patch_call,
 };
 pub use quokka::{

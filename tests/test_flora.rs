@@ -577,3 +577,64 @@ fn old_saves_without_flora_still_load() {
     assert_eq!(loaded.ticks, 0);
     assert!(!loaded.is_generated());
 }
+
+#[test]
+fn digger_soil_greens_the_meadow_and_raises_capacity() {
+    let (_, _, mut flora) = grown(11);
+    // Bare, low-capacity ground everywhere except staged soil.
+    flora.density.fill(0);
+    flora.flat.fill(0);
+    flora.capacity.fill(2);
+    flora.kind.fill(0);
+    let area = flora.density.len();
+    let mut soil = vec![0u8; area];
+    let mut pits = vec![0u8; area];
+    // A bandicoot pit field (rich soil 8) and a bilby warren
+    // (turned pits 6) on disjoint ground.
+    soil[200..260].fill(8);
+    pits[400..440].fill(6);
+    // Weak soil below the threshold does nothing.
+    soil[100] = 1;
+    let mut sprouted = 0;
+    for _ in 0..600 {
+        flora.ticks += 1;
+        sprouted += flora.apply_digger_soil(&soil, &pits, Weather::Clear);
+    }
+    assert_eq!(flora.engineered_cells, 100);
+    assert!(sprouted > 50, "digger ground sprouted only {sprouted}");
+    assert_eq!(flora.digger_grown, sprouted);
+    // Capacity legacy: enriched cells can now carry cover,
+    // untouched ground cannot.
+    assert!(flora.capacity[220] >= 7, "soil capacity {}", flora.capacity[220]);
+    assert!(flora.capacity[420] >= 6, "pit capacity {}", flora.capacity[420]);
+    assert_eq!(flora.capacity[100], 2, "weak soil raised capacity");
+    assert_eq!(flora.capacity[0], 2);
+    let dug_density: u32 = (200..260).map(|i| u32::from(flora.density[i])).sum();
+    assert!(dug_density > 60, "pit field stayed bare: {dug_density}");
+    assert!(flora.hud_label().contains("dug soil 100"));
+    assert!(flora.digger_summary().contains("100 engineered"));
+}
+
+#[test]
+fn digger_soil_is_dormant_in_fire_and_never_grows_open_water() {
+    let (_, _, mut flora) = grown(12);
+    flora.density.fill(0);
+    flora.flat.fill(0);
+    flora.capacity.fill(2);
+    let area = flora.density.len();
+    let mut soil = vec![0u8; area];
+    soil[200..260].fill(9);
+    // Open water: capacity 0 stays 0 however rich the soil.
+    flora.capacity[210] = 0;
+    for _ in 0..300 {
+        flora.ticks += 1;
+        flora.apply_digger_soil(&soil, &[], Weather::Wildfire);
+    }
+    assert_eq!(flora.digger_grown, 0, "fire season sprouted growth");
+    assert_eq!(flora.capacity[210], 0);
+    assert!(flora.density.iter().all(|d| *d == 0));
+    // Empty fields (diggers not yet ticked) are a no-op.
+    let (_, _, mut fresh) = grown(12);
+    assert_eq!(fresh.apply_digger_soil(&[], &[], Weather::Clear), 0);
+    assert_eq!(fresh.engineered_cells, 0);
+}

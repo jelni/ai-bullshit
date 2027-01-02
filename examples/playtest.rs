@@ -497,7 +497,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.water.hud_label(),
     );
     println!(
-        "  flora: head_density={} concealed={} streak={} best_conceal={} cover_ticks={} concealed_ticks={} ambush={} ambush_pts={} rustles={} tramples={} prey_tramples={} seeds={} picked={} planted={} grown={} spread={} withered={} masks={} brush={} coverage={}% cover={}% rank={} hud={:?}",
+        "  flora: head_density={} concealed={} streak={} best_conceal={} cover_ticks={} concealed_ticks={} ambush={} ambush_pts={} rustles={} tramples={} prey_tramples={} seeds={} picked={} planted={} grown={} spread={} withered={} masks={} brush={} coverage={}% cover={}% dug_cells={} digger_grown={} bilby_cover_holds={} rank={} hud={:?}",
         game.flora.head_density,
         game.flora.concealed,
         game.flora.conceal_streak,
@@ -519,6 +519,9 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.flora.brush_steps,
         game.flora.coverage_percent(),
         game.flora.cover_percent(),
+        game.flora.engineered_cells,
+        game.flora.digger_grown,
+        game.bilby.cover_holds,
         game.flora.rank(),
         game.flora.hud_label(),
     );

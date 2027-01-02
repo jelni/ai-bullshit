@@ -236,6 +236,17 @@ pub struct FloraEngine {
     pub moisture: Vec<u8>,
     /// Ticks each cell stays trampled flat (0 = standing).
     pub flat: Vec<u16>,
+    /// Digger-engineered soil strength per cell: bandicoot
+    /// rich soil plus bilby turned pits, refreshed every
+    /// tick by `apply_digger_soil`. The diggers' ground
+    /// holds moisture and grows thicker than the meadow
+    /// around it — shared terrain pressure, not a private
+    /// ledger inside each animal engine.
+    pub engineered: Vec<u8>,
+    /// Cells currently at engineered strength >= 2.
+    pub engineered_cells: u32,
+    /// Density steps sprouted on digger soil this run.
+    pub digger_grown: u32,
     /// Effective density under the head as of the last tick.
     pub head_density: u8,
     /// Whether the head is concealed as of the last tick.
@@ -287,6 +298,9 @@ impl Default for FloraEngine {
             capacity: Vec::new(),
             moisture: Vec::new(),
             flat: Vec::new(),
+            engineered: Vec::new(),
+            engineered_cells: 0,
+            digger_grown: 0,
             head_density: 0,
             concealed: false,
             conceal_streak: 0,
@@ -607,6 +621,8 @@ impl FloraEngine {
             }
         }
         self.flat = vec![0; area];
+        self.engineered = vec![0; area];
+        self.engineered_cells = 0;
     }
 
     /// Whether the field has been grown yet (renderers skip
@@ -814,8 +830,13 @@ impl FloraEngine {
                 reason = "modulo board area before the cast"
             )]
             let idx = (roll % area as u64) as usize;
-            let moisture =
-                u64::from(self.moisture.get(idx).copied().unwrap_or(0));
+            // Turned, enriched soil holds water the bare
+            // ground sheds: digger cells grow as if damper.
+            let moisture = u64::from(
+                self.moisture.get(idx).copied().unwrap_or(0),
+            ) + u64::from(
+                self.engineered.get(idx).copied().unwrap_or(0),
+            ) / 3;
             let chance = grow * (35 + moisture * 9) / 100;
             let density =
                 self.density.get(idx).copied().unwrap_or(0);
@@ -871,6 +892,95 @@ impl FloraEngine {
                 self.withered = self.withered.saturating_add(1);
             }
         }
+    }
+
+    /// Shared terrain pressure: the night diggers work
+    /// this same ground. Bandicoot rich soil (`soil`) and
+    /// bilby turned pits (`pits`) are read cell-for-cell
+    /// (last tick's fields; flora ticks before the diggers
+    /// in the game tick). Strong engineered soil raises a
+    /// cell's capacity — the legacy outlasts the pits —
+    /// and sprouts growth directly, except under fire,
+    /// snow, or sandstorm, and never in open water
+    /// (capacity 0) or on trampled-flat cells. Returns
+    /// density steps sprouted this call. Deterministic in
+    /// (seed, tick, cell): replays regrow alike.
+    pub fn apply_digger_soil(
+        &mut self,
+        soil: &[u8],
+        pits: &[u8],
+        weather: Weather,
+    ) -> u32 {
+        let area = self.density.len();
+        if area == 0 {
+            return 0;
+        }
+        if self.engineered.len() != area {
+            self.engineered = vec![0; area];
+        }
+        let dormant = matches!(
+            weather,
+            Weather::Snow
+                | Weather::Sandstorm
+                | Weather::Wildfire
+                | Weather::Inferno
+                | Weather::Firestorm
+        );
+        let mut cells = 0u32;
+        let mut sprouted = 0u32;
+        for idx in 0..area {
+            let strength = soil
+                .get(idx)
+                .copied()
+                .unwrap_or(0)
+                .saturating_add(pits.get(idx).copied().unwrap_or(0))
+                .min(MAX_DENSITY);
+            self.engineered[idx] = strength;
+            if strength < 2 {
+                continue;
+            }
+            cells = cells.saturating_add(1);
+            let capacity =
+                self.capacity.get(idx).copied().unwrap_or(0);
+            if capacity == 0 {
+                continue;
+            }
+            // Enriched ground can carry thicker growth than
+            // the niche it started as, up to jungle.
+            let target = (3 + strength / 2).min(MAX_DENSITY);
+            if capacity < target
+                && let Some(cell) = self.capacity.get_mut(idx)
+            {
+                *cell = target;
+            }
+            if dormant
+                || self.density[idx] >= target
+                || self.flat.get(idx).copied().unwrap_or(0) > 0
+            {
+                continue;
+            }
+            let roll = super::splitmix64(
+                self.seed
+                    ^ self
+                        .ticks
+                        .wrapping_mul(0xD16D_1CE5_5011_0001)
+                    ^ (idx as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15),
+            ) % 120;
+            if roll < u64::from(strength) * 2 {
+                self.density[idx] =
+                    (self.density[idx] + 1).min(MAX_DENSITY);
+                if self.kind.get(idx).copied().unwrap_or(0) == 0
+                    && let Some(cell) = self.kind.get_mut(idx)
+                {
+                    *cell = FloraKind::Grass.code();
+                }
+                sprouted = sprouted.saturating_add(1);
+            }
+        }
+        self.engineered_cells = cells;
+        self.digger_grown =
+            self.digger_grown.saturating_add(sprouted);
+        sprouted
     }
 
     /// Grade one head tick against the flora and collect
@@ -1092,8 +1202,13 @@ impl FloraEngine {
         } else {
             String::new()
         };
+        let dug = if self.engineered_cells > 0 {
+            format!(" · dug soil {}", self.engineered_cells)
+        } else {
+            String::new()
+        };
         format!(
-            "🌿 {state}{seeds} · 🎯{} [;]",
+            "🌿 {state}{seeds}{dug} · 🎯{} [;]",
             self.ambushes
         )
     }
@@ -1127,6 +1242,19 @@ impl FloraEngine {
             self.cover_percent(),
             self.rank(),
         )]
+    }
+
+    /// Digger-soil line for summaries that want the coupling
+    /// named on its own; empty until diggers have worked.
+    #[must_use]
+    pub fn digger_summary(&self) -> String {
+        if self.digger_grown == 0 && self.engineered_cells == 0 {
+            return String::new();
+        }
+        format!(
+            "digger soil: {} engineered cell(s), {} growth step(s) sprouted on bandicoot/bilby ground",
+            self.engineered_cells, self.digger_grown
+        )
     }
 }
 
@@ -1208,6 +1336,17 @@ impl Game {
             || self.hunt.caught > hunt_before;
         let sprinting = self.is_sprinting;
         let weather = self.weather;
+        // Diggers feed the meadow: last tick's bandicoot
+        // rich soil and bilby turned pits raise capacity
+        // and sprout growth on the cells they worked, so
+        // the pit field and the warren visibly green over
+        // a run — and that cover then hides the snake
+        // (and, via the bilby alarm radius, the diggers).
+        self.flora.apply_digger_soil(
+            &self.bandicoot.soil,
+            &self.bilby.pits,
+            weather,
+        );
         let events =
             self.flora.on_head(head, ate, sprinting, weather);
         // Pushing through mature brush costs a little wind.

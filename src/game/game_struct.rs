@@ -44043,7 +44043,12 @@ impl Game {
         // spent on a warren that vanished.
         {
             let predators = self.night_predators();
-            self.bilby.apply_predator_presence(&predators);
+            // The meadow the diggers enriched hides them:
+            // flora density at the warren centroid shrinks
+            // the hunters' alarm radius.
+            let cover = self.flora.density_at(self.bilby.centroid);
+            self.bilby
+                .apply_predator_presence_in_cover(&predators, cover);
         }
         // Bilby after koala: the warren digs
         // its pits over the final flora and

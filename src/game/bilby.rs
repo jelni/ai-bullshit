@@ -544,6 +544,28 @@ pub const fn bilby_predator_alarm(dist: u32, strength: u8) -> bool {
     strength > 0 && dist <= strength as u32 + 2
 }
 
+/// Alarm in grown cover.
+///
+/// The meadow the diggers enriched hides the warren, so a
+/// hunter must come closer before it is smelled — radius
+/// shrinks by cover/3, never below two cells. Cover 0 is
+/// exactly the open-ground alarm.
+#[must_use]
+pub const fn bilby_predator_alarm_in_cover(
+    dist: u32,
+    strength: u8,
+    cover_density: u8,
+) -> bool {
+    if strength == 0 {
+        return false;
+    }
+    let open = strength as u32 + 2;
+    let want = cover_density as u32 / 3;
+    let cap = open.saturating_sub(2);
+    let shrink = if want < cap { want } else { cap };
+    dist <= open - shrink
+}
+
 /// Something the bilby engine wants
 /// announced or applied to a neighbouring
 /// subsystem.
@@ -748,6 +770,9 @@ pub struct BilbyEngine {
     /// Lifetime alarms a real hunter
     /// provoked, as opposed to the head.
     pub predator_alarms: u32,
+    /// Hunters grown flora cover turned away: would have
+    /// alarmed the warren on open ground, did not in cover.
+    pub cover_holds: u32,
     pub scatters: u32,
     pub reemergences: u32,
     pub foraging_ticks: u32,
@@ -854,6 +879,7 @@ impl Default for BilbyEngine {
             alarms: 0,
             predator_near: 0,
             predator_alarms: 0,
+            cover_holds: 0,
             scatters: 0,
             reemergences: 0,
             foraging_ticks: 0,
@@ -1559,6 +1585,19 @@ impl BilbyEngine {
         &mut self,
         predators: &[(Point, u8)],
     ) -> u32 {
+        self.apply_predator_presence_in_cover(predators, 0)
+    }
+
+    /// As `apply_predator_presence`, but the warren stands
+    /// in flora of `cover_density` (density at its
+    /// centroid): grown cover shrinks the alarm radius,
+    /// and hunters the cover turned away are counted in
+    /// `cover_holds` so the loop is visible in the ledger.
+    pub fn apply_predator_presence_in_cover(
+        &mut self,
+        predators: &[(Point, u8)],
+        cover_density: u8,
+    ) -> u32 {
         let mut near = 0u32;
         for &(pos, strength) in predators {
             let closest = self
@@ -1567,10 +1606,17 @@ impl BilbyEngine {
                 .filter(|s| self.is_out(s))
                 .map(|s| manhattan(s.pos, pos))
                 .min();
-            if let Some(dist) = closest
-                && bilby_predator_alarm(dist, strength)
-            {
-                near += 1;
+            if let Some(dist) = closest {
+                if bilby_predator_alarm_in_cover(
+                    dist,
+                    strength,
+                    cover_density,
+                ) {
+                    near += 1;
+                } else if bilby_predator_alarm(dist, strength) {
+                    self.cover_holds =
+                        self.cover_holds.saturating_add(1);
+                }
             }
         }
         self.predator_near = near;
