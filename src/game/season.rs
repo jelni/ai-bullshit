@@ -60,7 +60,7 @@ use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Game, GameMode, GameState};
+use super::{Game, GameMode, GameState, Sky, Weather};
 use crate::audio::AudioEvent;
 use crate::snake::{Direction, Point};
 
@@ -278,15 +278,24 @@ impl Front {
     pub const fn ambient_line(self) -> &'static str {
         match self {
             Self::Clear => "the sky clears",
-            Self::Bloom | Self::Rain => {
-                "forage sprouts hurry, prey refresh"
+            Self::Bloom => {
+                "the meadow grows thick, forage sprouts hurry"
+            }
+            Self::Rain => {
+                "forage sprouts hurry, prey refresh, waters rise"
             }
             Self::Storm => "reflexes sharpen under thunder",
-            Self::Heatwave => "stamina drains off your turf; turf is shade",
+            Self::Heatwave => {
+                "stamina drains off your turf; flora wilts, seeps dry"
+            }
             Self::Gale => "downwind pays stamina, upwind taxes it",
             Self::Fog => "senses sharpen in the murk",
-            Self::LeafFall => "leaves cover and preserve your ink",
-            Self::Snowfall | Self::Frost => "ink freezes in place, prey slow",
+            Self::LeafFall => {
+                "leaves cover and preserve your ink; flora thins"
+            }
+            Self::Snowfall | Self::Frost => {
+                "ink and water freeze in place, prey slow"
+            }
         }
     }
 
@@ -298,6 +307,53 @@ impl Front {
             Self::Rain | Self::Gale | Self::Fog => 1,
             Self::Heatwave | Self::Snowfall => 2,
             Self::Storm | Self::Frost => 3,
+        }
+    }
+
+    /// This front as the land feels it (`Sky`): the flora,
+    /// water, and digger-soil systems read this, so a Rain
+    /// front actually raises the waterline and blooms the
+    /// meadow, a Heatwave wilts and dries, and Snowfall
+    /// freezes the surface. Intensity (1..=3) scales the
+    /// growth/wither rates and turns rain into a downpour
+    /// or heat scorching. Fronts run 240..=420 ticks, so a long
+    /// front crosses the 240-tick flood/bloom/wilt lines
+    /// near its end and a short one only bends growth —
+    /// the forecast is a routing decision for the land too.
+    #[must_use]
+    pub const fn sky(self, intensity: u8) -> Sky {
+        let i = if intensity == 0 {
+            1
+        } else if intensity > 3 {
+            3
+        } else {
+            intensity
+        } as u64;
+        match self {
+            Self::Clear => Sky::new(0, 0, false, 34, 2),
+            // Pollen and damp earth: growth without flooding.
+            Self::Bloom => Sky::new(1, 0, false, 70 + 20 * i, 0),
+            Self::Rain => Sky::new(
+                if i >= 2 { 3 } else { 2 },
+                0,
+                false,
+                90 + 30 * i,
+                0,
+            ),
+            Self::Storm => Sky::new(3, 0, false, 140 + 10 * i, 6),
+            Self::Heatwave => Sky::new(
+                0,
+                if i >= 3 { 3 } else { 2 },
+                false,
+                10 - 2 * i,
+                30 + 15 * i,
+            ),
+            Self::Gale => Sky::new(0, 0, false, 20, 20),
+            Self::Fog => Sky::new(1, 0, false, 45, 0),
+            // Autumn dieback: the meadow thins, ink keeps.
+            Self::LeafFall => Sky::new(0, 0, false, 25, 15),
+            Self::Snowfall => Sky::new(1, 0, true, 0, 3),
+            Self::Frost => Sky::new(1, 0, true, 2, 10),
         }
     }
 
@@ -445,6 +501,12 @@ impl SeasonEngine {
     #[must_use]
     pub const fn mode_supported(mode: GameMode) -> bool {
         super::ArenaDirector::mode_supported(mode)
+    }
+
+    /// The current front as the land feels it.
+    #[must_use]
+    pub const fn sky(&self) -> Sky {
+        self.front.sky(self.intensity)
     }
 
     /// Fresh run: starting season, wind, and forecast rolled
@@ -756,6 +818,25 @@ impl SeasonEngine {
 }
 
 impl Game {
+    /// The sky the land systems (flora, water, digger soil)
+    /// feel this tick. A mode that sets its own weather
+    /// (Rain/Snow/wildfire modes) keeps it; in normal play
+    /// the mode weather is `Clear` all run, so the season
+    /// engine's rolling front is the sky — rain floods and
+    /// blooms, heat wilts and dries, snowfall freezes.
+    #[must_use]
+    pub fn land_sky(&self) -> Sky {
+        if self.weather != Weather::Clear {
+            Sky::from_weather(self.weather)
+        } else if SeasonEngine::mode_supported(self.mode)
+            && !self.academy.is_active()
+        {
+            self.season.sky()
+        } else {
+            Sky::from_weather(Weather::Clear)
+        }
+    }
+
     /// Season tick (see `season.rs`): turn the year, arrive
     /// fronts, pay season gifts, and bend the ecology — forage,
     /// prey, ink, stamina, reflex — to the current sky. Runs

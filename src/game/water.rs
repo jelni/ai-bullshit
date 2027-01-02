@@ -51,7 +51,7 @@ use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Game, GameState, ScoreSource, Weather};
+use super::{Game, GameState, ScoreSource, Sky, Weather};
 use crate::audio::AudioEvent;
 use crate::snake::{Direction, Point};
 
@@ -660,15 +660,27 @@ impl WaterEngine {
     /// drives flood, drought, and freeze. Stamina itself is
     /// applied by the caller from `last_current`/`head_depth`
     /// (Momentum owns the pool); points come back as events.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one tick: weather, current, surge, spring, splash"
-    )]
     pub fn on_head(
         &mut self,
         head: Point,
         ate: bool,
         weather: Weather,
+    ) -> Vec<WaterEvent> {
+        self.on_head_sky(head, ate, Sky::from_weather(weather))
+    }
+
+    /// [`Self::on_head`] under an explicit sky — the game
+    /// layer passes `Game::land_sky()`, so season fronts
+    /// flood, dry, and freeze the water in normal play.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one tick: weather, current, surge, spring, splash"
+    )]
+    pub fn on_head_sky(
+        &mut self,
+        head: Point,
+        ate: bool,
+        sky: Sky,
     ) -> Vec<WaterEvent> {
         self.ticks = self.ticks.saturating_add(1);
         self.splash_cooldown =
@@ -677,46 +689,48 @@ impl WaterEngine {
             self.current_cooldown.saturating_sub(1);
         let mut events = Vec::new();
 
-        // Weather is water: fronts move the waterline, snow
-        // skins it with ice.
-        match weather {
-            Weather::Rain | Weather::Storm => {
-                self.rain_streak =
-                    self.rain_streak.saturating_add(1);
-                self.dry_streak = 0;
-                if self.rain_streak >= FLOOD_RAIN_TICKS
-                    && self.flood < 2
-                {
-                    self.rain_streak = 0;
-                    self.flood += 1;
-                    self.floods = self.floods.saturating_add(1);
-                    events.push(WaterEvent::Flood {
-                        level: self.flood,
-                    });
-                }
-            },
-            Weather::Snow => {
+        // The sky is water: wet fronts move the waterline
+        // up, dry spells (twice as fast under heat) move it
+        // down, damp skies (bloom, fog, snow) hold it, and
+        // a freezing sky skins it with ice. One flood step
+        // per long front at most (240 of its 240..=420
+        // ticks); intensity shows in growth, not spam.
+        if sky.wet >= 2 {
+            self.rain_streak =
+                self.rain_streak.saturating_add(1);
+            self.dry_streak = 0;
+            if self.rain_streak >= FLOOD_RAIN_TICKS
+                && self.flood < 2
+            {
                 self.rain_streak = 0;
+                self.flood += 1;
+                self.floods = self.floods.saturating_add(1);
+                events.push(WaterEvent::Flood {
+                    level: self.flood,
+                });
+            }
+        } else if sky.wet == 1 {
+            // Damp: neither flood nor drought advances.
+            self.rain_streak = 0;
+            self.dry_streak = 0;
+        } else {
+            self.dry_streak = self.dry_streak.saturating_add(
+                if sky.heat >= 2 { 2 } else { 1 },
+            );
+            self.rain_streak = 0;
+            if self.dry_streak >= DROUGHT_TICKS
+                && self.flood > -1
+            {
                 self.dry_streak = 0;
-            },
-            _ => {
-                self.dry_streak =
-                    self.dry_streak.saturating_add(1);
-                self.rain_streak = 0;
-                if self.dry_streak >= DROUGHT_TICKS
-                    && self.flood > -1
-                {
-                    self.dry_streak = 0;
-                    self.flood -= 1;
-                    self.droughts =
-                        self.droughts.saturating_add(1);
-                    events.push(WaterEvent::Flood {
-                        level: self.flood,
-                    });
-                }
-            },
+                self.flood -= 1;
+                self.droughts =
+                    self.droughts.saturating_add(1);
+                events.push(WaterEvent::Flood {
+                    level: self.flood,
+                });
+            }
         }
-        let frozen_now = weather == Weather::Snow;
+        let frozen_now = sky.freeze;
         if frozen_now != self.frozen && self.is_generated() {
             events.push(if frozen_now {
                 WaterEvent::Freeze
@@ -1018,8 +1032,10 @@ impl Game {
         );
         let head = self.snake.head();
         let ate = self.food_eaten_session > food_before;
-        let weather = self.weather;
-        let events = self.water.on_head(head, ate, weather);
+        // The sky the land feels: season fronts in normal
+        // play, mode weather where a mode sets its own.
+        let sky = self.land_sky();
+        let events = self.water.on_head_sky(head, ate, sky);
         // Current physics against the Momentum pool: the river
         // carries you or fights you, and deep water taxes any
         // stroke that is not downstream. Ice does neither.

@@ -56,7 +56,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Game, GameState, ScoreSource, Weather};
+use super::{Game, GameState, ScoreSource, Sky, Weather};
 use crate::audio::AudioEvent;
 use crate::snake::Point;
 
@@ -799,25 +799,15 @@ impl FloraEngine {
     /// cells. Rain grows and spreads, clear weather grows
     /// damp ground slowly, snow is dormant, heat withers.
     /// Deterministic in (seed, tick): replays regrow alike.
-    fn grow_slice(&mut self, weather: Weather) {
+    fn grow_slice(&mut self, sky: Sky) {
         let area = self.density.len();
         if area == 0 {
             return;
         }
-        // (grow permille at full moisture, wither permille)
-        let (grow, wither): (u64, u64) = match weather {
-            Weather::Rain => (120, 0),
-            Weather::Storm => (140, 6),
-            Weather::Fog | Weather::Eclipse => (45, 0),
-            Weather::Snow => (0, 3),
-            Weather::Sandstorm => (3, 70),
-            Weather::Wildfire
-            | Weather::Inferno
-            | Weather::Firestorm => (0, 140),
-            Weather::Tornado => (6, 45),
-            Weather::Earthquake => (12, 35),
-            Weather::Clear => (34, 2),
-        };
+        // Grow/wither permille come from the sky itself, so
+        // mode weather and season fronts share one table
+        // (`Sky::from_weather` keeps the original rates).
+        let (grow, wither) = (sky.grow, sky.wither);
         let w = usize::from(self.width).max(1);
         for slot in 0..GROWTH_CELLS_PER_TICK {
             let roll = super::splitmix64(
@@ -911,6 +901,18 @@ impl FloraEngine {
         pits: &[u8],
         weather: Weather,
     ) -> u32 {
+        self.apply_digger_soil_sky(soil, pits, Sky::from_weather(weather))
+    }
+
+    /// [`Self::apply_digger_soil`] under an explicit sky:
+    /// turned soil rests under ice, scorching heat, or a
+    /// sand-blasting wither, whoever sent that sky.
+    pub fn apply_digger_soil_sky(
+        &mut self,
+        soil: &[u8],
+        pits: &[u8],
+        sky: Sky,
+    ) -> u32 {
         let area = self.density.len();
         if area == 0 {
             return 0;
@@ -918,14 +920,7 @@ impl FloraEngine {
         if self.engineered.len() != area {
             self.engineered = vec![0; area];
         }
-        let dormant = matches!(
-            weather,
-            Weather::Snow
-                | Weather::Sandstorm
-                | Weather::Wildfire
-                | Weather::Inferno
-                | Weather::Firestorm
-        );
+        let dormant = sky.diggers_dormant();
         let mut cells = 0u32;
         let mut sprouted = 0u32;
         for idx in 0..area {
@@ -990,10 +985,6 @@ impl FloraEngine {
     /// `weather` drives growth. Stamina and scent masking
     /// are applied by the caller from `head_density` /
     /// `stepped`; points come back as events.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one tick: growth, cover, rustle, seeds, ambush"
-    )]
     pub fn on_head(
         &mut self,
         head: Point,
@@ -1001,43 +992,58 @@ impl FloraEngine {
         sprinting: bool,
         weather: Weather,
     ) -> Vec<FloraEvent> {
+        self.on_head_sky(head, ate, sprinting, Sky::from_weather(weather))
+    }
+
+    /// [`Self::on_head`] under an explicit sky — the game
+    /// layer passes `Game::land_sky()`, so season fronts
+    /// bloom and wilt the meadow in normal play.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one tick: growth, cover, rustle, seeds, ambush"
+    )]
+    pub fn on_head_sky(
+        &mut self,
+        head: Point,
+        ate: bool,
+        sprinting: bool,
+        sky: Sky,
+    ) -> Vec<FloraEvent> {
         self.ticks = self.ticks.saturating_add(1);
         self.rustle_cooldown =
             self.rustle_cooldown.saturating_sub(1);
         let mut events = Vec::new();
 
-        // Weather turns: long wet fronts bloom, long heat
-        // wilts; the growth slice below does the daily work.
-        match weather {
-            Weather::Rain | Weather::Storm => {
-                self.rain_streak =
-                    self.rain_streak.saturating_add(1);
-                self.heat_streak = 0;
-                if self.rain_streak >= BLOOM_RAIN_TICKS {
-                    self.rain_streak = 0;
-                    self.blooms = self.blooms.saturating_add(1);
-                    events.push(FloraEvent::Bloom);
-                }
-            },
-            Weather::Wildfire
-            | Weather::Inferno
-            | Weather::Firestorm
-            | Weather::Sandstorm => {
-                self.heat_streak =
-                    self.heat_streak.saturating_add(1);
+        // Sky turns: long wet fronts bloom, long heat wilts;
+        // the growth slice below does the daily work. One
+        // streak step per tick, so a front crosses the
+        // 240-tick line at most once — intensity shows in
+        // the growth/wither rates instead.
+        if sky.wet >= 2 {
+            self.rain_streak =
+                self.rain_streak.saturating_add(1);
+            self.heat_streak = 0;
+            if self.rain_streak >= BLOOM_RAIN_TICKS {
                 self.rain_streak = 0;
-                if self.heat_streak >= WILT_HEAT_TICKS {
-                    self.heat_streak = 0;
-                    self.wilts = self.wilts.saturating_add(1);
-                    events.push(FloraEvent::Wilt);
-                }
-            },
-            _ => {
-                self.rain_streak = 0;
+                self.blooms = self.blooms.saturating_add(1);
+                events.push(FloraEvent::Bloom);
+            }
+        } else if sky.heat >= 2
+            || (sky.wither >= 70 && sky.heat >= 1)
+        {
+            self.heat_streak =
+                self.heat_streak.saturating_add(1);
+            self.rain_streak = 0;
+            if self.heat_streak >= WILT_HEAT_TICKS {
                 self.heat_streak = 0;
-            },
+                self.wilts = self.wilts.saturating_add(1);
+                events.push(FloraEvent::Wilt);
+            }
+        } else {
+            self.rain_streak = 0;
+            self.heat_streak = 0;
         }
-        self.grow_slice(weather);
+        self.grow_slice(sky);
         // Trampled trails spring back.
         for cell in &mut self.flat {
             *cell = cell.saturating_sub(1);
@@ -1335,20 +1341,22 @@ impl Game {
         let ate = self.food_eaten_session > food_before
             || self.hunt.caught > hunt_before;
         let sprinting = self.is_sprinting;
-        let weather = self.weather;
+        // The sky the land feels: season fronts in normal
+        // play, mode weather where a mode sets its own.
+        let sky = self.land_sky();
         // Diggers feed the meadow: last tick's bandicoot
         // rich soil and bilby turned pits raise capacity
         // and sprout growth on the cells they worked, so
         // the pit field and the warren visibly green over
         // a run — and that cover then hides the snake
         // (and, via the bilby alarm radius, the diggers).
-        self.flora.apply_digger_soil(
+        self.flora.apply_digger_soil_sky(
             &self.bandicoot.soil,
             &self.bilby.pits,
-            weather,
+            sky,
         );
         let events =
-            self.flora.on_head(head, ate, sprinting, weather);
+            self.flora.on_head_sky(head, ate, sprinting, sky);
         // Pushing through mature brush costs a little wind.
         if self.flora.stepped
             && self.flora.head_density >= MATURE_DENSITY
