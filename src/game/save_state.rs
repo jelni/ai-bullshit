@@ -58,6 +58,8 @@ pub struct SaveState {
     #[serde(default)]
     pub momentum: super::Momentum,
     #[serde(default)]
+    pub tempo: super::Tempo,
+    #[serde(default)]
     pub forage: super::ForageEngine,
     #[serde(default)]
     pub remnant: super::RemnantEngine,

@@ -745,6 +745,13 @@ pub const fn audio_priority(event: AudioEvent) -> CalmPriority {
             }
         },
         AudioEvent::BossHunt { moment: 3, .. } => Low,
+        AudioEvent::TempoShift { tier } => {
+            if tier >= 3 {
+                Normal
+            } else {
+                Low
+            }
+        },
         AudioEvent::UiMove
         | AudioEvent::Shoot
         | AudioEvent::GhostSplit { .. }
@@ -993,6 +1000,9 @@ pub fn audio_kind_key(event: AudioEvent) -> u16 {
         AudioEvent::BossHunt { moment, .. } => {
             (116, u16::from(moment.min(7)))
         },
+        AudioEvent::TempoShift { tier } => {
+            (117, u16::from(tier.min(7)))
+        },
     };
     kind * 8 + sub
 }
@@ -1016,6 +1026,7 @@ pub const fn narration_priority(kind: AnnouncementKind) -> CalmPriority {
         | AnnouncementKind::Ghost
         | AnnouncementKind::Biome
         | AnnouncementKind::Momentum
+        | AnnouncementKind::Tempo
         | AnnouncementKind::Territory
         | AnnouncementKind::Wayfinder
         | AnnouncementKind::Replay
@@ -1191,6 +1202,7 @@ const fn narration_kind_index(kind: AnnouncementKind) -> usize {
         AnnouncementKind::Numbat => 93,
         AnnouncementKind::Quoll => 94,
         AnnouncementKind::Bandicoot => 95,
+        AnnouncementKind::Tempo => 96,
     }
 }
 

@@ -146,6 +146,9 @@ pub struct ConductorSignals {
     /// searching cover, 4 searching close or head exposed.
     /// The band hears the hunt, not just the boss.
     pub boss_hunt: u8,
+    /// Tempo tier 0..=4 (see `tempo.rs`): the band tightens
+    /// as the game itself quickens.
+    pub tempo_tier: u8,
     pub arena_phase: u32,
     pub calm_mode: CalmMode,
 }
@@ -168,6 +171,7 @@ impl Default for ConductorSignals {
             hunt_chase: false,
             boss_present: false,
             boss_hunt: 0,
+            tempo_tier: 0,
             arena_phase: 0,
             calm_mode: CalmMode::Balanced,
         }
@@ -251,6 +255,9 @@ pub fn score_signals(signals: &ConductorSignals) -> ConductorTarget {
     };
     let last_life_term = if signals.lives <= 1 { 0.08 } else { 0.0 };
     let arena_term = (signals.arena_phase.min(10) as f32 / 10.0) * 0.05;
+    // Tempo: the game's own quickening pushes the band, capped
+    // so it colours the arrangement instead of pinning it.
+    let tempo_term = f32::from(signals.tempo_tier.min(4)) * 0.03;
 
     let mut intensity = 0.14
         + length_term
@@ -262,7 +269,8 @@ pub fn score_signals(signals: &ConductorSignals) -> ConductorTarget {
         + hunt_term
         + boss_term
         + last_life_term
-        + arena_term;
+        + arena_term
+        + tempo_term;
     if signals.exhausted {
         intensity -= 0.1;
     }
@@ -710,6 +718,7 @@ impl Game {
             hunt_chase: self.hunt.chase_live(),
             boss_present: !self.bosses.is_empty(),
             boss_hunt: self.boss_hunt_level(),
+            tempo_tier: self.tempo_tier().level(),
             arena_phase: self.arena.phase,
             calm_mode: self.calm_effective_mode(),
         }

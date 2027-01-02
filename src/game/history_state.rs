@@ -29,6 +29,7 @@ pub struct HistoryState {
     pub biome: super::BiomeDirector,
     pub danger: super::DangerSense,
     pub momentum: super::Momentum,
+    pub tempo: super::Tempo,
     pub forage: super::ForageEngine,
     pub remnant: super::RemnantEngine,
     pub coilcraft: super::Coilcraft,

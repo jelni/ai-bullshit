@@ -710,6 +710,11 @@ pub enum AudioEvent {
     /// exhale, one honest alarm sting, and a heartbeat you can
     /// hide by.
     BossHunt { moment: u8, detail: u8 },
+    /// Tempo tier crossed (see `tempo.rs`); `tier` 1..=4
+    /// (Brisk..Terminal). A metronome tick that climbs: each
+    /// tier is the same two notes a step faster and higher, so
+    /// the quickening is heard as quickening.
+    TempoShift { tier: u8 },
 }
 
 impl AudioEvent {
@@ -834,6 +839,7 @@ impl AudioEvent {
             Self::Ant { .. } => "ant",
             Self::Heron { .. } => "heron",
             Self::BossHunt { .. } => "boss-hunt",
+            Self::TempoShift { .. } => "tempo-shift",
         }
     }
 
@@ -1209,6 +1215,7 @@ impl AudioEvent {
             Self::BossHunt { moment, detail } => {
                 boss_hunt_notes(moment, detail)
             },
+            Self::TempoShift { tier } => tempo_shift_notes(tier),
             Self::Explosion => vec![
                 Note::new(0.0, 0.5, 36.0, Waveform::Noise)
                     .with_envelope(Envelope::BASS)
@@ -7436,4 +7443,24 @@ fn heron_notes(moment: u8, detail: u8) -> Vec<Note> {
             }
         },
     }
+}
+
+/// Tempo tier crossed: a metronome pair that climbs and
+/// tightens with the tier — Brisk ticks, Terminal rattles.
+fn tempo_shift_notes(tier: u8) -> Vec<Note> {
+    let tier = tier.clamp(1, 4);
+    let root = f32::from(tier).mul_add(3.0, 62.0);
+    let step = 0.16 - f32::from(tier) * 0.025;
+    vec![
+        Note::new(0.0, 0.09, root, Waveform::Square)
+            .with_envelope(Envelope::BLIP)
+            .with_gain(0.2),
+        Note::new(step, 0.09, root + 7.0, Waveform::Square)
+            .with_envelope(Envelope::BLIP)
+            .with_gain(0.24),
+        Note::new(step * 2.0, 0.16, root + 12.0, Waveform::Triangle)
+            .gliding_to(root + 16.0)
+            .with_envelope(Envelope::PLUCK)
+            .with_gain(0.26),
+    ]
 }

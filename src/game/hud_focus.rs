@@ -711,6 +711,12 @@ impl Game {
             self.momentum.hud_label(self.is_sprinting),
             momentum_priority,
         );
+        let tempo_priority = if self.tempo_tier() >= crate::game::TempoTier::Blistering {
+            HudPriority::High
+        } else {
+            HudPriority::Normal
+        };
+        push("tempo", self.tempo_hud_label(), tempo_priority);
         let combo = self.director.combo.hud_label();
         if !combo.is_empty() {
             let priority = if self.director.combo.chain >= 6 {

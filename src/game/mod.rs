@@ -16,6 +16,7 @@ pub mod danger;
 pub mod death_cause;
 pub mod forage;
 pub mod momentum;
+pub mod tempo;
 pub mod remnant;
 pub mod coilcraft;
 pub mod boss_scent;
@@ -173,6 +174,7 @@ pub use momentum::{
     FOOD_REFUEL, GRAZE_REFUEL, MAX_STAMINA, Momentum, MomentumEvent, MomentumTier,
     OVERDRIVE_AT, RECOVER_AT, SURGE_AT,
 };
+pub use tempo::{Tempo, TempoCurve, TempoTier};
 pub use coilcraft::{
     CoilAbility, CoilDenial, CoilEvent, Coilcraft, GUARD_COST, GUARD_COOLDOWN,
     GUARD_SAVE_POINTS, GUARD_TICKS, HUSK_TICKS, LASH_BOSS_DAMAGE, LASH_CLEAR_POINTS,

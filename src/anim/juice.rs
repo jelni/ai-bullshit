@@ -2402,6 +2402,14 @@ impl Juice {
                     self.add_trauma(0.12);
                 }
             },
+            AudioEvent::TempoShift { tier } => {
+                // The quickening, felt: a squash that grows
+                // with the tier and a warm flash at the top end.
+                self.squash = self.squash.max(0.06 + f32::from(tier) * 0.04);
+                if tier >= 3 {
+                    self.set_flash(Rgb::new(255, 200, 80), 0.25, 0.4);
+                }
+            },
             AudioEvent::Shoot => self.add_trauma(0.08),
             AudioEvent::UiMove | AudioEvent::UiSelect | AudioEvent::UiBack | AudioEvent::OfferOpened => {},
         }

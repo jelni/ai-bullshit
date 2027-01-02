@@ -672,6 +672,16 @@ Playtesting the presentation layer itself showed the flood underneath everything
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm frame` presents 120 autopilot frames and prints byte totals, the replay-equivalence check (the emitted diff stream, replayed into a fresh grid, reproduces the rendered frame within tolerance — exact at tolerance 0), and the parsed cell grid; the playtest example reports the same totals per run. Covered by `tests/test_framebuffer.rs` (20 tests, including every game state parsing without fallback).
 
+## ⏱️ Tempo Engine (difficulty keeps its identity all run long)
+
+A headless probe of `tick_rate_ms` across food counts found the speed rule was `base - 5ms per food, floored at 50ms` for **every** difficulty: all five converged to the identical flat 50ms tick (Easy by 30 food, Normal by 20, Hard by 10, Insane by 2) and never changed again, so the back half of every run played at one speed whatever you picked in the menu. Worse, GodMode *slowed down* on its first food (30ms base under the 50ms floor), and the skin/gear/vehicle/speed-boost modifiers (all clamped at 30ms) could slow a fast snake too. The Tempo Engine (`src/game/tempo.rs`) replaces the flat rule with a per-difficulty exponential curve:
+
+- **Five separated curves**: each difficulty keeps its historical opening rate (200/150/100/60/30ms) but gets its own floor (95/68/46/33/21ms) and half-life in food (14/11/9/8/7) — every half-life of food closes half the remaining gap. Speed rises fastest early, keeps rising all run, never plateaus, and eating can never slow the game. Easy at 100 food (96ms) is still calmer than Normal at 30 (80ms).
+- **Named tiers**: Cruise → Brisk → Swift → Blistering → Terminal mark curve progress in the Focus HUD with the live tick rate and food to the next tier (`Tempo Swift 91ms (Blistering in 12)`), High priority from Blistering up. Crossing a tier sounds a metronome pair that climbs and tightens per tier, floats `TEMPO SWIFT` over the head, squashes the body, and is narrated.
+- **The band hears it**: tempo tier feeds the conductor's intensity, so the music tightens as the game itself quickens. Modifier floors dropped below every curve floor, so a speed modifier can never slow a snake that is already faster than the old clamp. Pure arithmetic on food eaten — no RNG, seeded runs stay seeded, web and terminal quicken identically through the shared `tick_rate_ms`.
+
+Covered by `tests/test_tempo.rs` (8 tests: opening rates unchanged, monotonic never-slowing curves, separation at every food count, modifier non-inversion, tier thresholds/countdown, crossing sounded once, HUD + conductor wiring, reset).
+
 ## ⌨️ Input Engine (the turn buffer stops eating your inputs)
 
 Scripted-input playtesting found the oldest feel bug in the game: the direction queue capped at **2**, and every further press inside the same tick was **dropped in silence** — a burst of 6 legal alternating turns accepted 2 and ate 4 with no feedback, no way to see which turns were queued, and nothing measuring how long a press waited before the snake obeyed. At Insane/GodMode tick rates (60 ms, floor 30 ms) a human triple-turn to thread a gap routinely outran the buffer, so the game felt like it ignored the keyboard exactly when precision mattered. The Input Engine (`src/game/input.rs`) governs the player's turn buffer:

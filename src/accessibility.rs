@@ -547,6 +547,7 @@ pub enum AnnouncementKind {
     Heron,
     Death,
     System,
+    Tempo,
 }
 
 /// One narrated run event.

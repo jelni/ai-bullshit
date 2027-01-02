@@ -113,6 +113,7 @@ pub struct Game {
     pub danger: crate::game::DangerSense,
     /// Momentum Engine: stamina-gated sprint, tiers (see `momentum.rs`).
     pub momentum: crate::game::Momentum,
+    pub tempo: crate::game::Tempo,
     /// Forage Engine: wild patches that ripen, gild, and rot (see `forage.rs`).
     pub forage: crate::game::ForageEngine,
     /// Remnant Engine: death leaves reclaimable shards (see `remnant.rs`).
@@ -1651,33 +1652,34 @@ impl Game {
         if self.state == GameState::ReplayTheater {
             return 100.0;
         }
-        let mut rate: f64 = match self.difficulty {
-            Difficulty::Easy => 200.0,
-            Difficulty::Normal => 150.0,
-            Difficulty::Hard => 100.0,
-            Difficulty::Insane => 60.0,
-            Difficulty::GodMode => 30.0,
-        };
+        // Tempo Engine (see `tempo.rs`): the base rate rides
+        // this difficulty's own exponential curve over food
+        // eaten — separated floors, no flat plateau, and eating
+        // can never slow the game down.
+        let mut rate: f64 = self
+            .difficulty
+            .tempo_curve()
+            .rate_ms(self.food_eaten_session);
         match self.current_planet {
             Planet::Moon => rate *= 1.5,
             Planet::Jupiter => rate *= 0.7,
             _ => {},
         }
+        // Modifier floors sit below every curve floor: a speed
+        // modifier must never slow a snake that is already
+        // faster than the old 30ms clamp.
         if self.stats.faction == Some(crate::game::Faction::AzureCobras) {
             let reduction = f64::from(10 + (self.stats.faction_rep / 1000));
-            rate = (rate - reduction).max(30.0);
-        }
-        if self.food_eaten_session > 0 {
-            rate = (rate - f64::from(self.food_eaten_session) * 5.0).max(50.0);
+            rate = (rate - reduction).max(18.0);
         }
         if self.skin == '🐍' {
-            rate = (rate - 15.0).max(30.0);
+            rate = (rate - 15.0).max(18.0);
         }
         if self.stats.equipped_gear == Some(crate::game::Equipment::SpeedTail) {
-            rate = (rate - 10.0).max(30.0);
+            rate = (rate - 10.0).max(18.0);
         }
         if self.stats.equipped_vehicle == Some(crate::game::Vehicle::Bike) {
-            rate = (rate - 15.0).max(30.0);
+            rate = (rate - 15.0).max(18.0);
         }
         if let Some(power_up) = &self.power_up
             && let Some(activation_time) = power_up.activation_time
@@ -1685,7 +1687,7 @@ impl Game {
         {
             match power_up.p_type {
                 PowerUpType::SlowDown => rate += 100.0,
-                PowerUpType::SpeedBoost => rate = (rate - 50.0).max(30.0),
+                PowerUpType::SpeedBoost => rate = (rate - 50.0).max(18.0),
                 _ => {},
             }
         }
@@ -1885,6 +1887,7 @@ impl Game {
             biome: crate::game::BiomeDirector::default(),
             danger: crate::game::DangerSense::default(),
             momentum: crate::game::Momentum::default(),
+            tempo: crate::game::Tempo::default(),
             forage: crate::game::ForageEngine::default(),
             remnant: crate::game::RemnantEngine::default(),
             coilcraft: crate::game::Coilcraft::default(),
@@ -3198,6 +3201,7 @@ impl Game {
             biome: self.biome.clone(),
             danger: self.danger.clone(),
             momentum: self.momentum.clone(),
+            tempo: self.tempo.clone(),
             forage: self.forage.clone(),
             remnant: self.remnant.clone(),
             coilcraft: self.coilcraft.clone(),
@@ -4400,6 +4404,7 @@ impl Game {
             self.biome = state.biome;
             self.danger = state.danger;
             self.momentum = state.momentum;
+        self.tempo = state.tempo;
             self.forage = state.forage;
             self.remnant = state.remnant;
             self.coilcraft = state.coilcraft;
@@ -39345,6 +39350,7 @@ impl Game {
         self.biome.reset(self.run_seed);
         self.danger.reset();
         self.momentum.reset();
+        self.tempo.reset();
         self.forage.reset(self.run_seed);
         self.remnant.reset();
         self.coilcraft.reset();
@@ -41146,6 +41152,7 @@ impl Game {
             self.biome = state.biome;
             self.danger = state.danger;
             self.momentum = state.momentum;
+        self.tempo = state.tempo;
             self.forage = state.forage;
             self.remnant = state.remnant;
             self.coilcraft = state.coilcraft;
@@ -42320,6 +42327,7 @@ impl Game {
             biome: self.biome.clone(),
             danger: self.danger.clone(),
             momentum: self.momentum.clone(),
+            tempo: self.tempo.clone(),
             forage: self.forage.clone(),
             remnant: self.remnant.clone(),
             coilcraft: self.coilcraft.clone(),
@@ -43871,6 +43879,7 @@ impl Game {
         };
         self.handle_momentum_events(sprint_events);
         self.update_momentum_food(fx_food_before);
+        self.update_tempo(fx_food_before);
         self.anim.on_tick(&self.snake.body);
         self.update_arena();
         self.update_biome(fx_food_before);
