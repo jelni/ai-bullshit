@@ -25,6 +25,14 @@
 //!   is counted in a `+N more (Tab)` tail instead of wrapping.
 //!   Urgent segments are never silently dropped: if one cannot fit
 //!   whole it is truncated with `…`, keeping its signal visible.
+//! * **What changed surfaces first.** With ~80 live segments the
+//!   rotating window alone takes thousands of ticks to come back
+//!   around, so a segment whose *state* just changed (its text
+//!   fingerprint — digits and meter bars collapsed, so ticking
+//!   countdowns do not count) jumps the queue for
+//!   [`HUD_FRESH_TICKS`] ticks, marked `✦`, newest first, capped
+//!   at [`HUD_FRESH_SLOTS`] so rotation is never fully starved.
+//!   The first observation of a run is a baseline, not a flood.
 //! * **Tab** cycles Focus -> Full -> Minimal. Full is the old
 //!   everything-at-once strip for players who want it; Minimal shows
 //!   Urgent only, for a clean board. The mode persists in
@@ -54,6 +62,12 @@ pub const HUD_MIN_BUDGET: usize = 24;
 /// 18 columns (the Terrain segment pushed hiding into double
 /// digits and the strip overflowed its budget by the digit).
 const HUD_TAIL_RESERVE: usize = 19;
+/// Ticks a just-changed segment stays fresh and queue-jumping.
+pub const HUD_FRESH_TICKS: u64 = 120;
+/// Most fresh segments that may jump the queue at once.
+pub const HUD_FRESH_SLOTS: usize = 3;
+/// Marker prefixed to a fresh segment in the strip.
+pub const HUD_FRESH_MARK: &str = "✦ ";
 /// Separator between segments in the strip.
 const HUD_SEPARATOR: &str = " | ";
 
@@ -162,6 +176,8 @@ pub struct HudLayout {
     pub shown: Vec<&'static str>,
     /// Keys of segments currently hidden behind the tail count.
     pub hidden: Vec<&'static str>,
+    /// Fresh (just-changed) segments shown, newest first.
+    pub fresh: Vec<&'static str>,
     /// Urgent segments that existed / that made the strip.
     pub urgent_total: usize,
     pub urgent_shown: usize,
@@ -229,6 +245,44 @@ pub fn truncate_to_width(text: &str, budget: usize) -> String {
     out
 }
 
+/// A segment's state fingerprint: its text with digit runs and
+/// meter-bar runs collapsed, so `42t` -> `41t` and a draining bar
+/// are the same state, while `ripe` -> `rotting` is a change.
+#[must_use]
+pub fn hud_fingerprint(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last_was_digit = false;
+    let mut last_was_bar = false;
+    for c in text.chars() {
+        if c.is_ascii_digit() {
+            if !last_was_digit {
+                out.push('#');
+            }
+            last_was_digit = true;
+            last_was_bar = false;
+        } else if matches!(c, '▰' | '▱' | '▓' | '▒' | '░') {
+            if !last_was_bar {
+                out.push('▰');
+            }
+            last_was_bar = true;
+            last_was_digit = false;
+        } else {
+            out.push(c);
+            last_was_digit = false;
+            last_was_bar = false;
+        }
+    }
+    out
+}
+
+/// Last observed state of one segment, for freshness.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HudChange {
+    pub key: String,
+    pub fingerprint: String,
+    pub changed_tick: u64,
+}
+
 /// Focus HUD state: the player's mode plus run statistics proving
 /// the strip stayed readable (reported at game over and in the
 /// playtest harness).
@@ -250,6 +304,12 @@ pub struct HudFocus {
     pub hidden_total: u64,
     /// Mode cycles this run.
     pub mode_cycles: u32,
+    /// Per-segment last state, for what-changed freshness.
+    #[serde(default)]
+    pub changes: Vec<HudChange>,
+    /// Fresh segments shown, summed over frames.
+    #[serde(default)]
+    pub fresh_shown_total: u64,
 }
 
 impl HudFocus {
@@ -271,10 +331,66 @@ impl HudFocus {
         self.mode
     }
 
+    /// Record segment states at `tick`; a fingerprint change (or a
+    /// segment appearing after the baseline) stamps it fresh.
+    pub fn observe(&mut self, segments: &[HudSegment], tick: u64) {
+        let baseline = self.changes.is_empty();
+        self.changes
+            .retain(|c| segments.iter().any(|s| s.key == c.key));
+        for segment in segments {
+            let fingerprint = hud_fingerprint(&segment.text);
+            match self.changes.iter_mut().find(|c| c.key == segment.key) {
+                Some(change) => {
+                    if change.fingerprint != fingerprint {
+                        change.fingerprint = fingerprint;
+                        change.changed_tick = tick;
+                    }
+                }
+                None => self.changes.push(HudChange {
+                    key: segment.key.to_string(),
+                    fingerprint,
+                    // Baseline stamps use a sentinel future tick so
+                    // they are never fresh, even at tick 0.
+                    changed_tick: if baseline { u64::MAX } else { tick },
+                }),
+            }
+        }
+    }
+
+    /// Keys fresh at `tick`, newest first, capped at the slot limit.
+    #[must_use]
+    pub fn fresh_keys(&self, tick: u64) -> Vec<&str> {
+        let mut fresh: Vec<&HudChange> = self
+            .changes
+            .iter()
+            .filter(|c| {
+                c.changed_tick <= tick && tick - c.changed_tick <= HUD_FRESH_TICKS
+            })
+            .collect();
+        fresh.sort_by_key(|c| std::cmp::Reverse(c.changed_tick));
+        fresh.truncate(HUD_FRESH_SLOTS);
+        fresh.iter().map(|c| c.key.as_str()).collect()
+    }
+
+    /// Lay `segments` out for display using recorded freshness,
+    /// without observing or recording statistics (frontends redraw
+    /// many times per tick; [`Self::layout`] is the per-tick path).
+    #[must_use]
+    pub fn layout_for_display(
+        &self,
+        segments: &[HudSegment],
+        budget: usize,
+        tick: u64,
+    ) -> HudLayout {
+        Self::layout_with_fresh(self.mode, segments, budget, tick, &self.fresh_keys(tick))
+    }
+
     /// Lay `segments` out inside `budget` columns at `tick`,
     /// recording run statistics.
     pub fn layout(&mut self, segments: &[HudSegment], budget: usize, tick: u64) -> HudLayout {
-        let layout = Self::layout_pure(self.mode, segments, budget, tick);
+        self.observe(segments, tick);
+        let layout = self.layout_for_display(segments, budget, tick);
+        self.fresh_shown_total += layout.fresh.len() as u64;
         self.frames += 1;
         if layout.raw_width > layout.budget {
             self.overflow_frames += 1;
@@ -293,12 +409,25 @@ impl HudFocus {
     /// many times per tick and tests use this; [`Self::layout`] is
     /// the once-per-tick accounting path.
     #[must_use]
-    #[expect(clippy::too_many_lines, reason = "one layout algorithm, kept together")]
     pub fn layout_pure(
         mode: HudMode,
         segments: &[HudSegment],
         budget: usize,
         tick: u64,
+    ) -> HudLayout {
+        Self::layout_with_fresh(mode, segments, budget, tick, &[])
+    }
+
+    /// The layout itself, with `fresh` keys (newest first) jumping
+    /// the rotating queue in Focus mode.
+    #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one layout algorithm, kept together")]
+    pub fn layout_with_fresh(
+        mode: HudMode,
+        segments: &[HudSegment],
+        budget: usize,
+        tick: u64,
+        fresh: &[&str],
     ) -> HudLayout {
         let budget = budget.max(HUD_MIN_BUDGET);
         let raw_width = segments
@@ -317,6 +446,7 @@ impl HudFocus {
             lines: Vec::new(),
             shown: Vec::new(),
             hidden: Vec::new(),
+            fresh: Vec::new(),
             urgent_total,
             urgent_shown: 0,
             raw_width,
@@ -431,9 +561,27 @@ impl HudFocus {
             }
             try_place(segment, true, &mut lines, &mut used, &mut layout);
         }
+        let mut attempted: Vec<&'static str> = Vec::new();
         if mode == HudMode::Focus {
+            // What changed jumps the queue, newest first, marked.
+            for key in fresh {
+                if let Some(segment) = rotating.iter().find(|s| s.key == *key) {
+                    let marked = HudSegment::new(
+                        segment.key,
+                        format!("{HUD_FRESH_MARK}{}", segment.text),
+                        segment.priority,
+                    );
+                    attempted.push(segment.key);
+                    if try_place(&marked, true, &mut lines, &mut used, &mut layout) {
+                        layout.fresh.push(segment.key);
+                    }
+                }
+            }
             for offset in 0..rotating.len() {
                 let segment = rotating[(rotation + offset) % rotating.len()];
+                if attempted.contains(&segment.key) {
+                    continue;
+                }
                 // The head of the rotation window truncates rather
                 // than starving behind wider-than-the-gap labels.
                 try_place(segment, offset == 0, &mut lines, &mut used, &mut layout);
@@ -485,12 +633,13 @@ impl HudFocus {
             return Vec::new();
         }
         vec![format!(
-            "HUD {}: strip peaked at {} cols, overflowed {:.0}% of frames, urgent shown {}/{}",
+            "HUD {}: strip peaked at {} cols, overflowed {:.0}% of frames, urgent shown {}/{}, fresh shown {}",
             self.mode.name(),
             self.peak_raw_width,
             self.overflow_share() * 100.0,
             self.urgent_shown_total,
             self.urgent_total_total,
+            self.fresh_shown_total,
         )]
     }
 }

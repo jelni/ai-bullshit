@@ -770,14 +770,17 @@ fn main() {
             game.update();
         }
         let segments = game.hud_segments();
-        let focus = HudFocus::layout_pure(HudMode::Focus, &segments, HUD_DEFAULT_BUDGET, game.sim_tick);
+        let focus = game
+            .hud_focus
+            .layout_for_display(&segments, HUD_DEFAULT_BUDGET, game.sim_tick);
         let full = HudFocus::layout_pure(HudMode::Full, &segments, HUD_DEFAULT_BUDGET, game.sim_tick);
         eprintln!(
-            "hud frame: segments={} raw_width={} focus_lines={:?} shown={:?} hidden={:?} urgent={}/{} full_width={}",
+            "hud frame: segments={} raw_width={} focus_lines={:?} shown={:?} fresh={:?} hidden={:?} urgent={}/{} full_width={}",
             segments.len(),
             focus.raw_width,
             focus.lines,
             focus.shown,
+            focus.fresh,
             focus.hidden,
             focus.urgent_shown,
             focus.urgent_total,

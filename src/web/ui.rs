@@ -8016,13 +8016,14 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d, legacy_text: bool) {
     // an 80-column budget on their own lines, instead of one
     // concatenated strip running off the canvas. Tab cycles
     // Focus/Full/Minimal.
-    let hud_strip = crate::game::HudFocus::layout_pure(
-        game.hud_focus.mode,
-        &game.hud_segments(),
-        crate::game::HUD_DEFAULT_BUDGET,
-        game.sim_tick,
-    )
-    .lines;
+    let hud_strip = game
+        .hud_focus
+        .layout_for_display(
+            &game.hud_segments(),
+            crate::game::HUD_DEFAULT_BUDGET,
+            game.sim_tick,
+        )
+        .lines;
     let _ = ctx.fill_text(
         &format!("Score: {}  Lives: {}", game.score, game.lives),
         cell_size,

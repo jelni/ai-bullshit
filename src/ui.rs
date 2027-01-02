@@ -8818,13 +8818,10 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
         .map_or(crate::game::HUD_DEFAULT_BUDGET, |(width, _)| {
             usize::from(width).clamp(crate::game::HUD_MIN_BUDGET, 160)
         });
-    let hud_strip = crate::game::HudFocus::layout_pure(
-        game.hud_focus.mode,
-        &game.hud_segments(),
-        hud_budget,
-        game.sim_tick,
-    )
-    .lines;
+    let hud_strip = game
+        .hud_focus
+        .layout_for_display(&game.hud_segments(), hud_budget, game.sim_tick)
+        .lines;
     let combo_str = String::new();
     let snow_str = if game.mode == crate::game::GameMode::Blizzard {
         format!(" | Snow: {}", game.snow_tiles.len())

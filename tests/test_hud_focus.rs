@@ -5,8 +5,9 @@
 
 use snake_game::audio::AudioEvent;
 use snake_game::game::{
-    Difficulty, Game, GameState, HUD_DEFAULT_BUDGET, HUD_ROTATE_TICKS, HudFocus, HudMode,
-    HudPriority, HudSegment, PendingInterrupt, Theme, display_width, truncate_to_width,
+    Difficulty, Game, GameState, HUD_DEFAULT_BUDGET, HUD_FRESH_MARK, HUD_FRESH_SLOTS,
+    HUD_FRESH_TICKS, HUD_ROTATE_TICKS, HudFocus, HudMode, HudPriority, HudSegment,
+    PendingInterrupt, Theme, display_width, hud_fingerprint, truncate_to_width,
 };
 
 fn segment(key: &'static str, text: &str, priority: HudPriority) -> HudSegment {
@@ -192,4 +193,64 @@ fn hud_mode_and_stats_survive_save_round_trip() {
     assert_eq!(hud.mode_cycles, 2);
     assert!(hud.frames >= 1);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn fingerprint_ignores_ticking_numbers_and_bars_but_not_state() {
+    assert_eq!(
+        hud_fingerprint("📜 Eat 3 food 1/3 · 42t ▰▰▰▱▱"),
+        hud_fingerprint("📜 Eat 3 food 2/3 · 41t ▰▰▱▱▱")
+    );
+    assert_ne!(
+        hud_fingerprint("🌿 forage ripe×3"),
+        hud_fingerprint("🌿 forage rotting×3")
+    );
+}
+
+#[test]
+fn changed_segment_jumps_the_queue_marked_then_expires() {
+    let mut hud = HudFocus::new();
+    let mut segments = crowded();
+    // Baseline: nothing is fresh on first observation.
+    let layout = hud.layout(&segments, HUD_DEFAULT_BUDGET, 0);
+    assert_eq!(layout.fresh, Vec::<&str>::new());
+    assert!(!layout.text.contains(HUD_FRESH_MARK));
+    // A state change deep in the rotation surfaces at once, marked,
+    // ahead of the rotating window; a ticking countdown does not.
+    segments[5].text = "🌿 forage rotting×3 ✦×1".to_string();
+    segments[3].text = "📜 Eat 3 food 1/3 · 41t".to_string();
+    let layout = hud.layout(&segments, HUD_DEFAULT_BUDGET, 10);
+    assert_eq!(layout.fresh, vec!["forage"], "{:?}", layout.text);
+    assert!(layout.text.contains("✦ 🌿 forage rotting"), "{:?}", layout.text);
+    assert!(layout.fits());
+    assert_eq!(hud.fresh_keys(10), vec!["forage"]);
+    // Display layout (frontends) sees the same freshness without
+    // recording a frame.
+    let frames = hud.frames;
+    let display = hud.layout_for_display(&segments, HUD_DEFAULT_BUDGET, 10);
+    assert_eq!(display.fresh, vec!["forage"]);
+    assert_eq!(hud.frames, frames);
+    // Freshness expires; the segment rejoins plain rotation.
+    let layout = hud.layout(&segments, HUD_DEFAULT_BUDGET, 10 + HUD_FRESH_TICKS + 1);
+    assert_eq!(layout.fresh, Vec::<&str>::new());
+    assert!(!layout.text.contains(HUD_FRESH_MARK));
+}
+
+#[test]
+fn appearing_segment_is_fresh_and_freshness_is_capped() {
+    let mut hud = HudFocus::new();
+    let mut segments = crowded();
+    let _ = hud.layout(&segments, HUD_DEFAULT_BUDGET, 0);
+    segments.push(segment("quoll", "🐾 quoll stalking", HudPriority::Normal));
+    for seg in segments.iter_mut().skip(4).take(4) {
+        seg.text.push_str(" changed");
+    }
+    let layout = hud.layout(&segments, HUD_DEFAULT_BUDGET, 5);
+    assert!(hud.fresh_keys(5).len() <= HUD_FRESH_SLOTS);
+    assert!(layout.fresh.len() <= HUD_FRESH_SLOTS, "{:?}", layout.text);
+    assert!(layout.fits(), "{:?}", layout.text);
+    // No segment is both shown and hidden, fresh or otherwise.
+    for key in &layout.shown {
+        assert!(!layout.hidden.contains(key), "{key} shown and hidden");
+    }
 }

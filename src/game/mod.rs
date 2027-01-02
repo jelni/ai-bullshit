@@ -213,8 +213,9 @@ pub use decision_deck::{
     DecisionDeck, LiquidatedCard, OpenedCard,
 };
 pub use hud_focus::{
-    HUD_DEFAULT_BUDGET, HUD_MIN_BUDGET, HUD_ROTATE_TICKS, HudFocus, HudLayout, HudMode,
-    HudPriority, HudSegment, display_width, truncate_to_width,
+    HUD_DEFAULT_BUDGET, HUD_FRESH_MARK, HUD_FRESH_SLOTS, HUD_FRESH_TICKS, HUD_MIN_BUDGET,
+    HUD_ROTATE_TICKS, HudChange, HudFocus, HudLayout, HudMode, HudPriority, HudSegment,
+    display_width, hud_fingerprint, truncate_to_width,
 };
 pub use wayfinder::{
     FLOW_DECAY_PER_STEP, ObjectiveCandidate, ObjectiveKind, TARGET_SWITCH_MARGIN,

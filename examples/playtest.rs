@@ -248,7 +248,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.pending_interrupts.hud_label(),
     );
     println!(
-        "  hud: mode={} frames={} peak_raw={} overflow_share={:.2} urgent_shown={}/{} hidden_total={} strip={:?}",
+        "  hud: mode={} frames={} peak_raw={} overflow_share={:.2} urgent_shown={}/{} hidden_total={} fresh_shown_total={} fresh_now={:?} strip={:?}",
         game.hud_focus.mode.name(),
         game.hud_focus.frames,
         game.hud_focus.peak_raw_width,
@@ -256,13 +256,15 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.hud_focus.urgent_shown_total,
         game.hud_focus.urgent_total_total,
         game.hud_focus.hidden_total,
-        snake_game::game::HudFocus::layout_pure(
-            game.hud_focus.mode,
-            &game.hud_segments(),
-            snake_game::game::HUD_DEFAULT_BUDGET,
-            game.sim_tick,
-        )
-        .lines,
+        game.hud_focus.fresh_shown_total,
+        game.hud_focus.fresh_keys(game.sim_tick),
+        game.hud_focus
+            .layout_for_display(
+                &game.hud_segments(),
+                snake_game::game::HUD_DEFAULT_BUDGET,
+                game.sim_tick,
+            )
+            .lines,
     );
     println!(
         "  wayfinder: pref={} target={:?} trail={} flow={} best_flow={} picked={} routes={} bonuses={} bonus_pts={} best_bonus={} contested_warn={} blocked_repicks={} followed={}/{} hud={:?}",
