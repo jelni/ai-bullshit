@@ -11,6 +11,7 @@
 //! renderers only decide *how* to paint (glyphs vs. canvas vs. pixels),
 //! never *what color* anything is.
 
+pub mod calm_floor;
 pub mod framebuffer;
 pub mod lighting;
 pub mod palette;

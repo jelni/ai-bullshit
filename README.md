@@ -22,10 +22,15 @@ border gradient, snake head-to-tail gradient — and shades the scene with
 dynamic lighting: the snake, food, and particle bursts cast colored light
 pools onto a checkerboard floor with a vignette, food pulses with a halo,
 obstacles are shaded by the light reaching them, and particles fade smoothly.
-Terminal (density glyphs + truecolor), web canvas (gradient ribbon snake with
-eyes, glowing food orb), and the headless screenshot rasterizer
+Terminal, web canvas (gradient ribbon snake with eyes, glowing food orb), and
+the headless screenshot rasterizer
 (`cargo run --example screenshot -- out.ppm new neon`) all paint from the same
-scene model.
+scene model. The terminal floor is a *calm floor*
+(`src/render/calm_floor.rs`): the shaded floor paints as a truecolor
+background wash — gradient, checkerboard, sun shade, and light pools — density
+marks (umbra, scent, turf ink) fold into that wash by strength, fog reads as
+near-black darkness, and only symbolic marks keep a foreground glyph on a
+dimmed ground, so the snake and food stop competing with glyph soup.
 
 ## 🔊 Audio Engine (synthesized SFX + adaptive music)
 

@@ -1541,6 +1541,7 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
             || (game.mode == crate::game::GameMode::Eclipse && game.eclipse_flare == 0);
         let head = game.snake.head();
         let mut last_color: Option<crate::render::Rgb> = None;
+        let mut last_bg: Option<crate::render::Rgb> = None;
         for y in min_y..max_y {
             stdout.queue(cursor::MoveTo(min_x, y))?;
             for x in min_x..max_x {
@@ -1550,6 +1551,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                         f32::from(y) - f32::from(head.y),
                     ) > 6.0;
                 if in_fog {
+                    // Fog is darkness, not unpainted terminal: a
+                    // near-black wash (see render/calm_floor.rs).
+                    let fog = crate::render::calm_floor::fog_paint(scene.floor_rgb(x, y));
+                    if last_bg != Some(fog.bg) {
+                        stdout.queue(SetBackgroundColor(fog.bg.to_terminal()))?;
+                        last_bg = Some(fog.bg);
+                    }
                     write!(stdout, " ")?;
                     continue;
                 }
@@ -2886,8 +2894,8 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 } else {
                     (' ', 1.0)
                 };
-                if glyph != ' ' {
-                    let color = if umbra.is_none()
+                let mark_color = if glyph != ' ' {
+                    Some(if umbra.is_none()
                         && plume.is_none()
                         && turf_owner == crate::game::TURF_NONE
                         && water.is_some()
@@ -4057,15 +4065,37 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                             .adapt_rgb(crate::render::Rgb::new(r, g, b))
                             .scale(0.65f32.mul_add(fade, 0.35))
                             .quantized(8)
-                    };
-                    if last_color != Some(color) {
-                        stdout.queue(SetForegroundColor(color.to_terminal()))?;
-                        last_color = Some(color);
-                    }
+                    })
+                } else {
+                    None
+                };
+                // Calm floor (see render/calm_floor.rs): the shaded
+                // floor paints as a truecolor background wash, density
+                // marks fold into that wash, and only symbolic marks
+                // keep a foreground glyph — the board stops competing
+                // with the snake for attention.
+                let paint = crate::render::calm_floor::paint(
+                    glyph,
+                    mark_color,
+                    scene.floor_rgb(x, y),
+                    density,
+                );
+                if last_bg != Some(paint.bg) {
+                    stdout.queue(SetBackgroundColor(paint.bg.to_terminal()))?;
+                    last_bg = Some(paint.bg);
                 }
-                write!(stdout, "{glyph}")?;
+                if let Some(fg) = paint.fg
+                    && last_color != Some(fg)
+                {
+                    stdout.queue(SetForegroundColor(fg.to_terminal()))?;
+                    last_color = Some(fg);
+                }
+                write!(stdout, "{}", paint.glyph)?;
             }
         }
+        // Actors, borders, and status paint on the terminal default
+        // background, above the floor wash.
+        stdout.queue(SetBackgroundColor(Color::Reset))?;
     }
 
     match game.theme {

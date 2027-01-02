@@ -2084,7 +2084,9 @@ impl CapybaraEngine {
             );
         }
         if capybara.behavior == CapybaraBehavior::Soaking {
-            return (r * 2 / 3, g * 2 / 3, b * 2 / 3);
+            // u16 math: bright coats overflow u8 when doubled.
+            let dim = |c: u8| u8::try_from(u16::from(c) * 2 / 3).unwrap_or(u8::MAX);
+            return (dim(r), dim(g), dim(b));
         }
         (r, g, b)
     }
