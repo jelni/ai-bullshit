@@ -824,6 +824,12 @@ pub struct QuollEngine {
     pub den_cells: u32,
     pub scent_cells: u32,
     pub devil_cells: u32,
+    /// Prey actually out on the ground from the
+    /// prey engines (bandicoots and bilbies),
+    /// fed in by the game tick: the food-web
+    /// coupling. Abundant prey sharpens the
+    /// pounce and hurries the next hunt.
+    pub prey_abundance: u32,
     pub habitat_cells: u32,
     pub mean_dens_used: u32,
     pub ticks: u64,
@@ -947,6 +953,7 @@ impl Default for QuollEngine {
             den_cells: 0,
             scent_cells: 0,
             devil_cells: 0,
+            prey_abundance: 0,
             habitat_cells: 0,
             mean_dens_used: 0,
             ticks: 0,
@@ -2706,13 +2713,19 @@ impl QuollEngine {
                                 cover_of(self, quoll.target);
                             let mother =
                                 self.pouch_mother(&quoll);
-                            let chance = quoll_pounce_chance(
+                            // Real prey out tonight
+                            // (bandicoots, bilbies)
+                            // sharpens the pounce:
+                            // the food web, not just
+                            // sign on the ground.
+                            let chance = (quoll_pounce_chance(
                                 sign,
                                 cover,
                                 quoll.stamina,
                                 quoll.rank,
                                 mother,
-                            );
+                            ) + self.prey_abundance.min(12) * 6)
+                                .min(940);
                             let roll = cell_hash(
                                 self.seed,
                                 quoll.target.x,
@@ -3368,12 +3381,33 @@ impl QuollEngine {
         None
     }
 
+    /// Food-web coupling: prey engines report
+    /// how many of their animals are actually
+    /// out tonight. Abundant prey (eight or
+    /// more out) hurries every waiting hunter's
+    /// next bout; the pounce itself reads
+    /// `prey_abundance` for its bonus. Scarce
+    /// prey leaves the hunters to carrion and
+    /// patience.
+    pub fn apply_prey_abundance(&mut self, prey_out: u32) {
+        self.prey_abundance = prey_out;
+        if prey_out >= 8 {
+            for q in &mut self.population {
+                if q.stage == QuollStage::Adult
+                    && q.bout_timer > 30
+                {
+                    q.bout_timer = 30;
+                }
+            }
+        }
+    }
+
     /// Always-visible HUD segment while
     /// supported.
     #[must_use]
     pub fn hud_label(&self) -> String {
         format!(
-            "quoll {} · {} adult · {} out · {} stalking · {} pouncing · {} feeding · {} marking · {} den-hopping · {} waiting · {} denning · {} fleeing · {} shade-resting · {} young-at-foot · {} joey ({} in pouch) · {} claimed latrine(s) ({} site(s)) · {} rich prey run(s) ({} site(s)) · {} rich carrion ({} site(s), devil {} cell(s)) · {} open den(s) ({} home, {}.{} dens used) · scent {} cell(s) · stamina {} (rest {}/100t) · fat {} · confidence {} · cohesion {} [F26]",
+            "quoll {} · {} adult · {} out · {} stalking · {} pouncing · {} feeding · {} marking · {} den-hopping · {} waiting · {} denning · {} fleeing · {} shade-resting · {} young-at-foot · {} joey ({} in pouch) · {} claimed latrine(s) ({} site(s)) · {} rich prey run(s) ({} site(s)) · {} rich carrion ({} site(s), devil {} cell(s)) · {} open den(s) ({} home, {}.{} dens used) · scent {} cell(s) · stamina {} (rest {}/100t) · fat {} · confidence {} · cohesion {} · prey {} out [F26]",
             self.display_state(),
             self.adults,
             self.out_count,
@@ -3406,6 +3440,7 @@ impl QuollEngine {
             self.mean_fat,
             self.confidence,
             self.cohesion,
+            self.prey_abundance,
         )
     }
 

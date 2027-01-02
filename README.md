@@ -1139,6 +1139,10 @@ Playtesting (headless playtest, 2000 ticks seed 1, exit 0) found the quoll den-h
 
 Judge it headlessly: `cargo run --example screenshot -- out.ppm bandicoot` stages seed 42's real flora and water on a clear night, and the playtest example stages the bandicoots (ASCII pit-field map, founders with joeys in pouches, witnessed dig, crowd flight with joey hides and re-emergence, day nest-hidden, nest-shade heat, frost huddle) plus a per-run bandicoot line. Covered by `tests/test_bandicoot.rs` (33 tests).
 
+## Night food web (the engines finally interact)
+
+The Australian night engines no longer run in sealed boxes. Each tick the game feeds real state between them: the quoll hunts by how many bandicoots and bilbies are actually out tonight — abundant prey (eight or more out) hurries every waiting adult hunter's next bout and sharpens the pounce itself, scarce prey leaves the hunters to carrion and patience, and the quoll HUD reports `prey N out`. In the other direction, quolls and devils actually out on the ground lay real predator pressure over the bandicoot pit field before the diggers tick, strongest underfoot and fading over three cells; the abstract fungi-ripening pressure then drains it back a step at a time, so a predator that leaves leaves scent that fades and a predator that stays keeps the fungi patch dangerous. The bandicoot HUD reports `predator scent N cell(s)`. A stalking quoll crossing a fungi patch now genuinely makes that patch dangerous for the bandicoot feeding there — witness, yield, and flight all read the same pressure grid the predators wrote. Covered by `tests/test_bandicoot.rs` (real predator presence lays pressure that fades) and `tests/test_quoll.rs` (real prey abundance hurries the hunters).
+
 ## 🦗 Cricket Engine (the meadow finally sings)
 
 Playtesting (headless autopilot run) found hedgehogs asleep by day, snails sheltering sealed, dragonflies hawking, and fireflies waiting for dark — and `cricket` appeared in no engine. Nothing sang at dusk, nothing hushed when you rushed it, and the meadow's temperature was a HUD number no living thing reported. The Cricket Engine (`src/game/cricket.rs`) puts the chorus in:

@@ -857,3 +857,37 @@ fn game_layer_ticks_toggles_and_mode_support() {
     }
     assert!(game.quoll.is_generated());
 }
+
+#[test]
+fn real_prey_abundance_hurries_the_hunters() {
+    // Food web: prey actually out tonight
+    // (bandicoots, bilbies) is fed in by the
+    // game tick; abundant prey hurries waiting
+    // adults and shows in the HUD, scarce prey
+    // leaves the hunters patient.
+    let mut engine = hunters();
+    for q in &mut engine.population {
+        q.bout_timer = 200;
+    }
+    engine.apply_prey_abundance(3);
+    assert_eq!(engine.prey_abundance, 3);
+    assert!(
+        engine.population.iter().all(|q| q.bout_timer == 200),
+        "scarce prey must not hurry anyone"
+    );
+    engine.apply_prey_abundance(11);
+    assert_eq!(engine.prey_abundance, 11);
+    assert!(
+        engine
+            .population
+            .iter()
+            .filter(|q| q.stage == QuollStage::Adult)
+            .all(|q| q.bout_timer <= 30),
+        "abundant prey hurries adult hunters"
+    );
+    assert!(
+        engine.hud_label().contains("prey 11 out"),
+        "hud {:?}",
+        engine.hud_label()
+    );
+}

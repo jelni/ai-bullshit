@@ -934,3 +934,39 @@ fn litter_trip_thickens_the_nest_it_builds() {
     assert!(engine.litter_trips > 0, "trips {}", engine.litter_trips);
     assert_eq!(engine.litter_layers, engine.litter_trips);
 }
+
+#[test]
+fn real_predator_presence_lays_pressure_that_fades() {
+    // Food web: a quoll actually standing on the
+    // fungi patch raises predator pressure there
+    // and around it, strongest underfoot; with
+    // no predator applied, nothing is raised.
+    let mut engine = diggers();
+    let patch = pt(20, 14);
+    let before = engine.predator_pressure_at(patch);
+    let raised = engine.apply_predator_presence(&[(patch, 6)]);
+    assert!(raised > 0, "cells raised {raised}");
+    assert_eq!(engine.predator_presence_cells, raised);
+    assert_eq!(engine.predator_visits, 1);
+    let underfoot = engine.predator_pressure_at(patch);
+    assert!(
+        underfoot > before,
+        "pressure {before} -> {underfoot}"
+    );
+    // Falloff: three cells off is weaker than
+    // underfoot, and far ground is untouched.
+    assert!(
+        engine.predator_pressure_at(pt(23, 14)) < underfoot,
+        "edge {} vs underfoot {underfoot}",
+        engine.predator_pressure_at(pt(23, 14))
+    );
+    assert_eq!(engine.predator_pressure_at(pt(2, 2)), 0);
+    // No predators, no presence.
+    assert_eq!(engine.apply_predator_presence(&[]), 0);
+    assert_eq!(engine.predator_presence_cells, 0);
+    assert!(
+        engine.hud_label().contains("predator scent 0 cell(s)"),
+        "hud {:?}",
+        engine.hud_label()
+    );
+}

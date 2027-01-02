@@ -44013,11 +44013,54 @@ impl Game {
         // its termite mounds over the final
         // flora and water, before the Chronicle.
         self.update_numbat();
+        // Food web, prey side: the quoll hunts
+        // by how many bandicoots and bilbies are
+        // actually out tonight (last tick's
+        // counts), not by sign alone.
+        self.quoll.apply_prey_abundance(
+            self.bandicoot.out_count + self.bilby.out_count,
+        );
         // Quoll after numbat: the spotted
         // hunters claim their latrines over the
         // final flora and water, before the
         // Chronicle.
         self.update_quoll();
+        // Food web, predator side: quolls and
+        // devils actually out on the ground lay
+        // real predator pressure over the
+        // bandicoot pit field before the diggers
+        // tick, so a stalking quoll makes the
+        // fungi patch it crosses dangerous and
+        // the scent fades after it leaves.
+        {
+            use crate::game::{DevilBehavior, QuollBehavior};
+            let mut predators: Vec<(Point, u8)> = Vec::new();
+            for q in &self.quoll.population {
+                if matches!(
+                    q.behavior,
+                    QuollBehavior::DenHopping
+                        | QuollBehavior::Marking
+                        | QuollBehavior::Stalking
+                        | QuollBehavior::Pouncing
+                        | QuollBehavior::CarrionFeeding
+                        | QuollBehavior::Waiting
+                ) {
+                    predators.push((q.pos, 5));
+                }
+            }
+            for d in &self.devil.population {
+                if matches!(
+                    d.behavior,
+                    DevilBehavior::ScentTracking
+                        | DevilBehavior::Feeding
+                        | DevilBehavior::Circling
+                        | DevilBehavior::Displaying
+                ) {
+                    predators.push((d.pos, 6));
+                }
+            }
+            self.bandicoot.apply_predator_presence(&predators);
+        }
         // Bandicoot after quoll: the diggers
         // work their pit field over the final
         // flora and water, before the Chronicle.

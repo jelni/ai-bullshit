@@ -848,6 +848,14 @@ pub struct BandicootEngine {
     pub nest_cells: u32,
     pub spore_cells: u32,
     pub predator_cells: u32,
+    /// Cells whose predator pressure was last
+    /// raised by a real predator engine (quoll
+    /// or devil actually out on the ground),
+    /// not by abstract fungi ripening: the
+    /// food-web coupling, visible in the HUD.
+    pub predator_presence_cells: u32,
+    /// Lifetime real-predator visits applied.
+    pub predator_visits: u32,
     pub soil_cells: u32,
     pub rich_soil: u32,
     pub mean_soil: u32,
@@ -978,6 +986,8 @@ impl Default for BandicootEngine {
             nest_cells: 0,
             spore_cells: 0,
             predator_cells: 0,
+            predator_presence_cells: 0,
+            predator_visits: 0,
             soil_cells: 0,
             rich_soil: 0,
             mean_soil: 0,
@@ -1363,6 +1373,71 @@ impl BandicootEngine {
     }
 
     /// Stage spores directly.
+    /// Food-web coupling: real predators out on
+    /// the ground (quolls stalking, devils
+    /// scent-tracking) lay predator pressure
+    /// over the ground around them, strongest
+    /// underfoot and fading over three cells.
+    /// The abstract fungi-ripening pressure in
+    /// `on_tick` then drains it back toward
+    /// its target a step at a time, so a
+    /// predator that leaves leaves scent that
+    /// fades, and a predator that stays keeps
+    /// the fungi patch dangerous. Returns the
+    /// cells raised.
+    pub fn apply_predator_presence(
+        &mut self,
+        predators: &[(Point, u8)],
+    ) -> u32 {
+        if !self.generated
+            || self.predator_pressure.len() != self.cells()
+        {
+            self.predator_presence_cells = 0;
+            return 0;
+        }
+        let mut raised = 0u32;
+        for &(pos, strength) in predators {
+            self.predator_visits =
+                self.predator_visits.saturating_add(1);
+            for dy in -3i32..=3 {
+                for dx in -3i32..=3 {
+                    let dist = dx.unsigned_abs() + dy.unsigned_abs();
+                    if dist > 3 {
+                        continue;
+                    }
+                    let x = i32::from(pos.x) + dx;
+                    let y = i32::from(pos.y) + dy;
+                    if x < 0
+                        || y < 0
+                        || x >= i32::from(self.width)
+                        || y >= i32::from(self.height)
+                    {
+                        continue;
+                    }
+                    let idx = usize::try_from(y).unwrap_or(0)
+                        * usize::from(self.width)
+                        + usize::try_from(x).unwrap_or(0);
+                    let add = u32::from(strength)
+                        .saturating_sub(dist)
+                        .min(u32::from(BANDICOOT_MAX));
+                    if add == 0 {
+                        continue;
+                    }
+                    let before = self.predator_pressure[idx];
+                    let after = before
+                        .saturating_add(u8::try_from(add).unwrap_or(BANDICOOT_MAX))
+                        .min(BANDICOOT_MAX);
+                    if after > before {
+                        self.predator_pressure[idx] = after;
+                        raised += 1;
+                    }
+                }
+            }
+        }
+        self.predator_presence_cells = raised;
+        raised
+    }
+
     pub fn add_spores(&mut self, pos: Point, strength: u8) {
         self.stage_field(6, pos, strength);
     }
@@ -3531,7 +3606,7 @@ impl BandicootEngine {
     #[must_use]
     pub fn hud_label(&self) -> String {
         format!(
-            "bandicoot {} · {} adult · {} out · {} snuffling · {} digging · {} feeding · {} pit-digging · {} litter-carrying · {} waiting · {} nest-hidden · {} fleeing · {} shade-resting · {} young-at-foot · {} joey ({} in pouch) · {} blooming pit(s) ({} site(s)) · {} rich grub patch(s) ({} site(s)) · {} rich fungi ({} site(s), predator {} cell(s)) · {} open nest(s) ({} home, {}.{} nests used) · spores {} cell(s) · rich soil {} cell(s) · stamina {} (rest {}/100t) · fat {} · confidence {} · cohesion {} [F27]",
+            "bandicoot {} · {} adult · {} out · {} snuffling · {} digging · {} feeding · {} pit-digging · {} litter-carrying · {} waiting · {} nest-hidden · {} fleeing · {} shade-resting · {} young-at-foot · {} joey ({} in pouch) · {} blooming pit(s) ({} site(s)) · {} rich grub patch(s) ({} site(s)) · {} rich fungi ({} site(s), predator {} cell(s)) · {} open nest(s) ({} home, {}.{} nests used) · spores {} cell(s) · rich soil {} cell(s) · stamina {} (rest {}/100t) · fat {} · confidence {} · cohesion {} · predator scent {} cell(s) [F27]",
             self.display_state(),
             self.adults,
             self.out_count,
@@ -3565,6 +3640,7 @@ impl BandicootEngine {
             self.mean_fat,
             self.confidence,
             self.cohesion,
+            self.predator_presence_cells,
         )
     }
 
