@@ -1927,10 +1927,11 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         let cx = (f32::from(prey.point.x) + 0.5) * cellf;
         let cy = (f32::from(prey.point.y) + 0.5) * cellf;
         if game.hunt.markers {
-            let sense_radius = prey.species.sense_radius_in_sun(
+            let sense_radius = prey.species.sense_radius_in_weather(
                 game.shadow.sun().phase,
                 game.shadow
                     .sun_at_cell(prey.point.x, prey.point.y),
+                game.season.front.senses(game.season.intensity),
             );
             let ring = f32::from(sense_radius) * cellf;
             for step in 0..48 {

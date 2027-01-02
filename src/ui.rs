@@ -5162,10 +5162,11 @@ fn draw_entities<W: Write>(
     // player can read exactly when it will bolt.
     if game.hunt.markers {
         for prey in &game.hunt.prey {
-            let radius = i32::from(prey.species.sense_radius_in_sun(
+            let radius = i32::from(prey.species.sense_radius_in_weather(
                 game.shadow.sun().phase,
                 game.shadow
                     .sun_at_cell(prey.point.x, prey.point.y),
+                game.season.front.senses(game.season.intensity),
             ));
             let (r, g, b) = prey.species.color();
             for step in 0..(radius * 4) {

@@ -219,6 +219,7 @@ pub use boss_scent::{
     BossScent, BossScentEvent, SEARCH_RING_RADIUS, SEARCH_SWEEP_TICKS,
     EXPOSED_BUDGET_TICKS, SENSE_RADIUS, SHAKE_MIN_STREAK, SIGHT_RADIUS,
     boss_tracks_through_cover, sight_radius_in_sun,
+    sight_radius_in_weather,
 };
 pub use sightline::{
     RIDGE_LEVEL, SIGHT_AMBUSH_BONUS_PERCENT,
@@ -264,8 +265,9 @@ pub use hunt::{
 pub use season::{
     ATTUNE_COOLDOWN_TICKS, ATTUNE_COST, AttuneRefusal, Attunement,
     EXPOSURE_MAX, FORECAST_WARN_TICKS, FORECAST_WINDOW_TICKS,
-    FRONT_MAX_TICKS, FRONT_MIN_TICKS, Front, SEASON_LENGTH_TICKS,
-    SEASON_SETTLING_TICKS, Season, SeasonEngine, SeasonEvent,
+    FRONT_MAX_TICKS, FRONT_MIN_TICKS, Front, FrontSenses,
+    SEASON_LENGTH_TICKS, SEASON_SETTLING_TICKS, Season,
+    SeasonEngine, SeasonEvent,
 };
 pub use digestion::{
     Bolus, BolusKind, DIGESTION_BONUS_CAP,

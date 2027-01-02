@@ -56,7 +56,8 @@ use std::fmt::Write as _;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Game, GameMode, GameState, PREY_NOISE_ALERT, PREY_NOISE_BOLT,
+    FrontSenses, Game, GameMode, GameState, PREY_NOISE_ALERT,
+    PREY_NOISE_BOLT,
     PREY_SCENT_ALERT, PREY_SCENT_BOLT, SIGHT_AMBUSH_BONUS_PERCENT,
     SIGHT_BLOCKED_AMBUSH_TICKS, ScentChannel, SunPhase, sight_between,
 };
@@ -204,6 +205,35 @@ impl PreySpecies {
         let radius = self.sense_radius() as i32
             + phase_delta
             + shade_delta;
+        let floor = self.flee_radius() as i32;
+        let clamped = if radius < floor { floor } else { radius };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "radius is clamped to flee..=sense+3"
+        )]
+        {
+            clamped as u16
+        }
+    }
+
+    /// Sense radius under sun and weather: the sun-bent
+    /// radius shifted by the front's prey delta (see
+    /// `season.rs` `Front::senses`) — fog and storm dull
+    /// prey eyes, so the same approach that alerts a fawn
+    /// under clear noon reaches it unseen in the murk.
+    /// Floored at the flee radius, exactly as the sun
+    /// radius is.
+    #[must_use]
+    pub const fn sense_radius_in_weather(
+        self,
+        phase: SunPhase,
+        local_sun: u8,
+        senses: FrontSenses,
+    ) -> u16 {
+        let radius = self.sense_radius_in_sun(phase, local_sun)
+            as i32
+            + senses.prey_delta as i32;
         let floor = self.flee_radius() as i32;
         let clamped = if radius < floor { floor } else { radius };
         #[expect(
@@ -474,6 +504,11 @@ pub struct HuntEngine {
     /// Prey-ticks where the sun sharpened the prey:
     /// outside the base radius, inside the sun-bent one.
     pub sun_keen_ticks: u32,
+    /// Prey-ticks where the weather hid the head: inside
+    /// the sun-bent sense radius but outside the
+    /// front-bent one (see `season.rs` `Front::senses`).
+    #[serde(default)]
+    pub front_hidden_ticks: u32,
 }
 
 impl Default for HuntEngine {
@@ -509,6 +544,7 @@ impl Default for HuntEngine {
             ambush_points: 0,
             sun_hidden_ticks: 0,
             sun_keen_ticks: 0,
+            front_hidden_ticks: 0,
         }
     }
 }
@@ -933,6 +969,58 @@ impl HuntEngine {
         sight_blocked_at: Option<&dyn Fn(Point) -> bool>,
         sun: Option<(SunPhase, &dyn Fn(Point) -> u8)>,
     ) -> Vec<HuntEvent> {
+        self.tick_with_weather(
+            width,
+            height,
+            occupied,
+            predators,
+            head,
+            scent_at,
+            elevation_at,
+            water_at,
+            cover_at,
+            concealed,
+            noise_at,
+            sense_adjustment,
+            ground_at,
+            sight_blocked_at,
+            sun,
+            None,
+        )
+    }
+
+    /// Hunt tick under sun and weather: as
+    /// `tick_with_sun`, plus `front` — the sense profile
+    /// of the weather front over the board (see
+    /// `season.rs` `Front::senses`). Fog, rain, and storm
+    /// shrink every prey's sense radius below its sun-bent
+    /// value, so hunting in bad weather is a real stealth
+    /// window and the forecast is a routing decision for
+    /// the chase, not only for the land. `None` keeps the
+    /// sun-only radii (staged tests, old callers).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "board, actors, and the sense fields"
+    )]
+    pub fn tick_with_weather(
+        &mut self,
+        width: u16,
+        height: u16,
+        occupied: &HashSet<Point>,
+        predators: &[Point],
+        head: Point,
+        scent_at: Option<&dyn Fn(Point) -> u8>,
+        elevation_at: Option<&dyn Fn(Point) -> u8>,
+        water_at: Option<&dyn Fn(Point) -> u8>,
+        cover_at: Option<&dyn Fn(Point) -> u8>,
+        concealed: bool,
+        noise_at: Option<&dyn Fn(Point) -> i32>,
+        sense_adjustment: (u16, u16),
+        ground_at: Option<&dyn Fn(Point) -> i32>,
+        sight_blocked_at: Option<&dyn Fn(Point) -> bool>,
+        sun: Option<(SunPhase, &dyn Fn(Point) -> u8)>,
+        front: Option<FrontSenses>,
+    ) -> Vec<HuntEvent> {
         let mut events = Vec::new();
         if width < 5 || height < 5 {
             return events;
@@ -991,11 +1079,18 @@ impl HuntEngine {
                 (SunPhase::Day, 255),
                 |(phase, sun_at)| (phase, sun_at(prey.point)),
             );
-            let sense_radius = if sun.is_some() {
+            let sun_radius = if sun.is_some() {
                 prey.species.sense_radius_in_sun(phase, local_sun)
             } else {
                 prey.species.sense_radius()
             };
+            // Weather bends prey eyes (see `season.rs`):
+            // the front over the board shifts the sun-bent
+            // radius, floored at the flee radius.
+            let sense_radius = front.map_or(sun_radius, |senses| {
+                prey.species
+                    .sense_radius_in_weather(phase, local_sun, senses)
+            });
             let sight_blocked =
                 !head_seen && head_dist <= sense_radius;
             if sight_blocked {
@@ -1071,6 +1166,18 @@ impl HuntEngine {
                     self.sun_keen_ticks =
                         self.sun_keen_ticks.saturating_add(1);
                 }
+            }
+            // Ledger the weather's work the same way: ticks
+            // where the front-bent radius, not the sun-bent
+            // one, decided the head was unseen.
+            if front.is_some()
+                && nearest != u16::MAX
+                && sense_radius < sun_radius
+                && nearest > sense_radius
+                && nearest <= sun_radius
+            {
+                self.front_hidden_ticks =
+                    self.front_hidden_ticks.saturating_add(1);
             }
             let sight_mood = Self::mood_for_radius(
                 prey.species,
@@ -1469,6 +1576,12 @@ impl HuntEngine {
                 self.sun_hidden_ticks, self.sun_keen_ticks
             ));
         }
+        if self.front_hidden_ticks > 0 {
+            lines.push(format!(
+                "Weather ledger: fog, rain, and storm hid you for {} prey-tick(s)",
+                self.front_hidden_ticks
+            ));
+        }
         if self.sight_blocked_ticks > 0 || self.ambush_catches > 0 {
             lines.push(format!(
                 "Sightlines: prey spent {} tick(s) blind to you inside sense radius; {} ambush catch(es) paid +{} pts",
@@ -1672,7 +1785,12 @@ impl Game {
         // one tick lagged like scent and noise.
         let shadow = &self.shadow;
         let sun_phase = shadow.sun().phase;
-        let events = self.hunt.tick_with_sun(
+        // Prey eyes read the weather too (see `season.rs`):
+        // fog, rain, and storm shrink sense radii below
+        // their sun-bent values.
+        let front_senses =
+            self.season.front.senses(self.season.intensity);
+        let events = self.hunt.tick_with_weather(
             self.width,
             self.height,
             &occupied,
@@ -1695,6 +1813,7 @@ impl Game {
             Some((sun_phase, &|point: Point| {
                 shadow.sun_at_cell(point.x, point.y)
             })),
+            Some(front_senses),
         );
         for event in events {
             match event {

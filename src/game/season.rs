@@ -282,19 +282,19 @@ impl Front {
                 "the meadow grows thick, forage sprouts hurry"
             }
             Self::Rain => {
-                "forage sprouts hurry, prey refresh, waters rise"
+                "forage sprouts hurry, waters rise, and rain washes your trail from the boss"
             }
             Self::Storm => "reflexes sharpen under thunder",
             Self::Heatwave => {
                 "stamina drains off your turf; flora wilts, seeps dry"
             }
             Self::Gale => "downwind pays stamina, upwind taxes it",
-            Self::Fog => "senses sharpen in the murk",
+            Self::Fog => "fog blinds eyes but scent pools: prey and boss see less, the boss smells farther",
             Self::LeafFall => {
                 "leaves cover and preserve your ink; flora thins"
             }
             Self::Snowfall | Self::Frost => {
-                "ink and water freeze in place, prey slow"
+                "ink and water freeze, prey slow, and snow keeps your tracks for the boss"
             }
         }
     }
@@ -307,6 +307,46 @@ impl Front {
             Self::Rain | Self::Gale | Self::Fog => 1,
             Self::Heatwave | Self::Snowfall => 2,
             Self::Storm | Self::Frost => 3,
+        }
+    }
+
+    /// This front as eyes and noses feel it
+    /// (`FrontSenses`): the hunt and the boss read this, so
+    /// weather bends the chase itself and not only the
+    /// paint. Fog blinds eyes but scent pools in it; rain
+    /// and storm wash the trail and mask a slip-out; a
+    /// gale scatters scent; snow and frost keep tracks, so
+    /// hiding takes longer and the boss nose reaches
+    /// farther. Intensity (1..=3) scales the sight, prey,
+    /// and exposed-mask deltas; the nose and shake deltas
+    /// are the front's character at any strength.
+    #[must_use]
+    pub const fn senses(self, intensity: u8) -> FrontSenses {
+        let i = if intensity == 0 {
+            1
+        } else if intensity > 3 {
+            3
+        } else {
+            intensity
+        } as i16;
+        // (sight, prey, boss nose, shake, exposed mask)
+        let (sight, prey, nose, shake, exposed) = match self {
+            Self::Clear | Self::Bloom => (0, 0, 2, 0, 0),
+            Self::Rain => (-2, -1, 1, -1, 15),
+            Self::Storm => (-3, -2, 1, -2, 25),
+            Self::Heatwave => (-1, -1, 1, 0, 5),
+            Self::Gale => (-1, 0, 1, -1, 10),
+            Self::Fog => (-4, -2, 3, -1, 10),
+            Self::LeafFall => (-1, 0, 2, 0, 0),
+            Self::Snowfall => (-2, -1, 3, 2, -10),
+            Self::Frost => (0, 0, 3, 1, -5),
+        };
+        FrontSenses {
+            sight_delta: sight * i,
+            prey_delta: prey * i,
+            boss_nose: nose,
+            shake_delta: shake,
+            exposed_delta: exposed * i as i32,
         }
     }
 
@@ -389,6 +429,35 @@ impl Front {
             ],
         }
     }
+}
+
+/// How a front bends the hunt's senses (see
+/// `Front::senses`). Deltas apply on top of the sun-bent
+/// radii: `sight_delta` to the boss sight radius,
+/// `prey_delta` to each prey's sense radius (floored at
+/// its flee radius), `boss_nose` replaces the clear-air
+/// smell-through-cover radius, `shake_delta` shifts the
+/// hidden streak that breaks boss tracking, and
+/// `exposed_delta` shifts how long a searching boss stays
+/// fooled by an exposed head beyond its sight.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrontSenses {
+    pub sight_delta: i16,
+    pub prey_delta: i16,
+    pub boss_nose: u16,
+    pub shake_delta: i32,
+    pub exposed_delta: i32,
+}
+
+impl FrontSenses {
+    /// Clear air: every delta zero, the baseline nose.
+    pub const CLEAR: Self = Self {
+        sight_delta: 0,
+        prey_delta: 0,
+        boss_nose: 2,
+        shake_delta: 0,
+        exposed_delta: 0,
+    };
 }
 
 /// Things the game layer must make visible/audible.

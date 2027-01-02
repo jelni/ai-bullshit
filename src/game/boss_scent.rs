@@ -35,6 +35,14 @@
 //! * **Spectral kinds** (`Phantom`, `ShadowClone`,
 //!   `IllusionClone`) never lose the scent: they were never
 //!   hunting by smell. A decoy still outranks scent.
+//! * **Weather bends the hunt** (see `season.rs`
+//!   `Front::senses`): fog blinds the boss's eyes but
+//!   scent pools in it, rain and storm wash the trail so
+//!   a shorter disappearance shakes it and a slip-out
+//!   stays masked longer, and snow keeps tracks so
+//!   hiding takes longer and the nose reaches farther.
+//!   Fronts painted the board and moved the land for
+//!   days; now the chase itself reads the sky.
 //! * **Blocked sight hides too** (see `sightline.rs`): a
 //!   head no boss can actually see — wall, ridge, thicket,
 //!   or a ridge between it and every boss (bosses tower
@@ -49,7 +57,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{BossType, Game, SunPhase};
+use super::{BossType, FrontSenses, Game, SunPhase};
 use crate::snake::Point;
 
 /// Concealed streak that breaks boss tracking — the same
@@ -87,6 +95,22 @@ pub const fn sight_radius_in_sun(phase: SunPhase) -> u16 {
         SunPhase::Night => 7,
     }
 }
+/// Boss sight radius under sun and weather: the
+/// sun-bent radius shifted by the front's sight delta,
+/// floored at 4 — even thick fog at night leaves the
+/// boss some eyes, and its nose (see `FrontSenses`)
+/// covers the rest.
+#[must_use]
+pub fn sight_radius_in_weather(
+    phase: SunPhase,
+    senses: FrontSenses,
+) -> u16 {
+    let radius =
+        i32::from(sight_radius_in_sun(phase)) + i32::from(senses.sight_delta);
+    u16::try_from(radius.clamp(4, i32::from(SIGHT_RADIUS)))
+        .unwrap_or(SIGHT_RADIUS)
+}
+
 /// Ticks a searching boss stays fooled by a far-away
 /// exposed head before it picks the trail back up.
 pub const EXPOSED_BUDGET_TICKS: u32 = 30;
@@ -122,6 +146,10 @@ pub struct BossScent {
     /// concealment) did the hiding.
     #[serde(default)]
     pub sight_shakes: u32,
+    /// Shakes the weather helped or hindered: tracking
+    /// broke under a front whose shake delta was nonzero.
+    #[serde(default)]
+    pub weather_shakes: u32,
     /// Times the boss found the trail again this run.
     pub reacquires: u32,
     /// Ticks spent searching cover this run.
@@ -203,6 +231,40 @@ impl BossScent {
         head_visible: bool,
         sight_radius: u16,
     ) -> Option<BossScentEvent> {
+        self.observe_with_front(
+            head,
+            concealed,
+            conceal_streak,
+            nearest_boss,
+            head_visible,
+            sight_radius,
+            FrontSenses::CLEAR,
+        )
+    }
+
+    /// [`Self::observe_with_sun`] under a weather front
+    /// (see `Front::senses`): the nose that smells through
+    /// cover, the hidden streak that shakes tracking, and
+    /// the exposed budget all bend with the sky. Rain
+    /// washes the trail (shorter streak, longer mask,
+    /// weaker nose); snow keeps tracks (longer streak,
+    /// shorter mask, longer nose); fog blinds the eyes
+    /// (`sight_radius` arrives already bent) while scent
+    /// pools under its nose.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "head, cover, boss, sight, and weather"
+    )]
+    pub const fn observe_with_front(
+        &mut self,
+        head: Point,
+        concealed: bool,
+        conceal_streak: u32,
+        nearest_boss: Option<u16>,
+        head_visible: bool,
+        sight_radius: u16,
+        senses: FrontSenses,
+    ) -> Option<BossScentEvent> {
         let Some(nearest) = nearest_boss else {
             // No boss out: clear any search silently so the
             // next boss starts tracking fresh.
@@ -213,7 +275,7 @@ impl BossScent {
             self.last_seen = Some(head);
             return None;
         };
-        if nearest <= SENSE_RADIUS {
+        if nearest <= senses.boss_nose {
             // Smelled through the leaves, hidden or not.
             return self.reacquire(head);
         }
@@ -229,9 +291,20 @@ impl BossScent {
                     self.search_ticks.saturating_add(1);
                 self.search_ticks_total =
                     self.search_ticks_total.saturating_add(1);
-                if self.exposed_ticks
-                    > EXPOSED_BUDGET_TICKS
-                {
+                let raw_budget = EXPOSED_BUDGET_TICKS as i64
+                    + senses.exposed_delta as i64;
+                #[expect(
+                    clippy::manual_clamp,
+                    reason = "clamp is not const in this toolchain"
+                )]
+                let budget = if raw_budget < 10 {
+                    10
+                } else if raw_budget > 300 {
+                    300
+                } else {
+                    raw_budget
+                };
+                if self.exposed_ticks as i64 > budget {
                     return self.reacquire(head);
                 }
                 return None;
@@ -251,15 +324,43 @@ impl BossScent {
                 self.search_ticks_total.saturating_add(1);
             return None;
         }
-        if conceal_streak >= SHAKE_MIN_STREAK
-            || (concealed
-                && self.hidden_streak >= SHAKE_MIN_STREAK)
-            || (!concealed
-                && self.hidden_streak >= SIGHT_SHAKE_MIN_STREAK)
+        let flora_raw =
+            SHAKE_MIN_STREAK as i64 + senses.shake_delta as i64;
+        #[expect(
+            clippy::manual_clamp,
+            reason = "clamp is not const in this toolchain"
+        )]
+        let flora_needed = if flora_raw < 2 {
+            2
+        } else if flora_raw > 30 {
+            30
+        } else {
+            flora_raw
+        } as u32;
+        let sight_raw = SIGHT_SHAKE_MIN_STREAK as i64
+            + senses.shake_delta as i64;
+        #[expect(
+            clippy::manual_clamp,
+            reason = "clamp is not const in this toolchain"
+        )]
+        let sight_needed = if sight_raw < 3 {
+            3
+        } else if sight_raw > 40 {
+            40
+        } else {
+            sight_raw
+        } as u32;
+        if conceal_streak >= flora_needed
+            || (concealed && self.hidden_streak >= flora_needed)
+            || (!concealed && self.hidden_streak >= sight_needed)
         {
             self.searching = true;
             self.search_ticks = 0;
             self.shakes = self.shakes.saturating_add(1);
+            if senses.shake_delta != 0 {
+                self.weather_shakes =
+                    self.weather_shakes.saturating_add(1);
+            }
             if !concealed {
                 self.sight_shakes =
                     self.sight_shakes.saturating_add(1);
@@ -358,9 +459,10 @@ impl BossScent {
             return String::new();
         }
         format!(
-            "boss scent: {} shake(s) in cover ({} by blocked sight), {} search tick(s), {} reacquire(s)",
+            "boss scent: {} shake(s) in cover ({} by blocked sight, {} bent by weather), {} search tick(s), {} reacquire(s)",
             self.shakes,
             self.sight_shakes,
+            self.weather_shakes,
             self.search_ticks_total,
             self.reacquires
         )
@@ -432,8 +534,15 @@ impl Game {
         // Eyes follow the sun (see `shadow.rs`): the
         // radius inside which a clear line counts as seen
         // shrinks after dark.
-        let sight_radius =
-            sight_radius_in_sun(self.shadow.sun().phase);
+        // Weather bends the hunt (see `season.rs`): the
+        // front over the board shifts boss sight, nose,
+        // shake streak, and exposed mask together.
+        let senses =
+            self.season.front.senses(self.season.intensity);
+        let sight_radius = sight_radius_in_weather(
+            self.shadow.sun().phase,
+            senses,
+        );
         let head_visible = self.bosses.iter().any(|boss| {
             if boss_tracks_through_cover(boss.kind) {
                 return true;
@@ -443,13 +552,14 @@ impl Game {
             dist > sight_radius
                 || self.boss_can_see(boss.position, head)
         });
-        let event = self.boss_scent.observe_with_sun(
+        let event = self.boss_scent.observe_with_front(
             head,
             self.flora.concealed,
             self.flora.conceal_streak,
             nearest,
             head_visible,
             sight_radius,
+            senses,
         );
         match event {
             Some(BossScentEvent::Shaken) => {
