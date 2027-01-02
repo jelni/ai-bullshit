@@ -426,6 +426,14 @@ space versus body length, ticks since the board was last safe,
 how long the warning had been sounding, a danger-trace sparkline
 of the run, and one concrete lesson for the next attempt. The
 analysis is pure geometry (no RNG), so seeded runs stay seeded.
+The autopsy now also names the **actual cause** — recorded at the
+collision site (`src/game/death_cause.rs`: wall, own body, laser,
+boss, beam, mine, …) instead of the old generic "You Died!" — and
+advises on that cause specifically. Body contact is fairer too:
+a boss stepping onto your trail no longer kills (only head contact
+does, and the boss must path around your body), and a laser through
+the body severs one segment instead of ending the run. Covered by
+`tests/test_death_cause.rs`.
 Judge it headlessly: `cargo run --example screenshot -- out.ppm
 danger` stages a pocket smaller than the snake, and the playtest
 example reports warnings, grazes, escapes, and autopsies per run.

@@ -98,6 +98,23 @@ impl Snake {
         }
     }
 
+    /// Lose exactly one tail segment (minimum length 3). Returns
+    /// whether a segment was actually severed.
+    pub fn sever_tail_segment(&mut self) -> bool {
+        if self.body.len() <= 3 {
+            return false;
+        }
+        if let Some(tail) = self.body.pop_back()
+            && let Some(count) = self.body_map.get_mut(&tail)
+        {
+            *count -= 1;
+            if *count == 0 {
+                self.body_map.remove(&tail);
+            }
+        }
+        true
+    }
+
     pub fn shrink_tail(&mut self) {
         // Keep minimum length 3.
         let target_len = std::cmp::max(3, self.body.len() / 2);

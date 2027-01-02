@@ -13,6 +13,7 @@ pub mod arena;
 pub mod biome;
 pub mod contracts;
 pub mod danger;
+pub mod death_cause;
 pub mod forage;
 pub mod momentum;
 pub mod remnant;
@@ -1177,6 +1178,7 @@ pub use floating_text::FloatingText;
 pub use planet::*;
 pub use power_up::*;
 pub use power_up_type::*;
+pub use death_cause::DeathCause;
 pub use run_director::{ComboMeter, RunDirector, ScoreLedger, ScoreSource};
 pub use quest::*;
 pub use replay::{

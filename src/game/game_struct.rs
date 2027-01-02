@@ -15,7 +15,7 @@
     clippy::similar_names
 )]
 use super::{
-    AStarState, Achievement, Boss, BossType, Boulder, Comet, Companion, CompanionType, Difficulty, Direction,
+    AStarState, Achievement, Boss, BossType, Boulder, Comet, Companion, CompanionType, DeathCause, Difficulty, Direction,
     Duration, FloatingText, GameMode, GameState, Goblin, HashSet, HistoryState,
     InGameUpgrade, Instant, LandslideRock, Laser, MatchOutcome, Meteor, Planet, Point,
     PowerUp,
@@ -46967,6 +46967,17 @@ impl Game {
                                     } else if boss.kind == BossType::Phantom {
                                         boss.position = next_pos;
                                     }
+                                } else if boss.kind != BossType::Phantom
+                                    && (self.snake.body_map.contains_key(&next_pos)
+                                        || self.player2.as_ref().is_some_and(|p2| {
+                                            p2.body_map.contains_key(&next_pos)
+                                        }))
+                                {
+                                    // The body is a wall to the boss:
+                                    // it must path around the trail
+                                    // instead of stepping onto it and
+                                    // killing by contact the player
+                                    // never chose.
                                 } else {
                                     let old_pos = boss.position;
                                     boss.position = next_pos;
@@ -48709,6 +48720,18 @@ impl Game {
             });
         let mut p1_dead = false;
         let mut p2_dead = false;
+        // Death-cause attribution (see `death_cause.rs`): the first
+        // fatal collision records what actually killed the player,
+        // instead of every death flattening into "You Died!".
+        let mut p1_cause: Option<DeathCause> = None;
+        macro_rules! kill1 {
+            ($cause:expr) => {{
+                p1_dead = true;
+                if p1_cause.is_none() {
+                    p1_cause = Some($cause);
+                }
+            }};
+        }
         let mut lasers_to_keep = Vec::new();
         let margin = if self.mode == GameMode::BattleRoyale {
             self.safe_zone_margin
@@ -49039,8 +49062,20 @@ impl Game {
                     break;
                 }
                 if laser.player != 1 && self.snake.body_map.contains_key(&laser.position) {
-                    if !is_invincible {
-                        p1_dead = true;
+                    if !is_invincible && laser.position == self.snake.head() {
+                        kill1!(DeathCause::Laser);
+                    } else if !is_invincible && self.snake.sever_tail_segment() {
+                        // A laser through the body severs a segment
+                        // instead of killing: the trail behind you
+                        // is not a second health bar (2027-01-02
+                        // playtest: laser body hits were the top
+                        // sprint killer once boss contact was fixed).
+                        self.spawn_floating_text(
+                            f32::from(laser.position.x),
+                            f32::from(laser.position.y),
+                            "SEVERED -1".to_string(),
+                            crate::color::Color::Red,
+                        );
                     }
                     destroyed = true;
                     self.spawn_particles(
@@ -49052,12 +49087,23 @@ impl Game {
                     );
                     break;
                 }
-                if let Some(p2) = &self.player2
-                    && laser.player != 2
-                    && p2.body_map.contains_key(&laser.position)
+                if laser.player != 2
+                    && self
+                        .player2
+                        .as_ref()
+                        .is_some_and(|p2| p2.body_map.contains_key(&laser.position))
                 {
-                    if !is_invincible {
+                    if !is_invincible
+                        && self
+                            .player2
+                            .as_ref()
+                            .is_some_and(|p2| laser.position == p2.head())
+                    {
                         p2_dead = true;
+                    } else if !is_invincible
+                        && let Some(p2) = &mut self.player2
+                    {
+                        p2.sever_tail_segment();
                     }
                     destroyed = true;
                     break;
@@ -50120,15 +50166,16 @@ impl Game {
         } else {
             false
         };
-        let hit_boss1 = self
-            .bosses
-            .iter()
-            .any(|b| b.position == final_head1 || self.snake.body_map.contains_key(&b.position));
+        // Boss contact kills at the head only (2027-01-02 playtest:
+        // most sprint deaths were a boss stepping onto the body
+        // trail the player cannot steer — the body is a shield the
+        // boss must path around, not a second health bar).
+        let hit_boss1 = self.bosses.iter().any(|b| b.position == final_head1);
         let hit_laser1 = self.lasers.iter().any(|l| l.player != 1 && l.position == final_head1);
         let hit_laser2 = final_head2_opt
             .is_some_and(|fh2| self.lasers.iter().any(|l| l.player != 2 && l.position == fh2));
         if hit_wall1 || out_of_bounds1 {
-            p1_dead = true;
+            kill1!(DeathCause::Wall);
         }
         if hit_obstacle1 && !is_invincible {
             if self.mode == GameMode::Miner {
@@ -50196,7 +50243,7 @@ impl Game {
                 self.stats.equipped_gear = None;
                 crate::game::beep();
             } else {
-                p1_dead = true;
+                kill1!(DeathCause::Obstacle);
             }
         }
         if hit_boss1 && !is_invincible {
@@ -50204,9 +50251,7 @@ impl Game {
                 // Deal 5 damage to boss
                 let mut boss_died = false;
                 for boss in &mut self.bosses {
-                    if boss.position == final_head1
-                        || self.snake.body_map.contains_key(&boss.position)
-                    {
+                    if boss.position == final_head1 {
                         boss.health = boss.health.saturating_sub(5);
                         if boss.health == 0 {
                             boss_died = true;
@@ -50242,26 +50287,26 @@ impl Game {
                 }
                 crate::game::beep();
             } else {
-                p1_dead = true;
+                kill1!(DeathCause::Boss);
             }
         }
         if hit_laser1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Laser);
         }
         if self.lightning_column.is_some_and(|col| final_head1.x == col) && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Lightning);
         }
         if self.crossfire_beam_cell(final_head1) && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::CrossfireBeam);
         }
         if self.pendulum_blade_hit(final_head1) && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::PendulumBlade);
         }
         if self.resonance_blast_cell(final_head1) && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::ResonanceBlast);
         }
         if self.lighthouse_beam_cell(final_head1) && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::LighthouseBeam);
         }
         if hit_wall2 || out_of_bounds2 {
             p2_dead = true;
@@ -50329,7 +50374,7 @@ impl Game {
         if let Some(final_head2) = final_head2_opt
             && final_head1 == final_head2
         {
-            p1_dead = true;
+            kill1!(DeathCause::HeadOn);
             p2_dead = true;
         }
         let mut exploded_mines = Vec::new();
@@ -50376,7 +50421,7 @@ impl Game {
         let hit_mine2 = final_head2_opt.is_some_and(|fh2| self.mines.contains(&fh2));
         if hit_mine1 && !is_invincible {
             exploded_mines.push(final_head1);
-            p1_dead = true;
+            kill1!(DeathCause::Mine);
         }
         if hit_mine2 && !is_invincible {
             if let Some(fh2) = final_head2_opt {
@@ -50389,7 +50434,7 @@ impl Game {
         let hit_bee2 = final_head2_opt
             .is_some_and(|fh2| self.mode == GameMode::Hive && self.hive_bees.contains(&fh2));
         if hit_bee1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Bee);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50405,7 +50450,7 @@ impl Game {
         let hit_thorn2 = final_head2_opt
             .is_some_and(|fh2| self.mode == GameMode::Thornfield && self.thorn_lashes(fh2));
         if hit_thorn1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Thorn);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50446,7 +50491,7 @@ impl Game {
         let swallowed2 =
             self.mode == GameMode::Quicksand && self.quicksand_sink2 >= Self::QUICKSAND_SINK_TICKS;
         if swallowed1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Quicksand);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50499,7 +50544,7 @@ impl Game {
             }
         }
         if hit_meteor1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Meteor);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50533,7 +50578,7 @@ impl Game {
             })
         });
         if hit_comet1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Comet);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50567,7 +50612,7 @@ impl Game {
             })
         });
         if hit_boulder1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Boulder);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50606,7 +50651,7 @@ impl Game {
             }
         }
         if hit_rock1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Rock);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50628,7 +50673,7 @@ impl Game {
             }
         }
         if hit_black_hole1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::BlackHole);
             if let Some(bh) = self.black_hole {
                 self.spawn_particles(
                     f32::from(bh.x),
@@ -50652,7 +50697,7 @@ impl Game {
             }
         }
         if hit_tornado1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Tornado);
             if let Some(t) = self.tornado {
                 self.spawn_particles(
                     f32::from(t.x),
@@ -50676,7 +50721,7 @@ impl Game {
             }
         }
         if hit_hornet1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Hornet);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50686,7 +50731,7 @@ impl Game {
             );
         }
         if hit_tumbleweed1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Tumbleweed);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50720,7 +50765,7 @@ impl Game {
             }
         }
         if hit_web1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Web);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -50742,7 +50787,7 @@ impl Game {
             }
         }
         if hit_rat1 && !is_invincible {
-            p1_dead = true;
+            kill1!(DeathCause::Rat);
             self.spawn_particles(
                 f32::from(final_head1.x),
                 f32::from(final_head1.y),
@@ -51110,7 +51155,7 @@ impl Game {
             }
         }
 
-        let (body_p1_dead, body_p2_dead) = self.check_body_collisions(
+        let (body_p1_dead, body_p2_dead, body_p1_cause) = self.check_body_collisions(
             final_head1,
             final_head2_opt,
             is_invincible,
@@ -51119,6 +51164,9 @@ impl Game {
         );
         if body_p1_dead {
             p1_dead = true;
+            if p1_cause.is_none() {
+                p1_cause = body_p1_cause;
+            }
         }
         if body_p2_dead {
             p2_dead = true;
@@ -51329,7 +51377,7 @@ impl Game {
             || self.mode == GameMode::PotholePatcher
             || self.mode == GameMode::CrackSealer
             {
-                self.handle_death("You Died!");
+                self.handle_death(p1_cause.map_or("You Died!", DeathCause::label));
             } else {
                 if self.mode == GameMode::PlayerVsBot {
                     self.update_elo(false, false);
@@ -51755,14 +51803,16 @@ impl Game {
         is_invincible: bool,
         p1_grow: bool,
         p2_grow: bool,
-    ) -> (bool, bool) {
+    ) -> (bool, bool, Option<DeathCause>) {
         let mut p1_dead = false;
         let mut p2_dead = false;
+        let mut p1_cause: Option<DeathCause> = None;
         if self.snake.body_map.contains_key(&final_head1) && !is_invincible {
             let is_tail = self.snake.body.back().is_some_and(|tail| final_head1 == *tail);
             if !p1_grow && is_tail {
             } else {
                 p1_dead = true;
+                p1_cause = Some(DeathCause::OwnBody);
             }
         }
         if let Some(final_head2) = final_head2_opt
@@ -51790,6 +51840,9 @@ impl Game {
                 if !p2_grow && is_tail {
                 } else {
                     p1_dead = true;
+                    if p1_cause.is_none() {
+                        p1_cause = Some(DeathCause::RivalBody);
+                    }
                 }
             }
             if self.snake.body_map.contains_key(&final_head2) && !is_invincible {
@@ -51806,6 +51859,9 @@ impl Game {
             for bot in &self.bots {
                 if bot.body_map.contains_key(&final_head1) {
                     p1_dead = true;
+                    if p1_cause.is_none() {
+                        p1_cause = Some(DeathCause::BotBody);
+                    }
                 }
                 if let Some(final_head2) = final_head2_opt
                     && bot.body_map.contains_key(&final_head2)
@@ -51815,7 +51871,7 @@ impl Game {
             }
         }
 
-        (p1_dead, p2_dead)
+        (p1_dead, p2_dead, p1_cause)
     }
     #[expect(clippy::too_many_lines, reason = "Handling many powerup types")]
     fn process_power_up_collision(&mut self, final_head: Point) {
@@ -56218,6 +56274,32 @@ if self.mode == GameMode::Sludge {
                         < self.powerup_duration()
                 })
         });
+        if !is_invincible && !is_time_frozen {
+            // Live laser trajectories: a hostile laser sweeps two
+            // cells per tick and kills at the head, so a cell the
+            // laser will cross by the arrival step is not safe even
+            // though nothing lethal stands there yet (2027-01-02
+            // playtest: laser head hits were the top remaining
+            // sprint killer; the planner only modelled boss axes).
+            for laser in &self.lasers {
+                if laser.player == checking_player {
+                    continue;
+                }
+                let (dx, dy): (i32, i32) = match laser.direction {
+                    Direction::Up => (0, -1),
+                    Direction::Down => (0, 1),
+                    Direction::Left => (-1, 0),
+                    Direction::Right => (1, 0),
+                };
+                let rel_x = i32::from(final_p.x) - i32::from(laser.position.x);
+                let rel_y = i32::from(final_p.y) - i32::from(laser.position.y);
+                let along = rel_x * dx + rel_y * dy;
+                let across = rel_x * dy - rel_y * dx;
+                if across == 0 && along >= 0 && along <= i32::from(steps) * 2 {
+                    return false;
+                }
+            }
+        }
         if !is_invincible {
             if self.mode == GameMode::Miner && self.obstacles.contains(&final_p) {
                 // In Miner mode, obstacles can be broken, so they are safe to walk into

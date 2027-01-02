@@ -495,7 +495,12 @@ impl DangerSense {
     pub fn on_death(&mut self, cause: &str, tick: u32, body_len: u32) -> DeathAutopsy {
         self.deaths += 1;
         let assessment = self.assessment;
-        let advice = if assessment.reachable < body_len {
+        // Death-cause attribution: when the collision site recorded
+        // what actually killed the snake, the autopsy advises on
+        // that instead of guessing from geometry alone.
+        let advice = if let Some(cause) = super::death_cause::DeathCause::from_label(cause) {
+            cause.advice()
+        } else if assessment.reachable < body_len {
             "that pocket was smaller than your body — check the escape space before entering"
         } else if assessment.safe_moves == 0 {
             "every exit was already closed a turn earlier — turn while two moves remain"
