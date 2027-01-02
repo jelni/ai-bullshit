@@ -114,7 +114,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
     longest_food_gap = longest_food_gap.max(ticks_run - last_food_tick);
 
     println!(
-        "{mode:?} seed={seed} end={end} ticks={ticks_run} score={} food={} len={} lives={start_lives}->{} deaths={deaths} director_deaths={} best_chain={} grade={} ledger_food={} ledger_bonus={} ledger_pickup={} ledger_other={} grace_saves={} level_ups={level_ups} player_level={} longest_food_gap={longest_food_gap} banked_offers={} arena_phase={} arena_shifts={} arena_walls={} popup_peak={popup_peak} trauma_peak={trauma_peak:.2} audio_events={audio_events} eat_sounds={eat_events} death_msg={:?} causes={:?} boss_shakes={} boss_search_ticks={} boss_reacquires={}",
+        "{mode:?} seed={seed} end={end} ticks={ticks_run} score={} food={} len={} lives={start_lives}->{} deaths={deaths} director_deaths={} best_chain={} grade={} ledger_food={} ledger_bonus={} ledger_pickup={} ledger_other={} grace_saves={} level_ups={level_ups} player_level={} longest_food_gap={longest_food_gap} banked_offers={} arena_phase={} arena_shifts={} arena_walls={} popup_peak={popup_peak} trauma_peak={trauma_peak:.2} audio_events={audio_events} eat_sounds={eat_events} death_msg={:?} causes={:?} boss_shakes={} boss_sight_shakes={} boss_search_ticks={} boss_reacquires={}",
         game.score,
         game.food_eaten_session,
         game.snake.body.len(),
@@ -135,6 +135,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.death_message,
         game.director.death_causes,
         game.boss_scent.shakes,
+        game.boss_scent.sight_shakes,
         game.boss_scent.search_ticks_total,
         game.boss_scent.reacquires,
     );
@@ -321,7 +322,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.territory.hud_label(),
     );
     println!(
-        "  hunt: spawned={} caught={} mouse={} hare={} fawn={} stolen={} winded={} pts={} best={} longest_chase={} streak={} live={} rank={} hud={:?}",
+        "  hunt: spawned={} caught={} mouse={} hare={} fawn={} stolen={} winded={} sight_blocked={} ambush={} ambush_pts={} pts={} best={} longest_chase={} streak={} live={} rank={} hud={:?}",
         game.hunt.spawned,
         game.hunt.caught,
         game.hunt.caught_mouse,
@@ -329,6 +330,9 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.hunt.caught_fawn,
         game.hunt.stolen,
         game.hunt.winded_catches,
+        game.hunt.sight_blocked_ticks,
+        game.hunt.ambush_catches,
+        game.hunt.ambush_points,
         game.hunt.points_total,
         game.hunt.best_catch,
         game.hunt.longest_chase,

@@ -885,9 +885,12 @@ fn main() {
     }
     if mode == "hunt" {
         // Stage three prey through the real state: a fattened
-        // fawn grazing far off, a hare mid-bolt near the head,
-        // and a winded mouse by the wall, then drive real updates
-        // so movement, mood, and HUD are the game's.
+        // fawn grazing far off, a hare grazing unaware behind
+        // a wall three cells from the head (sightlines: its
+        // ring dims where it cannot see, and it wears no
+        // eye), and a winded mouse by the wall, then drive
+        // real updates so movement, mood, and HUD are the
+        // game's.
         use snake_game::game::{Prey, PreySpecies};
         game.hunt.prey.clear();
         game.hunt.seeded = true;
@@ -903,6 +906,14 @@ fn main() {
         );
         hare.flee_ticks = 24;
         hare.stamina = 55.0;
+        // A wall between head and hare: inside flee radius,
+        // outside sight.
+        for y in head.y.saturating_sub(3)..=head.y.saturating_add(3) {
+            game.obstacles.insert(Point {
+                x: head.x.saturating_add(2).min(game.width - 2),
+                y,
+            });
+        }
         let mut mouse = Prey::new(Point { x: 2, y: 16 }, PreySpecies::Mouse);
         mouse.stamina = 0.0;
         mouse.mood = 3;
@@ -921,13 +932,15 @@ fn main() {
                 .prey
                 .iter()
                 .map(|prey| format!(
-                    "{} {:?} @{},{} fat={} pts={}",
+                    "{} {:?} @{},{} fat={} pts={} sight_blocked={} unseen={}",
                     prey.species.name(),
                     prey.mood(),
                     prey.point.x,
                     prey.point.y,
                     prey.fat_points(),
-                    prey.catch_points()
+                    prey.catch_points(),
+                    prey.sight_blocked,
+                    prey.unseen_ticks
                 ))
                 .collect::<Vec<_>>()
         );

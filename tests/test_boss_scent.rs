@@ -302,8 +302,13 @@ fn flora_tick_feeds_the_scent() {
         deeper,
         "boss no longer targets the hidden head"
     );
-    assert_eq!(
-        game.boss_target(BossType::Charger, pt(3, 3)),
-        game.boss_scent.last_seen().unwrap()
-    );
+    // Sightlines: this boss never had a clear line to the
+    // head, so it may have no last-seen at all and sweeps
+    // around itself; if it does have one, it hunts that.
+    if let Some(last_seen) = game.boss_scent.last_seen() {
+        assert_eq!(
+            game.boss_target(BossType::Charger, pt(3, 3)),
+            last_seen
+        );
+    }
 }

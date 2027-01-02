@@ -2978,17 +2978,53 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d, legacy_text: bool) {
         let cx = (f64::from(prey.point.x) + 0.5) * cell_size;
         let cy = (f64::from(prey.point.y) + 0.5) * cell_size;
         if game.hunt.markers {
-            ctx.set_global_alpha(0.28);
+            // Segmented ring (see sightline.rs): arcs the
+            // prey cannot actually see fade to a ghost, so
+            // the ring reads as real sight, not a circle
+            // through walls. Same model as screenshot.
             ctx.set_stroke_style_str(&color.to_css());
-            ctx.begin_path();
-            let _ = ctx.arc(
-                cx,
-                cy,
-                cell_size * f64::from(prey.species.sense_radius()),
-                0.0,
-                std::f64::consts::TAU,
-            );
-            ctx.stroke();
+            let radius = f64::from(prey.species.sense_radius());
+            for step in 0..48 {
+                let start = f64::from(step) / 48.0 * std::f64::consts::TAU;
+                let end =
+                    f64::from(step + 1) / 48.0 * std::f64::consts::TAU;
+                let mid = (start + end) / 2.0;
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "ring cells are clamped to the board"
+                )]
+                let ring_cell = crate::snake::Point {
+                    x: u16::try_from(
+                        (i32::from(prey.point.x)
+                            + (mid.cos() * radius).round() as i32)
+                            .clamp(0, i32::from(game.width) - 1),
+                    )
+                    .unwrap_or(prey.point.x),
+                    y: u16::try_from(
+                        (i32::from(prey.point.y)
+                            + (mid.sin() * radius).round() as i32)
+                            .clamp(0, i32::from(game.height) - 1),
+                    )
+                    .unwrap_or(prey.point.y),
+                };
+                ctx.set_global_alpha(
+                    if game.can_see(prey.point, ring_cell) {
+                        0.28
+                    } else {
+                        0.06
+                    },
+                );
+                ctx.begin_path();
+                let _ = ctx.arc(
+                    cx,
+                    cy,
+                    cell_size * radius,
+                    start,
+                    end,
+                );
+                ctx.stroke();
+            }
+            ctx.set_global_alpha(1.0);
         }
         let mood = prey.mood();
         let alpha = match mood {
@@ -3011,6 +3047,22 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d, legacy_text: bool) {
             std::f64::consts::TAU,
         );
         ctx.fill();
+        // The eye dot is sight itself: an unaware prey
+        // (sight blocked) has none. Same model as
+        // screenshot.
+        if !prey.sight_blocked {
+            ctx.set_global_alpha(0.85);
+            ctx.set_fill_style_str("#ffffff");
+            ctx.begin_path();
+            let _ = ctx.arc(
+                cx,
+                cy,
+                cell_size * 0.11,
+                0.0,
+                std::f64::consts::TAU,
+            );
+            ctx.fill();
+        }
         ctx.set_global_alpha(1.0);
     }
 

@@ -1934,12 +1934,43 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
                     reason = "ring step count is tiny"
                 )]
                 let angle = step as f32 / 48.0 * std::f32::consts::TAU;
+                // Ring dots the prey cannot actually see
+                // (see sightline.rs) fade to a ghost: the
+                // ring is real sight, not a circle through
+                // walls.
+                let ring_cell = crate::snake::Point {
+                    x: u16::try_from(
+                        (i32::from(prey.point.x)
+                            + (angle.cos()
+                                * f32::from(
+                                    prey.species.sense_radius(),
+                                ))
+                            .round() as i32)
+                            .clamp(0, i32::from(game.width) - 1),
+                    )
+                    .unwrap_or(prey.point.x),
+                    y: u16::try_from(
+                        (i32::from(prey.point.y)
+                            + (angle.sin()
+                                * f32::from(
+                                    prey.species.sense_radius(),
+                                ))
+                            .round() as i32)
+                            .clamp(0, i32::from(game.height) - 1),
+                    )
+                    .unwrap_or(prey.point.y),
+                };
+                let alpha = if game.can_see(prey.point, ring_cell) {
+                    0.35
+                } else {
+                    0.07
+                };
                 canvas.circle(
                     ring.mul_add(angle.cos(), cx),
                     ring.mul_add(angle.sin(), cy),
                     cellf * 0.06,
                     color,
-                    0.35,
+                    alpha,
                 );
             }
         }
@@ -1951,7 +1982,11 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         };
         canvas.glow(cx, cy, cellf * 1.5, color, glow);
         canvas.circle(cx, cy, cellf * prey.plumpness(), color, 1.0);
-        canvas.circle(cx, cy, cellf * 0.11, Rgb::WHITE, 0.85);
+        // The eye dot is sight itself: an unaware prey
+        // (sight blocked) has none.
+        if !prey.sight_blocked {
+            canvas.circle(cx, cy, cellf * 0.11, Rgb::WHITE, 0.85);
+        }
     }
 
     // Remnant graves and shards: kind-sized discs with halos

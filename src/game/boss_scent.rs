@@ -35,6 +35,14 @@
 //! * **Spectral kinds** (`Phantom`, `ShadowClone`,
 //!   `IllusionClone`) never lose the scent: they were never
 //!   hunting by smell. A decoy still outranks scent.
+//! * **Blocked sight hides too** (see `sightline.rs`): a
+//!   head no boss can actually see — wall, ridge, thicket,
+//!   or a ridge between it and every boss (bosses tower
+//!   over coils and brush; only solid cover hides you) —
+//!   freezes `last_seen` and shakes tracking on a longer
+//!   sustained streak, and breaking flora cover where no
+//!   boss has a sightline does not start the exposed
+//!   budget.
 //!
 //! No RNG: the sweep is a pure function of search ticks, so
 //! seeded runs stay seeded.
@@ -47,6 +55,12 @@ use crate::snake::Point;
 /// Concealed streak that breaks boss tracking — the same
 /// streak that readies a flora ambush.
 pub const SHAKE_MIN_STREAK: u32 = 4;
+/// Sight-blocked (but unconcealed) streak that breaks
+/// boss tracking. Longer than the flora streak: ducking
+/// behind a wall for a moment bends the boss's path, but
+/// only a real disappearance shakes it — playtesting at
+/// the flora streak left bosses searching most of a run.
+pub const SIGHT_SHAKE_MIN_STREAK: u32 = 8;
 /// Manhattan distance at which a boss smells a concealed
 /// head through cover.
 pub const SENSE_RADIUS: u16 = 2;
@@ -82,8 +96,17 @@ pub struct BossScent {
     search_ticks: u32,
     #[serde(default)]
     exposed_ticks: u32,
-    /// Times concealment broke tracking this run.
+    /// Consecutive hidden ticks (concealed in flora or
+    /// sight-blocked, see `sightline.rs`) against a live
+    /// boss; a sustained streak shakes tracking.
+    #[serde(default)]
+    hidden_streak: u32,
+    /// Times concealment or blocked sight broke tracking.
     pub shakes: u32,
+    /// Of those, shakes where blocked sight (not flora
+    /// concealment) did the hiding.
+    #[serde(default)]
+    pub sight_shakes: u32,
     /// Times the boss found the trail again this run.
     pub reacquires: u32,
     /// Ticks spent searching cover this run.
@@ -112,6 +135,10 @@ impl BossScent {
     /// Grade one tick of concealment against the nearest
     /// boss. `nearest_boss` is the Manhattan distance to
     /// the closest boss, or `None` when no boss is out.
+    /// `head_visible` is whether any boss that hunts by
+    /// sight/scent has a clear sightline to the head (see
+    /// `sightline.rs`); a blocked head is hidden exactly
+    /// as a concealed one is.
     pub const fn observe(
         &mut self,
         head: Point,
@@ -119,12 +146,31 @@ impl BossScent {
         conceal_streak: u32,
         nearest_boss: Option<u16>,
     ) -> Option<BossScentEvent> {
+        self.observe_with_sight(
+            head,
+            concealed,
+            conceal_streak,
+            nearest_boss,
+            true,
+        )
+    }
+
+    /// [`Self::observe`] with the sightline verdict.
+    pub const fn observe_with_sight(
+        &mut self,
+        head: Point,
+        concealed: bool,
+        conceal_streak: u32,
+        nearest_boss: Option<u16>,
+        head_visible: bool,
+    ) -> Option<BossScentEvent> {
         let Some(nearest) = nearest_boss else {
             // No boss out: clear any search silently so the
             // next boss starts tracking fresh.
             self.searching = false;
             self.search_ticks = 0;
             self.exposed_ticks = 0;
+            self.hidden_streak = 0;
             self.last_seen = Some(head);
             return None;
         };
@@ -132,7 +178,8 @@ impl BossScent {
             // Smelled through the leaves, hidden or not.
             return self.reacquire(head);
         }
-        if !concealed {
+        if !concealed && head_visible {
+            self.hidden_streak = 0;
             if self.searching && nearest > SIGHT_RADIUS {
                 // Slipped out of the far side: the boss
                 // keeps searching the cover for a while
@@ -153,8 +200,11 @@ impl BossScent {
             return self.reacquire(head);
         }
         self.exposed_ticks = 0;
-        // Concealed: last_seen stays frozen at the cover's
-        // edge. A sustained streak shakes the boss.
+        // Hidden — concealed in flora, or sight-blocked
+        // behind a wall, ridge, thicket, or the snake's own
+        // coils: last_seen stays frozen where the trail
+        // vanished. A sustained streak shakes the boss.
+        self.hidden_streak = self.hidden_streak.saturating_add(1);
         if self.searching {
             self.search_ticks =
                 self.search_ticks.saturating_add(1);
@@ -162,10 +212,19 @@ impl BossScent {
                 self.search_ticks_total.saturating_add(1);
             return None;
         }
-        if conceal_streak >= SHAKE_MIN_STREAK {
+        if conceal_streak >= SHAKE_MIN_STREAK
+            || (concealed
+                && self.hidden_streak >= SHAKE_MIN_STREAK)
+            || (!concealed
+                && self.hidden_streak >= SIGHT_SHAKE_MIN_STREAK)
+        {
             self.searching = true;
             self.search_ticks = 0;
             self.shakes = self.shakes.saturating_add(1);
+            if !concealed {
+                self.sight_shakes =
+                    self.sight_shakes.saturating_add(1);
+            }
             return Some(BossScentEvent::Shaken);
         }
         None
@@ -180,6 +239,7 @@ impl BossScent {
         self.searching = false;
         self.search_ticks = 0;
         self.exposed_ticks = 0;
+        self.hidden_streak = 0;
         self.last_seen = Some(head);
         if was_searching {
             self.reacquires =
@@ -214,9 +274,10 @@ impl BossScent {
         if !self.searching {
             return head;
         }
-        let Some(last) = self.last_seen else {
-            return head;
-        };
+        // Searching without ever seeing the head (spawned
+        // behind a wall): sweep around the boss itself,
+        // never home on a head it has not seen.
+        let last = self.last_seen.unwrap_or(boss_pos);
         let dist = u16::try_from(
             i32::from(boss_pos.x).abs_diff(i32::from(last.x))
                 + i32::from(boss_pos.y)
@@ -258,8 +319,9 @@ impl BossScent {
             return String::new();
         }
         format!(
-            "boss scent: {} shake(s) in cover, {} search tick(s), {} reacquire(s)",
+            "boss scent: {} shake(s) in cover ({} by blocked sight), {} search tick(s), {} reacquire(s)",
             self.shakes,
+            self.sight_shakes,
             self.search_ticks_total,
             self.reacquires
         )
@@ -318,18 +380,42 @@ impl Game {
                 .unwrap_or(u16::MAX)
             })
             .min();
-        let event = self.boss_scent.observe(
+        // Eyes need a line (see `sightline.rs`): within
+        // sight radius the head is visible only if some
+        // boss has a clear sightline to it. Beyond sight
+        // radius bosses hunt the scent trail as before —
+        // a long line across the whole board crosses some
+        // thicket almost by definition, and playtesting
+        // showed that blinding bosses at range left them
+        // searching a third of every run. Spectral kinds
+        // never lose the trail, so their presence counts
+        // as sight.
+        let head_visible = self.bosses.iter().any(|boss| {
+            if boss_tracks_through_cover(boss.kind) {
+                return true;
+            }
+            let dist = boss.position.x.abs_diff(head.x)
+                + boss.position.y.abs_diff(head.y);
+            dist > SIGHT_RADIUS
+                || self.boss_can_see(boss.position, head)
+        });
+        let event = self.boss_scent.observe_with_sight(
             head,
             self.flora.concealed,
             self.flora.conceal_streak,
             nearest,
+            head_visible,
         );
         match event {
             Some(BossScentEvent::Shaken) => {
                 self.spawn_floating_text(
                     f32::from(head.x),
                     f32::from(head.y.saturating_sub(1)),
-                    "🌿 BOSS LOST YOUR SCENT".to_string(),
+                    if self.flora.concealed {
+                        "🌿 BOSS LOST YOUR SCENT".to_string()
+                    } else {
+                        "👁 BOSS LOST SIGHT OF YOU".to_string()
+                    },
                     crate::color::Color::Green,
                 );
                 self.narrate(

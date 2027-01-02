@@ -19,6 +19,7 @@ pub mod momentum;
 pub mod remnant;
 pub mod coilcraft;
 pub mod boss_scent;
+pub mod sightline;
 pub mod decision_deck;
 pub mod hud_focus;
 pub mod wayfinder;
@@ -218,6 +219,11 @@ pub use boss_scent::{
     BossScent, BossScentEvent, SEARCH_RING_RADIUS, SEARCH_SWEEP_TICKS,
     EXPOSED_BUDGET_TICKS, SENSE_RADIUS, SHAKE_MIN_STREAK, SIGHT_RADIUS,
     boss_tracks_through_cover,
+};
+pub use sightline::{
+    RIDGE_LEVEL, SIGHT_AMBUSH_BONUS_PERCENT,
+    SIGHT_BLOCKED_AMBUSH_TICKS, SIGHT_FLORA_DENSITY, Sight,
+    line_cells, sight_between,
 };
 pub use hud_focus::{
     HUD_DEFAULT_BUDGET, HUD_FRESH_MARK, HUD_FRESH_SLOTS, HUD_FRESH_TICKS, HUD_MIN_BUDGET,

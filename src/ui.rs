@@ -5193,14 +5193,27 @@ fn draw_entities<W: Write>(
                 {
                     continue;
                 }
+                // Ring cells the prey cannot actually see
+                // (see sightline.rs) draw dimmer and lower:
+                // the ring is the animal's real sight, not
+                // a circle through walls.
+                let seen = game.can_see(
+                    prey.point,
+                    crate::snake::Point { x, y },
+                );
+                let (r, g, b) = if seen {
+                    (r / 2, g / 2, b / 2)
+                } else {
+                    (r / 5, g / 5, b / 5)
+                };
                 stdout.queue(cursor::MoveTo(x, y))?;
                 stdout.queue(SetForegroundColor(
                     scene
                         .vision
-                        .adapt_rgb(crate::render::Rgb::new(r / 2, g / 2, b / 2))
+                        .adapt_rgb(crate::render::Rgb::new(r, g, b))
                         .to_terminal(),
                 ))?;
-                write!(stdout, "\u{b7}")?;
+                write!(stdout, "{}", if seen { '\u{b7}' } else { '\u{2cc}' })?;
             }
         }
     }
@@ -5227,7 +5240,14 @@ fn draw_entities<W: Write>(
                 .adapt_rgb(crate::render::Rgb::new(r, g, b))
                 .to_terminal(),
         ))?;
-        write!(stdout, "{}", prey.species.glyph())?;
+        // An unaware prey (sight blocked, see sightline.rs)
+        // wears its glyph uppercase: it cannot see you.
+        let glyph = if prey.sight_blocked {
+            prey.species.glyph().to_ascii_uppercase()
+        } else {
+            prey.species.glyph()
+        };
+        write!(stdout, "{glyph}")?;
     }
 
     // Season precipitation (see season.rs): pollen, rain,

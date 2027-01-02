@@ -57,7 +57,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     Game, GameMode, GameState, PREY_NOISE_ALERT, PREY_NOISE_BOLT,
-    PREY_SCENT_ALERT, PREY_SCENT_BOLT, ScentChannel,
+    PREY_SCENT_ALERT, PREY_SCENT_BOLT, SIGHT_AMBUSH_BONUS_PERCENT,
+    SIGHT_BLOCKED_AMBUSH_TICKS, ScentChannel, sight_between,
 };
 use crate::audio::AudioEvent;
 use crate::snake::Point;
@@ -250,6 +251,16 @@ pub struct Prey {
     pub move_cooldown: u32,
     /// Mood as of the last tick, for rendering and HUD.
     pub mood: u8,
+    /// The player's head was inside sense radius last tick
+    /// but no sightline reached it (see `sightline.rs`):
+    /// this prey is unaware, and renders without its eye.
+    #[serde(default)]
+    pub sight_blocked: bool,
+    /// Consecutive ticks the head has been inside sense
+    /// radius yet unseen; a catch after
+    /// `SIGHT_BLOCKED_AMBUSH_TICKS` of these is an ambush.
+    #[serde(default)]
+    pub unseen_ticks: u32,
 }
 
 impl Prey {
@@ -264,6 +275,8 @@ impl Prey {
             flee_ticks: 0,
             move_cooldown: 0,
             mood: 0,
+            sight_blocked: false,
+            unseen_ticks: 0,
         }
     }
 
@@ -332,6 +345,10 @@ pub struct HuntCatch {
     pub stamina: f32,
     /// Consecutive catches including this one.
     pub streak: u32,
+    /// The prey never saw the head coming (sight blocked
+    /// for the whole approach): points include the ambush
+    /// bonus.
+    pub ambush: bool,
 }
 
 /// The whole hunt state for one run.
@@ -374,6 +391,13 @@ pub struct HuntEngine {
     pub noise_alerts: u32,
     /// Grazing steps onto rich soil (see `decay.rs`).
     pub rich_grazes: u32,
+    /// Prey-ticks spent blind to a head inside sense
+    /// radius (see `sightline.rs`).
+    pub sight_blocked_ticks: u32,
+    /// Catches taken unseen after a blocked approach.
+    pub ambush_catches: u32,
+    /// Bonus points those ambushes paid.
+    pub ambush_points: u32,
 }
 
 impl Default for HuntEngine {
@@ -404,6 +428,9 @@ impl Default for HuntEngine {
             noise_bolts: 0,
             noise_alerts: 0,
             rich_grazes: 0,
+            sight_blocked_ticks: 0,
+            ambush_catches: 0,
+            ambush_points: 0,
         }
     }
 }
@@ -728,13 +755,18 @@ impl HuntEngine {
             noise_at,
             sense_adjustment,
             None,
+            None,
         )
     }
 
     /// Hunt tick with ground (see `decay.rs`): as
     /// `tick_with_hearing`, plus `ground_at` returning how
     /// prey read the soil at a cell — rich humus draws
-    /// grazing and escape, ripe carrion repels both.
+    /// grazing and escape, ripe carrion repels both — and
+    /// `sight_blocked_at` (see `sightline.rs`) saying which
+    /// cells stop a sightline, so prey behind a wall, ridge,
+    /// thicket, or the snake's own coils get no sight sense
+    /// of a predator head at all.
     #[expect(
         clippy::too_many_arguments,
         reason = "board, actors, and the sense fields"
@@ -754,6 +786,7 @@ impl HuntEngine {
         noise_at: Option<&dyn Fn(Point) -> i32>,
         sense_adjustment: (u16, u16),
         ground_at: Option<&dyn Fn(Point) -> i32>,
+        sight_blocked_at: Option<&dyn Fn(Point) -> bool>,
     ) -> Vec<HuntEvent> {
         let mut events = Vec::new();
         if width < 5 || height < 5 {
@@ -795,7 +828,31 @@ impl HuntEngine {
             // bolts prey regardless of what they can see.
             let head_dist = prey.point.x.abs_diff(head.x)
                 + prey.point.y.abs_diff(head.y);
-            let mut sensed_head = if concealed {
+            // Eyes need a line (see `sightline.rs`): a head
+            // behind a wall, ridge, thicket, or the snake's
+            // own coils gives this prey no sight sense at
+            // all, however close it is. Adjacent heads are
+            // always felt. Scent, noise, and rustle alerts
+            // below still bend around the corner.
+            let head_seen = head_dist <= 1
+                || sight_blocked_at.is_none_or(|blocked_at| {
+                    sight_between(prey.point, head, blocked_at)
+                        .is_clear()
+                });
+            let sight_blocked = !head_seen
+                && head_dist <= prey.species.sense_radius();
+            if sight_blocked {
+                self.sight_blocked_ticks =
+                    self.sight_blocked_ticks.saturating_add(1);
+            }
+            let unseen_ticks = if sight_blocked {
+                prey.unseen_ticks.saturating_add(1)
+            } else {
+                0
+            };
+            let mut sensed_head = if !head_seen {
+                u16::MAX
+            } else if concealed {
                 head_dist
                     .saturating_add(super::CONCEALED_SENSE_BONUS)
             } else {
@@ -811,6 +868,19 @@ impl HuntEngine {
             let mut nearest = predators
                 .iter()
                 .filter(|predator| **predator != head)
+                .filter(|predator| {
+                    let dist = prey.point.x.abs_diff(predator.x)
+                        + prey.point.y.abs_diff(predator.y);
+                    dist <= 1
+                        || sight_blocked_at.is_none_or(|blocked_at| {
+                            sight_between(
+                                prey.point,
+                                **predator,
+                                blocked_at,
+                            )
+                            .is_clear()
+                        })
+                })
                 .map(|predator| {
                     prey.point.x.abs_diff(predator.x)
                         + prey.point.y.abs_diff(predator.y)
@@ -876,6 +946,8 @@ impl HuntEngine {
             };
             let was = prey.mood();
             let mut next = prey;
+            next.sight_blocked = sight_blocked;
+            next.unseen_ticks = unseen_ticks;
             next.age_ticks = next.age_ticks.saturating_add(1);
             next.mood = match mood {
                 PreyMood::Grazing => 0,
@@ -1062,7 +1134,25 @@ impl HuntEngine {
     pub fn catch_at(&mut self, head: Point) -> Option<HuntCatch> {
         let index = self.prey.iter().position(|prey| prey.point == head)?;
         let prey = self.prey.remove(index);
-        let points = prey.catch_points();
+        // An unseen approach pays (see `sightline.rs`): the
+        // head stayed inside sense radius behind cover for
+        // the whole stalk and the prey never alerted.
+        let ambush = prey.unseen_ticks
+            >= SIGHT_BLOCKED_AMBUSH_TICKS
+            && prey.mood() == PreyMood::Grazing;
+        let base_points = prey.catch_points();
+        let ambush_bonus = if ambush {
+            base_points * SIGHT_AMBUSH_BONUS_PERCENT / 100
+        } else {
+            0
+        };
+        if ambush {
+            self.ambush_catches =
+                self.ambush_catches.saturating_add(1);
+            self.ambush_points =
+                self.ambush_points.saturating_add(ambush_bonus);
+        }
+        let points = base_points.saturating_add(ambush_bonus);
         self.caught = self.caught.saturating_add(1);
         match prey.species {
             PreySpecies::Mouse => {
@@ -1088,6 +1178,7 @@ impl HuntEngine {
             points,
             stamina: prey.species.stamina(),
             streak: self.streak,
+            ambush,
         })
     }
 
@@ -1155,6 +1246,9 @@ impl HuntEngine {
             prey.mood().name(),
             distance
         );
+        if prey.sight_blocked {
+            label.push_str(" · sight blocked");
+        }
         if self.prey.len() > 1 {
             let _ = write!(label, " · {} prey", self.prey.len());
         }
@@ -1187,6 +1281,14 @@ impl HuntEngine {
             lines.push(format!(
                 "Hunt ledger: rivals took {} prey first; {} catch(es) were winded and cornered",
                 self.stolen, self.winded_catches
+            ));
+        }
+        if self.sight_blocked_ticks > 0 || self.ambush_catches > 0 {
+            lines.push(format!(
+                "Sightlines: prey spent {} tick(s) blind to you inside sense radius; {} ambush catch(es) paid +{} pts",
+                self.sight_blocked_ticks,
+                self.ambush_catches,
+                self.ambush_points
             ));
         }
         lines
@@ -1305,6 +1407,11 @@ impl Game {
             } else {
                 ""
             };
+            let ambush = if catch.ambush {
+                " AMBUSH"
+            } else {
+                ""
+            };
             let streak = if catch.streak > 1 {
                 format!(" x{} streak", catch.streak)
             } else {
@@ -1314,7 +1421,7 @@ impl Game {
                 hx,
                 hy,
                 format!(
-                    "CAUGHT {}{winded} +{}{streak}",
+                    "CAUGHT {}{winded}{ambush} +{}{streak}",
                     prey.species.name(),
                     catch.points
                 ),
@@ -1348,6 +1455,12 @@ impl Game {
         let mut occupied = self.biome_occupied();
         occupied.extend(self.biome.tiles.iter().map(|tile| tile.point));
         self.ensure_flora();
+        // Sight blockers over the whole board (see
+        // `sightline.rs`): walls, coils, thickets, ridges.
+        let sight_blockers: HashSet<Point> = (0..self.height)
+            .flat_map(|y| (0..self.width).map(move |x| Point { x, y }))
+            .filter(|point| self.sight_blocked_at(*point))
+            .collect();
         let scent = &self.scent;
         let terrain = &self.terrain;
         let water = &self.water;
@@ -1387,6 +1500,7 @@ impl Game {
                     + mycelium.ground_score_at(point)
                     + pollinator.ground_score_at(point)
             }),
+            Some(&|point| sight_blockers.contains(&point)),
         );
         for event in events {
             match event {
