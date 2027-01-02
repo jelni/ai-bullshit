@@ -43756,6 +43756,45 @@ impl Game {
         self.lasers.extend(spawn_lasers);
     }
 
+    /// Food web: the hunters actually out
+    /// on the ground right now — quolls
+    /// den-hopping/marking/stalking/
+    /// pouncing/carrion-feeding/waiting
+    /// (strength 5) and devils scent-
+    /// tracking/feeding/circling/
+    /// displaying (strength 6, the heavier
+    /// presence). Prey engines read this
+    /// list; nobody hunts by abstraction.
+    fn night_predators(&self) -> Vec<(Point, u8)> {
+        use crate::game::{DevilBehavior, QuollBehavior};
+        let mut predators: Vec<(Point, u8)> = Vec::new();
+        for q in &self.quoll.population {
+            if matches!(
+                q.behavior,
+                QuollBehavior::DenHopping
+                    | QuollBehavior::Marking
+                    | QuollBehavior::Stalking
+                    | QuollBehavior::Pouncing
+                    | QuollBehavior::CarrionFeeding
+                    | QuollBehavior::Waiting
+            ) {
+                predators.push((q.pos, 5));
+            }
+        }
+        for d in &self.devil.population {
+            if matches!(
+                d.behavior,
+                DevilBehavior::ScentTracking
+                    | DevilBehavior::Feeding
+                    | DevilBehavior::Circling
+                    | DevilBehavior::Displaying
+            ) {
+                predators.push((d.pos, 6));
+            }
+        }
+        predators
+    }
+
     pub fn update(&mut self) {
         if self.controls_scrambled_timer > 0 {
             self.controls_scrambled_timer -= 1;
@@ -43991,6 +44030,21 @@ impl Game {
         // feeds and sleeps over the final
         // flora and water.
         self.update_koala();
+        // Food web, warren side: bilbies are
+        // prey the quoll counts, so they get
+        // to smell the hunters too. Last
+        // tick's quolls and devils out on
+        // the ground are reported before the
+        // warren ticks; a hunter within
+        // alarm radius scatters everyone to
+        // their burrow mouths, which drops
+        // the prey-out count the quoll reads
+        // later this same tick — boldness
+        // spent on a warren that vanished.
+        {
+            let predators = self.night_predators();
+            self.bilby.apply_predator_presence(&predators);
+        }
         // Bilby after koala: the warren digs
         // its pits over the final flora and
         // water, before the Chronicle.
@@ -44033,32 +44087,7 @@ impl Game {
         // fungi patch it crosses dangerous and
         // the scent fades after it leaves.
         {
-            use crate::game::{DevilBehavior, QuollBehavior};
-            let mut predators: Vec<(Point, u8)> = Vec::new();
-            for q in &self.quoll.population {
-                if matches!(
-                    q.behavior,
-                    QuollBehavior::DenHopping
-                        | QuollBehavior::Marking
-                        | QuollBehavior::Stalking
-                        | QuollBehavior::Pouncing
-                        | QuollBehavior::CarrionFeeding
-                        | QuollBehavior::Waiting
-                ) {
-                    predators.push((q.pos, 5));
-                }
-            }
-            for d in &self.devil.population {
-                if matches!(
-                    d.behavior,
-                    DevilBehavior::ScentTracking
-                        | DevilBehavior::Feeding
-                        | DevilBehavior::Circling
-                        | DevilBehavior::Displaying
-                ) {
-                    predators.push((d.pos, 6));
-                }
-            }
+            let predators = self.night_predators();
             self.bandicoot.apply_predator_presence(&predators);
         }
         // Bandicoot after quoll: the diggers

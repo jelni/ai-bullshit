@@ -18,7 +18,7 @@ use snake_game::game::{
     BilbyEvent, BilbyFields, BilbyStage, Front, Game, GameMode,
     GameState, SunPhase, Theme, bilby_activity_permille,
     bilby_alarm, bilby_cooling_rate, bilby_habitat_strength,
-    bilby_patch_call,
+    bilby_patch_call, bilby_predator_alarm,
 };
 use snake_game::snake::Point;
 
@@ -191,6 +191,106 @@ fn alarm_rules_crowding_and_sprinting() {
     assert!(bilby_alarm(5, true), "sprinting past");
     assert!(!bilby_alarm(5, false), "quiet witness distance");
     assert!(!bilby_alarm(6, true), "sprinting far off");
+}
+
+#[test]
+fn predator_alarm_radius_grows_with_the_hunter() {
+    // A quoll (strength 5) empties the
+    // dune from seven cells, a devil (6)
+    // from eight; no hunter, no alarm.
+    assert!(bilby_predator_alarm(7, 5));
+    assert!(!bilby_predator_alarm(8, 5));
+    assert!(bilby_predator_alarm(8, 6));
+    assert!(!bilby_predator_alarm(9, 6));
+    assert!(!bilby_predator_alarm(0, 0));
+}
+
+#[test]
+fn a_real_hunter_scatters_the_warren() {
+    // Food web: bilbies are prey the
+    // quoll counts, so a hunter actually
+    // out near the warren scatters it —
+    // the same scatter the crowding head
+    // provokes — and the out count the
+    // quoll reads falls with it.
+    let mut engine = warren();
+    run(
+        &mut engine,
+        pt(39, 19),
+        false,
+        SunPhase::Dusk,
+        Front::Clear,
+        200,
+    );
+    let out_before = engine.out_count;
+    assert!(out_before >= 3, "warren out at dusk");
+    let near = engine.apply_predator_presence(&[(engine.centroid, 6)]);
+    assert_eq!(near, 1, "devil at the centroid is smelled");
+    assert_eq!(engine.predator_near, 1);
+    assert!(
+        engine.hud_label().contains("hunters near 1"),
+        "HUD reads it: {}",
+        engine.hud_label()
+    );
+    let events = run(
+        &mut engine,
+        pt(39, 19),
+        false,
+        SunPhase::Dusk,
+        Front::Clear,
+        5,
+    );
+    assert!(
+        events.iter().any(|e| matches!(
+            e,
+            BilbyEvent::Alarm {
+                predator: true,
+                ..
+            }
+        )),
+        "hunter-provoked alarm announced"
+    );
+    assert_eq!(engine.predator_alarms, 1);
+    assert!(engine.scattered_count >= 3, "scattered underground");
+    assert!(
+        engine.out_count < out_before,
+        "prey out falls: {} -> {}",
+        out_before,
+        engine.out_count
+    );
+}
+
+#[test]
+fn a_distant_hunter_scatters_nobody() {
+    let mut engine = warren();
+    run(
+        &mut engine,
+        pt(39, 19),
+        false,
+        SunPhase::Dusk,
+        Front::Clear,
+        200,
+    );
+    // Far corner: no out bilby within a
+    // quoll's alarm radius.
+    let near = engine.apply_predator_presence(&[(pt(0, 0), 5)]);
+    assert_eq!(near, 0);
+    assert_eq!(engine.apply_predator_presence(&[]), 0);
+    let events = run(
+        &mut engine,
+        pt(39, 19),
+        false,
+        SunPhase::Dusk,
+        Front::Clear,
+        10,
+    );
+    assert_eq!(engine.predator_alarms, 0);
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, BilbyEvent::Alarm { .. })),
+        "no alarm from a distant hunter"
+    );
 }
 
 #[test]

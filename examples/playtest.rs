@@ -1474,7 +1474,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.koala.hud_label(),
     );
     println!(
-        "  bilby: state={} adults={} out={} foraging={} digging={} grunting={} burrow-digging={} underground={} scattered={} ear_flushing={} juvenile={} joey={} pouch={} rich_patches={} home_patch={} open_burrows={} heat={} cooling={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} descents={} bouts={} witnessed_bouts={} bout_pts={} pits={} dug_outs={} grunts={} witnessed_grunts={} burrows_dug={} underground_rests={} alarms={} scatters={} reemergences={} peak_out={} peak_cohesion={} rank={} hud={:?}",
+        "  bilby: state={} adults={} out={} foraging={} digging={} grunting={} burrow-digging={} underground={} scattered={} ear_flushing={} juvenile={} joey={} pouch={} rich_patches={} home_patch={} open_burrows={} heat={} cooling={} confidence={} cohesion={} matured={} witnessed={} births={} emergences={} gatherings={} descents={} bouts={} witnessed_bouts={} bout_pts={} pits={} dug_outs={} grunts={} witnessed_grunts={} burrows_dug={} underground_rests={} alarms={} predator_alarms={} hunters_near={} scatters={} reemergences={} peak_out={} peak_cohesion={} rank={} hud={:?}",
         game.bilby.display_state(),
         game.bilby.adults,
         game.bilby.out_count,
@@ -1511,6 +1511,8 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.bilby.burrows_dug,
         game.bilby.underground_rests,
         game.bilby.alarms,
+        game.bilby.predator_alarms,
+        game.bilby.predator_near,
         game.bilby.scatters,
         game.bilby.reemergences,
         game.bilby.peak_out,

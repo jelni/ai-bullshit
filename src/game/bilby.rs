@@ -524,6 +524,26 @@ pub const fn bilby_alarm(dist: u32, sprinting: bool) -> bool {
     (sprinting && dist <= 5) || dist <= 2
 }
 
+/// Whether a real hunter scatters the warren.
+///
+/// Food-web coupling: a stalking quoll or
+/// a scent-tracking devil out on the
+/// ground, close enough to an out bilby,
+/// scatters everyone. Hunters smell
+/// further than the head
+/// reads: the alarm radius grows with the
+/// hunter's strength, so a devil (6)
+/// empties the dune from eight cells and
+/// a quoll (5) from seven. A scattered
+/// warren is prey the quoll no longer
+/// counts out tonight, so the hunters'
+/// own boldness falls with the scatter —
+/// the food web's feedback loop, closed.
+#[must_use]
+pub const fn bilby_predator_alarm(dist: u32, strength: u8) -> bool {
+    strength > 0 && dist <= strength as u32 + 2
+}
+
 /// Something the bilby engine wants
 /// announced or applied to a neighbouring
 /// subsystem.
@@ -580,7 +600,9 @@ pub enum BilbyEvent {
     /// a burrow mouth: a fresh burrow mouth.
     BurrowDug { coat: BilbyCoat },
     /// The alarm: everyone scatters high.
-    Alarm { count: u32 },
+    /// `predator` when a real hunter (quoll
+    /// or devil) provoked it, not the head.
+    Alarm { count: u32, predator: bool },
     /// Scattered bilbies reemergeed and resumed.
     Reemerged { count: u32 },
     /// Heat sent the warren to flush cool
@@ -719,6 +741,13 @@ pub struct BilbyEngine {
     pub burrows_dug: u32,
     pub underground_rests: u32,
     pub alarms: u32,
+    /// Hunters within alarm radius of an
+    /// out bilby at the last food-web
+    /// report (quolls/devils actually out).
+    pub predator_near: u32,
+    /// Lifetime alarms a real hunter
+    /// provoked, as opposed to the head.
+    pub predator_alarms: u32,
     pub scatters: u32,
     pub reemergences: u32,
     pub foraging_ticks: u32,
@@ -740,6 +769,10 @@ pub struct BilbyEngine {
     pub toggles: u32,
     gathering_cooldown: u32,
     alarm_cooldown: u32,
+    /// A hunter was reported within alarm
+    /// radius since the last tick; the
+    /// next tick scatters if it can.
+    predator_alarm_pending: bool,
     /// Anti-farm gate: one paid witnessing
     /// per long while.
     paid_gate: u32,
@@ -819,6 +852,8 @@ impl Default for BilbyEngine {
             burrows_dug: 0,
             underground_rests: 0,
             alarms: 0,
+            predator_near: 0,
+            predator_alarms: 0,
             scatters: 0,
             reemergences: 0,
             foraging_ticks: 0,
@@ -840,6 +875,7 @@ impl Default for BilbyEngine {
             toggles: 0,
             gathering_cooldown: 0,
             alarm_cooldown: 0,
+            predator_alarm_pending: false,
             paid_gate: 0,
             was_flush: false,
             was_frost: false,
@@ -1505,6 +1541,45 @@ impl BilbyEngine {
         self.underground_rests = self.underground_rests.saturating_add(1);
     }
 
+    /// Food-web coupling: real hunters out
+    /// on the ground (quolls stalking,
+    /// devils scent-tracking, reported by
+    /// the game tick with their strength)
+    /// are smelled by the warren. Any
+    /// hunter within its alarm radius of
+    /// an out bilby pends the scatter for
+    /// the next tick — the same scatter
+    /// the crowding head provokes, through
+    /// the same cooldown — and the count
+    /// of hunters near is kept for the
+    /// HUD. Nobody out (day, frost, heat)
+    /// means nobody to scatter. Returns
+    /// the hunters near.
+    pub fn apply_predator_presence(
+        &mut self,
+        predators: &[(Point, u8)],
+    ) -> u32 {
+        let mut near = 0u32;
+        for &(pos, strength) in predators {
+            let closest = self
+                .population
+                .iter()
+                .filter(|s| self.is_out(s))
+                .map(|s| manhattan(s.pos, pos))
+                .min();
+            if let Some(dist) = closest
+                && bilby_predator_alarm(dist, strength)
+            {
+                near += 1;
+            }
+        }
+        self.predator_near = near;
+        if near > 0 {
+            self.predator_alarm_pending = true;
+        }
+        near
+    }
+
     /// One bilby tick: refresh the ground,
     /// age every stage, hop / descend /
     /// dig / grunt / burrow-dig / rest /
@@ -1756,15 +1831,24 @@ impl BilbyEngine {
         // higher and scatters. The bout in
         // progress is lost; stillness is the
         // whole answer, and it pays nothing.
+        // A real hunter reported within
+        // alarm radius (food web) provokes
+        // the same scatter; the pending flag
+        // is spent either way, and a hunter
+        // that stays near re-pends it every
+        // tick until the cooldown lets the
+        // warren scatter again.
+        let predator_alarm =
+            std::mem::take(&mut self.predator_alarm_pending);
         let nearest_out = self
             .population
             .iter()
             .filter(|s| self.is_out(s))
             .map(|s| manhattan(s.pos, head))
             .min();
-        if self.alarm_cooldown == 0
-            && let Some(dist) = nearest_out
-            && bilby_alarm(dist, sprinting)
+        let head_alarm = nearest_out
+            .is_some_and(|dist| bilby_alarm(dist, sprinting));
+        if self.alarm_cooldown == 0 && (head_alarm || predator_alarm)
         {
             let mut count = 0u32;
             for i in 0..self.population.len() {
@@ -1803,11 +1887,18 @@ impl BilbyEngine {
             }
             if count > 0 {
                 self.alarms = self.alarms.saturating_add(1);
+                if predator_alarm && !head_alarm {
+                    self.predator_alarms =
+                        self.predator_alarms.saturating_add(1);
+                }
                 self.scatters = self.scatters.saturating_add(count);
                 self.alarm_cooldown = BILBY_ALARM_COOLDOWN;
                 self.witness_ticks = 0;
                 self.watching = false;
-                events.push(BilbyEvent::Alarm { count });
+                events.push(BilbyEvent::Alarm {
+                    count,
+                    predator: predator_alarm && !head_alarm,
+                });
             }
         }
 
@@ -2713,7 +2804,7 @@ impl BilbyEngine {
     #[must_use]
     pub fn hud_label(&self) -> String {
         format!(
-            "bilby {} · {} adult · {} out · {} digging · {} grunting · {} burrow-digging · {} underground · {} scattered · {} ear-flushing · {} young-at-foot · {} joey ({} in pouch) · {} rich patch(s) ({} home) · {} open burrow(s) · heat {} (cooling {}/100t) · confidence {} · cohesion {} [F22]",
+            "bilby {} · {} adult · {} out · {} digging · {} grunting · {} burrow-digging · {} underground · {} scattered · {} ear-flushing · {} young-at-foot · {} joey ({} in pouch) · {} rich patch(s) ({} home) · {} open burrow(s) · heat {} (cooling {}/100t) · confidence {} · cohesion {} · hunters near {} [F22]",
             self.display_state(),
             self.adults,
             self.out_count,
@@ -2733,6 +2824,7 @@ impl BilbyEngine {
             self.cooling_rate,
             self.confidence,
             self.cohesion,
+            self.predator_near,
         )
     }
 
@@ -2764,7 +2856,7 @@ impl BilbyEngine {
     #[must_use]
     pub fn summary_lines(&self) -> Vec<String> {
         vec![format!(
-            "bilby: {} matured ({} witnessed), {} birth(s), {} emergence(s) ({} witnessed), {} gathering(s), {} descend(s), {} digging bout(s) ({} witnessed +{} pts), {} pit(s), {} patch digging out(s), {} grunt(s) ({} witnessed), {} burrow mouth(s), {} cooling rest(s), {} alarm(s) ({} scatter(s), {} reemerge(s)), {} foraging tick(s), {} digging tick(s), {} underground tick(s), {} pouch tick(s), {} ear flush(s), {} frost refuge(s), {} pits tick(s) under head, peak {} adult / {} out / {} digging / {} grunting / {} underground / {} scattered, peak cohesion {}, peak confidence {} — {}",
+            "bilby: {} matured ({} witnessed), {} birth(s), {} emergence(s) ({} witnessed), {} gathering(s), {} descend(s), {} digging bout(s) ({} witnessed +{} pts), {} pit(s), {} patch digging out(s), {} grunt(s) ({} witnessed), {} burrow mouth(s), {} cooling rest(s), {} alarm(s) ({} hunter-provoked, {} scatter(s), {} reemerge(s)), {} foraging tick(s), {} digging tick(s), {} underground tick(s), {} pouch tick(s), {} ear flush(s), {} frost refuge(s), {} pits tick(s) under head, peak {} adult / {} out / {} digging / {} grunting / {} underground / {} scattered, peak cohesion {}, peak confidence {} — {}",
             self.matured,
             self.witnessed,
             self.births,
@@ -2782,6 +2874,7 @@ impl BilbyEngine {
             self.burrows_dug,
             self.underground_rests,
             self.alarms,
+            self.predator_alarms,
             self.scatters,
             self.reemergences,
             self.foraging_ticks,
@@ -3130,7 +3223,7 @@ impl Game {
                         ),
                     );
                 },
-                BilbyEvent::Alarm { count } => {
+                BilbyEvent::Alarm { count, predator } => {
                     self.emit_audio(AudioEvent::Bilby {
                         moment: 2,
                         detail: u8::try_from(count.min(14))
@@ -3139,15 +3232,25 @@ impl Game {
                     self.spawn_floating_text(
                         f32::from(head.x),
                         f32::from(head.y.saturating_sub(1)),
-                        "bilby FREEZE".to_string(),
+                        if predator {
+                            "hunter! bilby scatter".to_string()
+                        } else {
+                            "bilby FREEZE".to_string()
+                        },
                         crate::color::Color::Yellow,
                     );
                     self.narrate(
                         self.tick_counter,
                         crate::accessibility::AnnouncementKind::Bilby,
-                        format!(
-                            "{count} bilby(s) descended higher and froze in the warren; crowding pays nothing — witness the digging from three to seven cells off"
-                        ),
+                        if predator {
+                            format!(
+                                "{count} bilby(s) smelled a hunter close — a quoll or devil out on the ground — and scatter-dashed to their burrow mouths; the warren stays vanished until the night is safe, and the hunters count fewer prey out for it"
+                            )
+                        } else {
+                            format!(
+                                "{count} bilby(s) descended higher and froze in the warren; crowding pays nothing — witness the digging from three to seven cells off"
+                            )
+                        },
                     );
                 },
                 BilbyEvent::Reemerged { count } => {
