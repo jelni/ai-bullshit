@@ -49,7 +49,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{BossType, Game};
+use super::{BossType, Game, SunPhase};
 use crate::snake::Point;
 
 /// Concealed streak that breaks boss tracking — the same
@@ -72,6 +72,21 @@ pub const SEARCH_SWEEP_TICKS: u32 = 18;
 /// slipping out of the far side of the cover keeps the
 /// boss searching — briefly.
 pub const SIGHT_RADIUS: u16 = 12;
+/// Boss sight radius under the actual sun (see
+/// `shadow.rs`): full [`SIGHT_RADIUS`] at day, shorter at
+/// dawn/dusk, and barely half at night — after dark the
+/// boss hunts the scent trail and the search ring, not
+/// its eyes, so breaking cover seven-plus cells away at
+/// night keeps it searching where plain daylight would
+/// reacquire you on the spot.
+#[must_use]
+pub const fn sight_radius_in_sun(phase: SunPhase) -> u16 {
+    match phase {
+        SunPhase::Day => SIGHT_RADIUS,
+        SunPhase::Dawn | SunPhase::Dusk => 10,
+        SunPhase::Night => 7,
+    }
+}
 /// Ticks a searching boss stays fooled by a far-away
 /// exposed head before it picks the trail back up.
 pub const EXPOSED_BUDGET_TICKS: u32 = 30;
@@ -164,6 +179,30 @@ impl BossScent {
         nearest_boss: Option<u16>,
         head_visible: bool,
     ) -> Option<BossScentEvent> {
+        self.observe_with_sun(
+            head,
+            concealed,
+            conceal_streak,
+            nearest_boss,
+            head_visible,
+            SIGHT_RADIUS,
+        )
+    }
+
+    /// [`Self::observe_with_sight`] with the sun-bent
+    /// sight radius (see `sight_radius_in_sun`): at night
+    /// an exposed head beyond the shorter radius keeps a
+    /// searching boss searching, exactly as a far slip-out
+    /// does by day.
+    pub const fn observe_with_sun(
+        &mut self,
+        head: Point,
+        concealed: bool,
+        conceal_streak: u32,
+        nearest_boss: Option<u16>,
+        head_visible: bool,
+        sight_radius: u16,
+    ) -> Option<BossScentEvent> {
         let Some(nearest) = nearest_boss else {
             // No boss out: clear any search silently so the
             // next boss starts tracking fresh.
@@ -180,7 +219,7 @@ impl BossScent {
         }
         if !concealed && head_visible {
             self.hidden_streak = 0;
-            if self.searching && nearest > SIGHT_RADIUS {
+            if self.searching && nearest > sight_radius {
                 // Slipped out of the far side: the boss
                 // keeps searching the cover for a while
                 // before it picks the trail back up.
@@ -390,21 +429,27 @@ impl Game {
         // searching a third of every run. Spectral kinds
         // never lose the trail, so their presence counts
         // as sight.
+        // Eyes follow the sun (see `shadow.rs`): the
+        // radius inside which a clear line counts as seen
+        // shrinks after dark.
+        let sight_radius =
+            sight_radius_in_sun(self.shadow.sun().phase);
         let head_visible = self.bosses.iter().any(|boss| {
             if boss_tracks_through_cover(boss.kind) {
                 return true;
             }
             let dist = boss.position.x.abs_diff(head.x)
                 + boss.position.y.abs_diff(head.y);
-            dist > SIGHT_RADIUS
+            dist > sight_radius
                 || self.boss_can_see(boss.position, head)
         });
-        let event = self.boss_scent.observe_with_sight(
+        let event = self.boss_scent.observe_with_sun(
             head,
             self.flora.concealed,
             self.flora.conceal_streak,
             nearest,
             head_visible,
+            sight_radius,
         );
         match event {
             Some(BossScentEvent::Shaken) => {

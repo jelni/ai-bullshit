@@ -58,7 +58,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     Game, GameMode, GameState, PREY_NOISE_ALERT, PREY_NOISE_BOLT,
     PREY_SCENT_ALERT, PREY_SCENT_BOLT, SIGHT_AMBUSH_BONUS_PERCENT,
-    SIGHT_BLOCKED_AMBUSH_TICKS, ScentChannel, sight_between,
+    SIGHT_BLOCKED_AMBUSH_TICKS, ScentChannel, SunPhase, sight_between,
 };
 use crate::audio::AudioEvent;
 use crate::snake::Point;
@@ -144,6 +144,75 @@ impl PreySpecies {
             Self::Mouse => 4,
             Self::Hare => 6,
             Self::Fawn => 8,
+        }
+    }
+
+    /// When this species is awake (see `shadow.rs`): the
+    /// mouse is nocturnal, the hare crepuscular, the fawn
+    /// diurnal. The sun cycle already turned over the
+    /// board — dawn, dusk, night, real shadows — but prey
+    /// eyes ignored it: a fawn sensed you at 8 cells under
+    /// a moonlit head_sun of 63 exactly as at noon, and a
+    /// mouse was no keener at midnight than at midday.
+    #[must_use]
+    pub const fn chronotype(self) -> &'static str {
+        match self {
+            Self::Mouse => "nocturnal",
+            Self::Hare => "crepuscular",
+            Self::Fawn => "diurnal",
+        }
+    }
+
+    /// Sense radius under the actual sun: phase bends it
+    /// by chronotype, and the light at the prey's own cell
+    /// (`local_sun`, 0..=255 from the shadow map) bends it
+    /// further — a diurnal fawn standing in deep shade at
+    /// noon is half-blind, a nocturnal mouse in that same
+    /// shade is at home. Never below the flee radius: the
+    /// alert band can vanish (a night fawn bolts with no
+    /// warning sidle), but prey always feels a head that
+    /// is already on top of it.
+    #[must_use]
+    pub const fn sense_radius_in_sun(
+        self,
+        phase: SunPhase,
+        local_sun: u8,
+    ) -> u16 {
+        let phase_delta: i32 = match (self, phase) {
+            (Self::Mouse, SunPhase::Night) => 2,
+            (Self::Mouse, SunPhase::Dawn | SunPhase::Dusk) => 1,
+            (Self::Mouse, SunPhase::Day) => -1,
+            (Self::Hare, SunPhase::Dawn | SunPhase::Dusk) => 2,
+            (Self::Hare, SunPhase::Day) => 0,
+            (Self::Hare, SunPhase::Night) => -2,
+            (Self::Fawn, SunPhase::Day) => 1,
+            (Self::Fawn, SunPhase::Dawn | SunPhase::Dusk) => 0,
+            (Self::Fawn, SunPhase::Night) => -3,
+        };
+        // Deep shade at the prey's cell: home turf for the
+        // mouse, a blindfold for the fawn, neutral for the
+        // hare (its hours are dim either way).
+        let shade_delta: i32 = if local_sun <= 60 {
+            match self {
+                Self::Mouse => 1,
+                Self::Hare => 0,
+                Self::Fawn => -1,
+            }
+        } else {
+            0
+        };
+        let radius = self.sense_radius() as i32
+            + phase_delta
+            + shade_delta;
+        let floor = self.flee_radius() as i32;
+        let clamped = if radius < floor { floor } else { radius };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "radius is clamped to flee..=sense+3"
+        )]
+        {
+            clamped as u16
         }
     }
 
@@ -398,6 +467,13 @@ pub struct HuntEngine {
     pub ambush_catches: u32,
     /// Bonus points those ambushes paid.
     pub ambush_points: u32,
+    /// Prey-ticks where the sun hid the head: inside the
+    /// base sense radius but outside the sun-bent one
+    /// (see `shadow.rs` chronotypes).
+    pub sun_hidden_ticks: u32,
+    /// Prey-ticks where the sun sharpened the prey:
+    /// outside the base radius, inside the sun-bent one.
+    pub sun_keen_ticks: u32,
 }
 
 impl Default for HuntEngine {
@@ -431,6 +507,8 @@ impl Default for HuntEngine {
             sight_blocked_ticks: 0,
             ambush_catches: 0,
             ambush_points: 0,
+            sun_hidden_ticks: 0,
+            sun_keen_ticks: 0,
         }
     }
 }
@@ -546,7 +624,36 @@ impl HuntEngine {
     /// away (Manhattan), given its stamina.
     #[must_use]
     pub const fn mood_for(species: PreySpecies, nearest: u16, stamina: f32) -> PreyMood {
-        if nearest > species.sense_radius() {
+        Self::mood_for_radius(species, nearest, stamina, species.sense_radius())
+    }
+
+    /// Mood under the actual sun (see
+    /// `PreySpecies::sense_radius_in_sun`): the alert band
+    /// widens and narrows with the phase and the light at
+    /// the prey's cell.
+    #[must_use]
+    pub const fn mood_for_sun(
+        species: PreySpecies,
+        nearest: u16,
+        stamina: f32,
+        phase: SunPhase,
+        local_sun: u8,
+    ) -> PreyMood {
+        Self::mood_for_radius(
+            species,
+            nearest,
+            stamina,
+            species.sense_radius_in_sun(phase, local_sun),
+        )
+    }
+
+    const fn mood_for_radius(
+        species: PreySpecies,
+        nearest: u16,
+        stamina: f32,
+        sense_radius: u16,
+    ) -> PreyMood {
+        if nearest > sense_radius {
             PreyMood::Grazing
         } else if nearest > species.flee_radius() {
             PreyMood::Alert
@@ -788,6 +895,44 @@ impl HuntEngine {
         ground_at: Option<&dyn Fn(Point) -> i32>,
         sight_blocked_at: Option<&dyn Fn(Point) -> bool>,
     ) -> Vec<HuntEvent> {
+        self.tick_with_sun(
+            width, height, occupied, predators, head, scent_at,
+            elevation_at, water_at, cover_at, concealed, noise_at,
+            sense_adjustment, ground_at, sight_blocked_at, None,
+        )
+    }
+
+    /// Hunt tick under the sun (see `shadow.rs`): as
+    /// `tick_with_ground`, plus `sun` — the phase and the
+    /// light at any cell from the shadow map. Eyes follow
+    /// the sun: each species' sense radius bends by its
+    /// chronotype and by the shade it is standing in, so
+    /// the same approach that alerts a fawn at noon
+    /// reaches it unseen at night, and a mouse at midnight
+    /// hears your silhouette two cells earlier. `None`
+    /// keeps the base radii (staged tests, old callers).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "board, actors, and the sense fields"
+    )]
+    pub fn tick_with_sun(
+        &mut self,
+        width: u16,
+        height: u16,
+        occupied: &HashSet<Point>,
+        predators: &[Point],
+        head: Point,
+        scent_at: Option<&dyn Fn(Point) -> u8>,
+        elevation_at: Option<&dyn Fn(Point) -> u8>,
+        water_at: Option<&dyn Fn(Point) -> u8>,
+        cover_at: Option<&dyn Fn(Point) -> u8>,
+        concealed: bool,
+        noise_at: Option<&dyn Fn(Point) -> i32>,
+        sense_adjustment: (u16, u16),
+        ground_at: Option<&dyn Fn(Point) -> i32>,
+        sight_blocked_at: Option<&dyn Fn(Point) -> bool>,
+        sun: Option<(SunPhase, &dyn Fn(Point) -> u8)>,
+    ) -> Vec<HuntEvent> {
         let mut events = Vec::new();
         if width < 5 || height < 5 {
             return events;
@@ -839,8 +984,20 @@ impl HuntEngine {
                     sight_between(prey.point, head, blocked_at)
                         .is_clear()
                 });
-            let sight_blocked = !head_seen
-                && head_dist <= prey.species.sense_radius();
+            // Eyes follow the sun (see `shadow.rs`): the
+            // radius this prey actually senses at, bent by
+            // phase and by the light on its own cell.
+            let (phase, local_sun) = sun.map_or(
+                (SunPhase::Day, 255),
+                |(phase, sun_at)| (phase, sun_at(prey.point)),
+            );
+            let sense_radius = if sun.is_some() {
+                prey.species.sense_radius_in_sun(phase, local_sun)
+            } else {
+                prey.species.sense_radius()
+            };
+            let sight_blocked =
+                !head_seen && head_dist <= sense_radius;
             if sight_blocked {
                 self.sight_blocked_ticks =
                     self.sight_blocked_ticks.saturating_add(1);
@@ -896,8 +1053,31 @@ impl HuntEngine {
             {
                 nearest = nearest.min(prey.species.flee_radius());
             }
-            let sight_mood =
-                Self::mood_for(prey.species, nearest, prey.stamina);
+            // Ledger the sun's work before scent/noise can
+            // override the sight verdict: ticks where the
+            // bent radius, not the base one, decided.
+            if sun.is_some() && nearest != u16::MAX {
+                let base = prey.species.sense_radius();
+                if sense_radius < base
+                    && nearest > sense_radius
+                    && nearest <= base
+                {
+                    self.sun_hidden_ticks =
+                        self.sun_hidden_ticks.saturating_add(1);
+                } else if sense_radius > base
+                    && nearest > base
+                    && nearest <= sense_radius
+                {
+                    self.sun_keen_ticks =
+                        self.sun_keen_ticks.saturating_add(1);
+                }
+            }
+            let sight_mood = Self::mood_for_radius(
+                prey.species,
+                nearest,
+                prey.stamina,
+                sense_radius,
+            );
             // The nose outranges the eyes: strong predator scent
             // bolts prey beyond sight radius, faint scent alerts
             // it. Wind decides which approaches get smelled.
@@ -1283,6 +1463,12 @@ impl HuntEngine {
                 self.stolen, self.winded_catches
             ));
         }
+        if self.sun_hidden_ticks > 0 || self.sun_keen_ticks > 0 {
+            lines.push(format!(
+                "Sun ledger: darkness and shade hid you for {} prey-tick(s); keen hours sharpened prey for {} prey-tick(s)",
+                self.sun_hidden_ticks, self.sun_keen_ticks
+            ));
+        }
         if self.sight_blocked_ticks > 0 || self.ambush_catches > 0 {
             lines.push(format!(
                 "Sightlines: prey spent {} tick(s) blind to you inside sense radius; {} ambush catch(es) paid +{} pts",
@@ -1481,7 +1667,12 @@ impl Game {
         // Fruit and bloom draw grazing prey; hives
         // repel it (see `pollinator.rs`).
         let pollinator = &self.pollinator;
-        let events = self.hunt.tick_with_ground(
+        // Prey eyes read the sun (see `shadow.rs`): phase
+        // plus the shadow map's light at each prey cell,
+        // one tick lagged like scent and noise.
+        let shadow = &self.shadow;
+        let sun_phase = shadow.sun().phase;
+        let events = self.hunt.tick_with_sun(
             self.width,
             self.height,
             &occupied,
@@ -1501,6 +1692,9 @@ impl Game {
                     + pollinator.ground_score_at(point)
             }),
             Some(&|point| sight_blockers.contains(&point)),
+            Some((sun_phase, &|point: Point| {
+                shadow.sun_at_cell(point.x, point.y)
+            })),
         );
         for event in events {
             match event {

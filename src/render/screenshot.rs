@@ -1927,7 +1927,12 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
         let cx = (f32::from(prey.point.x) + 0.5) * cellf;
         let cy = (f32::from(prey.point.y) + 0.5) * cellf;
         if game.hunt.markers {
-            let ring = f32::from(prey.species.sense_radius()) * cellf;
+            let sense_radius = prey.species.sense_radius_in_sun(
+                game.shadow.sun().phase,
+                game.shadow
+                    .sun_at_cell(prey.point.x, prey.point.y),
+            );
+            let ring = f32::from(sense_radius) * cellf;
             for step in 0..48 {
                 #[expect(
                     clippy::cast_precision_loss,
@@ -1943,7 +1948,7 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
                         (i32::from(prey.point.x)
                             + (angle.cos()
                                 * f32::from(
-                                    prey.species.sense_radius(),
+                                    sense_radius,
                                 ))
                             .round() as i32)
                             .clamp(0, i32::from(game.width) - 1),
@@ -1953,7 +1958,7 @@ pub fn render_pixels(game: &Game, cell: usize) -> (usize, usize, Vec<(u8, u8, u8
                         (i32::from(prey.point.y)
                             + (angle.sin()
                                 * f32::from(
-                                    prey.species.sense_radius(),
+                                    sense_radius,
                                 ))
                             .round() as i32)
                             .clamp(0, i32::from(game.height) - 1),

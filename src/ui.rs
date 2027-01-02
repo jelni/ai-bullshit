@@ -5162,7 +5162,11 @@ fn draw_entities<W: Write>(
     // player can read exactly when it will bolt.
     if game.hunt.markers {
         for prey in &game.hunt.prey {
-            let radius = i32::from(prey.species.sense_radius());
+            let radius = i32::from(prey.species.sense_radius_in_sun(
+                game.shadow.sun().phase,
+                game.shadow
+                    .sun_at_cell(prey.point.x, prey.point.y),
+            ));
             let (r, g, b) = prey.species.color();
             for step in 0..(radius * 4) {
                 let (dx, dy) = match step / radius.max(1) {
@@ -8811,10 +8815,15 @@ fn draw_status<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
     } else {
         ""
     };
-    let tod_str = match game.time_of_day {
-        crate::game::TimeOfDay::Day => " | Day",
-        crate::game::TimeOfDay::Night => " | Night",
-    };
+    // The sun cycle is the clock the senses read (see
+    // `shadow.rs`): name the real phase, not the legacy
+    // binary flag.
+    let sun = game.shadow.sun();
+    let tod_str = format!(
+        " | {} {}",
+        sun.phase.glyph(),
+        sun.phase.name()
+    );
     let weather_str = match game.weather {
         crate::game::Weather::Clear => "",
         crate::game::Weather::Rain => " | Weather: Rain",

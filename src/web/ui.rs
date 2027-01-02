@@ -2983,7 +2983,11 @@ pub fn draw(game: &Game, ctx: &CanvasRenderingContext2d, legacy_text: bool) {
             // the ring reads as real sight, not a circle
             // through walls. Same model as screenshot.
             ctx.set_stroke_style_str(&color.to_css());
-            let radius = f64::from(prey.species.sense_radius());
+            let radius = f64::from(prey.species.sense_radius_in_sun(
+                game.shadow.sun().phase,
+                game.shadow
+                    .sun_at_cell(prey.point.x, prey.point.y),
+            ));
             for step in 0..48 {
                 let start = f64::from(step) / 48.0 * std::f64::consts::TAU;
                 let end =

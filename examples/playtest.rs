@@ -322,7 +322,7 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.territory.hud_label(),
     );
     println!(
-        "  hunt: spawned={} caught={} mouse={} hare={} fawn={} stolen={} winded={} sight_blocked={} ambush={} ambush_pts={} pts={} best={} longest_chase={} streak={} live={} rank={} hud={:?}",
+        "  hunt: spawned={} caught={} mouse={} hare={} fawn={} stolen={} winded={} sight_blocked={} ambush={} ambush_pts={} sun_hidden={} sun_keen={} pts={} best={} longest_chase={} streak={} live={} rank={} hud={:?}",
         game.hunt.spawned,
         game.hunt.caught,
         game.hunt.caught_mouse,
@@ -333,6 +333,8 @@ fn play(mode: GameMode, seed: u64, max_ticks: u32) -> Game {
         game.hunt.sight_blocked_ticks,
         game.hunt.ambush_catches,
         game.hunt.ambush_points,
+        game.hunt.sun_hidden_ticks,
+        game.hunt.sun_keen_ticks,
         game.hunt.points_total,
         game.hunt.best_catch,
         game.hunt.longest_chase,
