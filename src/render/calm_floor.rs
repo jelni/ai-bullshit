@@ -23,6 +23,7 @@
 //! [`paint`] returns exactly what the terminal should emit. The
 //! renderer only handles escape-code run-length bookkeeping.
 
+use super::ground_texture::{classify, keep_glyph, muted_fg, thinned_wash, MarkClass};
 use super::palette::Rgb;
 
 /// How one terminal floor cell is painted: a glyph (often a space),
@@ -97,11 +98,44 @@ pub fn paint(glyph: char, mark_color: Option<Rgb>, floor: Rgb, density: f32) -> 
             bg: bg.quantized(BG_QUANTIZE_STEP),
         };
     }
+    // Ground texture (see ground_texture.rs): a kept terrain /
+    // flora / water glyph paints muted toward the floor, so
+    // signal marks and the actors above them keep the voice.
+    let fg = match (classify(glyph), mark_color) {
+        (MarkClass::Ground, Some(color)) => Some(muted_fg(color, floor)),
+        (_, color) => color,
+    };
     FloorPaint {
         glyph,
-        fg: mark_color,
+        fg,
         bg: floor.scale(MARK_FLOOR_DIM).quantized(BG_QUANTIZE_STEP),
     }
+}
+
+/// [`paint`] at a known cell.
+///
+/// Ground marks (terrain, flora, water, flow — see
+/// `ground_texture`) additionally thin deterministically by
+/// cell, folding into the wash as tint where their glyph
+/// recedes. Signal marks are unaffected.
+#[must_use]
+pub fn paint_at(
+    glyph: char,
+    mark_color: Option<Rgb>,
+    floor: Rgb,
+    density: f32,
+    x: u16,
+    y: u16,
+) -> FloorPaint {
+    if classify(glyph) == MarkClass::Ground && !keep_glyph(x, y, glyph) {
+        return FloorPaint {
+            glyph: ' ',
+            fg: None,
+            bg: thinned_wash(mark_color, floor.scale(FLOOR_DIM))
+                .quantized(BG_QUANTIZE_STEP),
+        };
+    }
+    paint(glyph, mark_color, floor, density)
 }
 
 /// The wash for a fogged cell: near-black, so fog reads as darkness
@@ -159,12 +193,36 @@ mod tests {
 
     #[test]
     fn symbolic_marks_keep_their_glyph_and_foreground() {
-        let arrow = Rgb::new(80, 160, 255);
-        let p = paint('→', Some(arrow), FLOOR, 0.0);
-        assert_eq!(p.glyph, '→');
-        assert_eq!(p.fg, Some(arrow));
+        let ring = Rgb::new(80, 160, 255);
+        let p = paint('◎', Some(ring), FLOOR, 0.0);
+        assert_eq!(p.glyph, '◎');
+        assert_eq!(p.fg, Some(ring));
         // Ground under a mark recedes below plain floor.
         assert!(p.bg.luminance() < paint(' ', None, FLOOR, 0.0).bg.luminance());
+    }
+
+    #[test]
+    fn ground_marks_paint_muted_and_thin_by_cell() {
+        let grass = Rgb::new(45, 175, 50);
+        // Kept ground glyph: muted toward the floor, not exact.
+        let kept = paint('♧', Some(grass), FLOOR, 0.0);
+        assert_eq!(kept.glyph, '♧');
+        assert_ne!(kept.fg, Some(grass));
+        // Across a row of cells some ground glyphs thin into the
+        // wash and some stay; signal marks never thin.
+        let mut thinned = 0;
+        let mut stayed = 0;
+        for x in 0..40_u16 {
+            let p = paint_at('♧', Some(grass), FLOOR, 0.0, x, 3);
+            if p.glyph == ' ' {
+                thinned += 1;
+                assert_eq!(p.fg, None);
+            } else {
+                stayed += 1;
+            }
+            assert_eq!(paint_at('◎', Some(grass), FLOOR, 0.0, x, 3).glyph, '◎');
+        }
+        assert!(thinned > 0 && stayed > 0, "thinned={thinned} stayed={stayed}");
     }
 
     #[test]

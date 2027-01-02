@@ -13,6 +13,7 @@
 
 pub mod calm_floor;
 pub mod framebuffer;
+pub mod ground_texture;
 pub mod lighting;
 pub mod palette;
 pub mod scene;

@@ -35,9 +35,14 @@ fn density_glyphs_are_the_only_ones_that_fold() {
 fn paint_keeps_symbolic_marks_and_washes_density() {
     let floor = Rgb::new(50, 80, 50);
     let mark = Rgb::new(240, 120, 40);
-    let symbolic = paint('♣', Some(mark), floor, 0.0);
-    assert_eq!(symbolic.glyph, '♣');
+    let symbolic = paint('◎', Some(mark), floor, 0.0);
+    assert_eq!(symbolic.glyph, '◎');
     assert_eq!(symbolic.fg, Some(mark));
+    // Ground cover (flora ♣) keeps its glyph here but paints
+    // muted toward the floor — see render::ground_texture.
+    let ground = paint('♣', Some(mark), floor, 0.0);
+    assert_eq!(ground.glyph, '♣');
+    assert_ne!(ground.fg, Some(mark));
     let density = paint('▒', Some(mark), floor, 0.0);
     assert_eq!(density.glyph, ' ');
     assert_eq!(density.fg, None);

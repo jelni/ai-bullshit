@@ -4074,11 +4074,13 @@ fn draw_background<W: Write>(game: &Game, stdout: &mut W) -> io::Result<()> {
                 // marks fold into that wash, and only symbolic marks
                 // keep a foreground glyph — the board stops competing
                 // with the snake for attention.
-                let paint = crate::render::calm_floor::paint(
+                let paint = crate::render::calm_floor::paint_at(
                     glyph,
                     mark_color,
                     scene.floor_rgb(x, y),
                     density,
+                    x,
+                    y,
                 );
                 if last_bg != Some(paint.bg) {
                     stdout.queue(SetBackgroundColor(paint.bg.to_terminal()))?;

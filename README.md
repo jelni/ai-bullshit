@@ -30,7 +30,15 @@ scene model. The terminal floor is a *calm floor*
 background wash — gradient, checkerboard, sun shade, and light pools — density
 marks (umbra, scent, turf ink) fold into that wash by strength, fog reads as
 near-black darkness, and only symbolic marks keep a foreground glyph on a
-dimmed ground, so the snake and food stop competing with glyph soup.
+dimmed ground, so the snake and food stop competing with glyph soup. On top
+of that, *ground texture* (`src/render/ground_texture.rs`) splits overlay
+marks into ground (terrain ramp, flora, water and flow) and signal
+(creatures, hazards, rings): ground glyphs paint muted toward the wash and
+thin deterministically by cell — about 42% keep their glyph, the rest fold
+into the wash as tint so cover density still reads as color — while signal
+marks keep their exact foreground. A fresh board went from a ground glyph
+on all 684 interior cells to ~305 muted ones; the land reads as land, and
+the actors get their voice back.
 
 ## 🔊 Audio Engine (synthesized SFX + adaptive music)
 
